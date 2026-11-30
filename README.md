@@ -52,6 +52,11 @@ Install the tool globally using the .NET CLI:
 dotnet tool install -g DemaConsulting.YamlLint.Tool
 ```
 
+> **Note**: Python's `yamllint` uses the same command name. If both are installed globally, the one earlier on
+> `PATH` runs. To avoid ambiguity, install this tool in a local tool manifest
+> (`dotnet new tool-manifest`, then `dotnet tool install DemaConsulting.YamlLint.Tool`) and run it with
+> `dotnet yamllint`, or install it with `--tool-path <dir>` and run it by full path.
+
 ## Usage
 
 ```bash

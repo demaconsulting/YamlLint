@@ -338,14 +338,23 @@ jobs:
         run: >
           dotnet tool restore
 
+      # The tool is installed into an explicit folder and invoked by full path (never by PATH lookup):
+      # runner images ship Python's yamllint, which uses the same command name and would shadow it.
       - name: Install tool from package
         shell: bash
         run: |
           echo "Installing package version ${{ inputs.version }} from: packages/"
-          dotnet tool install --global \
+          TOOL_DIR="${RUNNER_TEMP}/yamllint-tool"
+          dotnet tool install \
+            --tool-path "${TOOL_DIR}" \
             --add-source packages \
             --version ${{ inputs.version }} \
             DemaConsulting.YamlLint.Tool
+          if [ "${RUNNER_OS}" = "Windows" ]; then
+            echo "YAMLLINT_EXE=${TOOL_DIR}/yamllint.exe" >> "${GITHUB_ENV}"
+          else
+            echo "YAMLLINT_EXE=${TOOL_DIR}/yamllint" >> "${GITHUB_ENV}"
+          fi
 
       # === CAPTURE TOOL VERSIONS ===
       # This section captures the versions of all tools used in the integration tests.
@@ -373,21 +382,26 @@ jobs:
         shell: bash
         run: |
           echo "Testing yamllint --version..."
-          yamllint --version || { echo "✗ Version command failed"; exit 1; }
+          VERSION_OUTPUT=$("${YAMLLINT_EXE}" --version) || { echo "✗ Version command failed"; exit 1; }
+          echo "${VERSION_OUTPUT}"
+          # Python yamllint prints "yamllint x.y.z"; our tool prints the package version
+          if [[ "${VERSION_OUTPUT}" != "${{ inputs.version }}"* ]]; then
+            echo "✗ Version output is not the ${{ inputs.version }} dotnet tool"; exit 1
+          fi
           echo "✓ Version command succeeded"
 
       - name: Test help display
         shell: bash
         run: |
           echo "Testing yamllint --help..."
-          yamllint --help || { echo "✗ Help command failed"; exit 1; }
+          "${YAMLLINT_EXE}" --help || { echo "✗ Help command failed"; exit 1; }
           echo "✓ Help command succeeded"
 
       - name: Run self-validation
         shell: bash
         run: |
           echo "Running self-validation..."
-          yamllint --validate \
+          "${YAMLLINT_EXE}" --validate \
             --results artifacts/validation-${{ matrix.os }}-dotnet${{ matrix.dotnet-version }}.trx \
             || { echo "✗ Self-validation failed"; exit 1; }
           echo "✓ Self-validation succeeded"
