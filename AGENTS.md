@@ -1,21 +1,16 @@
 # Project Overview
 
-> **Downstream customization required**: Replace the `TODO` values below with
-> values specific to the target repository. These values are the canonical source
-> for project-wide template placeholders used throughout the repository.
-
-- **project-name**: TODO — repository/project name (e.g., `ReqStream`)
-- **organization**: TODO — organization name for document authorship (e.g., `DEMA Consulting`)
-- **project-tagline**: TODO — document subtitle; 4–8 words, noun phrase, no period
-  (e.g., `Requirements traceability for .NET projects`)
-- **description**: TODO — full project description, may be multiple sentences
-- **languages**: TODO — programming languages used (e.g., `C#`, `C++`)
-- **technologies**: TODO — key technologies and frameworks (e.g., `.NET`, `CMake`)
+- **project-name**: YamlLint
+- **organization**: DEMA Consulting
+- **project-tagline**: YAML linting and fixing for .NET projects
+- **description**: YamlLint is a .NET library and dotnet tool that lints and fixes YAML files using
+  yamllint-compatible configuration, delivered as the `DemaConsulting.YamlLint.Tool` .NET tool (command
+  `yamllint`), with a companion `DemaConsulting.YamlLint` .NET library planned. It is being developed as a
+  .NET equivalent of Python's yamllint and yamlfix, reading yamllint-compatible `.yamllint.yaml` configuration.
+- **languages**: C#
+- **technologies**: .NET
 
 # Project Structure
-
-> **Downstream customization required**: Replace `{project}` and
-> `{test-project}` with the actual source and test project folder names.
 
 ```text
 ├── docs/
@@ -32,9 +27,9 @@
 │   └── verification/
 ├── scripts/
 ├── src/
-│   └── {project}/
+│   └── DemaConsulting.YamlLint.Tool/
 └── test/
-    └── {test-project}/
+    └── DemaConsulting.YamlLint.Tool.Tests/
 ```
 
 # Language and Spelling (ALL Agents)

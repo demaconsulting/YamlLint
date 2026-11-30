@@ -19,7 +19,7 @@ examples:
     description: Add the tool to the tool manifest of a repository.
     content: |
       dotnet new tool-manifest
-      dotnet tool install --local DemaConsulting.TemplateDotNetTool
+      dotnet tool install --local DemaConsulting.YamlLint.Tool
   - name: ci-steps
     kind: snippet
     language: yaml
@@ -68,15 +68,15 @@ It reads and writes only the files that options name, apart from a temporary fol
    as `{{tool}}`:
 
    ```bash
-   dotnet tool install -g DemaConsulting.TemplateDotNetTool
+   dotnet tool install -g DemaConsulting.YamlLint.Tool
    ```
 
 2. **Check it.** The command that [[#version]] prints shows the version.
    The command from [[#validate]] runs the built-in self-tests and exits 0
    when all pass; see [[self-validation]].
 3. **Learn the options.** [[command-line]] lists every option. With no
-   arguments, the tool prints a banner and runs its main function, which in
-   the template prints a demonstration message.
+   arguments, the tool prints a banner and a notice that YAML linting and
+   fixing are not yet implemented.
 
 Print any help topic with `{{tool}} help <topic>`, as in the command that
 [[#topic]] prints. Add `--search <words>` to find a topic, and `--json` to

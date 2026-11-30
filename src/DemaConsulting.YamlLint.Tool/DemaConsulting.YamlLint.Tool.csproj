@@ -2,29 +2,28 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <TargetFrameworks>net10.0;net11.0</TargetFrameworks>
-    <RollForward>LatestMajor</RollForward>
+    <TargetFrameworks>net10.0</TargetFrameworks>
     <LangVersion>latest</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
 
     <!-- NuGet Tool Package Configuration -->
     <PackAsTool>true</PackAsTool>
-    <ToolCommandName>templatetool</ToolCommandName>
-    <PackageId>DemaConsulting.TemplateDotNetTool</PackageId>
+    <ToolCommandName>yamllint</ToolCommandName>
+    <PackageId>DemaConsulting.YamlLint.Tool</PackageId>
     <Version>0.0.0</Version>
     <Authors>DEMA Consulting</Authors>
     <Company>DEMA Consulting</Company>
-    <Description>Template project for DEMA Consulting DotNet Tools</Description>
+    <Description>DEMA Consulting YamlLint command-line tool</Description>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageProjectUrl>https://github.com/demaconsulting/TemplateDotNetTool</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/demaconsulting/TemplateDotNetTool</RepositoryUrl>
+    <PackageProjectUrl>https://github.com/demaconsulting/YamlLint</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/demaconsulting/YamlLint</RepositoryUrl>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageIcon>Icon.png</PackageIcon>
-    <PackageTags>template;dotnet-tool</PackageTags>
+    <PackageTags>yamllint;yaml;linter;dotnet-tool</PackageTags>
     <Copyright>Copyright DEMA Consulting</Copyright>
-    <Title>Template DotNet Tool</Title>
-    <Product>DemaConsulting.TemplateDotNetTool</Product>
+    <Title>YamlLint Tool</Title>
+    <Product>DemaConsulting.YamlLint.Tool</Product>
 
     <!-- Symbol Package Configuration -->
     <IncludeSymbols>true</IncludeSymbols>
@@ -78,7 +77,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <InternalsVisibleTo Include="DemaConsulting.TemplateDotNetTool.Tests" />
+    <InternalsVisibleTo Include="DemaConsulting.YamlLint.Tool.Tests" />
   </ItemGroup>
 
   <ItemGroup>

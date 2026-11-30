@@ -18,10 +18,10 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-using DemaConsulting.TemplateDotNetTool.Cli;
-using DemaConsulting.TemplateDotNetTool.SelfTest;
+using DemaConsulting.YamlLint.Tool.Cli;
+using DemaConsulting.YamlLint.Tool.SelfTest;
 
-namespace DemaConsulting.TemplateDotNetTool.Tests;
+namespace DemaConsulting.YamlLint.Tool.Tests;
 
 /// <summary>
 ///     Unit tests for the Validation class.

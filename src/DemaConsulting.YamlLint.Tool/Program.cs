@@ -19,13 +19,13 @@
 // SOFTWARE.
 
 using System.Reflection;
-using DemaConsulting.TemplateDotNetTool.Cli;
-using DemaConsulting.TemplateDotNetTool.SelfTest;
+using DemaConsulting.YamlLint.Tool.Cli;
+using DemaConsulting.YamlLint.Tool.SelfTest;
 
-namespace DemaConsulting.TemplateDotNetTool;
+namespace DemaConsulting.YamlLint.Tool;
 
 /// <summary>
-///     Main program entry point for the Template DotNet Tool.
+///     Main program entry point for the YamlLint Tool.
 /// </summary>
 internal static class Program
 {
@@ -52,7 +52,7 @@ internal static class Program
     }
 
     /// <summary>
-    ///     Main entry point for the Template DotNet Tool.
+    ///     Main entry point for the YamlLint Tool.
     /// </summary>
     /// <param name="args">Command-line arguments.</param>
     /// <returns>Exit code: 0 for success, non-zero for failure.</returns>
@@ -153,7 +153,7 @@ internal static class Program
     /// <param name="context">The context for output.</param>
     private static void PrintBanner(Context context)
     {
-        context.WriteLine($"Template DotNet Tool version {Version}");
+        context.WriteLine($"YamlLint Tool version {Version}");
         context.WriteLine("Copyright (c) DEMA Consulting");
         context.WriteLine("");
     }
@@ -185,9 +185,9 @@ internal static class Program
     /// <param name="context">The context containing command line arguments and program state.</param>
     private static void RunToolLogic(Context context)
     {
-        context.WriteLine("Template DotNet Tool - Demo Functionality");
-        context.WriteLine("This is a template project demonstrating best practices.");
+        context.WriteLine("YamlLint Tool");
+        context.WriteLine("YAML linting and fixing for .NET projects.");
         context.WriteLine("");
-        context.WriteLine("Replace this with your actual tool implementation.");
+        context.WriteLine("YAML linting and fixing are not yet implemented. Use --help to see the available options.");
     }
 }

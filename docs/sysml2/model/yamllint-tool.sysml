@@ -1,25 +1,25 @@
-package TemplateDotNetTool {
-    public import TemplateDotNetTool_Program::*;
-    public import TemplateDotNetTool_CliSubsystem::*;
-    public import TemplateDotNetTool_SelfTestSubsystem::*;
-    public import TemplateDotNetTool_UtilitiesSubsystem::*;
+package YamlLintTool {
+    public import YamlLintTool_Program::*;
+    public import YamlLintTool_CliSubsystem::*;
+    public import YamlLintTool_SelfTestSubsystem::*;
+    public import YamlLintTool_UtilitiesSubsystem::*;
     private import SoftwareItemMetadata::*;
     private import OtsDependencies::*;
 
     doc
     /*
-     * TemplateDotNetTool is a template .NET command-line application demonstrating
-     * DemaConsulting's compliance/documentation tooling conventions.
+     * YamlLintTool is the .NET command-line application (command yamllint) that
+     * provides YAML linting and fixing for .NET projects.
      */
 
-    part def TemplateDotNetToolSystem {
-        doc /* The TemplateDotNetTool system as a whole. */
+    part def YamlLintToolSystem {
+        doc /* The YamlLintTool system as a whole. */
 
         metadata info : SoftwareInfo {
-            testFiles = ("test/DemaConsulting.TemplateDotNetTool.Tests/IntegrationTests.cs");
-            designFiles = ("docs/design/template-dot-net-tool.md");
-            verificationFiles = ("docs/verification/template-dot-net-tool.md");
-            requirementFiles = ("docs/reqstream/template-dot-net-tool.yaml");
+            testFiles = ("test/DemaConsulting.YamlLint.Tool.Tests/IntegrationTests.cs");
+            designFiles = ("docs/design/yamllint-tool.md");
+            verificationFiles = ("docs/verification/yamllint-tool.md");
+            requirementFiles = ("docs/reqstream/yamllint-tool.yaml");
         }
 
         part program : Program;

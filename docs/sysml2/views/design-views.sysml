@@ -2,16 +2,16 @@
 // Per SysML2Tools syntax, 'expose' is only valid inside a named 'view' usage
 // (not a 'view def' definition), and it - not 'render' - is what scopes the
 // rendered diagram content.
-package TemplateDotNetToolDesignViews {
+package YamlLintToolDesignViews {
     private import StandardViewDefinitions::*;
-    private import TemplateDotNetTool::*;
+    private import YamlLintTool::*;
 
     view SoftwareStructureView : InterconnectionView {
-        expose TemplateDotNetTool::TemplateDotNetToolSystem;
+        expose YamlLintTool::YamlLintToolSystem;
     }
 
-    view TemplateDotNetToolView {
-        expose TemplateDotNetToolSystem;
+    view YamlLintToolView {
+        expose YamlLintToolSystem;
     }
 
     view CliView {

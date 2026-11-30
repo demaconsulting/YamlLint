@@ -25,7 +25,7 @@ tool's requirements; it verifies that the tool behaves correctly in the deployme
   file has been written or an error has been recorded for an unsupported extension.
 
 Calls `PrintValidationHeader`, constructs a `TestResults` object named
-`"Template DotNet Tool Self-Validation"`, calls `RunVersionTest` and `RunHelpTest`, prints
+`"YamlLint Tool Self-Validation"`, calls `RunVersionTest` and `RunHelpTest`, prints
 totals (using `WriteError` if any tests failed), and calls `WriteResultsFile` if
 `context.ResultsFile` is set.
 
@@ -63,7 +63,7 @@ descriptive message and returns without writing. File-write exceptions are caugh
 
 - *Parameters*: `string testName`.
 - *Returns*: `DemaConsulting.TestResults.TestResult` with `ClassName = "Validation"` and
-  `CodeBase = "TemplateDotNetTool"`.
+  `CodeBase = "YamlLintTool"`.
 
 **FinalizeTestResult**: Sets elapsed duration and appends the result to the collection.
 

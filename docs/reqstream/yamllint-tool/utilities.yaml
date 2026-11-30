@@ -2,16 +2,16 @@
 # Utilities Subsystem Requirements
 #
 # PURPOSE:
-# - Define requirements for the TemplateDotNetTool Utilities subsystem
+# - Define requirements for the YamlLintTool Utilities subsystem
 # - The Utilities subsystem spans PathHelpers.cs (safe path-combination utilities)
 # - Subsystem requirements describe the shared utility behavior available to all other subsystems
 
 sections:
-  - title: TemplateDotNetTool Requirements
+  - title: YamlLint Requirements
     sections:
       - title: Utilities Subsystem Requirements
         requirements:
-          - id: Template-Utilities-SafePaths
+          - id: YamlLintTool-Utilities-SafePaths
             title: >-
               The Utilities subsystem shall provide safe file path manipulation that
               prevents path traversal and absolute path injection.
@@ -22,7 +22,7 @@ sections:
               file system access. This requirement captures the subsystem-level safety guarantee
               that all consumers of the Utilities subsystem can rely upon.
             children:
-              - Template-PathHelpers-SafeCombine
+              - YamlLintTool-PathHelpers-SafeCombine
             tests:
               - UtilitiesSubsystem_PathResolutionWorkflow_ValidPaths_ResolvesCorrectly
               - UtilitiesSubsystem_DirectoryCreationWorkflow_ValidPaths_CreatesDirectories

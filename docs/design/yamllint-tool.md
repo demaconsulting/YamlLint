@@ -1,10 +1,10 @@
-# TemplateDotNetTool
+# YamlLintTool
 
-![TemplateDotNetTool Structure](TemplateDotNetToolView.svg)
+![YamlLintTool Structure](YamlLintToolView.svg)
 
 ## Architecture
 
-The Template DotNet Tool is a command-line application built on .NET. It is structured as one
+The YamlLint Tool is a command-line application built on .NET. It is structured as one
 system containing one top-level unit (`Program`) and three subsystems (`Cli`, `SelfTest`,
 `Utilities`):
 
@@ -52,7 +52,7 @@ and uses `PathHelpers` to construct safe temporary file paths.
 
 - *Type*: CLI.
 - *Role*: Provider.
-- *Contract*: `templatetool help` prints the topic index and `templatetool help <topic>` prints a
+- *Contract*: `yamllint help` prints the topic index and `yamllint help <topic>` prints a
   topic card with its examples; HelpCards adds `--example`, `--search`, and `--json`. Returns exit
   code 0 for success, 2 for a wrong help argument or an unknown topic, and 70 for a defective card
   catalog.
@@ -63,7 +63,7 @@ and uses `PathHelpers` to construct safe temporary file paths.
 
 - *Type*: Standard I/O.
 - *Role*: Provider.
-- *Contract*: Writes version, banner, help text, validation summary, or demo message depending
+- *Contract*: Writes version, banner, help text, validation summary, or default tool message depending
   on the flags provided. Suppressed when `--silent` is active; the log file still receives all
   output.
 - *Constraints*: Human-readable text; no machine-parseable format contract.

@@ -1,4 +1,4 @@
-# Template DotNet Tool
+# YamlLint
 
 [![GitHub forks][badge-forks]][link-forks]
 [![GitHub stars][badge-stars]][link-stars]
@@ -9,8 +9,12 @@
 [![Security][badge-security]][link-security]
 [![NuGet][badge-nuget]][link-nuget]
 
-DEMA Consulting template project for DotNet Tools, demonstrating best practices for building command-line
-tools with .NET.
+YamlLint is a YAML linter and fixer for .NET, currently delivered as the `DemaConsulting.YamlLint.Tool` .NET
+tool (command `yamllint`). A companion `DemaConsulting.YamlLint` .NET library is planned.
+
+**Status**: under active development. YamlLint is being developed as a .NET equivalent of Python's yamllint and
+yamlfix: it will lint and fix YAML files, reading yamllint-compatible `.yamllint.yaml` configuration. These
+capabilities are not yet implemented; the current tool provides the command-line scaffolding described below.
 
 The diagram below is a placeholder workflow diagram: replace its TODO boxes (in `docs/images/workflow.svg`,
 then re-render `docs/images/workflow.png`) to show how users prepare inputs, run your tool, get its outputs,
@@ -21,15 +25,15 @@ its outputs, and use them][workflow]
 
 ## Features
 
-This template demonstrates:
+The project currently provides:
 
 - **Standardized Command-Line Interface**: Context class handling common arguments
   (`--version`, `--help`, `--silent`, `--validate`, `--results`, `--depth`, `--log`)
 - **Self-Validation**: Built-in validation tests with TRX/JUnit output
-- **Built-in Help**: `templatetool help` serves Markdown help cards ([DemaConsulting.HelpCards][link-helpcards])
+- **Built-in Help**: `yamllint help` serves Markdown help cards ([DemaConsulting.HelpCards][link-helpcards])
   with runnable examples, search, and JSON output for AI agents
 - **Multi-Platform Support**: Builds and runs on Windows, Linux, and macOS
-- **Multi-Runtime Support**: Targets .NET 10 and 11
+- **Modern Runtime Support**: Targets .NET 10
 - **Comprehensive CI/CD**: GitHub Actions workflows with quality checks, builds, and
   integration tests
 - **Linting Enforcement**: LintMark, TextLint, and yamllint enforced on every CI run
@@ -45,37 +49,37 @@ This template demonstrates:
 Install the tool globally using the .NET CLI:
 
 ```bash
-dotnet tool install -g DemaConsulting.TemplateDotNetTool
+dotnet tool install -g DemaConsulting.YamlLint.Tool
 ```
 
 ## Usage
 
 ```bash
 # Default behavior (no arguments) — displays banner and copyright
-templatetool
+yamllint
 
 # Display version
-templatetool --version
+yamllint --version
 
 # Display help
-templatetool --help
+yamllint --help
 
 # List the built-in help topics, then read one
-templatetool help
-templatetool help getting-started
+yamllint help
+yamllint help getting-started
 
 # Run self-validation
-templatetool --validate
+yamllint --validate
 
 # Save validation results (--result is an accepted alias for --results)
-templatetool --validate --results results.trx
-templatetool --validate --result results.xml
+yamllint --validate --results results.trx
+yamllint --validate --result results.xml
 
 # Set heading depth for embedded validation output
-templatetool --validate --depth 2
+yamllint --validate --depth 2
 
 # Silent mode with logging
-templatetool --silent --log output.log
+yamllint --silent --log output.log
 ```
 
 ## Command-Line Options
@@ -107,7 +111,7 @@ automatically.
 Running self-validation produces a report containing the following information:
 
 ```text
-# DEMA Consulting Template DotNet Tool
+# DEMA Consulting YamlLint Tool
 
 | Information         | Value                                              |
 | :------------------ | :------------------------------------------------- |
@@ -117,8 +121,8 @@ Running self-validation produces a report containing the following information:
 | DotNet Runtime      | <dotnet-runtime-version>                           |
 | Time Stamp          | <timestamp> UTC                                    |
 
-✓ TemplateTool_VersionDisplay - Passed
-✓ TemplateTool_HelpDisplay - Passed
+✓ YamlLintTool_VersionDisplay - Passed
+✓ YamlLintTool_HelpDisplay - Passed
 
 Total Tests: 2
 Passed: 2
@@ -127,15 +131,15 @@ Failed: 0
 
 Each test in the report proves:
 
-- **`TemplateTool_VersionDisplay`** - `--version` outputs a valid version string.
-- **`TemplateTool_HelpDisplay`** - `--help` outputs usage and options information.
+- **`YamlLintTool_VersionDisplay`** - `--version` outputs a valid version string.
+- **`YamlLintTool_HelpDisplay`** - `--help` outputs usage and options information.
 
 Use `--depth <#>` to control the heading level of the validation output (default: `1`).
 This is useful when embedding validation output into a larger markdown document:
 
 ```bash
 # Embed validation at heading level 2
-templatetool --validate --depth 2
+yamllint --validate --depth 2
 ```
 
 See the [User Guide][link-guide] for more details on the self-validation tests.
@@ -155,7 +159,7 @@ Generated documentation includes:
 
 ## Contributing
 
-See [CONTRIBUTING.md](https://github.com/demaconsulting/TemplateDotNetTool/blob/main/CONTRIBUTING.md) for
+See [CONTRIBUTING.md](https://github.com/demaconsulting/YamlLint/blob/main/CONTRIBUTING.md) for
 guidelines on reporting bugs, suggesting features, and submitting pull requests.
 
 ## License
@@ -165,25 +169,25 @@ Copyright (c) DEMA Consulting. Licensed under the MIT License. See [LICENSE][lin
 By contributing to this project, you agree that your contributions will be licensed under the MIT License.
 
 <!-- Badge References -->
-[workflow]: https://raw.githubusercontent.com/demaconsulting/TemplateDotNetTool/main/docs/images/workflow.png
-[badge-forks]: https://img.shields.io/github/forks/demaconsulting/TemplateDotNetTool?style=plastic
-[badge-stars]: https://img.shields.io/github/stars/demaconsulting/TemplateDotNetTool?style=plastic
-[badge-contributors]: https://img.shields.io/github/contributors/demaconsulting/TemplateDotNetTool?style=plastic
-[badge-license]: https://img.shields.io/github/license/demaconsulting/TemplateDotNetTool?style=plastic
-[badge-build]: https://img.shields.io/github/actions/workflow/status/demaconsulting/TemplateDotNetTool/build_on_push.yaml?style=plastic
-[badge-quality]: https://sonarcloud.io/api/project_badges/measure?project=demaconsulting_TemplateDotNetTool&metric=alert_status
-[badge-security]: https://sonarcloud.io/api/project_badges/measure?project=demaconsulting_TemplateDotNetTool&metric=security_rating
-[badge-nuget]: https://img.shields.io/nuget/v/DemaConsulting.TemplateDotNetTool?style=plastic
+[workflow]: https://raw.githubusercontent.com/demaconsulting/YamlLint/main/docs/images/workflow.png
+[badge-forks]: https://img.shields.io/github/forks/demaconsulting/YamlLint?style=plastic
+[badge-stars]: https://img.shields.io/github/stars/demaconsulting/YamlLint?style=plastic
+[badge-contributors]: https://img.shields.io/github/contributors/demaconsulting/YamlLint?style=plastic
+[badge-license]: https://img.shields.io/github/license/demaconsulting/YamlLint?style=plastic
+[badge-build]: https://img.shields.io/github/actions/workflow/status/demaconsulting/YamlLint/build_on_push.yaml?style=plastic
+[badge-quality]: https://sonarcloud.io/api/project_badges/measure?project=demaconsulting_YamlLint&metric=alert_status
+[badge-security]: https://sonarcloud.io/api/project_badges/measure?project=demaconsulting_YamlLint&metric=security_rating
+[badge-nuget]: https://img.shields.io/nuget/v/DemaConsulting.YamlLint.Tool?style=plastic
 
 <!-- Link References -->
-[link-forks]: https://github.com/demaconsulting/TemplateDotNetTool/network/members
-[link-stars]: https://github.com/demaconsulting/TemplateDotNetTool/stargazers
-[link-contributors]: https://github.com/demaconsulting/TemplateDotNetTool/graphs/contributors
-[link-license]: https://github.com/demaconsulting/TemplateDotNetTool/blob/main/LICENSE
-[link-build]: https://github.com/demaconsulting/TemplateDotNetTool/actions/workflows/build_on_push.yaml
-[link-quality]: https://sonarcloud.io/dashboard?id=demaconsulting_TemplateDotNetTool
-[link-security]: https://sonarcloud.io/dashboard?id=demaconsulting_TemplateDotNetTool
-[link-nuget]: https://www.nuget.org/packages/DemaConsulting.TemplateDotNetTool
-[link-guide]: https://github.com/demaconsulting/TemplateDotNetTool/blob/main/docs/user_guide/introduction.md
+[link-forks]: https://github.com/demaconsulting/YamlLint/network/members
+[link-stars]: https://github.com/demaconsulting/YamlLint/stargazers
+[link-contributors]: https://github.com/demaconsulting/YamlLint/graphs/contributors
+[link-license]: https://github.com/demaconsulting/YamlLint/blob/main/LICENSE
+[link-build]: https://github.com/demaconsulting/YamlLint/actions/workflows/build_on_push.yaml
+[link-quality]: https://sonarcloud.io/dashboard?id=demaconsulting_YamlLint
+[link-security]: https://sonarcloud.io/dashboard?id=demaconsulting_YamlLint
+[link-nuget]: https://www.nuget.org/packages/DemaConsulting.YamlLint.Tool
+[link-guide]: https://github.com/demaconsulting/YamlLint/blob/main/docs/user_guide/introduction.md
 [link-continuous-compliance]: https://github.com/demaconsulting/ContinuousCompliance
 [link-helpcards]: https://www.nuget.org/packages/DemaConsulting.HelpCards

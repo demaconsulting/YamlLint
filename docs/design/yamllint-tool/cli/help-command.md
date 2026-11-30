@@ -4,16 +4,16 @@
 
 #### Purpose
 
-`HelpCommand` answers the `templatetool help` command from the help cards that are embedded in the
+`HelpCommand` answers the `yamllint help` command from the help cards that are embedded in the
 tool assembly. It is the only unit that references the HelpCards library.
 
 #### Data Model
 
-**ToolName**: `string` constant — `templatetool`, the name of the tool as the user types it. The
+**ToolName**: `string` constant — `yamllint`, the name of the tool as the user types it. The
 usage lines, the index preamble, and the `{{tool}}` token of the cards are derived from it.
 
 **RootCardIds**: `string[]` — the ids of the root cards, which are the topics that
-`templatetool help` lists. It is the one list of topics; a missing or extra root card fails the
+`yamllint help` lists. It is the one list of topics; a missing or extra root card fails the
 catalog.
 
 **PurposeTags**: `string[]` (private) — `tutorial`, `reference`, and `troubleshooting`; the closed
@@ -27,7 +27,7 @@ source reads nothing.
 **_cli**: `HelpCli` — the command-line helper of HelpCards, created from `CreateOptions`. It is
 immutable and keeps no state between calls.
 
-**Help cards**: the Markdown files under `src/DemaConsulting.TemplateDotNetTool/Help/`, embedded by
+**Help cards**: the Markdown files under `src/DemaConsulting.YamlLint.Tool/Help/`, embedded by
 the HelpCards build targets. The rules for writing them are in the *Help Cards* section of
 `CONTRIBUTING.md`.
 

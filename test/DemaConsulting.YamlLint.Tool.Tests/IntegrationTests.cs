@@ -20,13 +20,13 @@
 
 using DemaConsulting.HelpCards.Catalog;
 using DemaConsulting.HelpCards.Testing;
-using DemaConsulting.TemplateDotNetTool.Cli;
-using DemaConsulting.TemplateDotNetTool.Utilities;
+using DemaConsulting.YamlLint.Tool.Cli;
+using DemaConsulting.YamlLint.Tool.Utilities;
 
-namespace DemaConsulting.TemplateDotNetTool.Tests;
+namespace DemaConsulting.YamlLint.Tool.Tests;
 
 /// <summary>
-///     System-level integration tests that run the Template DotNet Tool application via dotnet.
+///     System-level integration tests that run the YamlLint Tool application via dotnet.
 /// </summary>
 [Collection("Sequential")]
 public class IntegrationTests
@@ -34,23 +34,23 @@ public class IntegrationTests
     private readonly string _dllPath;
 
     /// <summary>
-    ///     Initialize test by locating the Template DotNet Tool DLL.
+    ///     Initialize test by locating the YamlLint Tool DLL.
     /// </summary>
     public IntegrationTests()
     {
         // The DLL should be in the same directory as the test assembly
         // because the test project references the main project
         var baseDir = AppContext.BaseDirectory;
-        _dllPath = PathHelpers.SafePathCombine(baseDir, "DemaConsulting.TemplateDotNetTool.dll");
+        _dllPath = PathHelpers.SafePathCombine(baseDir, "DemaConsulting.YamlLint.Tool.dll");
 
-        Assert.True(File.Exists(_dllPath), $"Could not find Template DotNet Tool DLL at {_dllPath}");
+        Assert.True(File.Exists(_dllPath), $"Could not find YamlLint DLL at {_dllPath}");
     }
 
     /// <summary>
     ///     Test that version flag outputs version information.
     /// </summary>
     [Fact]
-    public void TemplateDotNetTool_VersionFlag_Provided_OutputsVersion()
+    public void YamlLintTool_VersionFlag_Provided_OutputsVersion()
     {
         // Arrange: (none — constructor initializes _dllPath)
 
@@ -72,7 +72,7 @@ public class IntegrationTests
     ///     Test that help flag outputs usage information.
     /// </summary>
     [Fact]
-    public void TemplateDotNetTool_HelpFlag_Provided_OutputsUsageInformation()
+    public void YamlLintTool_HelpFlag_Provided_OutputsUsageInformation()
     {
         // Arrange: (none — constructor initializes _dllPath)
 
@@ -95,7 +95,7 @@ public class IntegrationTests
     ///     Test that no arguments displays the tool banner and runs default logic.
     /// </summary>
     [Fact]
-    public void TemplateDotNetTool_NoArguments_Invoked_DisplaysBanner()
+    public void YamlLintTool_NoArguments_Invoked_DisplaysBanner()
     {
         // Arrange: (none — constructor initializes _dllPath)
 
@@ -107,7 +107,7 @@ public class IntegrationTests
 
         // Assert: banner is displayed with tool name and copyright; exit code is success
         Assert.Equal(0, exitCode);
-        Assert.Contains("Template DotNet Tool version", output);
+        Assert.Contains("YamlLint Tool version", output);
         Assert.Contains("Copyright", output);
     }
 
@@ -115,7 +115,7 @@ public class IntegrationTests
     ///     Test that validate flag runs self-validation and outputs summary.
     /// </summary>
     [Fact]
-    public void TemplateDotNetTool_ValidateFlag_Provided_RunsValidation()
+    public void YamlLintTool_ValidateFlag_Provided_RunsValidation()
     {
         // Arrange: (none — constructor initializes _dllPath)
 
@@ -136,7 +136,7 @@ public class IntegrationTests
     ///     Test that validate with --results flag generates a TRX file.
     /// </summary>
     [Fact]
-    public void TemplateDotNetTool_ValidateWithTrxResults_Requested_GeneratesTrxFile()
+    public void YamlLintTool_ValidateWithTrxResults_Requested_GeneratesTrxFile()
     {
         // Arrange: temporary TRX results file path
         var resultsFile = Path.Combine(Path.GetTempPath(), $"integration_test_{Guid.NewGuid()}.trx");
@@ -173,7 +173,7 @@ public class IntegrationTests
     ///     Test that validate with --result (legacy alias) flag generates a results file.
     /// </summary>
     [Fact]
-    public void TemplateDotNetTool_ResultAlias_LegacyFlag_WritesResultsFile()
+    public void YamlLintTool_ResultAlias_LegacyFlag_WritesResultsFile()
     {
         // Arrange: temporary TRX results file path; use legacy --result alias
         var resultsFile = Path.Combine(Path.GetTempPath(), $"integration_test_{Guid.NewGuid()}.trx");
@@ -206,7 +206,7 @@ public class IntegrationTests
     ///     Test that validate with an unsupported results extension returns a non-zero exit code.
     /// </summary>
     [Fact]
-    public void TemplateDotNetTool_ValidateWithBadExtension_ExtensionInvalid_ReturnsNonZero()
+    public void YamlLintTool_ValidateWithBadExtension_ExtensionInvalid_ReturnsNonZero()
     {
         // Arrange: unsupported results file extension triggers WriteError → ExitCode 1
         var resultsFile = Path.Combine(Path.GetTempPath(), $"integration_test_{Guid.NewGuid()}.bad");
@@ -239,7 +239,7 @@ public class IntegrationTests
     ///     Test that silent flag suppresses output.
     /// </summary>
     [Fact]
-    public void TemplateDotNetTool_SilentFlag_Provided_SuppressesOutput()
+    public void YamlLintTool_SilentFlag_Provided_SuppressesOutput()
     {
         // Arrange: (none — constructor initializes _dllPath)
 
@@ -260,7 +260,7 @@ public class IntegrationTests
     ///     Test that log flag writes output to a file.
     /// </summary>
     [Fact]
-    public void TemplateDotNetTool_LogFlag_Provided_WritesOutputToFile()
+    public void YamlLintTool_LogFlag_Provided_WritesOutputToFile()
     {
         // Arrange: temporary log file path
         var logFile = Path.GetTempFileName();
@@ -280,8 +280,8 @@ public class IntegrationTests
             Assert.True(File.Exists(logFile), "Log file was not created");
 
             var logContent = File.ReadAllText(logFile);
-            Assert.Contains("Template DotNet Tool version", logContent);
-            Assert.Contains("Template DotNet Tool version", output);
+            Assert.Contains("YamlLint Tool version", logContent);
+            Assert.Contains("YamlLint Tool version", output);
         }
         finally
         {
@@ -296,7 +296,7 @@ public class IntegrationTests
     ///     Test that validate with --results flag generates a JUnit XML file.
     /// </summary>
     [Fact]
-    public void TemplateDotNetTool_ValidateWithXmlResults_Requested_GeneratesJUnitFile()
+    public void YamlLintTool_ValidateWithXmlResults_Requested_GeneratesJUnitFile()
     {
         // Arrange: temporary XML results file path
         var resultsFile = Path.Combine(Path.GetTempPath(), $"integration_test_{Guid.NewGuid()}.xml");
@@ -332,7 +332,7 @@ public class IntegrationTests
     ///     Test that an unknown argument causes an error message and non-zero exit code.
     /// </summary>
     [Fact]
-    public void TemplateDotNetTool_UnknownArgument_Provided_ReturnsError()
+    public void YamlLintTool_UnknownArgument_Provided_ReturnsError()
     {
         // Arrange: (none — constructor initializes _dllPath)
 
@@ -353,7 +353,7 @@ public class IntegrationTests
     ///     Test that validate with depth flag outputs headings at the specified depth.
     /// </summary>
     [Fact]
-    public void TemplateDotNetTool_ValidateWithDepth_DepthThree_OutputsCorrectHeadingLevel()
+    public void YamlLintTool_ValidateWithDepth_DepthThree_OutputsCorrectHeadingLevel()
     {
         // Arrange: (none — constructor initializes _dllPath)
 
@@ -375,7 +375,7 @@ public class IntegrationTests
     ///     Test that the help verb lists the help topics.
     /// </summary>
     [Fact]
-    public void TemplateDotNetTool_HelpTopics_HelpVerb_ListsTopics()
+    public void YamlLintTool_HelpTopics_HelpVerb_ListsTopics()
     {
         // Arrange: (none — constructor initializes _dllPath)
 
@@ -400,7 +400,7 @@ public class IntegrationTests
     ///     Test that an unknown help topic returns the usage-error exit code.
     /// </summary>
     [Fact]
-    public void TemplateDotNetTool_HelpTopics_UnknownTopic_ReturnsUsageError()
+    public void YamlLintTool_HelpTopics_UnknownTopic_ReturnsUsageError()
     {
         // Arrange: (none — constructor initializes _dllPath)
 
@@ -421,7 +421,7 @@ public class IntegrationTests
     ///     Test that every command example in the help cards gives the result that its card states.
     /// </summary>
     [Fact]
-    public void TemplateDotNetTool_HelpExamples_AllCommandExamples_GiveStatedResults()
+    public void YamlLintTool_HelpExamples_AllCommandExamples_GiveStatedResults()
     {
         // Arrange: the catalog the tool ships
         var catalog = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration());

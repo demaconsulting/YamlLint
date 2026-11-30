@@ -2,17 +2,17 @@
 # SelfTest Subsystem Requirements
 #
 # PURPOSE:
-# - Define requirements for the TemplateDotNetTool SelfTest subsystem
+# - Define requirements for the YamlLintTool SelfTest subsystem
 # - The SelfTest subsystem spans Validation.cs (self-validation test execution)
 # - Subsystem requirements describe the self-validation mechanism for tool qualification
 #   in regulated environments
 
 sections:
-  - title: TemplateDotNetTool Requirements
+  - title: YamlLint Requirements
     sections:
       - title: SelfTest Subsystem Requirements
         requirements:
-          - id: Template-SelfTest-Qualification
+          - id: YamlLintTool-SelfTest-Qualification
             title: The tool shall provide a self-validation mechanism to qualify the tool in its deployment environment.
             justification: |
               In regulated environments, tool qualification evidence is required to demonstrate
@@ -22,11 +22,11 @@ sections:
               summary, enabling quality assurance teams to obtain tool qualification evidence
               without requiring a separate test harness.
             children:
-              - Template-Validation-Run
+              - YamlLintTool-Validation-Run
             tests:
               - SelfTestSubsystem_ValidationWorkflow_NoResultFiles_CompletesSuccessfully
 
-          - id: Template-SelfTest-ResultsOutput
+          - id: YamlLintTool-SelfTest-ResultsOutput
             title: >-
               The tool shall write self-validation results to a standard test result file when --results is
               provided.
@@ -37,14 +37,14 @@ sections:
               directly into pipeline tooling and traceability reports without additional
               conversion steps, satisfying audit trail requirements.
             children:
-              - Template-Validation-TrxResults
-              - Template-Validation-XmlResults
+              - YamlLintTool-Validation-TrxResults
+              - YamlLintTool-Validation-XmlResults
             tests:
               - SelfTestSubsystem_ValidationWorkflow_WithTrxFile_GeneratesResults
               - SelfTestSubsystem_ValidationWorkflow_WithJUnitFile_GeneratesResults
               - SelfTestSubsystem_ValidationWorkflow_WithBothResultFiles_GeneratesBothResults
 
-          - id: Template-SelfTest-InvalidExtension
+          - id: YamlLintTool-SelfTest-InvalidExtension
             title: >-
               The tool shall report an error and set a non-zero exit code when an
               unsupported results file extension is provided.
@@ -53,6 +53,6 @@ sections:
               file cannot be written due to an unrecognized extension. This enables CI/CD
               pipelines to detect misconfigured output paths automatically.
             children:
-              - Template-Validation-InvalidExtension
+              - YamlLintTool-Validation-InvalidExtension
             tests:
               - SelfTestSubsystem_ValidationWorkflow_WithUnsupportedExtension_EmitsErrorAndNoFile

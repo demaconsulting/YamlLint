@@ -21,10 +21,10 @@
 using DemaConsulting.HelpCards.Integration;
 using DemaConsulting.HelpCards.Loading;
 
-namespace DemaConsulting.TemplateDotNetTool.Cli;
+namespace DemaConsulting.YamlLint.Tool.Cli;
 
 /// <summary>
-///     Answers the <c>templatetool help</c> command from the help cards embedded in the tool assembly.
+///     Answers the <c>yamllint help</c> command from the help cards embedded in the tool assembly.
 /// </summary>
 /// <remarks>
 ///     The only unit that references HelpCards. Creating an instance performs no I/O, and the catalog is
@@ -36,10 +36,10 @@ internal sealed class HelpCommand
     /// <summary>
     ///     The name of the tool as the user types it; the usage lines and the <c>{{tool}}</c> token use it.
     /// </summary>
-    internal const string ToolName = "templatetool";
+    internal const string ToolName = "yamllint";
 
     /// <summary>
-    ///     Ids of the root cards: the topics that <c>templatetool help</c> lists. A missing or extra root card
+    ///     Ids of the root cards: the topics that <c>yamllint help</c> lists. A missing or extra root card
     ///     fails the catalog.
     /// </summary>
     internal static readonly string[] RootCardIds = ["getting-started", "command-line", "self-validation"];
@@ -74,7 +74,7 @@ internal sealed class HelpCommand
     internal static HelpCommand Default { get; } = new(null, null);
 
     /// <summary>
-    ///     Gets the sentence that ends the usage text and points to <c>templatetool help</c>.
+    ///     Gets the sentence that ends the usage text and points to <c>yamllint help</c>.
     /// </summary>
     public string Footer => _cli.Footer;
 

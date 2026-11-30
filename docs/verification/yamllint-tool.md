@@ -1,4 +1,4 @@
-# TemplateDotNetTool
+# YamlLintTool
 
 ## Verification Approach
 
@@ -36,76 +36,76 @@ combinations. Temporary files and directories are created and cleaned up within 
 
 ## Test Scenarios
 
-**TemplateDotNetTool_VersionFlag_Provided_OutputsVersion**: The `--version` flag is passed as
+**YamlLintTool_VersionFlag_Provided_OutputsVersion**: The `--version` flag is passed as
 the sole argument; the tool outputs the version string and exits with code 0. This scenario is
-tested by `TemplateDotNetTool_VersionFlag_Provided_OutputsVersion`.
+tested by `YamlLintTool_VersionFlag_Provided_OutputsVersion`.
 
-**TemplateDotNetTool_HelpFlag_Provided_OutputsUsageInformation**: The `--help` flag is passed
+**YamlLintTool_HelpFlag_Provided_OutputsUsageInformation**: The `--help` flag is passed
 as the sole argument; the combined output contains "Usage" and "Options" and the tool exits
 with code 0. This scenario is tested by
-`TemplateDotNetTool_HelpFlag_Provided_OutputsUsageInformation`.
+`YamlLintTool_HelpFlag_Provided_OutputsUsageInformation`.
 
-**TemplateDotNetTool_ValidateFlag_Provided_RunsValidation**: The `--validate` flag is passed as
+**YamlLintTool_ValidateFlag_Provided_RunsValidation**: The `--validate` flag is passed as
 the sole argument; the combined output contains "Total Tests:" and the tool exits with code 0,
 confirming the self-validation suite runs and completes successfully. This scenario is tested by
-`TemplateDotNetTool_ValidateFlag_Provided_RunsValidation`.
+`YamlLintTool_ValidateFlag_Provided_RunsValidation`.
 
-**TemplateDotNetTool_ValidateWithTrxResults_Requested_GeneratesTrxFile**: The `--validate` flag
+**YamlLintTool_ValidateWithTrxResults_Requested_GeneratesTrxFile**: The `--validate` flag
 is combined with `--results <path>.trx`; a TRX file containing a `<TestRun` XML element is
 created at the specified path and the tool exits with code 0. This scenario is tested by
-`TemplateDotNetTool_ValidateWithTrxResults_Requested_GeneratesTrxFile`.
+`YamlLintTool_ValidateWithTrxResults_Requested_GeneratesTrxFile`.
 
-**TemplateDotNetTool_ValidateWithXmlResults_Requested_GeneratesJUnitFile**: The `--validate` flag
+**YamlLintTool_ValidateWithXmlResults_Requested_GeneratesJUnitFile**: The `--validate` flag
 is combined with `--results <path>.xml`; a JUnit XML file containing a `<testsuites` XML element
 is created at the specified path and the tool exits with code 0. This scenario is tested by
-`TemplateDotNetTool_ValidateWithXmlResults_Requested_GeneratesJUnitFile`.
+`YamlLintTool_ValidateWithXmlResults_Requested_GeneratesJUnitFile`.
 
-**TemplateDotNetTool_SilentFlag_Provided_SuppressesOutput**: The `--version` and `--silent`
+**YamlLintTool_SilentFlag_Provided_SuppressesOutput**: The `--version` and `--silent`
 flags are passed together; the combined output is empty or whitespace-only while the tool exits
 with code 0, confirming silent mode suppresses all console output. This scenario is tested by
-`TemplateDotNetTool_SilentFlag_Provided_SuppressesOutput`.
+`YamlLintTool_SilentFlag_Provided_SuppressesOutput`.
 
-**TemplateDotNetTool_LogFlag_Provided_WritesOutputToFile**: The `--log <path>` flag is passed
+**YamlLintTool_LogFlag_Provided_WritesOutputToFile**: The `--log <path>` flag is passed
 pointing to a temporary file; the tool exits with code 0 and the log file is created containing
 output that also appears in the combined console output. This scenario is tested by
-`TemplateDotNetTool_LogFlag_Provided_WritesOutputToFile`.
+`YamlLintTool_LogFlag_Provided_WritesOutputToFile`.
 
-**TemplateDotNetTool_UnknownArgument_Provided_ReturnsError**: An unrecognized argument
+**YamlLintTool_UnknownArgument_Provided_ReturnsError**: An unrecognized argument
 (`--unknown`) is passed; the tool exits with a non-zero code and the combined output contains
 an error message identifying the unknown argument. This scenario is tested by
-`TemplateDotNetTool_UnknownArgument_Provided_ReturnsError`.
+`YamlLintTool_UnknownArgument_Provided_ReturnsError`.
 
-**TemplateDotNetTool_ValidateWithDepth_DepthThree_OutputsCorrectHeadingLevel**: The `--validate`
+**YamlLintTool_ValidateWithDepth_DepthThree_OutputsCorrectHeadingLevel**: The `--validate`
 flag is combined with `--depth 3`; the combined output contains `###` (heading at depth 3) and
 the tool exits with code 0. This scenario is tested by
-`TemplateDotNetTool_ValidateWithDepth_DepthThree_OutputsCorrectHeadingLevel`.
+`YamlLintTool_ValidateWithDepth_DepthThree_OutputsCorrectHeadingLevel`.
 
-**TemplateDotNetTool_NoArguments_Invoked_DisplaysBanner**: The tool is invoked with no
+**YamlLintTool_NoArguments_Invoked_DisplaysBanner**: The tool is invoked with no
 arguments; the combined output contains the tool name and copyright notice and the exit code is
-0. This scenario is tested by `TemplateDotNetTool_NoArguments_Invoked_DisplaysBanner`.
+0. This scenario is tested by `YamlLintTool_NoArguments_Invoked_DisplaysBanner`.
 
-**TemplateDotNetTool_ResultAlias_LegacyFlag_WritesResultsFile**: The `--validate` flag is
+**YamlLintTool_ResultAlias_LegacyFlag_WritesResultsFile**: The `--validate` flag is
 combined with `--result <path>.trx` (the legacy alias); a TRX file is created at the specified
 path and the tool exits with code 0. This scenario is tested by
-`TemplateDotNetTool_ResultAlias_LegacyFlag_WritesResultsFile`.
+`YamlLintTool_ResultAlias_LegacyFlag_WritesResultsFile`.
 
-**TemplateDotNetTool_ValidateWithBadExtension_ExtensionInvalid_ReturnsNonZero**: The `--validate`
+**YamlLintTool_ValidateWithBadExtension_ExtensionInvalid_ReturnsNonZero**: The `--validate`
 flag is combined with `--results <path>.bad` (unsupported extension); the tool exits with a
 non-zero code and no file is created at the specified path. This scenario is tested by
-`TemplateDotNetTool_ValidateWithBadExtension_ExtensionInvalid_ReturnsNonZero`.
+`YamlLintTool_ValidateWithBadExtension_ExtensionInvalid_ReturnsNonZero`.
 
-**TemplateDotNetTool_HelpTopics_HelpVerb_ListsTopics**: The `help` command is passed as the
+**YamlLintTool_HelpTopics_HelpVerb_ListsTopics**: The `help` command is passed as the
 sole argument; the combined output lists every root topic with its command, contains no banner, and
 the tool exits with code 0. This scenario is tested by
-`TemplateDotNetTool_HelpTopics_HelpVerb_ListsTopics`.
+`YamlLintTool_HelpTopics_HelpVerb_ListsTopics`.
 
-**TemplateDotNetTool_HelpTopics_UnknownTopic_ReturnsUsageError**: The arguments
+**YamlLintTool_HelpTopics_UnknownTopic_ReturnsUsageError**: The arguments
 `help no-such-topic` name a topic that does not exist; the tool exits with code 2 and the
 combined output names the topic. This scenario is tested by
-`TemplateDotNetTool_HelpTopics_UnknownTopic_ReturnsUsageError`.
+`YamlLintTool_HelpTopics_UnknownTopic_ReturnsUsageError`.
 
-**TemplateDotNetTool_HelpExamples_AllCommandExamples_GiveStatedResults**: The catalog that the
+**YamlLintTool_HelpExamples_AllCommandExamples_GiveStatedResults**: The catalog that the
 tool ships is built, and every command example of every card is run against the built tool in a
 scratch folder; each run gives the exit code and output fragment that its card states, and at
 least one command example exists. This scenario is tested by
-`TemplateDotNetTool_HelpExamples_AllCommandExamples_GiveStatedResults`.
+`YamlLintTool_HelpExamples_AllCommandExamples_GiveStatedResults`.

@@ -18,9 +18,9 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-using DemaConsulting.TemplateDotNetTool.Cli;
+using DemaConsulting.YamlLint.Tool.Cli;
 
-namespace DemaConsulting.TemplateDotNetTool.Tests;
+namespace DemaConsulting.YamlLint.Tool.Tests;
 
 /// <summary>
 ///     Unit tests for the Context class.

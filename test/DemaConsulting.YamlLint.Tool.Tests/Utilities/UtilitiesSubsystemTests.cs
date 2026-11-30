@@ -18,9 +18,9 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-using DemaConsulting.TemplateDotNetTool.Utilities;
+using DemaConsulting.YamlLint.Tool.Utilities;
 
-namespace DemaConsulting.TemplateDotNetTool.Tests;
+namespace DemaConsulting.YamlLint.Tool.Tests;
 
 /// <summary>
 ///     Subsystem tests for the Utilities subsystem covering PathHelpers integration workflows.

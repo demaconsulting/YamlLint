@@ -18,9 +18,9 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-using DemaConsulting.TemplateDotNetTool.Cli;
+using DemaConsulting.YamlLint.Tool.Cli;
 
-namespace DemaConsulting.TemplateDotNetTool.Tests;
+namespace DemaConsulting.YamlLint.Tool.Tests;
 
 /// <summary>
 ///     Unit tests for the Program class.
@@ -49,7 +49,7 @@ public class ProgramTests
             var output = outWriter.ToString();
             Assert.Contains(Program.Version, output);
             Assert.DoesNotContain("Copyright", output);
-            Assert.DoesNotContain("Template DotNet Tool version", output);
+            Assert.DoesNotContain("YamlLint Tool version", output);
             Assert.Equal(0, context.ExitCode);
         }
         finally
@@ -138,7 +138,7 @@ public class ProgramTests
 
             // Assert: verify expected behavior
             var output = outWriter.ToString();
-            Assert.Contains("Template DotNet Tool version", output);
+            Assert.Contains("YamlLint Tool version", output);
             Assert.Contains("Copyright", output);
             Assert.Equal(0, context.ExitCode);
         }

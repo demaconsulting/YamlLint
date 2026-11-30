@@ -19,14 +19,14 @@
 // SOFTWARE.
 
 using System.Runtime.InteropServices;
-using DemaConsulting.TemplateDotNetTool.Cli;
-using DemaConsulting.TemplateDotNetTool.Utilities;
 using DemaConsulting.TestResults.IO;
+using DemaConsulting.YamlLint.Tool.Cli;
+using DemaConsulting.YamlLint.Tool.Utilities;
 
-namespace DemaConsulting.TemplateDotNetTool.SelfTest;
+namespace DemaConsulting.YamlLint.Tool.SelfTest;
 
 /// <summary>
-///     Provides self-validation functionality for the Template DotNet Tool.
+///     Provides self-validation functionality for the YamlLint Tool.
 /// </summary>
 internal static class Validation
 {
@@ -52,7 +52,7 @@ internal static class Validation
         // Create test results collection
         var testResults = new DemaConsulting.TestResults.TestResults
         {
-            Name = "Template DotNet Tool Self-Validation"
+            Name = "YamlLint Tool Self-Validation"
         };
 
         // Run core functionality tests
@@ -91,7 +91,7 @@ internal static class Validation
     private static void PrintValidationHeader(Context context)
     {
         var heading = new string('#', context.HeadingDepth);
-        context.WriteLine($"{heading} DEMA Consulting Template DotNet Tool");
+        context.WriteLine($"{heading} DEMA Consulting YamlLint Tool");
         context.WriteLine("");
         context.WriteLine("| Information         | Value                                              |");
         context.WriteLine("| :------------------ | :------------------------------------------------- |");
@@ -111,7 +111,7 @@ internal static class Validation
     private static void RunVersionTest(Context context, DemaConsulting.TestResults.TestResults testResults)
     {
         var startTime = DateTime.UtcNow;
-        var test = CreateTestResult("TemplateTool_VersionDisplay");
+        var test = CreateTestResult("YamlLintTool_VersionDisplay");
 
         try
         {
@@ -149,27 +149,27 @@ internal static class Validation
                     versionPattern.IsMatch(logContent))
                 {
                     test.Outcome = DemaConsulting.TestResults.TestOutcome.Passed;
-                    context.WriteLine($"✓ TemplateTool_VersionDisplay - Passed");
+                    context.WriteLine($"✓ YamlLintTool_VersionDisplay - Passed");
                 }
                 else
                 {
                     test.Outcome = DemaConsulting.TestResults.TestOutcome.Failed;
                     test.ErrorMessage = "Version string not found in log";
-                    context.WriteError($"✗ TemplateTool_VersionDisplay - Failed: Version string not found in log");
+                    context.WriteError($"✗ YamlLintTool_VersionDisplay - Failed: Version string not found in log");
                 }
             }
             else
             {
                 test.Outcome = DemaConsulting.TestResults.TestOutcome.Failed;
                 test.ErrorMessage = $"Program exited with code {exitCode}";
-                context.WriteError($"✗ TemplateTool_VersionDisplay - Failed: Exit code {exitCode}");
+                context.WriteError($"✗ YamlLintTool_VersionDisplay - Failed: Exit code {exitCode}");
             }
         }
         // Generic catch is justified here as this is a test framework - any exception should be
         // recorded as a test failure to ensure robust test execution and reporting.
         catch (Exception ex)
         {
-            HandleTestException(test, context, "TemplateTool_VersionDisplay", ex);
+            HandleTestException(test, context, "YamlLintTool_VersionDisplay", ex);
         }
 
         FinalizeTestResult(test, startTime, testResults);
@@ -183,7 +183,7 @@ internal static class Validation
     private static void RunHelpTest(Context context, DemaConsulting.TestResults.TestResults testResults)
     {
         var startTime = DateTime.UtcNow;
-        var test = CreateTestResult("TemplateTool_HelpDisplay");
+        var test = CreateTestResult("YamlLintTool_HelpDisplay");
 
         try
         {
@@ -216,27 +216,27 @@ internal static class Validation
                 if (logContent.Contains("Usage:") && logContent.Contains("Options:"))
                 {
                     test.Outcome = DemaConsulting.TestResults.TestOutcome.Passed;
-                    context.WriteLine($"✓ TemplateTool_HelpDisplay - Passed");
+                    context.WriteLine($"✓ YamlLintTool_HelpDisplay - Passed");
                 }
                 else
                 {
                     test.Outcome = DemaConsulting.TestResults.TestOutcome.Failed;
                     test.ErrorMessage = "Help text not found in log";
-                    context.WriteError($"✗ TemplateTool_HelpDisplay - Failed: Help text not found in log");
+                    context.WriteError($"✗ YamlLintTool_HelpDisplay - Failed: Help text not found in log");
                 }
             }
             else
             {
                 test.Outcome = DemaConsulting.TestResults.TestOutcome.Failed;
                 test.ErrorMessage = $"Program exited with code {exitCode}";
-                context.WriteError($"✗ TemplateTool_HelpDisplay - Failed: Exit code {exitCode}");
+                context.WriteError($"✗ YamlLintTool_HelpDisplay - Failed: Exit code {exitCode}");
             }
         }
         // Generic catch is justified here as this is a test framework - any exception should be
         // recorded as a test failure to ensure robust test execution and reporting.
         catch (Exception ex)
         {
-            HandleTestException(test, context, "TemplateTool_HelpDisplay", ex);
+            HandleTestException(test, context, "YamlLintTool_HelpDisplay", ex);
         }
 
         FinalizeTestResult(test, startTime, testResults);
@@ -295,7 +295,7 @@ internal static class Validation
         {
             Name = testName,
             ClassName = "Validation",
-            CodeBase = "TemplateDotNetTool"
+            CodeBase = "YamlLintTool"
         };
     }
 
@@ -347,7 +347,7 @@ internal static class Validation
         /// </summary>
         public TemporaryDirectory()
         {
-            DirectoryPath = PathHelpers.SafePathCombine(Path.GetTempPath(), $"templatetool_validation_{Guid.NewGuid()}");
+            DirectoryPath = PathHelpers.SafePathCombine(Path.GetTempPath(), $"yamllint_validation_{Guid.NewGuid()}");
 
             try
             {

@@ -1,10 +1,10 @@
 ## Program
 
-![TemplateDotNetTool Structure](TemplateDotNetToolView.svg)
+![YamlLintTool Structure](YamlLintToolView.svg)
 
 ### Purpose
 
-`Program` is the entry point and execution orchestrator for the Template DotNet Tool. Its single
+`Program` is the entry point and execution orchestrator for the YamlLint Tool. Its single
 responsibility is to hand the `help` command to `HelpCommand`, otherwise create a `Context`
 from the command-line arguments, dispatch to the appropriate handler based on the parsed flags,
 and return the exit code.
@@ -50,14 +50,15 @@ true, calls `PrintHelp` and returns; (4) if `context.Validate` is true, calls
 - *Parameters*: `Context context` — output target.
 - *Returns*: `void`.
 
-**PrintHelp**: Writes the usage synopsis (including `templatetool help [topic]`) and options
+**PrintHelp**: Writes the usage synopsis (including `yamllint help [topic]`) and options
 table to `context`, and ends with `HelpCommand.Default.Footer`, the pointer to the help command.
 
 - *Parameters*: `Context context` — output target.
 - *Returns*: `void`.
 
-**RunToolLogic**: Placeholder for main tool logic; writes a demo message to `context`.
-Downstream projects replace this method body with actual tool behavior.
+**RunToolLogic**: Placeholder for main tool logic; writes the tool name, tagline, and a
+"not yet implemented" notice to `context`. The YAML linting and fixing behavior will replace this method
+body as it is implemented.
 
 - *Parameters*: `Context context` — output target.
 - *Returns*: `void`.

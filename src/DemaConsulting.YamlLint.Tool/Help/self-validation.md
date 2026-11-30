@@ -57,5 +57,5 @@ extension is an error after the tests ran ([[#bad-extension]]). The folder
 of the file must exist.
 
 **Evidence.** The tests have stable names, such as
-`TemplateTool_VersionDisplay`, so a requirements file can list them as the
+`YamlLintTool_VersionDisplay`, so a requirements file can list them as the
 tests that prove the tool works in its environment.

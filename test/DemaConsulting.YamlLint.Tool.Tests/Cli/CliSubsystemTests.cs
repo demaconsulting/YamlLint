@@ -18,9 +18,9 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-using DemaConsulting.TemplateDotNetTool.Cli;
+using DemaConsulting.YamlLint.Tool.Cli;
 
-namespace DemaConsulting.TemplateDotNetTool.Tests.Cli;
+namespace DemaConsulting.YamlLint.Tool.Tests.Cli;
 
 /// <summary>
 ///     Subsystem tests for the CLI subsystem covering Context and Program integration.

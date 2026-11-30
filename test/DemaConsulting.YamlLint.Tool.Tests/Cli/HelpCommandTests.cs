@@ -21,9 +21,9 @@
 using DemaConsulting.HelpCards.Catalog;
 using DemaConsulting.HelpCards.Integration;
 using DemaConsulting.HelpCards.Testing;
-using DemaConsulting.TemplateDotNetTool.Cli;
+using DemaConsulting.YamlLint.Tool.Cli;
 
-namespace DemaConsulting.TemplateDotNetTool.Tests.Cli;
+namespace DemaConsulting.YamlLint.Tool.Tests.Cli;
 
 /// <summary>
 ///     Unit tests for the HelpCommand class.

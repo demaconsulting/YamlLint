@@ -1,12 +1,13 @@
 # Introduction
 
-This document contains the requirements for the Template DotNet Tool project.
+This document contains the requirements for the YamlLint Tool project.
 
 ## Purpose
 
-Template DotNet Tool is a reference implementation demonstrating best practices for DEMA Consulting
-.NET command-line tools. It provides a standardized approach to command-line argument parsing,
-self-validation, and comprehensive documentation generation.
+YamlLint is a YAML linter and fixer for .NET, delivered as the `yamllint` command-line tool. It is being
+developed as a .NET equivalent of Python's yamllint and yamlfix. The requirements currently cover the
+command-line scaffolding: standardized argument parsing, self-validation, built-in help, and documentation
+generation.
 
 ## Scope
 
@@ -24,7 +25,7 @@ This requirements document covers:
 
 This document is intended for:
 
-- Software developers working on Template DotNet Tool
+- Software developers working on YamlLint
 - Quality assurance teams validating requirements
 - Project stakeholders reviewing project scope
 - Users understanding the tool's capabilities

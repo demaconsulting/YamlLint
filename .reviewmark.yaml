@@ -26,7 +26,7 @@ needs-review:
 # and an index.json before enforcement (--enforce flag) can be enabled in the pipeline.
 evidence-source:
   type: url
-  location: https://raw.githubusercontent.com/demaconsulting/TemplateDotNetTool/reviews/index.json
+  location: https://raw.githubusercontent.com/demaconsulting/YamlLint/reviews/index.json
 
 # Context included for all reviews.
 context:
@@ -46,7 +46,7 @@ reviews:
 
   # Decomposition Review (only one per repository)
   - id: Decomposition
-    title: Review that TemplateDotNetTool Decomposition Addresses the Stated Purpose
+    title: Review that YamlLintTool Decomposition Addresses the Stated Purpose
     context:
       - README.md
       - "docs/user_guide/**/*.md"
@@ -56,142 +56,142 @@ reviews:
       - docs/design/introduction.md
       - "docs/sysml2/**/*.sysml"
 
-  # TemplateTool - Specials
-  - id: TemplateTool-Architecture
-    title: Review that TemplateDotNetTool Architecture Satisfies Requirements
+  # YamlLintTool - Specials
+  - id: YamlLintTool-Architecture
+    title: Review that YamlLintTool Architecture Satisfies Requirements
     context:
       - README.md
       - "docs/user_guide/**/*.md"
     paths:
-      - "docs/reqstream/template-dot-net-tool.yaml"
+      - "docs/reqstream/yamllint-tool.yaml"
       - "docs/design/introduction.md"
-      - "docs/design/template-dot-net-tool.md"
+      - "docs/design/yamllint-tool.md"
       - "docs/verification/introduction.md"
-      - "docs/verification/template-dot-net-tool.md"
+      - "docs/verification/yamllint-tool.md"
       - "test/**/IntegrationTests.cs"
 
-  - id: TemplateTool-Design
-    title: Review that TemplateDotNetTool Design is Consistent and Complete
+  - id: YamlLintTool-Design
+    title: Review that YamlLintTool Design is Consistent and Complete
     context:
-      - docs/reqstream/template-dot-net-tool.yaml
+      - docs/reqstream/yamllint-tool.yaml
     paths:
-      - "docs/reqstream/template-dot-net-tool/platform-requirements.yaml"
+      - "docs/reqstream/yamllint-tool/platform-requirements.yaml"
       - "docs/design/introduction.md"
-      - "docs/design/template-dot-net-tool/**/*.md"
+      - "docs/design/yamllint-tool/**/*.md"
       - "docs/design/ots.md"
       - "docs/verification/ots.md"
 
-  - id: TemplateTool-AllRequirements
-    title: Review that All TemplateDotNetTool Requirements are Complete
+  - id: YamlLintTool-AllRequirements
+    title: Review that All YamlLint Requirements are Complete
     context:
-      - docs/design/template-dot-net-tool.md
-      - docs/reqstream/template-dot-net-tool.yaml
+      - docs/design/yamllint-tool.md
+      - docs/reqstream/yamllint-tool.yaml
     paths:
-      - "docs/reqstream/template-dot-net-tool/**/*.yaml"
+      - "docs/reqstream/yamllint-tool/**/*.yaml"
 
-  # TemplateTool - Program
-  - id: TemplateTool-Program
-    title: Review that TemplateDotNetTool Program Implementation is Correct
+  # YamlLintTool - Program
+  - id: YamlLintTool-Program
+    title: Review that YamlLintTool Program Implementation is Correct
     context:
-      - docs/design/template-dot-net-tool.md
-      - docs/reqstream/template-dot-net-tool.yaml
+      - docs/design/yamllint-tool.md
+      - docs/reqstream/yamllint-tool.yaml
     paths:
-      - "docs/reqstream/template-dot-net-tool/program.yaml"
-      - "docs/design/template-dot-net-tool/program.md"
-      - "docs/verification/template-dot-net-tool/program.md"
+      - "docs/reqstream/yamllint-tool/program.yaml"
+      - "docs/design/yamllint-tool/program.md"
+      - "docs/verification/yamllint-tool/program.md"
       - "src/**/Program.cs"
       - "test/**/ProgramTests.cs"
 
-  # TemplateTool - Cli
-  - id: TemplateTool-Cli
-    title: Review that TemplateDotNetTool Cli Satisfies Subsystem Requirements
+  # YamlLintTool - Cli
+  - id: YamlLintTool-Cli
+    title: Review that YamlLintTool Cli Satisfies Subsystem Requirements
     context:
-      - docs/design/template-dot-net-tool.md
-      - docs/reqstream/template-dot-net-tool.yaml
+      - docs/design/yamllint-tool.md
+      - docs/reqstream/yamllint-tool.yaml
     paths:
-      - "docs/reqstream/template-dot-net-tool/cli.yaml"
-      - "docs/design/template-dot-net-tool/cli.md"
-      - "docs/verification/template-dot-net-tool/cli.md"
+      - "docs/reqstream/yamllint-tool/cli.yaml"
+      - "docs/design/yamllint-tool/cli.md"
+      - "docs/verification/yamllint-tool/cli.md"
       - "test/**/Cli/CliSubsystemTests.cs"
 
-  - id: TemplateTool-Cli-Context
-    title: Review that TemplateDotNetTool Cli Context Implementation is Correct
+  - id: YamlLintTool-Cli-Context
+    title: Review that YamlLintTool Cli Context Implementation is Correct
     context:
-      - docs/design/template-dot-net-tool.md
-      - docs/reqstream/template-dot-net-tool.yaml
-      - docs/design/template-dot-net-tool/cli.md
-      - docs/reqstream/template-dot-net-tool/cli.yaml
+      - docs/design/yamllint-tool.md
+      - docs/reqstream/yamllint-tool.yaml
+      - docs/design/yamllint-tool/cli.md
+      - docs/reqstream/yamllint-tool/cli.yaml
     paths:
-      - "docs/reqstream/template-dot-net-tool/cli/context.yaml"
-      - "docs/design/template-dot-net-tool/cli/context.md"
-      - "docs/verification/template-dot-net-tool/cli/context.md"
+      - "docs/reqstream/yamllint-tool/cli/context.yaml"
+      - "docs/design/yamllint-tool/cli/context.md"
+      - "docs/verification/yamllint-tool/cli/context.md"
       - "src/**/Cli/Context.cs"
       - "test/**/Cli/ContextTests.cs"
 
-  - id: TemplateTool-Cli-HelpCommand
-    title: Review that TemplateDotNetTool Cli HelpCommand Implementation is Correct
+  - id: YamlLintTool-Cli-HelpCommand
+    title: Review that YamlLintTool Cli HelpCommand Implementation is Correct
     context:
-      - docs/design/template-dot-net-tool.md
-      - docs/reqstream/template-dot-net-tool.yaml
-      - docs/design/template-dot-net-tool/cli.md
-      - docs/reqstream/template-dot-net-tool/cli.yaml
+      - docs/design/yamllint-tool.md
+      - docs/reqstream/yamllint-tool.yaml
+      - docs/design/yamllint-tool/cli.md
+      - docs/reqstream/yamllint-tool/cli.yaml
     paths:
-      - "docs/reqstream/template-dot-net-tool/cli/help-command.yaml"
-      - "docs/design/template-dot-net-tool/cli/help-command.md"
-      - "docs/verification/template-dot-net-tool/cli/help-command.md"
+      - "docs/reqstream/yamllint-tool/cli/help-command.yaml"
+      - "docs/design/yamllint-tool/cli/help-command.md"
+      - "docs/verification/yamllint-tool/cli/help-command.md"
       - "src/**/Cli/HelpCommand.cs"
       - "src/**/Help/**"
       - "test/**/Cli/HelpCommandTests.cs"
 
-  # TemplateTool - SelfTest
-  - id: TemplateTool-SelfTest
-    title: Review that TemplateDotNetTool SelfTest Satisfies Subsystem Requirements
+  # YamlLintTool - SelfTest
+  - id: YamlLintTool-SelfTest
+    title: Review that YamlLintTool SelfTest Satisfies Subsystem Requirements
     context:
-      - docs/design/template-dot-net-tool.md
-      - docs/reqstream/template-dot-net-tool.yaml
+      - docs/design/yamllint-tool.md
+      - docs/reqstream/yamllint-tool.yaml
     paths:
-      - "docs/reqstream/template-dot-net-tool/self-test.yaml"
-      - "docs/design/template-dot-net-tool/self-test.md"
-      - "docs/verification/template-dot-net-tool/self-test.md"
+      - "docs/reqstream/yamllint-tool/self-test.yaml"
+      - "docs/design/yamllint-tool/self-test.md"
+      - "docs/verification/yamllint-tool/self-test.md"
       - "test/**/SelfTest/SelfTestSubsystemTests.cs"
 
-  - id: TemplateTool-SelfTest-Validation
-    title: Review that TemplateDotNetTool SelfTest Validation Implementation is Correct
+  - id: YamlLintTool-SelfTest-Validation
+    title: Review that YamlLintTool SelfTest Validation Implementation is Correct
     context:
-      - docs/design/template-dot-net-tool.md
-      - docs/reqstream/template-dot-net-tool.yaml
-      - docs/design/template-dot-net-tool/self-test.md
-      - docs/reqstream/template-dot-net-tool/self-test.yaml
+      - docs/design/yamllint-tool.md
+      - docs/reqstream/yamllint-tool.yaml
+      - docs/design/yamllint-tool/self-test.md
+      - docs/reqstream/yamllint-tool/self-test.yaml
     paths:
-      - "docs/reqstream/template-dot-net-tool/self-test/validation.yaml"
-      - "docs/design/template-dot-net-tool/self-test/validation.md"
-      - "docs/verification/template-dot-net-tool/self-test/validation.md"
+      - "docs/reqstream/yamllint-tool/self-test/validation.yaml"
+      - "docs/design/yamllint-tool/self-test/validation.md"
+      - "docs/verification/yamllint-tool/self-test/validation.md"
       - "src/**/SelfTest/Validation.cs"
       - "test/**/SelfTest/ValidationTests.cs"
 
-  # TemplateTool - Utilities
-  - id: TemplateTool-Utilities
-    title: Review that TemplateDotNetTool Utilities Satisfies Subsystem Requirements
+  # YamlLintTool - Utilities
+  - id: YamlLintTool-Utilities
+    title: Review that YamlLintTool Utilities Satisfies Subsystem Requirements
     context:
-      - docs/design/template-dot-net-tool.md
-      - docs/reqstream/template-dot-net-tool.yaml
+      - docs/design/yamllint-tool.md
+      - docs/reqstream/yamllint-tool.yaml
     paths:
-      - "docs/reqstream/template-dot-net-tool/utilities.yaml"
-      - "docs/design/template-dot-net-tool/utilities.md"
-      - "docs/verification/template-dot-net-tool/utilities.md"
+      - "docs/reqstream/yamllint-tool/utilities.yaml"
+      - "docs/design/yamllint-tool/utilities.md"
+      - "docs/verification/yamllint-tool/utilities.md"
       - "test/**/Utilities/UtilitiesSubsystemTests.cs"
 
-  - id: TemplateTool-Utilities-PathHelpers
-    title: Review that TemplateDotNetTool Utilities PathHelpers Implementation is Correct
+  - id: YamlLintTool-Utilities-PathHelpers
+    title: Review that YamlLintTool Utilities PathHelpers Implementation is Correct
     context:
-      - docs/design/template-dot-net-tool.md
-      - docs/reqstream/template-dot-net-tool.yaml
-      - docs/design/template-dot-net-tool/utilities.md
-      - docs/reqstream/template-dot-net-tool/utilities.yaml
+      - docs/design/yamllint-tool.md
+      - docs/reqstream/yamllint-tool.yaml
+      - docs/design/yamllint-tool/utilities.md
+      - docs/reqstream/yamllint-tool/utilities.yaml
     paths:
-      - "docs/reqstream/template-dot-net-tool/utilities/path-helpers.yaml"
-      - "docs/design/template-dot-net-tool/utilities/path-helpers.md"
-      - "docs/verification/template-dot-net-tool/utilities/path-helpers.md"
+      - "docs/reqstream/yamllint-tool/utilities/path-helpers.yaml"
+      - "docs/design/yamllint-tool/utilities/path-helpers.md"
+      - "docs/verification/yamllint-tool/utilities/path-helpers.md"
       - "src/**/Utilities/PathHelpers.cs"
       - "test/**/Utilities/PathHelpersTests.cs"
 
