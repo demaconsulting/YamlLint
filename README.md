@@ -138,9 +138,12 @@ Running self-validation produces a report containing the following information:
 
 ✓ YamlLintTool_VersionDisplay - Passed
 ✓ YamlLintTool_HelpDisplay - Passed
+✓ YamlLintTool_LintDetectsProblems - Passed
+✓ YamlLintTool_LintAcceptsCleanFile - Passed
+✓ YamlLintTool_LintHonorsConfiguration - Passed
 
-Total Tests: 2
-Passed: 2
+Total Tests: 5
+Passed: 5
 Failed: 0
 ```
 
@@ -148,6 +151,11 @@ Each test in the report proves:
 
 - **`YamlLintTool_VersionDisplay`** - `--version` outputs a valid version string.
 - **`YamlLintTool_HelpDisplay`** - `--help` outputs usage and options information.
+- **`YamlLintTool_LintDetectsProblems`** - linting a file with trailing spaces and a line over 80 characters
+  reports both problems and exits with code 1.
+- **`YamlLintTool_LintAcceptsCleanFile`** - linting a clean file reports nothing and exits with code 0.
+- **`YamlLintTool_LintHonorsConfiguration`** - a configuration file that makes `line-length` a warning and
+  disables `trailing-spaces`, with `--strict`, reports only the warning and exits with code 2.
 
 Use `--depth <#>` to control the heading level of the validation output (default: `1`).
 This is useful when embedding validation output into a larger markdown document:

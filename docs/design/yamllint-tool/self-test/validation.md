@@ -12,7 +12,11 @@ tool's requirements; it verifies that the tool behaves correctly in the deployme
 #### Data Model
 
 `Validation` holds no instance state. The class is `internal static`; all state is local to
-`Run` and the private test methods.
+`Run` and the private test methods. Three constants hold the text of the files that the lint
+tests write: `ProblemYaml` (trailing spaces on line 1 and a line of more than 80 characters on
+line 2, written with `\u0020` escapes so that no tool trims them), `CleanYaml`, and
+`ConfigurationYaml` (`line-length` as a warning, `trailing-spaces` disabled, extending
+`default`).
 
 #### Key Methods
 
@@ -25,9 +29,9 @@ tool's requirements; it verifies that the tool behaves correctly in the deployme
   file has been written or an error has been recorded for an unsupported extension.
 
 Calls `PrintValidationHeader`, constructs a `TestResults` object named
-`"YamlLint Tool Self-Validation"`, calls `RunVersionTest` and `RunHelpTest`, prints
-totals (using `WriteError` if any tests failed), and calls `WriteResultsFile` if
-`context.ResultsFile` is set.
+`"YamlLint Tool Self-Validation"`, calls `RunVersionTest`, `RunHelpTest`, and the three lint
+test runners, prints totals (using `WriteError` if any tests failed), and calls
+`WriteResultsFile` if `context.ResultsFile` is set.
 
 **RunVersionTest**: Verifies that `--version` produces a version string.
 
@@ -48,6 +52,34 @@ Creates a `TemporaryDirectory`, constructs a log path with `PathHelpers.SafePath
 invokes `Program.Run` with `["--silent", "--log", logFile, "--help"]`, reads the log, and
 asserts the content contains both `"Usage:"` and `"Options:"`. Records pass or fail. Any
 exception is caught by a broad `catch (Exception)` and recorded via `HandleTestException`.
+
+**RunLintDetectsProblemsTest** (`YamlLintTool_LintDetectsProblems`): Lints `ProblemYaml` with
+`--format parsable --config-data default`. It passes when the exit code is 1 and the log contains
+both `(trailing-spaces)` and `(line-length)`.
+
+**RunLintAcceptsCleanFileTest** (`YamlLintTool_LintAcceptsCleanFile`): Lints `CleanYaml` with the
+same options. It passes when the exit code is 0 and the log is empty.
+
+**RunLintHonorsConfigurationTest** (`YamlLintTool_LintHonorsConfiguration`): Lints `ProblemYaml`
+with `--format parsable --strict --config <file>`, where the file holds `ConfigurationYaml`. It
+passes when the exit code is 2 (only a warning, and `--strict`) and the log contains
+`(line-length)` but not `(trailing-spaces)`.
+
+**RunLintTest**: Runs one lint test in a `TemporaryDirectory`.
+
+- *Parameters*: `Context context`, `TestResults testResults`, `string testName`,
+  `Func<string, string?> check` — the check receives the directory and returns `null` for a pass,
+  or the reason for the failure.
+- *Returns*: `void`.
+
+Records a pass or a failure with the reason, and records an exception through
+`HandleTestException`, like the other test runners; it removes the repetition of the three lint
+tests.
+
+**RunLint**: Runs the tool silently with `--silent --log <file>` and the given arguments through
+`Context.Create` and `Program.Run`, and returns the exit code and the text of the log.
+
+**WriteFile**: Writes a text file into the temporary directory and returns its path.
 
 **WriteResultsFile**: Serializes `testResults` to `context.ResultsFile`.
 

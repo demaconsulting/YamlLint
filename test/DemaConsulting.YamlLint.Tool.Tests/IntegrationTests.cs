@@ -437,6 +437,29 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Test that the validate flag runs the lint self-tests and that they pass in a separate process.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_ValidateFlag_Provided_RunsLintSelfTests()
+    {
+        // Arrange: (none — constructor initializes _dllPath)
+
+        // Act: run the tool with validate flag
+        var exitCode = Runner.Run(
+            out var output,
+            "dotnet",
+            _dllPath,
+            "--validate");
+
+        // Assert: the three lint self-tests passed, and none failed
+        Assert.Equal(0, exitCode);
+        Assert.Contains("YamlLintTool_LintDetectsProblems - Passed", output);
+        Assert.Contains("YamlLintTool_LintAcceptsCleanFile - Passed", output);
+        Assert.Contains("YamlLintTool_LintHonorsConfiguration - Passed", output);
+        Assert.Contains("Failed: 0", output);
+    }
+
+    /// <summary>
     ///     Test that validate with --results flag generates a TRX file.
     /// </summary>
     [Fact]

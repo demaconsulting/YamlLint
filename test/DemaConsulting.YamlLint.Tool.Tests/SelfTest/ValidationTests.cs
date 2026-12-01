@@ -148,6 +148,93 @@ public class ValidationTests
     }
 
     /// <summary>
+    ///     Test that Run reports the lint test that finds problems as passed.
+    /// </summary>
+    [Fact]
+    public void Validation_Run_LintDetectsProblems_ReportsPassed()
+    {
+        // Arrange: a silent context that logs the validation output
+        using var log = new TemporaryLog();
+        using (var context = Context.Create(["--silent", "--log", log.Path]))
+        {
+            // Act: run the validation suite
+            Validation.Run(context);
+        }
+
+        // Assert: the test that lints a file with two problems passed
+        Assert.Contains("✓ YamlLintTool_LintDetectsProblems - Passed", log.Read());
+    }
+
+    /// <summary>
+    ///     Test that Run reports the lint test that accepts a clean file as passed.
+    /// </summary>
+    [Fact]
+    public void Validation_Run_LintAcceptsCleanFile_ReportsPassed()
+    {
+        // Arrange: a silent context that logs the validation output
+        using var log = new TemporaryLog();
+        using (var context = Context.Create(["--silent", "--log", log.Path]))
+        {
+            // Act: run the validation suite
+            Validation.Run(context);
+        }
+
+        // Assert: the test that lints a clean file passed
+        Assert.Contains("✓ YamlLintTool_LintAcceptsCleanFile - Passed", log.Read());
+    }
+
+    /// <summary>
+    ///     Test that Run reports the lint test that checks the configuration as passed.
+    /// </summary>
+    [Fact]
+    public void Validation_Run_LintHonorsConfiguration_ReportsPassed()
+    {
+        // Arrange: a silent context that logs the validation output
+        using var log = new TemporaryLog();
+        using (var context = Context.Create(["--silent", "--log", log.Path]))
+        {
+            // Act: run the validation suite
+            Validation.Run(context);
+        }
+
+        // Assert: the test that lints with a configuration and --strict passed, and none failed
+        var content = log.Read();
+        Assert.Contains("✓ YamlLintTool_LintHonorsConfiguration - Passed", content);
+        Assert.Contains("Failed: 0", content);
+    }
+
+    /// <summary>
+    ///     Test that Run writes the lint tests, with their names and outcomes, into the TRX results file.
+    /// </summary>
+    [Fact]
+    public void Validation_Run_WithTrxResultsFile_IncludesLintTests()
+    {
+        // Arrange: a results file path
+        var trxFile = Path.Combine(Path.GetTempPath(), $"validation_test_{Guid.NewGuid()}.trx");
+        try
+        {
+            using var context = Context.Create(["--silent", "--results", trxFile]);
+
+            // Act: run the validation suite with TRX output
+            Validation.Run(context);
+
+            // Assert: the file names each lint test and records no failed outcome
+            var content = File.ReadAllText(trxFile);
+            Assert.Contains("YamlLintTool_LintDetectsProblems", content);
+            Assert.Contains("YamlLintTool_LintAcceptsCleanFile", content);
+            Assert.Contains("YamlLintTool_LintHonorsConfiguration", content);
+            Assert.DoesNotContain("outcome=\"Failed\"", content);
+        }
+        finally
+        {
+            if (File.Exists(trxFile))
+            {
+                File.Delete(trxFile);
+            }
+        }
+    }
+
+    /// <summary>
     ///     Test that Run does not write a results file when the extension is unsupported.
     /// </summary>
     [Fact]
@@ -186,5 +273,33 @@ public class ValidationTests
             }
         }
     }
-}
 
+    /// <summary>
+    ///     A log file path in the temporary folder that is deleted when disposed.
+    /// </summary>
+    private sealed class TemporaryLog : IDisposable
+    {
+        /// <summary>
+        ///     Gets the path of the log file.
+        /// </summary>
+        public string Path { get; } =
+            System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"validation_test_{Guid.NewGuid()}.log");
+
+        /// <summary>
+        ///     Reads the text that was written to the log file.
+        /// </summary>
+        /// <returns>The content of the log file.</returns>
+        public string Read() => File.ReadAllText(Path);
+
+        /// <summary>
+        ///     Deletes the log file.
+        /// </summary>
+        public void Dispose()
+        {
+            if (File.Exists(Path))
+            {
+                File.Delete(Path);
+            }
+        }
+    }
+}

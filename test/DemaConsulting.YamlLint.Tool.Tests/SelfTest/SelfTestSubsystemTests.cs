@@ -48,6 +48,45 @@ public class SelfTestSubsystemTests
     }
 
     /// <summary>
+    ///     Test that the validation workflow runs the lint self-tests and writes them, all passed, to the results file.
+    /// </summary>
+    [Fact]
+    public void SelfTestSubsystem_ValidationWorkflow_LintTests_PassAndAppearInResults()
+    {
+        // Arrange: a TRX file path and the validation command
+        var trxFile = Path.Combine(Path.GetTempPath(), $"test_{Guid.NewGuid()}.trx");
+        var logFile = Path.Combine(Path.GetTempPath(), $"test_{Guid.NewGuid()}.log");
+        try
+        {
+            // Act: run the validation workflow, logging the output
+            using (var context = Context.Create(["--validate", "--silent", "--log", logFile, "--results", trxFile]))
+            {
+                Validation.Run(context);
+                Assert.Equal(0, context.ExitCode);
+            }
+
+            // Assert: each lint self-test is reported as passed and is in the results file as passed
+            var log = File.ReadAllText(logFile);
+            var trx = File.ReadAllText(trxFile);
+            foreach (var name in new[]
+                     {
+                         "YamlLintTool_LintDetectsProblems",
+                         "YamlLintTool_LintAcceptsCleanFile",
+                         "YamlLintTool_LintHonorsConfiguration"
+                     })
+            {
+                Assert.Contains($"✓ {name} - Passed", log);
+                Assert.Matches($"testName=\"{name}\"[^>]*outcome=\"Passed\"", trx);
+            }
+        }
+        finally
+        {
+            File.Delete(trxFile);
+            File.Delete(logFile);
+        }
+    }
+
+    /// <summary>
     ///     Test that self-test subsystem can run validation workflow with TRX result file.
     /// </summary>
     [Fact]

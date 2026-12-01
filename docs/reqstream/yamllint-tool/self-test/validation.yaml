@@ -53,3 +53,36 @@ sections:
                   surface output configuration errors automatically.
                 tests:
                   - Validation_Run_WithUnsupportedResultsFormat_DoesNotWriteFile
+
+              - id: YamlLintTool-Validation-LintDetectsProblems
+                title: >-
+                  The Validation class shall run a self-test that lints a file with trailing spaces and a line
+                  over 80 characters with the built-in default preset, and pass only when both problems are
+                  reported and the exit code is 1.
+                justification: |
+                  Proves, in the deployment environment, that the tool finds the problems that it exists to
+                  find and that its exit code tells a script about them.
+                tests:
+                  - Validation_Run_LintDetectsProblems_ReportsPassed
+
+              - id: YamlLintTool-Validation-LintAcceptsCleanFile
+                title: >-
+                  The Validation class shall run a self-test that lints a clean file with the built-in default
+                  preset, and pass only when nothing is reported and the exit code is 0.
+                justification: |
+                  Proves that the tool does not report problems that are not there; a linter that only finds
+                  problems could never fail a clean file by mistake, so both outcomes are verified.
+                tests:
+                  - Validation_Run_LintAcceptsCleanFile_ReportsPassed
+
+              - id: YamlLintTool-Validation-LintHonorsConfiguration
+                title: >-
+                  The Validation class shall run a self-test that lints a file with a configuration file that
+                  makes one rule a warning and switches another rule off, with `--strict`, and pass only when
+                  the exit code is 2 and only the warning is reported.
+                justification: |
+                  Proves, in the deployment environment, that the tool reads a configuration file, applies
+                  rule levels and disabled rules, and uses the strict exit code, which is how projects
+                  control the tool.
+                tests:
+                  - Validation_Run_LintHonorsConfiguration_ReportsPassed

@@ -53,6 +53,12 @@ the sole argument; the combined output contains "Total Tests:" and the tool exit
 confirming the self-validation suite runs and completes successfully. This scenario is tested by
 `YamlLintTool_ValidateFlag_Provided_RunsValidation`.
 
+**YamlLintTool_ValidateFlag_Provided_RunsLintSelfTests**: The `--validate` flag is passed as the
+sole argument; the combined output reports `YamlLintTool_LintDetectsProblems`,
+`YamlLintTool_LintAcceptsCleanFile`, and `YamlLintTool_LintHonorsConfiguration` as passed, shows
+`Failed: 0`, and the tool exits with code 0. This scenario is tested by
+`YamlLintTool_ValidateFlag_Provided_RunsLintSelfTests`.
+
 **YamlLintTool_ValidateWithTrxResults_Requested_GeneratesTrxFile**: The `--validate` flag
 is combined with `--results <path>.trx`; a TRX file containing a `<TestRun` XML element is
 created at the specified path and the tool exits with code 0. This scenario is tested by

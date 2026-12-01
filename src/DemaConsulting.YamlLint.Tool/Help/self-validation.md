@@ -56,6 +56,18 @@ extension chooses the format. `.trx` writes a Visual Studio TRX file and
 extension is an error after the tests ran ([[#bad-extension]]). The folder
 of the file must exist.
 
-**Evidence.** The tests have stable names, such as
-`YamlLintTool_VersionDisplay`, so a requirements file can list them as the
-tests that prove the tool works in its environment.
+**Evidence.** The tests have stable names, so a requirements file can list
+them as the tests that prove the tool works in its environment:
+
+| Test | What it proves |
+| --- | --- |
+| `YamlLintTool_VersionDisplay` | `--version` prints a version. |
+| `YamlLintTool_HelpDisplay` | `--help` prints the usage text. |
+| `YamlLintTool_LintDetectsProblems` | A file with trailing spaces and a long line gives both problems, exit 1. |
+| `YamlLintTool_LintAcceptsCleanFile` | A clean file gives no output, exit 0. |
+| `YamlLintTool_LintHonorsConfiguration` | A configuration makes one rule a warning and disables another. |
+
+The three lint tests use the built-in `default` preset or their own
+configuration file, so the folder where you run `--validate` never changes
+the result. The last one runs with `--strict` and expects exit code 2.
+See `yamllint help configuration` and `yamllint help output-formats`.

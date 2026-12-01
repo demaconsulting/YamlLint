@@ -19,7 +19,8 @@ results file.
 - *Role*: Provider.
 - *Contract*: Accepts a `Context` argument. Prints a Markdown-formatted heading (depth
   controlled by `context.HeadingDepth`) and a table of environment metadata, executes each test
-  runner (`RunVersionTest`, `RunHelpTest`), prints aggregate totals (`Total Tests:`, `Passed:`,
+  runner (`RunVersionTest`, `RunHelpTest`, `RunLintDetectsProblemsTest`,
+  `RunLintAcceptsCleanFileTest`, `RunLintHonorsConfigurationTest`), prints aggregate totals (`Total Tests:`, `Passed:`,
   `Failed:`), and writes a results file if `context.ResultsFile` is set. Calls
   `context.WriteError` for each failed test and for unsupported results file extensions,
   causing `context.ExitCode` to return 1.
@@ -40,8 +41,15 @@ The `SelfTest` subsystem contains only the `Validation` unit. When `Program.Run`
    arguments (capturing output to the log file via `--log`), reads the log, and asserts the
    expected content is present. Pass or fail is recorded; any exception is caught and recorded
    via `HandleTestException` so execution continues with the next test.
-4. Totals are printed; `WriteError` is used for the failed count if any tests failed.
-5. If `context.ResultsFile` is set, `WriteResultsFile` serializes the results. An unsupported
+4. The three lint tests (`RunLintDetectsProblemsTest`, `RunLintAcceptsCleanFileTest`,
+   `RunLintHonorsConfigurationTest`) run through `RunLintTest`: it creates a `TemporaryDirectory`, calls the
+   check of the test with its path, and records the returned failure reason or a pass. Each check
+   writes its files with `WriteFile` and runs the tool silently with `RunLint`, which always passes
+   `--config-data default` or `--config <file>` so that the configuration of the machine or of the
+   working directory never matters, and always uses the `parsable` format so that the log is easy to
+   search. The files are written from C# strings, so no bad YAML is stored in the repository.
+5. Totals are printed; `WriteError` is used for the failed count if any tests failed.
+6. If `context.ResultsFile` is set, `WriteResultsFile` serializes the results. An unsupported
    file extension causes `WriteError` to be called and no file is written.
 
 The `TemporaryDirectory` nested class manages temporary directory creation and deletion. Its

@@ -20,6 +20,7 @@ N/A - standard test environment.
 - TRX and JUnit XML result files are generated with the correct XML root elements when valid
   file paths are supplied.
 - An unsupported result file extension produces exit code 1 and no file is created.
+- The lint self-tests pass and appear, with their names, in the results file.
 
 ### Test Scenarios
 
@@ -49,3 +50,10 @@ scenario is tested by
 is created at the specified path, `context.ExitCode` is 1, and an error message identifying the
 unsupported format is written via `context.WriteError`. This scenario is tested by
 `SelfTestSubsystem_ValidationWorkflow_WithUnsupportedExtension_EmitsErrorAndNoFile`.
+
+**SelfTestSubsystem_ValidationWorkflow_LintTests_PassAndAppearInResults**: `Validation.Run` is
+called with a context that logs its output and writes a `.trx` file; the exit code is 0, the log
+reports each of `YamlLintTool_LintDetectsProblems`, `YamlLintTool_LintAcceptsCleanFile`, and
+`YamlLintTool_LintHonorsConfiguration` as passed, and the TRX file holds each of them with the
+outcome `Passed`. This scenario is tested by
+`SelfTestSubsystem_ValidationWorkflow_LintTests_PassAndAppearInResults`.

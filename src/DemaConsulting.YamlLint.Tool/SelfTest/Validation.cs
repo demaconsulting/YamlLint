@@ -31,6 +31,24 @@ namespace DemaConsulting.YamlLint.Tool.SelfTest;
 internal static class Validation
 {
     /// <summary>
+    ///     The text of a file with a trailing-spaces problem on line 1 and a line-length problem on line 2.
+    /// </summary>
+    private static readonly string ProblemYaml =
+        "name: demo\u0020\u0020\u0020\n" +
+        "description: " + string.Join(' ', Enumerable.Repeat("word", 20)) + "\n";
+
+    /// <summary>
+    ///     The text of a file without any problem.
+    /// </summary>
+    private const string CleanYaml = "name: demo\nitems:\n  - one\n  - two\n";
+
+    /// <summary>
+    ///     A configuration that makes line-length a warning and switches trailing-spaces off.
+    /// </summary>
+    private const string ConfigurationYaml =
+        "extends: default\nrules:\n  line-length:\n    level: warning\n  trailing-spaces: disable\n";
+
+    /// <summary>
     ///     Runs self-validation tests and optionally writes results to a file.
     /// </summary>
     /// <param name="context">The context containing command line arguments and program state.</param>
@@ -58,6 +76,9 @@ internal static class Validation
         // Run core functionality tests
         RunVersionTest(context, testResults);
         RunHelpTest(context, testResults);
+        RunLintDetectsProblemsTest(context, testResults);
+        RunLintAcceptsCleanFileTest(context, testResults);
+        RunLintHonorsConfigurationTest(context, testResults);
 
         // Calculate totals
         var totalTests = testResults.Results.Count;
@@ -240,6 +261,157 @@ internal static class Validation
         }
 
         FinalizeTestResult(test, startTime, testResults);
+    }
+
+    /// <summary>
+    ///     Runs a test that lints a file with trailing spaces and a long line and expects both problems.
+    /// </summary>
+    /// <param name="context">The context for output.</param>
+    /// <param name="testResults">The test results collection.</param>
+    private static void RunLintDetectsProblemsTest(Context context, DemaConsulting.TestResults.TestResults testResults) =>
+        RunLintTest(context, testResults, "YamlLintTool_LintDetectsProblems", directory =>
+        {
+            // Lint a file with two kinds of problems using the built-in default preset
+            var file = WriteFile(directory, "bad.yaml", ProblemYaml);
+            var (exitCode, log) = RunLint(directory, "--format", "parsable", "--config-data", "default", file);
+
+            // Both problems must be reported, and the exit code must be 1
+            if (exitCode != 1)
+            {
+                return $"Exit code {exitCode}, expected 1";
+            }
+
+            return log.Contains("(trailing-spaces)", StringComparison.Ordinal) &&
+                   log.Contains("(line-length)", StringComparison.Ordinal)
+                ? null
+                : "Problems not found in log";
+        });
+
+    /// <summary>
+    ///     Runs a test that lints a clean file and expects no output and exit code 0.
+    /// </summary>
+    /// <param name="context">The context for output.</param>
+    /// <param name="testResults">The test results collection.</param>
+    private static void RunLintAcceptsCleanFileTest(Context context, DemaConsulting.TestResults.TestResults testResults) =>
+        RunLintTest(context, testResults, "YamlLintTool_LintAcceptsCleanFile", directory =>
+        {
+            // Lint a file without a problem using the built-in default preset
+            var file = WriteFile(directory, "clean.yaml", CleanYaml);
+            var (exitCode, log) = RunLint(directory, "--format", "parsable", "--config-data", "default", file);
+
+            // The run must succeed without printing anything
+            if (exitCode != 0)
+            {
+                return $"Exit code {exitCode}, expected 0";
+            }
+
+            return string.IsNullOrWhiteSpace(log) ? null : "Unexpected output for a clean file";
+        });
+
+    /// <summary>
+    ///     Runs a test that lints the problem file with a configuration that turns one rule into a warning and
+    ///     another off, with <c>--strict</c>, and expects exit code 2 and only the warning.
+    /// </summary>
+    /// <param name="context">The context for output.</param>
+    /// <param name="testResults">The test results collection.</param>
+    private static void RunLintHonorsConfigurationTest(
+        Context context,
+        DemaConsulting.TestResults.TestResults testResults) =>
+        RunLintTest(context, testResults, "YamlLintTool_LintHonorsConfiguration", directory =>
+        {
+            // Lint the problem file with a configuration file: line-length is a warning, trailing-spaces is off
+            var file = WriteFile(directory, "bad.yaml", ProblemYaml);
+            var configuration = WriteFile(directory, "config.yaml", ConfigurationYaml);
+            var (exitCode, log) = RunLint(directory, "--format", "parsable", "--strict", "--config", configuration, file);
+
+            // Only warnings remain, so --strict must give exit code 2, and only line-length may be reported
+            if (exitCode != 2)
+            {
+                return $"Exit code {exitCode}, expected 2";
+            }
+
+            return log.Contains("(line-length)", StringComparison.Ordinal) &&
+                   !log.Contains("(trailing-spaces)", StringComparison.Ordinal)
+                ? null
+                : "Configuration was not honored";
+        });
+
+    /// <summary>
+    ///     Runs one lint self-test in a temporary directory and records its outcome.
+    /// </summary>
+    /// <param name="context">The context for output.</param>
+    /// <param name="testResults">The test results collection.</param>
+    /// <param name="testName">The name of the test.</param>
+    /// <param name="check">
+    ///     Runs the check in the given temporary directory; returns <see langword="null"/> when the check passed,
+    ///     else the reason for the failure.
+    /// </param>
+    private static void RunLintTest(
+        Context context,
+        DemaConsulting.TestResults.TestResults testResults,
+        string testName,
+        Func<string, string?> check)
+    {
+        var startTime = DateTime.UtcNow;
+        var test = CreateTestResult(testName);
+
+        try
+        {
+            using var tempDir = new TemporaryDirectory();
+            var failure = check(tempDir.DirectoryPath);
+            if (failure == null)
+            {
+                test.Outcome = DemaConsulting.TestResults.TestOutcome.Passed;
+                context.WriteLine($"✓ {testName} - Passed");
+            }
+            else
+            {
+                test.Outcome = DemaConsulting.TestResults.TestOutcome.Failed;
+                test.ErrorMessage = failure;
+                context.WriteError($"✗ {testName} - Failed: {failure}");
+            }
+        }
+        // Generic catch is justified here as this is a test framework - any exception should be
+        // recorded as a test failure to ensure robust test execution and reporting.
+        catch (Exception ex)
+        {
+            HandleTestException(test, context, testName, ex);
+        }
+
+        FinalizeTestResult(test, startTime, testResults);
+    }
+
+    /// <summary>
+    ///     Runs the tool silently with the given arguments and returns its exit code and the log it wrote.
+    /// </summary>
+    /// <param name="directory">The temporary directory that receives the log file.</param>
+    /// <param name="arguments">The lint arguments, which always include an explicit configuration.</param>
+    /// <returns>The exit code and the content of the log file.</returns>
+    private static (int ExitCode, string Log) RunLint(string directory, params string[] arguments)
+    {
+        var logFile = PathHelpers.SafePathCombine(directory, "lint-test.log");
+        int exitCode;
+        using (var testContext = Context.Create(["--silent", "--log", logFile, .. arguments]))
+        {
+            Program.Run(testContext);
+            exitCode = testContext.ExitCode;
+        }
+
+        return (exitCode, File.ReadAllText(logFile));
+    }
+
+    /// <summary>
+    ///     Writes a text file into a directory.
+    /// </summary>
+    /// <param name="directory">The directory.</param>
+    /// <param name="name">The file name.</param>
+    /// <param name="content">The text of the file.</param>
+    /// <returns>The full path of the file.</returns>
+    private static string WriteFile(string directory, string name, string content)
+    {
+        var path = PathHelpers.SafePathCombine(directory, name);
+        File.WriteAllText(path, content);
+        return path;
     }
 
     /// <summary>

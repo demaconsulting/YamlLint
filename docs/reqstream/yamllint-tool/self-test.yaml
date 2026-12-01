@@ -56,3 +56,19 @@ sections:
               - YamlLintTool-Validation-InvalidExtension
             tests:
               - SelfTestSubsystem_ValidationWorkflow_WithUnsupportedExtension_EmitsErrorAndNoFile
+
+          - id: YamlLintTool-SelfTest-LintValidation
+            title: >-
+              The tool shall include self-validation tests that lint files, with and without a configuration,
+              and report their outcomes in the validation output and results file.
+            justification: |
+              Qualifying a linter means showing that it finds problems, accepts clean files, and honors its
+              configuration in the environment where it is used. The lint self-tests give a regulated
+              project that evidence, in the same TRX or JUnit file as the other self-tests, so that
+              requirements traceability can cite them by name.
+            children:
+              - YamlLintTool-Validation-LintDetectsProblems
+              - YamlLintTool-Validation-LintAcceptsCleanFile
+              - YamlLintTool-Validation-LintHonorsConfiguration
+            tests:
+              - SelfTestSubsystem_ValidationWorkflow_LintTests_PassAndAppearInResults

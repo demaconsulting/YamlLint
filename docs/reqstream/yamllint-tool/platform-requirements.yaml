@@ -26,6 +26,9 @@ sections:
           # Tests link to "windows" to ensure results come from Windows platform
           - "windows@YamlLintTool_VersionDisplay"
           - "windows@YamlLintTool_HelpDisplay"
+          - "windows@YamlLintTool_LintDetectsProblems"
+          - "windows@YamlLintTool_LintAcceptsCleanFile"
+          - "windows@YamlLintTool_LintHonorsConfiguration"
 
       - id: YamlLintTool-Platform-Linux
         title: The tool shall execute successfully on Linux platforms.
@@ -36,6 +39,9 @@ sections:
           # Tests link to "ubuntu" to ensure results come from Linux platform
           - "ubuntu@YamlLintTool_VersionDisplay"
           - "ubuntu@YamlLintTool_HelpDisplay"
+          - "ubuntu@YamlLintTool_LintDetectsProblems"
+          - "ubuntu@YamlLintTool_LintAcceptsCleanFile"
+          - "ubuntu@YamlLintTool_LintHonorsConfiguration"
 
       - id: YamlLintTool-Platform-MacOS
         title: The tool shall execute successfully on macOS platforms.
@@ -46,6 +52,9 @@ sections:
           # Tests link to "macos" to ensure results come from macOS platform
           - "macos@YamlLintTool_VersionDisplay"
           - "macos@YamlLintTool_HelpDisplay"
+          - "macos@YamlLintTool_LintDetectsProblems"
+          - "macos@YamlLintTool_LintAcceptsCleanFile"
+          - "macos@YamlLintTool_LintHonorsConfiguration"
 
       - id: YamlLintTool-Platform-Net10
         title: The tool shall support .NET 10 runtime.
@@ -56,3 +65,6 @@ sections:
         tests:
           - "dotnet10.x@YamlLintTool_VersionDisplay"
           - "dotnet10.x@YamlLintTool_HelpDisplay"
+          - "dotnet10.x@YamlLintTool_LintDetectsProblems"
+          - "dotnet10.x@YamlLintTool_LintAcceptsCleanFile"
+          - "dotnet10.x@YamlLintTool_LintHonorsConfiguration"

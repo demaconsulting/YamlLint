@@ -90,8 +90,10 @@ sections:
           - YamlLintTool-Program-Validate
           - YamlLintTool-Cli-Validate
           - YamlLintTool-SelfTest-Qualification
+          - YamlLintTool-SelfTest-LintValidation
         tests:
           - YamlLintTool_ValidateFlag_Provided_RunsValidation
+          - YamlLintTool_ValidateFlag_Provided_RunsLintSelfTests
 
       - id: YamlLintTool-System-Silent
         title: The tool shall suppress console output when the silent flag is provided.
