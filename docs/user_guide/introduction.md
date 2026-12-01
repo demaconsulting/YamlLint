@@ -1,10 +1,12 @@
 # Introduction
 
-The workflow below is a placeholder: replace its TODO boxes to show how users prepare inputs, run your
-tool locally or in a CI pipeline, get its outputs, and use them.
+The diagram below shows how YamlLint is used: prepare the YAML files and an optional `.yamllint.yaml`, run
+`yamllint` locally, in CI, or from an AI agent, read the problems in one of four formats together with the exit code,
+and use them to fix the files, gate a pipeline, or annotate a GitHub pull request.
 
-![Placeholder workflow diagram: replace the TODO boxes to show how users prepare inputs, run your tool, get
-its outputs, and use them](workflow.svg)
+![YamlLint workflow: prepare YAML files and an optional .yamllint.yaml, run yamllint, get problems in standard,
+parsable, github, or json format with an exit code, then fix the files, gate CI, show GitHub annotations, or let AI
+agents read the rule help](workflow.svg)
 
 ## Purpose
 
@@ -71,7 +73,7 @@ yamllint --version
 > tool manifest and `dotnet yamllint`, or install this tool with `--tool-path <dir>` and run it by full path.
 
 The reusable library is published separately as the `DemaConsulting.YamlLint` NuGet package, for applications
-that want to embed YamlLint rather than run the command-line tool; see [Using the Library](#using-the-library).
+that want to embed YamlLint rather than run the command-line tool; see the *Using the Library* section.
 
 ```bash
 dotnet add package DemaConsulting.YamlLint
@@ -176,8 +178,8 @@ The tool chooses the configuration in this order:
 Patterns in `ignore` and `yaml-files` are relative to the folder of the configuration file (the working directory
 for `-d`). The configuration file is itself a YAML file: the default `yaml-files` patterns match `.yamllint.yaml`
 and `.yamllint.yml`, so a folder search lints it and `yamllint --list-files` lists it; add it to `ignore` to skip it.
-A program that uses the library gets the same discovery from `SettingsResolver.ResolveAsync`; see
-[Using the Library](#using-the-library).
+A program that uses the library gets the same discovery from `SettingsResolver.ResolveAsync`; see the
+*Using the Library* section.
 
 ## Presets and Extends
 
