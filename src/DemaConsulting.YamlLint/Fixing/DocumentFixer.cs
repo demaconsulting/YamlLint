@@ -139,22 +139,32 @@ internal static class DocumentFixer
 
         foreach (var phase in candidates.Select(planned => planned.Rule.Phase).Distinct().Order())
         {
-            // Fixes that overlap an earlier fix wait for the next pass
-            var editor = new TextEditor();
-            var selected = candidates
-                .Where(planned => planned.Rule.Phase == phase && editor.TryAdd(planned.Fix.Edits))
-                .ToList();
-
-            var accepted = new List<PlannedFix>();
-            Resolve(current, baseline, accepted, selected, refused);
-            if (accepted.Count > 0)
+            // Fixes that overlap an earlier fix wait for the next pass, unless nothing could be applied: the
+            // fixes that were refused are out of the way then, so the ones that waited get their turn
+            var pool = candidates.Where(planned => planned.Rule.Phase == phase).ToList();
+            while (pool.Count > 0)
             {
-                var text = TextEditor.Apply(current, accepted.SelectMany(planned => planned.Fix.Edits));
-                var appliedFixes = accepted
-                    .Select(planned => new AppliedFix(
-                        planned.Rule.Id, planned.Problem.Line, planned.Problem.Column, planned.Problem.Message, passNumber))
-                    .ToList();
-                return new PassOutcome(text, appliedFixes, refused);
+                var editor = new TextEditor();
+                var selected = new List<PlannedFix>();
+                var waiting = new List<PlannedFix>();
+                foreach (var planned in pool)
+                {
+                    (editor.TryAdd(planned.Fix.Edits) ? selected : waiting).Add(planned);
+                }
+
+                var accepted = new List<PlannedFix>();
+                Resolve(current, baseline, accepted, selected, refused);
+                if (accepted.Count > 0)
+                {
+                    var text = TextEditor.Apply(current, accepted.SelectMany(planned => planned.Fix.Edits));
+                    var appliedFixes = accepted
+                        .Select(planned => new AppliedFix(
+                            planned.Rule.Id, planned.Problem.Line, planned.Problem.Column, planned.Problem.Message, passNumber))
+                        .ToList();
+                    return new PassOutcome(text, appliedFixes, refused);
+                }
+
+                pool = waiting;
             }
         }
 
