@@ -460,6 +460,7 @@ reviews:
       - "docs/verification/introduction.md"
       - "docs/verification/yamllint-tool.md"
       - "test/**/IntegrationTests.cs"
+      - "test/**/TestSupport/ResultsFileAssert.cs"
       - "test/**/Runner.cs"
       - "test/**/AssemblyInfo.cs"
 
@@ -507,6 +508,7 @@ reviews:
       - "docs/design/yamllint-tool/cli.md"
       - "docs/verification/yamllint-tool/cli.md"
       - "test/**/Cli/CliSubsystemTests.cs"
+      - "test/**/TestSupport/FailingStream.cs"
 
   - id: YamlLintTool-Cli-Context
     title: Review that YamlLintTool Cli Context Implementation is Correct
@@ -522,6 +524,7 @@ reviews:
       - "src/**/Cli/Context.cs"
       - "src/**/Cli/OutputFormat.cs"
       - "test/**/Cli/ContextTests.cs"
+      - "test/**/TestSupport/FailingStream.cs"
 
   - id: YamlLintTool-Cli-HelpCommand
     title: Review that YamlLintTool Cli HelpCommand Implementation is Correct
@@ -581,6 +584,7 @@ reviews:
       - "docs/design/yamllint-tool/self-test.md"
       - "docs/verification/yamllint-tool/self-test.md"
       - "test/**/SelfTest/SelfTestSubsystemTests.cs"
+      - "test/**/TestSupport/ResultsFileAssert.cs"
 
   - id: YamlLintTool-SelfTest-Validation
     title: Review that YamlLintTool SelfTest Validation Implementation is Correct
@@ -595,6 +599,7 @@ reviews:
       - "docs/verification/yamllint-tool/self-test/validation.md"
       - "src/**/SelfTest/Validation.cs"
       - "test/**/SelfTest/ValidationTests.cs"
+      - "test/**/TestSupport/ResultsFileAssert.cs"
 
   # YamlLintTool - Utilities
   - id: YamlLintTool-Utilities
