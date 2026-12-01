@@ -30,12 +30,14 @@ last two otherwise (see `TokenStream.CheckedCount`).
   as `too many spaces before colon`; the gap to the token after it is measured against `max-spaces-after` and reported
   as `too many spaces after colon`. Both are measured by `TokenSpacing.Between`, so each is reported at the last space,
   and nothing is reported when the neighbor starts on another line (a value on the next line, or a comment after the
-  colon).
+  colon). Neither gap is checked when the token before the colon is an alias and exactly one character separates the
+  two: an alias name may contain a colon, so the space is the only way to end an alias key, and yamllint skips both
+  checks for it.
 - For a key token that is explicit (the question mark, one character wide): the gap to the token after it is measured
   against `max-spaces-after` and reported as `too many spaces after question mark`. The empty key token that the
   scanner puts at the start of a simple key has no width and is not checked.
 
-Every kind of neighbor is measured in the same way, so an alias, an anchor, a tag, a quoted scalar, a block scalar
+Every other kind of neighbor is measured in the same way, so an anchor, a tag, a quoted scalar, a block scalar
 indicator, and a flow collection as key or value need no special case, and the colons of flow mappings are checked like
 those of block mappings. The findings follow the output of yamllint 1.38.
 

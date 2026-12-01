@@ -209,7 +209,7 @@ public class ColonsRuleTests
     }
 
     /// <summary>
-    ///     Validates that the keys and values of every kind are checked like plain ones, in block and flow context.
+    ///     Validates that the keys of every kind are checked like plain ones.
     /// </summary>
     [Theory]
     [InlineData("*y  : 1\n", 1, 4, Before)]
@@ -217,17 +217,8 @@ public class ColonsRuleTests
     [InlineData("!!str a   : 1\n", 1, 10, Before)]
     [InlineData("'x'  : 1\n", 1, 5, Before)]
     [InlineData("\"x\":   1\n", 1, 7, After)]
-    [InlineData("a:   &x 1\n", 1, 5, After)]
-    [InlineData("a:    !!str c\n", 1, 6, After)]
-    [InlineData("a:   *x\n", 1, 5, After)]
-    [InlineData("{a  : 1}\n", 1, 4, Before)]
-    [InlineData("{a:   }\n", 1, 6, After)]
-    [InlineData("[a  : b]\n", 1, 4, Before)]
-    [InlineData("[a:   b]\n", 1, 6, After)]
-    [InlineData("{? a  : b}\n", 1, 6, Before)]
-    [InlineData("a: [1,  b  : c]\n", 1, 11, Before)]
     [InlineData("? [a]\n:    b\n", 2, 5, After)]
-    public void ColonsRule_Check_KeysAndValuesOfAnyKind_AreChecked(string text, int line, int column, string message)
+    public void ColonsRule_Check_KeyKinds_AreCheckedLikePlainKeys(string text, int line, int column, string message)
     {
         // Arrange: the text under test
 
@@ -236,6 +227,106 @@ public class ColonsRuleTests
 
         // Assert: one finding of the expected kind at the last space
         Assert.Equal([new RuleFinding(line, column, message)], findings);
+    }
+
+    /// <summary>
+    ///     Validates that the values of every kind are checked like plain ones.
+    /// </summary>
+    [Theory]
+    [InlineData("a:   &x 1\n", 1, 5, After)]
+    [InlineData("a:    !!str c\n", 1, 6, After)]
+    [InlineData("a:   *x\n", 1, 5, After)]
+    [InlineData("a:    |\n  x\n", 1, 6, After)]
+    [InlineData("a:    >\n  x\n", 1, 6, After)]
+    public void ColonsRule_Check_ValueKinds_AreCheckedLikePlainValues(string text, int line, int column, string message)
+    {
+        // Arrange: the text under test
+
+        // Act: check with the defaults, and with the default limits given explicitly
+        var findings = Check(text);
+        var explicitly = Check(text, maxBefore: 0, maxAfter: 1);
+
+        // Assert: one finding of the expected kind at the last space, whichever way the limits are given
+        Assert.Equal([new RuleFinding(line, column, message)], findings);
+        Assert.Equal(findings, explicitly);
+    }
+
+    /// <summary>
+    ///     Validates that the colons of flow mappings, and of mapping entries in flow sequences, are checked like
+    ///     those of block mappings.
+    /// </summary>
+    [Theory]
+    [InlineData("{a  : 1}\n", 1, 4, Before)]
+    [InlineData("{a:   }\n", 1, 6, After)]
+    [InlineData("[a  : b]\n", 1, 4, Before)]
+    [InlineData("[a:   b]\n", 1, 6, After)]
+    [InlineData("{? a  : b}\n", 1, 6, Before)]
+    [InlineData("a: [1,  b  : c]\n", 1, 11, Before)]
+    public void ColonsRule_Check_FlowContext_IsCheckedLikeBlockContext(string text, int line, int column, string message)
+    {
+        // Arrange: the text under test, with carriage return and line feed line endings as well
+        var crlf = text.Replace("\n", "\r\n", StringComparison.Ordinal);
+
+        // Act: check with the defaults
+        var findings = Check(text);
+        var crlfFindings = Check(crlf);
+
+        // Assert: one finding of the expected kind at the last space, with either line ending
+        Assert.Equal([new RuleFinding(line, column, message)], findings);
+        Assert.Equal(findings, crlfFindings);
+    }
+
+    /// <summary>
+    ///     Validates that the colon of an alias key that follows it after exactly one space is checked on neither
+    ///     side, as in yamllint, even when many spaces follow the colon.
+    /// </summary>
+    [Theory]
+    [InlineData("base: &a foo\n*a : value\n")]
+    [InlineData("base: &a foo\n*a :  value\n")]
+    [InlineData("base: &a foo\n*a :      value\n")]
+    [InlineData("{*a :   value}\n")]
+    public void ColonsRule_Check_AliasKeyWithOneSpaceBeforeColon_ReportsNothing(string text)
+    {
+        // Arrange: the text under test, whose findings are those of yamllint 1.38 (none)
+
+        // Act: check with the defaults, and with the strictest limits, which report the anchor line
+        var byDefault = Check(text);
+        var strict = Check(text, maxBefore: 0, maxAfter: 0);
+
+        // Assert: neither the gap before nor the gap after the colon of the alias key (the last line) is reported
+        var aliasLine = text.Count(c => c == '\n');
+        Assert.Empty(byDefault);
+        Assert.DoesNotContain(strict, finding => finding.Line == aliasLine);
+    }
+
+    /// <summary>
+    ///     Validates that an alias key with other than one space before its colon is checked as usual.
+    /// </summary>
+    [Theory]
+    [InlineData("base: &a foo\n*a  :  value\n", 2, 4, Before, 2, 7, After)]
+    [InlineData("base: &a foo\n*a   : value\n", 2, 5, Before, 0, 0, null)]
+    public void ColonsRule_Check_AliasKeyWithOtherSpacing_IsStillChecked(
+        string text,
+        int beforeLine,
+        int beforeColumn,
+        string beforeMessage,
+        int afterLine,
+        int afterColumn,
+        string? afterMessage)
+    {
+        // Arrange: the text under test, whose findings are those of yamllint 1.38
+
+        // Act: check with the defaults
+        var findings = Check(text);
+
+        // Assert: the gaps are reported as for any other key
+        var expected = new List<RuleFinding> { new(beforeLine, beforeColumn, beforeMessage) };
+        if (afterMessage is not null)
+        {
+            expected.Add(new RuleFinding(afterLine, afterColumn, afterMessage));
+        }
+
+        Assert.Equal(expected, findings);
     }
 
     /// <summary>

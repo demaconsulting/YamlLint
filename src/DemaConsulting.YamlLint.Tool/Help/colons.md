@@ -88,7 +88,10 @@ default options.
 colon` at the last space that is over the limit, which is the character just
 before the colon or the value, and `too many spaces after question mark` for an
 explicit key. Nothing is reported when the value is on the next line, when
-only a comment follows the colon, or when the colon ends the line. Columns
+only a comment follows the colon, or when the colon ends the line. As in
+yamllint, an alias key (`*a : value`) that has exactly one space before its
+colon is not checked on either side, because an alias name may contain a colon
+and the space is the only way to end it. Columns
 count characters (Unicode code points).
 
 | Option | Default | Meaning |

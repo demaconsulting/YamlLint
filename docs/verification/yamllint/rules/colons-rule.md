@@ -21,8 +21,9 @@ N/A - standard test environment.
   the last space with the messages `too many spaces after colon` and `too many spaces before colon`.
 - The spaces after the question mark of an explicit key are reported as `too many spaces after question mark`.
 - A neighbor on another line, such as a value on the next line or a comment after the colon, is not reported.
-- Keys and values that are aliases, anchors, tags, quoted scalars, block scalars, or flow collections are checked like
-  plain ones, in block and flow context.
+- Keys that are aliases, anchors, tags, quoted scalars, or flow collections, and values that are anchors, tags,
+  aliases, or block scalars, are checked like plain ones, in block and flow context, except that the colon of an alias
+  key that is separated from it by exactly one space is checked on neither side.
 - Each limit is set by its option, a gap equal to the limit is accepted, and -1 switches that check off without
   switching the other off.
 - Each option accepts a whole number of at least -1 only, and every invalid or unknown option is reported together,
@@ -55,8 +56,22 @@ another line. This scenario is tested by `ColonsRule_Check_NeighborOnAnotherLine
 the value is on the next line. This scenario is tested by
 `ColonsRule_Check_ValueOnNextLine_StillReportsSpacesBeforeColon`.
 
-**ColonsRule_Check_KeysAndValuesOfAnyKind_AreChecked**: The keys and values of every kind are checked like plain ones,
-in block and flow context. This scenario is tested by `ColonsRule_Check_KeysAndValuesOfAnyKind_AreChecked`.
+**ColonsRule_Check_KeyKinds_AreCheckedLikePlainKeys**: Keys that are aliases, anchors, tags, quoted scalars, or flow
+collections are checked like plain keys. This scenario is tested by `ColonsRule_Check_KeyKinds_AreCheckedLikePlainKeys`.
+
+**ColonsRule_Check_ValueKinds_AreCheckedLikePlainValues**: Values that are anchors, tags, aliases, or block scalars are
+checked like plain values. This scenario is tested by `ColonsRule_Check_ValueKinds_AreCheckedLikePlainValues`.
+
+**ColonsRule_Check_FlowContext_IsCheckedLikeBlockContext**: The colons of flow mappings and of the mapping entries of
+flow sequences are checked like those of block mappings. This scenario is tested by
+`ColonsRule_Check_FlowContext_IsCheckedLikeBlockContext`.
+
+**ColonsRule_Check_AliasKeyWithOneSpaceBeforeColon_ReportsNothing**: A colon that follows an alias key after exactly
+one space is checked on neither side, also with the strictest limits, as in yamllint 1.38. This scenario is tested by
+`ColonsRule_Check_AliasKeyWithOneSpaceBeforeColon_ReportsNothing`.
+
+**ColonsRule_Check_AliasKeyWithOtherSpacing_IsStillChecked**: An alias key that is separated from its colon by two or
+three spaces is checked as usual. This scenario is tested by `ColonsRule_Check_AliasKeyWithOtherSpacing_IsStillChecked`.
 
 **ColonsRule_Check_Compliant_ReportsNothing**: A colon with no spaces, or one space after it, and text without colons
 are not reported. This scenario is tested by `ColonsRule_Check_Compliant_ReportsNothing`.

@@ -33,8 +33,10 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         last space; the same limit as after a colon applies after the question mark of an explicit key, which is
 ///         reported as <c>too many spaces after question mark</c>. Nothing is reported when the neighbor is on
 ///         another line, such as a value on the next line or a comment-only rest of the line. Keys that are
-///         aliases, anchors, tags, quoted scalars, flow collections, or empty are treated like any other key, and
-///         the colons of flow mappings are checked like those of block mappings.
+///         anchors, tags, quoted scalars, flow collections, or empty are treated like any other key, and the
+///         colons of flow mappings are checked like those of block mappings. The one exception is an alias key
+///         (<c>*a : x</c>): as in yamllint, the colon of an alias that is followed by exactly one space is not
+///         checked before or after, because an alias name may contain a colon and the space is required.
 ///     </para>
 ///     <para>
 ///         The rule checks the tokens of the document that the YAML scanner read before a failure, and only those
@@ -101,7 +103,7 @@ internal sealed class ColonsRule : ILintRule
             var previous = TokenSpacing.Previous(stream, i);
             var next = TokenSpacing.Next(stream, i);
 
-            if (token.Kind == TokenKind.Value)
+            if (token.Kind == TokenKind.Value && !IsAliasKeyColon(previous, token))
             {
                 // The colon of a mapping: the gap to the key before it and to the value after it
                 var before = previous is null
@@ -130,5 +132,22 @@ internal sealed class ColonsRule : ILintRule
                 }
             }
         }
+    }
+
+    /// <summary>
+    ///     Determines whether a colon follows an alias key after exactly one space, the one spacing that yamllint
+    ///     does not check on either side of the colon.
+    /// </summary>
+    /// <param name="previous">The token before the colon, or <see langword="null"/> for the first token.</param>
+    /// <param name="colon">The colon token.</param>
+    /// <returns>
+    ///     <see langword="true"/> when <paramref name="previous"/> is an alias and one character separates it from
+    ///     the colon; otherwise <see langword="false"/>.
+    /// </returns>
+    private static bool IsAliasKeyColon(SourceToken? previous, SourceToken colon)
+    {
+        // An alias name may contain a colon, so a space is the only way to end an alias key (*a : x) and the
+        // single space is the required form. yamllint skips both gap checks for it.
+        return previous is { Kind: TokenKind.Alias } && colon.Start.Index - previous.End.Index == 1;
     }
 }
