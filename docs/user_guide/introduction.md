@@ -10,20 +10,27 @@ its outputs, and use them](workflow.svg)
 
 YamlLint is a YAML linter and fixer for .NET, delivered as the `DemaConsulting.YamlLint` .NET library and the
 `DemaConsulting.YamlLint.Tool` .NET tool (command `yamllint`), which is a thin command-line front-end over the
-library. It is being developed as a .NET equivalent of Python's yamllint and yamlfix, reading
-yamllint-compatible `.yamllint.yaml` configuration. The linting and fixing capabilities are not yet
-implemented; the library currently contains only the package skeleton, and the tool provides the command-line
-scaffolding documented in this guide.
+library. It is a .NET equivalent of Python's yamllint and yamlfix, reading yamllint-compatible `.yamllint.yaml`
+configuration, so a project can lint its YAML without installing Python.
+
+This version lints with five of yamllint's 23 rules and reports YAML that cannot be parsed. The other 18 rules
+are accepted in the configuration but do not report anything yet. More rules and the `--fix` capability (the
+yamlfix equivalent) are coming.
 
 ## Scope
 
 This user guide covers:
 
 - Installation instructions
-- Usage examples for common tasks
+- Linting files and folders, and reading the report
+- Configuration: discovery, presets, `extends`, `ignore`, and `yaml-files`
+- The rules that are checked now, and the rules that are accepted but not yet checked
+- Directive comments that suppress problems
+- Output formats and exit codes, including use in CI
+- Using the library, and using the tool from AI agents
 - The built-in `yamllint help` command
 - Command-line options reference
-- Practical examples for various scenarios
+- Self-validation
 
 # Continuous Compliance
 
@@ -54,8 +61,7 @@ dotnet tool install -g DemaConsulting.YamlLint.Tool
 > `dotnet yamllint`, or install it with `--tool-path <dir>` and run it by full path.
 
 The reusable library is published separately as the `DemaConsulting.YamlLint` NuGet package, for applications
-that want to embed YamlLint rather than run the command-line tool. The library currently contains only the
-package skeleton; its API will grow as the linting and fixing capabilities are added.
+that want to embed YamlLint rather than run the command-line tool; see [Using the Library](#using-the-library).
 
 ```bash
 dotnet add package DemaConsulting.YamlLint
@@ -71,25 +77,42 @@ Display the tool version:
 yamllint --version
 ```
 
-## Default Behavior
+## Linting Files
 
-When invoked with no arguments, the tool lints the YAML files of the current directory (using the
-nearest `.yamllint`, `.yamllint.yaml`, or `.yamllint.yml` file, or the default settings) and prints
-only the problems it finds, without a banner. A clean run prints nothing:
+When invoked with no arguments, the tool lints the YAML files of the current directory and its sub-folders and
+prints only the problems it finds, without a banner. A clean run prints nothing:
 
 ```bash
 yamllint
 ```
 
-Pass files or directories to lint them instead, and select the report format with `--format`:
+Pass files or folders to lint them instead. A folder is searched for the files that match `yaml-files`
+(`*.yaml`, `*.yml`, and `.yamllint` unless the configuration says otherwise); a file that is named explicitly is
+always linted unless an `ignore` pattern matches it. Use `--` before paths that start with a dash:
 
 ```bash
 yamllint src/ config.yaml
-yamllint --format json .
+yamllint --list-files .
 ```
 
-The exit code is 0 when no error-level problem was found, 1 for error-level problems and for
-configuration or file failures, and 2 when only warnings were found and `--strict` is set.
+`--list-files` prints the files that would be linted and exits, which is useful to check `ignore` and
+`yaml-files`.
+
+A problem report in the default `standard` format looks like this:
+
+```text
+bad.yaml
+  1:11  error    trailing spaces  (trailing-spaces)
+  2:81  error    line too long (98 > 80 characters)  (line-length)
+
+2 problems: 2 errors, 0 warnings in 1 file
+Rule help: yamllint help line-length, yamllint help trailing-spaces
+All help topics: yamllint help
+```
+
+Each problem has a line, a 1-based column, a level (`error` or `warning`), a message that uses the wording of
+yamllint, and the rule that found it. YAML that cannot be parsed is reported as a `syntax` problem, and the
+rules that work on lines still run on such a file.
 
 ## Display Help
 
@@ -112,15 +135,247 @@ yamllint help getting-started
 yamllint help line-length
 ```
 
-Every rule that appears in a report has a topic with the rule's name: it says what the rule checks, lists
-its options with their defaults, shows a failing and a corrected example, and explains how to fix the
-problem. The `rules` topic lists all 23 yamllint rules and which of them are checked, and `syntax` explains
-the problem that is reported for YAML that cannot be parsed. `--tag rule` lists the rule topics.
+There are 13 topics: `getting-started`, `command-line`, `configuration`, `directives`, `output-formats`, `rules`,
+`syntax`, `self-validation`, and one for each rule that is checked (`line-length`, `trailing-spaces`,
+`new-line-at-end-of-file`, `new-lines`, and `empty-lines`). Every rule that appears in a report has a topic with
+the rule's name: it says what the rule checks, lists its options with their defaults, shows a failing and a
+corrected example, and explains how to fix the problem. The `rules` topic lists all 23 yamllint rules and which of
+them are checked, and `syntax` explains the problem that is reported for YAML that cannot be parsed. `--tag rule`
+lists the rule topics.
 
 Add `--search <words>` to find a topic, `--example <name>` to print one example of a topic, and
 `--json` to get any help answer as JSON. `help` is a command, not an option: it must be the first
 argument, and `--silent` and `--log` do not apply to it. It exits with code 0 on success, and with
 code 2 after printing a hint for an unknown topic or a wrong help argument.
+
+# Configuration
+
+YamlLint reads the configuration format of Python's yamllint.
+
+## Discovery
+
+The tool chooses the configuration in this order:
+
+1. `-c <file>` (`--config`): that file.
+2. `-d <data>` (`--config-data`): a preset name (`default` or `relaxed`) or the YAML text of a configuration.
+   `-c` and `-d` cannot be combined.
+3. Otherwise the tool searches the current directory, then each parent directory, for `.yamllint`,
+   `.yamllint.yaml`, or `.yamllint.yml` (checked in this order in each directory); the nearest file wins.
+4. When none is found, the `default` preset applies.
+
+Patterns in `ignore` and `yaml-files` are relative to the folder of the configuration file (the working directory
+for `-d`).
+
+## Presets and Extends
+
+`default` enables the usual rules, with a few as warnings and several off. `relaxed` extends `default` with more
+warnings and larger limits. A configuration without `extends` starts with no rule enabled, so begin it with
+`extends: default`. `extends` also accepts the path of another configuration file; the rules of your file change
+the base option by option.
+
+```yaml
+extends: default
+
+# Files to skip: .gitignore patterns, relative to this file
+ignore: |
+  generated/
+  *.min.yaml
+
+# Which files a folder search selects
+yaml-files:
+  - '*.yaml'
+  - '*.yml'
+  - .yamllint
+
+rules:
+  line-length:
+    max: 120
+    level: warning
+  trailing-spaces: disable
+  empty-lines:
+    max: 1
+    ignore: |
+      legacy/
+```
+
+## Keys
+
+| Key | Meaning |
+| --- | --- |
+| `extends` | `default`, `relaxed`, or the path of another configuration file |
+| `rules` | Maps a rule name to its setting |
+| `ignore` | Files to skip, as lines of `.gitignore` patterns (a block or a list) |
+| `ignore-from-file` | The same patterns, read from one or more files; not together with `ignore` |
+| `yaml-files` | Patterns of the files to lint in a folder |
+| `locale` | Accepted, not used yet |
+
+A rule setting is `enable` (switch the rule on with its default options and level `error`), `disable`, or a mapping
+with `level` (`error` or `warning`), `ignore` (patterns for the files the rule skips), and the options of the rule.
+Any other top-level key is an error.
+
+Every error in a configuration is listed, with its line and column, as `file(line,column): error: message` on the
+error output; nothing is linted and the exit code is 1. Typical errors are an unknown rule name (with a
+suggestion), an unknown key, a wrong option value, and a bad `level`.
+
+# Rules
+
+Every rule has a name, a level, and optionally options. `yamllint help <rule>` explains a rule that is checked.
+
+## Rules Checked Now
+
+| Rule | Checks | Level in `default` |
+| --- | --- | --- |
+| `line-length` | Lines longer than `max` (default 80) characters; see the options below | error |
+| `trailing-spaces` | Spaces or tabs at the end of a line | error |
+| `new-line-at-end-of-file` | A missing line break at the end of the file | error |
+| `new-lines` | A line break style other than `type` (`unix`, `dos`, or `platform`; default `unix`) | error |
+| `empty-lines` | More than `max` (default 2) blank lines in a row; `max-start` and `max-end` at the edges | error |
+
+The options of `line-length` are `max`, `allow-non-breakable-words` (default `true`), and
+`allow-non-breakable-inline-mappings` (default `false`).
+
+The always-on `syntax` problem reports YAML that cannot be parsed. Its column is approximate for some errors, and
+only `# yamllint disable-file` suppresses it.
+
+## Rules Accepted But Not Yet Checked
+
+The following 18 rules are accepted in the configuration, with their options, so that a configuration written for
+Python's yamllint loads and an unknown name is still caught. They are enabled and do nothing until a later
+version checks them:
+
+| Rule | Level in `default` |
+| --- | --- |
+| `anchors` | error |
+| `braces` | error |
+| `brackets` | error |
+| `colons` | error |
+| `commas` | error |
+| `comments` | warning |
+| `comments-indentation` | warning |
+| `document-end` | disabled |
+| `document-start` | warning |
+| `empty-values` | disabled |
+| `float-values` | disabled |
+| `hyphens` | error |
+| `indentation` | error |
+| `key-duplicates` | error |
+| `key-ordering` | disabled |
+| `octal-values` | disabled |
+| `quoted-strings` | disabled |
+| `truthy` | warning |
+
+More rules and the `--fix` capability are coming. `yamllint help rules` always shows what the installed version
+checks.
+
+# Directives
+
+A directive is a comment that starts with `#`, a space, and `yamllint`. It accepts one known exception without
+changing the configuration.
+
+| Directive | Effect |
+| --- | --- |
+| `# yamllint disable` | Switch rules off from this line on, until an enable |
+| `# yamllint enable` | Switch rules on again from this line on |
+| `# yamllint disable-line` | At the end of a line: that line. On its own line: the next line |
+| `# yamllint disable-file` | Skip the whole file; it must be the first line |
+
+Add `rule:<id>` words to name rules, for example `# yamllint disable rule:line-length rule:trailing-spaces`;
+without them the directive covers all rules. A directive works only in a real comment, not in a quoted string or a
+block scalar, and a rule name that does not exist is ignored. The `syntax` problem is suppressed only by
+`disable-file`.
+
+```yaml
+# yamllint disable rule:line-length
+description: <a long line>
+# yamllint enable rule:line-length
+```
+
+`yamllint help directives` has the details.
+
+# Output Formats and Exit Codes
+
+Select the report format with `-f` (`--format`):
+
+| Format | Output |
+| --- | --- |
+| `standard` | Problems grouped by file with a summary and pointers to the rule help (default) |
+| `parsable` | One line per problem: `file:line:column: [level] message (rule)` |
+| `github` | One workflow annotation per problem: `::error file=...,line=...,col=...,title=<rule>::message` |
+| `json` | One JSON document, see below |
+
+The `json` document has a `summary` (`filesChecked`, `errors`, `warnings`, `failures`, `exitCode`, `strict`), the
+`problems` (`file`, `line`, `column`, `level`, `rule`, `message`, and `helpCommand`, the command that explains the
+rule), the `failures` (configuration and file errors), and `help` pointers (`index` and `rules`).
+
+`--no-warnings` leaves the warnings out of the report and of the counts. `--silent` suppresses the console output
+but keeps the exit code, and `--log <file>` writes the output to a file as well.
+
+| Exit code | Meaning |
+| --- | --- |
+| 0 | No error-level problem; warnings do not fail the run unless `--strict` is given |
+| 1 | Error-level problems, a configuration error, a file that could not be read, or a wrong command line |
+| 2 | Only warnings were found and `--strict` is set (`yamllint help` also uses 2 for an unknown topic) |
+
+## Using YamlLint in CI
+
+A pipeline step only needs the tool and the exit code. In GitHub Actions the `github` format turns each problem
+into an annotation on the changed file:
+
+```yaml
+- name: Lint YAML
+  run: |
+    dotnet tool install -g DemaConsulting.YamlLint.Tool
+    yamllint --format github --strict .
+```
+
+# Using the Library
+
+The `DemaConsulting.YamlLint` package performs the same linting without the command line. Load the settings, then
+lint; configuration errors and unreadable files are returned in the results rather than thrown:
+
+```csharp
+using DemaConsulting.YamlLint.Configuration;
+using DemaConsulting.YamlLint.Linting;
+
+var load = await SettingsLoader.LoadFileAsync(".yamllint.yaml", cancellationToken);
+if (!load.Succeeded)
+{
+    foreach (var diagnostic in load.Diagnostics)
+    {
+        Console.Error.WriteLine(diagnostic);
+    }
+
+    return;
+}
+
+var result = await YamlLinter.LintFilesAsync(
+    new LintFilesRequest { Settings = load.Settings!, Paths = ["src"] },
+    cancellationToken);
+
+foreach (var problem in result.Problems)
+{
+    Console.WriteLine($"{problem.FilePath}:{problem.Line}:{problem.Column}: {problem.RuleId}: {problem.Message}");
+}
+```
+
+Other entry points are `SettingsLoader.Parse` and `SettingsLoader.ParseConfigData` (configuration from text),
+`SettingsLocator.Find` (the search of the tool), `YamlLintSettings.Default` and `YamlLintSettings.Relaxed` (the
+presets), and `YamlLinter.LintText` (lint a string). `LintResult` carries the problems, the file failures, the
+number of files checked, and the error and warning counts.
+
+Settings, results, and problems are immutable and the linter keeps no state, so one settings instance can be
+shared by many threads at once. `LintFilesAsync` honors its `CancellationToken` by throwing
+`OperationCanceledException`.
+
+# Using YamlLint with AI Agents
+
+An agent that has only the installed tool can learn it from the tool itself. `yamllint help` lists the topics,
+`yamllint help <topic>` prints one with runnable examples, `yamllint help --search <words>` finds a topic, and
+`--json` prints any help answer as JSON. Run the linter with `--format json`: every problem names its rule and
+carries a `helpCommand` such as `yamllint help line-length`, which explains the rule and how to fix the file, and
+the `summary.exitCode` field repeats the exit code of the process.
+
+# Tool Operation
 
 ## Self-Validation
 
@@ -232,6 +487,13 @@ The following command-line options are supported:
 
 | Option | Description |
 | --- | --- |
+| `[paths...]` | Files and folders to lint (default: the current directory) |
+| `-c`, `--config <file>` | Use this configuration file |
+| `-d`, `--config-data <data>` | Use a preset (`default`, `relaxed`) or YAML configuration text; not with `-c` |
+| `-f`, `--format <format>` | Report format: `standard`, `parsable`, `github`, or `json` (default: `standard`) |
+| `-s`, `--strict` | Exit with code 2 when only warnings are found |
+| `--no-warnings` | Do not report warnings |
+| `--list-files` | List the files that would be linted, and exit |
 | `-v`, `--version` | Display version information |
 | `-?`, `-h`, `--help` | Display help message |
 | `--silent` | Suppress console output |
@@ -239,22 +501,35 @@ The following command-line options are supported:
 | `--results <file>`, `--result <file>` | Write validation results to file (TRX or JUnit format) |
 | `--depth <#>` | Set heading depth for markdown output (default: 1) |
 | `--log <file>` | Write output to log file |
+| `--` | End of options; the arguments that follow are paths |
 
 # Examples
 
-## Example 1: Basic Usage
+## Example 1: Lint the Current Directory
 
 ```bash
 yamllint
 ```
 
-## Example 2: Self-Validation with Results
+## Example 2: Lint with a Preset and Machine-Readable Output
+
+```bash
+yamllint -d relaxed -f json src/ > yamllint.json
+```
+
+## Example 3: Fail a Pipeline on Warnings Too
+
+```bash
+yamllint --strict -c ci/yamllint.yaml .
+```
+
+## Example 4: Self-Validation with Results
 
 ```bash
 yamllint --validate --results validation-results.trx
 ```
 
-## Example 3: Silent Mode with Logging
+## Example 5: Silent Mode with Logging
 
 ```bash
 yamllint --silent --log tool-output.log

@@ -2,7 +2,7 @@
 
 This document provides the detailed design for YamlLint, which is delivered as the
 `DemaConsulting.YamlLint` .NET library and the `DemaConsulting.YamlLint.Tool` .NET command-line
-tool, and will lint and fix YAML files using yamllint-compatible configuration. It covers local
+tool, and lints YAML files using yamllint-compatible configuration (fixing is added later). It covers local
 software items (systems, subsystems, and units) and the OTS software items they consume.
 
 ## Purpose

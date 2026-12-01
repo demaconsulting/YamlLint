@@ -441,6 +441,8 @@ reviews:
       - "docs/verification/introduction.md"
       - "docs/verification/yamllint-tool.md"
       - "test/**/IntegrationTests.cs"
+      - "test/**/Runner.cs"
+      - "test/**/AssemblyInfo.cs"
 
   - id: YamlLintTool-Design
     title: Review that YamlLintTool Design is Consistent and Complete

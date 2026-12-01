@@ -1,13 +1,13 @@
 # OTS Software Verification
 
 This section provides verification evidence for all Off-The-Shelf (OTS) software items
-used by the YamlLint Tool.
+used by YamlLint (the library and the tool).
 
 ## Scope
 
 Each OTS item is verified according to its category:
 
-- **Runtime OTS items** ship with the tool and are verified by its integration tests
+- **Runtime OTS items** ship with the library or the tool and are verified by its integration tests
 - **OTS tools** never ship and are verified by the evidence they produce in CI: their own
   self-validation results (where the tool supports `--validate`), FileAssert assertions on the
   documents they produce, or, for a test framework such as xUnit, the test run itself
