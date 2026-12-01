@@ -102,3 +102,8 @@ the tests of the same names.
 
 **ProblemFormatter_Write_NullArguments_ThrowsArgumentNullException**: Null arguments are rejected.
 This scenario is tested by `ProblemFormatter_Write_NullArguments_ThrowsArgumentNullException`.
+
+**ProblemFormatter_Helpers_NullText_ThrowsArgumentNullException**: A null rule id given to
+`RuleHelpCommand` and null text given to `EscapeData` and `EscapeProperty` throw an
+`ArgumentNullException`, instead of producing a malformed command or a `NullReferenceException`. This
+scenario is tested by `ProblemFormatter_Helpers_NullText_ThrowsArgumentNullException`.

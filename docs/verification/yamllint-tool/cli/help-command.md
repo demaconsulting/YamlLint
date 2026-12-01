@@ -75,6 +75,11 @@ of the getting-started card have at least three `dotnet tool install` lines, and
 `DemaConsulting.YamlLint.Tool`. This scenario is tested by
 `HelpCommand_CreateOptions_GettingStartedCard_InstallsTheToolPackage`.
 
+**HelpCommand_TryRun_GettingStartedCard_WarnsAboutLibraryPackageAndPythonTool**: `TryRun` is called with
+`["help", "getting-started"]`; the printed card says not to install `DemaConsulting.YamlLint` (the library for
+programs) and not to run `pip install yamllint` (Python's yamllint, a different program). This scenario is
+tested by `HelpCommand_TryRun_GettingStartedCard_WarnsAboutLibraryPackageAndPythonTool`.
+
 **HelpCommand_TryRun_LikelyTopicName_PrintsTheCard**: Thirteen likely names, such as `format`, `output`, `install`,
 `pip`, `config`, and `disable`, are passed to `TryRun`; each answers with exit code 0 and prints the card of the
 expected topic. This scenario is tested by `HelpCommand_TryRun_LikelyTopicName_PrintsTheCard`.

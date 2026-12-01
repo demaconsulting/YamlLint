@@ -27,14 +27,25 @@ locally.
 - *Preconditions*: None.
 - *Postconditions*: Exit code reflects whether any errors were reported during execution.
 
-First calls `HelpCommand.Default.TryRun(args, out exitCode)`. The `help` command is not an
-option, so `Context.Create` would reject it; when the help command answers, `Main` returns its
-exit code. Otherwise creates a `Context` using `Context.Create(args)`, subscribes to
-`Console.CancelKeyPress` so that Ctrl+C cancels a `CancellationTokenSource` instead of ending the
-process, calls `RunWithCancellation(context, token)`, and returns `context.ExitCode`. Catches
-`ArgumentException` and `InvalidOperationException` — writes
-`"Error: {message}"` to stderr and returns 1. Catches any other `Exception` — writes
-`"Unexpected error: {message}"` to stderr and re-throws so the runtime can record it.
+First calls `HelpCommand.Default.TryRun(args, out exitCode)`. The `help` command is not an option, so `Context.Create`
+would reject it; when the help command answers, `Main` returns its exit code. Otherwise creates a `Context` using
+`Context.Create(args)`, subscribes to `Console.CancelKeyPress` so that Ctrl+C cancels a `CancellationTokenSource`
+instead of ending the process (the handler calls `RequestCancellation`), calls `RunWithCancellation(context, token)`,
+and returns `context.ExitCode`. Catches `ArgumentException` and `InvalidOperationException` — writes
+`"Error: {message}"` to stderr and returns 1. Catches any other `Exception` — writes `"Unexpected error: {message}"` to
+stderr and re-throws so the runtime can record it.
+
+**RequestCancellation**: Internal; the logic of the Ctrl+C handler, separate from the console event so
+that it can be tested without raising one.
+
+- *Parameters*: `CancellationTokenSource cancellation` — the source of the token that the run observes;
+  `Action<bool> setProcessCancel` — receives `true` so that the console does not end the process (the
+  handler passes `ConsoleCancelEventArgs.Cancel`).
+- *Returns*: `void`.
+- *Preconditions*: Neither argument is null; otherwise `ArgumentNullException` is thrown.
+- *Postconditions*: `setProcessCancel(true)` has been called and the source is canceled. The lint
+  command then reports the cancellation as a failure (exit code 1) instead of the process being killed
+  in the middle of a report.
 
 **Run**: Dispatches execution based on parsed flags, with a token that is never canceled; it is
 `RunWithCancellation(context, CancellationToken.None)`. `Validation` and the tests call it.
@@ -60,7 +71,8 @@ command name, and the copyright line to `context`.
 - *Returns*: `void`.
 
 **PrintHelp**: Writes the usage synopsis (`yamllint [options] [paths...]` and
-`yamllint help [topic]`), the options table including the lint options, the exit codes, and the install
+`yamllint help [topic]`), the options table including the lint options (with `--results, --result <file>`
+naming the legacy alias), the exit codes, and the install
 instructions (`HelpCommand.InstallHeading` and `HelpCommand.InstallLines`: the package id, the local-manifest and the
 global install, and the notes that the library and Python's `yamllint` are different programs) to
 `context`, and ends with `HelpCommand.Default.Footer`, the pointer to the help command.

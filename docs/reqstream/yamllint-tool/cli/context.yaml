@@ -53,6 +53,18 @@ sections:
                   - Context_Create_FormatFlag_UnknownFormat_ThrowsArgumentExceptionListingFormats
                   - Context_Create_ConfigAndConfigData_ThrowsArgumentException
 
+              - id: YamlLintTool-Context-OptionValues
+                title: >-
+                  The Context class shall reject a recognized option in the place of the value of an option that
+                  takes a value, with an error that names both, and shall accept any other argument as the value.
+                justification: |
+                  A command line such as `--results --validate` would otherwise take `--validate` as the file
+                  name and silently change what the tool does; a value that only starts with a dash, such as
+                  YAML text, is still a value.
+                tests:
+                  - Context_Create_OptionWithValue_FollowedByOption_ThrowsArgumentException
+                  - Context_Create_ConfigDataFlag_ValueStartsWithDash_SetsConfigData
+
               - id: YamlLintTool-Context-ConsoleOutput
                 title: The Context class shall write output to the console unless the silent flag is set.
                 justification: |
@@ -108,6 +120,19 @@ sections:
                 tests:
                   - Context_Create_LogFlag_InvalidPath_ThrowsInvalidOperationException
 
+              - id: YamlLintTool-Context-LogWriteFailure
+                title: >-
+                  The Context class shall report a log file that can no longer be written once on stderr, fail the
+                  run with exit code 1, and not throw from its output methods or when disposed.
+                justification: |
+                  A log that silently stops is lost audit evidence, and an exception from an output method would
+                  end the run in the middle of a report; the failure must be visible, must fail the run, and
+                  must leave the rest of the output intact.
+                tests:
+                  - Context_WriteLine_LogWriteFails_ReportsOnceAndDoesNotThrow
+                  - Context_WriteError_SilentLogWriteFails_FailsRunWithoutThrowing
+                  - Context_Dispose_LogCloseFails_DoesNotThrow
+
               - id: YamlLintTool-Context-Paths
                 title: >-
                   The Context class shall collect the arguments that are not options, and every argument after
@@ -121,15 +146,24 @@ sections:
 
               - id: YamlLintTool-Context-ConfigOptions
                 title: >-
-                  The Context class shall parse `-c`/`--config` and `-d`/`--config-data`, and reject using both
-                  together.
+                  The Context class shall parse the `-c`/`--config` and `-d`/`--config-data` options and their
+                  values.
                 justification: |
-                  The two options select the configuration; giving both would make the result depend on
-                  an unstated precedence, so it is a usage error.
+                  The two options select the configuration that the lint command uses.
                 tests:
                   - Context_Create_ConfigFlag_SetsConfigFile
                   - Context_Create_ConfigDataFlag_SetsConfigData
+                  - Context_Create_ConfigDataFlag_ValueStartsWithDash_SetsConfigData
+
+              - id: YamlLintTool-Context-ConfigExclusive
+                title: >-
+                  The Context class shall reject `-c`/`--config` and `-d`/`--config-data` given together, in
+                  either order.
+                justification: |
+                  Giving both would make the result depend on an unstated precedence, so it is a usage error.
+                tests:
                   - Context_Create_ConfigAndConfigData_ThrowsArgumentException
+                  - Context_Create_UsageError_MessageHasNoParameterSuffix
 
               - id: YamlLintTool-Context-FormatOption
                 title: >-

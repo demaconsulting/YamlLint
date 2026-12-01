@@ -30,7 +30,8 @@ flags and write output. It also answers the built-in `help` command and runs the
 - *Role*: Provider.
 - *Contract*: Writes `message` to `Console.Out` and to the log file if one is open. Stdout
   output is suppressed when `Silent` is true; the log file always receives the message.
-- *Constraints*: None.
+- *Constraints*: Never throws. A log that can no longer be written is dropped, reported once on
+  stderr, and makes the exit code 1.
 
 **Context.WriteError**: Writes an error message and sets the error exit code.
 

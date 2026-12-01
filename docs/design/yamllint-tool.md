@@ -68,7 +68,11 @@ construct safe temporary file paths.
   A run with `--no-warnings` does not report warnings, and they do not count for `--strict`.
 - *Constraints*: Unknown arguments cause exit code 1 and an error message on stderr. Argument
   errors are found before `--silent` and `--log` take effect, so they are always printed and never
-  logged. `--config` and `--config-data` cannot be used together.
+  logged. `--config` and `--config-data` cannot be used together. An option that takes a value
+  (`--log`, `--results`, `--result`, `--depth`, `-c`, `--config`, `-d`, `--config-data`, `-f`,
+  `--format`) takes the next argument as its value unless that argument is itself a recognized option
+  (or `--`), in which case the command line is rejected with exit code 1: `--results --validate`
+  is an error, never a results file named `--validate`.
 
 **Help Command**: Built-in help, answered from help cards embedded in the tool assembly.
 
@@ -112,7 +116,8 @@ construct safe temporary file paths.
 - *Contract*: When `--log <file>` is supplied, all `Context.WriteLine` and `Context.WriteError`
   output is written to the file regardless of `--silent`. The file is truncated at open.
 - *Constraints*: The path must be writable; failure to open the file raises an
-  `InvalidOperationException` and causes exit code 1.
+  `InvalidOperationException` and causes exit code 1. A later write failure does not stop the run:
+  the log is dropped, the loss is reported once on stderr, and the exit code is 1.
 
 **Results File**: Optional self-validation results file.
 
@@ -122,6 +127,8 @@ construct safe temporary file paths.
   are serialized to the file. Extension `.trx` selects MSTest TRX format; `.xml` selects JUnit
   XML format.
 - *Constraints*: Any other extension causes an error message and exit code 1; no file is written.
+  A file that cannot be written (for example because its directory does not exist) causes an error
+  message and exit code 1.
 
 ## Dependencies
 

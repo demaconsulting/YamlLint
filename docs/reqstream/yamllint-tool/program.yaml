@@ -19,7 +19,9 @@ sections:
               - Program_Version_ReturnsNonEmptyString
 
           - id: YamlLintTool-Program-Help
-            title: The Program class shall support -?, -h, and --help flags to display usage information.
+            title: >-
+              The Program class shall support -?, -h, and --help flags to display usage information that lists
+              every option, including the `--result` alias of `--results`.
             justification: |
               Users need access to command-line usage documentation without requiring
               external resources.
@@ -88,3 +90,15 @@ sections:
               - Program_Run_NoArguments_LintsCurrentDirectoryWithoutBanner
               - Program_Run_NoArgumentsInCleanDirectory_PrintsNothingAndSucceeds
               - Program_Main_LintFile_ReturnsLintExitCode
+
+          - id: YamlLintTool-Program-Cancellation
+            title: >-
+              The Program class shall cancel a running lint when the user presses Ctrl+C, keep the process alive
+              so that the run ends with a failure report, and exit with code 1.
+            justification: |
+              Ctrl+C in a long lint run must end the tool with a clear message and a non-zero exit code, with the
+              output flushed, rather than killing the process in the middle of a report.
+            tests:
+              - Program_RequestCancellation_CancelRequested_CancelsTokenAndKeepsProcessAlive
+              - Program_RequestCancellation_NullArguments_ThrowsArgumentNullException
+              - Program_RunWithCancellation_CanceledToken_ReportsCancellationAndExitsOne

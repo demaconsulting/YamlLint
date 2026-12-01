@@ -13,15 +13,22 @@ sections:
           - title: Validation Unit Requirements
             requirements:
               - id: YamlLintTool-Validation-Run
-                title: The Validation class shall run self-validation tests and print a summary.
+                title: The Validation class shall run the self-validation tests and exit with code 0 when all pass.
                 justification: |
                   Provides a built-in mechanism to verify the tool is functioning correctly
-                  in the deployment environment. A summary is printed for human review.
-                children:
-                  - YamlLintTool-Utilities-SafePaths
+                  in the deployment environment.
+                tests:
+                  - Validation_Run_WithSilentContext_ExitCodeIsZero
+
+              - id: YamlLintTool-Validation-Summary
+                title: >-
+                  The Validation class shall print a summary with the total, passed, and failed counts of the
+                  self-validation tests.
+                justification: |
+                  A summary is printed for human review and for logs, so that the outcome of the
+                  qualification run can be read without opening the results file.
                 tests:
                   - Validation_Run_WithSilentContext_PrintsSummary
-                  - Validation_Run_WithSilentContext_ExitCodeIsZero
 
               - id: YamlLintTool-Validation-TrxResults
                 title: >-
@@ -32,6 +39,7 @@ sections:
                   enabling integration with CI/CD systems that process MSTest output.
                 tests:
                   - Validation_Run_WithTrxResultsFile_WritesTrxFile
+                  - Validation_Run_WithTrxResultsFile_IncludesLintTests
 
               - id: YamlLintTool-Validation-XmlResults
                 title: >-
@@ -53,6 +61,16 @@ sections:
                   surface output configuration errors automatically.
                 tests:
                   - Validation_Run_WithUnsupportedResultsFormat_DoesNotWriteFile
+
+              - id: YamlLintTool-Validation-ResultsWriteFailure
+                title: >-
+                  The Validation class shall report an error and set exit code 1 when the results file cannot be
+                  written.
+                justification: |
+                  A results file that cannot be created, for example because its directory does not exist,
+                  must not pass silently: the validation evidence would be lost without anyone noticing.
+                tests:
+                  - Validation_Run_ResultsFileInMissingDirectory_ReportsErrorAndExitsOne
 
               - id: YamlLintTool-Validation-LintDetectsProblems
                 title: >-

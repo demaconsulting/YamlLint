@@ -14,15 +14,30 @@ sections:
               - id: YamlLintTool-ProblemFormatter-Standard
                 title: >-
                   The ProblemFormatter class shall write the standard format as the problems grouped by file
-                  with position, level, message, and rule, followed by a summary, and nothing for a clean run.
+                  with position, level, message, and rule.
                 justification: |
                   The standard format is what people read in a terminal. Grouping by file with aligned
-                  positions is the established linter layout, and a silent clean run keeps CI logs short.
+                  positions is the established linter layout.
                 tests:
                   - ProblemFormatter_Write_StandardFormat_GroupsByFileWithSummaryAndRuleHelp
-                  - ProblemFormatter_Write_StandardFormatWithoutProblems_WritesNothing
-                  - ProblemFormatter_Write_StandardFormatSingleProblem_UsesSingularNouns
                   - ProblemFormatter_Write_MessageWithLineBreaks_StaysOnOneLine
+
+              - id: YamlLintTool-ProblemFormatter-StandardSummary
+                title: >-
+                  The ProblemFormatter class shall end the standard format with a summary of the numbers of
+                  problems, errors, warnings, and files.
+                justification: |
+                  A reader sees at once how large the report is without counting lines.
+                tests:
+                  - ProblemFormatter_Write_StandardFormat_GroupsByFileWithSummaryAndRuleHelp
+                  - ProblemFormatter_Write_StandardFormatSingleProblem_UsesSingularNouns
+
+              - id: YamlLintTool-ProblemFormatter-CleanRun
+                title: The ProblemFormatter class shall write nothing in the standard format for a run without problems.
+                justification: |
+                  A silent clean run keeps CI logs short and lets a script treat any output as a finding.
+                tests:
+                  - ProblemFormatter_Write_StandardFormatWithoutProblems_WritesNothing
 
               - id: YamlLintTool-ProblemFormatter-Parsable
                 title: >-
@@ -57,14 +72,21 @@ sections:
               - id: YamlLintTool-ProblemFormatter-Json
                 title: >-
                   The ProblemFormatter class shall write the JSON format as one valid JSON object with the tool,
-                  version, summary, problems, failures, and help commands, also for a clean run.
+                  version, summary, problems, failures, and help commands.
                 justification: |
-                  Programs and AI agents need one parsable answer for every run, including runs without
-                  problems and runs that failed before linting.
+                  Programs and AI agents need one parsable answer for every run, including runs that failed
+                  before linting.
                 tests:
                   - ProblemFormatter_Write_JsonFormat_WritesSummaryProblemsAndHelpCommands
                   - ProblemFormatter_Write_JsonFormat_KeepsReadableCharactersInMessages
                   - ProblemFormatter_Write_JsonFormatWithFailures_ListsFailuresWithOptionalPositions
+
+              - id: YamlLintTool-ProblemFormatter-JsonCleanRun
+                title: >-
+                  The ProblemFormatter class shall write the complete JSON object also for a run without problems.
+                justification: |
+                  A program that reads stdout must get valid JSON from a clean run too, not an empty output.
+                tests:
                   - ProblemFormatter_Write_JsonFormatWithoutProblems_WritesCompleteObject
 
               - id: YamlLintTool-ProblemFormatter-NoWarnings
@@ -91,11 +113,26 @@ sections:
                   - ProblemFormatter_RuleHelpCommand_RuleId_ReturnsHelpCommand
 
               - id: YamlLintTool-ProblemFormatter-FileList
-                title: >-
-                  The ProblemFormatter class shall write the selected files as one display path per line, or as a
-                  JSON array in the JSON format.
+                title: The ProblemFormatter class shall write the selected files as one display path per line.
                 justification: |
-                  The list of files that a configuration selects must be readable by people and by programs.
+                  The list of files that a configuration selects must be readable by people and by scripts.
                 tests:
                   - ProblemFormatter_WriteFileList_StandardFormat_WritesOnePathPerLine
+
+              - id: YamlLintTool-ProblemFormatter-FileListJson
+                title: The ProblemFormatter class shall write the selected files as a JSON array in the JSON format.
+                justification: |
+                  Programs that select the JSON format must get a parsable list of files.
+                tests:
                   - ProblemFormatter_WriteFileList_JsonFormat_WritesJsonArray
+
+              - id: YamlLintTool-ProblemFormatter-NullArguments
+                title: >-
+                  The ProblemFormatter class shall reject null arguments, including null text given to its
+                  help-command and escaping helpers, with an ArgumentNullException.
+                justification: |
+                  A missing context, result, or text is a programming error that must fail at once instead of
+                  producing a malformed command or report.
+                tests:
+                  - ProblemFormatter_Write_NullArguments_ThrowsArgumentNullException
+                  - ProblemFormatter_Helpers_NullText_ThrowsArgumentNullException

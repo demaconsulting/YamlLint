@@ -134,7 +134,9 @@ the method returns without writing a file, causing `context.ExitCode` to return 
 
 - **Context** — output channel for header lines, test result lines, and summary totals.
 - **Program** — `Program.Run` is called within each test runner to exercise the tool.
-- **PathHelpers** — `SafePathCombine` constructs log file paths inside temporary directories.
+- **PathHelpers** — `SafePathCombine` constructs log file paths inside temporary directories. The base
+  is a directory that `Validation` created itself and the names are fixed, which satisfies the trusted-base
+  requirement of `SafePathCombine` (it does not resolve symbolic links).
 - **DemaConsulting.TestResults** — `TestResults`, `TestResult`, and `TestOutcome` types for
   accumulating and representing self-validation results.
 - **DemaConsulting.TestResults.IO** — `TrxSerializer` and `JUnitSerializer` for serializing

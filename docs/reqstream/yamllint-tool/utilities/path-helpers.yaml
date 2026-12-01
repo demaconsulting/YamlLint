@@ -2,8 +2,9 @@
 # Software Unit Requirements for the PathHelpers Class
 #
 # The PathHelpers class provides safe path-combination utilities that protect
-# against path-traversal attacks by rejecting relative paths containing ".."
-# or absolute paths when a relative path is expected.
+# against path-traversal attacks by rejecting relative paths that resolve outside
+# the base directory and rooted (absolute) paths when a relative path is expected.
+# The check is lexical: it does not resolve symbolic links, so callers pass a trusted base directory.
 
 sections:
   - title: YamlLint Requirements
@@ -13,19 +14,61 @@ sections:
           - title: PathHelpers Unit Requirements
             requirements:
               - id: YamlLintTool-PathHelpers-SafeCombine
-                title: The PathHelpers class shall combine paths safely, preventing path traversal.
+                title: >-
+                  The PathHelpers class shall return the unmodified combination of a base path and a relative
+                  path that resolves to a location inside the base directory.
                 justification: |
-                  Prevents path-traversal vulnerabilities when constructing file paths from
-                  user-supplied or external inputs. Paths containing ".." or rooted paths
-                  must be rejected to ensure the combined path remains under the base directory.
+                  Callers construct file paths from a base directory and a relative name; the result must be
+                  the path they asked for, in the style (relative or absolute) of the base, so that it can be
+                  used directly.
                 tests:
                   - PathHelpers_SafePathCombine_ValidPaths_CombinesCorrectly
-                  - PathHelpers_SafePathCombine_PathTraversalWithDoubleDots_ThrowsArgumentException
-                  - PathHelpers_SafePathCombine_DoubleDotsInMiddle_ThrowsArgumentException
-                  - PathHelpers_SafePathCombine_AbsolutePath_ThrowsArgumentException
                   - PathHelpers_SafePathCombine_NestedPaths_CombinesCorrectly
                   - PathHelpers_SafePathCombine_CurrentDirectoryReference_CombinesCorrectly
                   - PathHelpers_SafePathCombine_EmptyRelativePath_ReturnsBasePath
                   - PathHelpers_SafePathCombine_DotDotPrefixedName_CombinesCorrectly
+
+              - id: YamlLintTool-PathHelpers-InBaseParentSegments
+                title: >-
+                  The PathHelpers class shall accept a relative path that contains `..` segments when the path
+                  still resolves to a location inside the base directory, and shall return it unnormalized.
+                justification: |
+                  What matters for safety is where the path resolves, not whether it contains `..`; a segment
+                  such as `sub/../file.txt` stays inside the base directory and is harmless, while a name that
+                  merely begins with two dots, such as `..data`, is not a parent reference at all.
+                tests:
+                  - PathHelpers_SafePathCombine_DoubleDotsStayingInsideBase_CombinesWithoutNormalizing
+                  - PathHelpers_SafePathCombine_DotDotPrefixedName_CombinesCorrectly
+
+              - id: YamlLintTool-PathHelpers-TraversalRejection
+                title: >-
+                  The PathHelpers class shall reject with an ArgumentException a relative path that resolves to a
+                  location outside the base directory.
+                justification: |
+                  Prevents path-traversal vulnerabilities when constructing file paths from user-supplied or
+                  external inputs: the combined path must remain under the base directory.
+                tests:
+                  - PathHelpers_SafePathCombine_PathTraversalWithDoubleDots_ThrowsArgumentException
+                  - PathHelpers_SafePathCombine_DoubleDotsInMiddle_ThrowsArgumentException
+
+              - id: YamlLintTool-PathHelpers-AbsolutePathRejection
+                title: >-
+                  The PathHelpers class shall reject with an ArgumentException a relative path that is rooted
+                  (absolute), including a rooted path that lies inside the base directory.
+                justification: |
+                  A rooted path replaces the base path when combined, so it is never a relative component;
+                  rejecting every rooted path keeps the contract unambiguous for callers.
+                tests:
+                  - PathHelpers_SafePathCombine_AbsolutePath_ThrowsArgumentException
+                  - PathHelpers_SafePathCombine_RootedPathInsideBase_ThrowsArgumentException
+
+              - id: YamlLintTool-PathHelpers-NullRejection
+                title: >-
+                  The PathHelpers class shall reject with an ArgumentNullException a null base path or a null
+                  relative path.
+                justification: |
+                  A missing path is a programming error that must fail at once instead of producing a path
+                  that points somewhere unintended.
+                tests:
                   - PathHelpers_SafePathCombine_NullBasePath_ThrowsArgumentNullException
                   - PathHelpers_SafePathCombine_NullRelativePath_ThrowsArgumentNullException

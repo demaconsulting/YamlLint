@@ -356,7 +356,7 @@ public class HelpCommandTests
         // Act: print the getting-started card
         var answered = command.TryRun(["help", "getting-started"], out var exitCode);
 
-        // Assert: both look-alikes are named, and each is said to be something else
+        // Assert: both similar names are given, and each is said to be something else
         Assert.True(answered);
         Assert.Equal(0, exitCode);
         var text = string.Join(' ', output.ToString().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));

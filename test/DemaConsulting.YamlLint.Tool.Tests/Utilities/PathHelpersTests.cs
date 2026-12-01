@@ -234,7 +234,7 @@ public class PathHelpersTests
     public void PathHelpers_SafePathCombine_LinkInsideBase_IsNotResolved()
     {
         // Arrange: a directory with a link inside it that points to a directory outside it
-        var root = Directory.CreateTempSubdirectory("pathhelpers-link-").FullName;
+        var root = Directory.CreateTempSubdirectory("path-link-").FullName;
         try
         {
             var inside = Path.Combine(root, "inside");
