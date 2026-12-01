@@ -18,22 +18,72 @@ sections:
   - title: YamlLint Requirements
     requirements:
       - id: YamlLint-System-Package
-        title: The library shall be distributed as the DemaConsulting.YamlLint NuGet package.
+        title: The library shall be distributed as a NuGet package with the package id DemaConsulting.YamlLint.
         tags: [system]
         justification: |
           Consumers (including the YamlLint tool) obtain the library as a NuGet package. The
-          package identity, its net10.0 and net11.0 assemblies, and its publisher metadata must be
-          stable so that dependent projects can reference the library by a single, predictable
-          name. The primary evidence is the produced package itself: the build packs the library
-          and FileAssert inspects the resulting .nupkg (package id, lib/net10.0 and lib/net11.0
-          assemblies and XML documentation, license, README, icon, and the companion symbols
-          package). The assembly-level tests additionally confirm the compiled assembly carries
-          the same identity and metadata.
+          package identity must be stable so that dependent projects can reference the library by a
+          single, predictable name. The primary evidence is the produced package itself: the build
+          packs the library and FileAssert inspects the resulting .nupkg, whose nuspec must carry the
+          id. The assembly-level tests additionally confirm the compiled assembly carries the same
+          name. The target frameworks, documentation, publisher metadata, and symbols of the package
+          are stated by the requirements that follow.
         tests:
-          - YamlLint_Package_Packed_ContainsLibraryAssemblies
           - YamlLint_Package_Packed_HasPackageMetadata
           - YamlLint_Assembly_Loaded_HasPackageName
+
+      - id: YamlLint-System-Package-Frameworks
+        title: >-
+          The package shall contain the library assembly for net10.0 and for net11.0 and for no other
+          target framework.
+        tags: [system]
+        justification: |
+          Consumers on .NET 10 and .NET 11 must find an assembly built for their runtime, and the
+          package must not ship assemblies for frameworks that the library does not test. FileAssert
+          asserts that the lib folder of the package holds exactly the two assemblies and their XML
+          documentation, and the assembly-level test confirms the assembly under test targets the
+          runtime it runs on.
+        tests:
+          - YamlLint_Package_Packed_ContainsLibraryAssemblies
+          - YamlLint_Assembly_Loaded_TargetsRunningRuntime
+
+      - id: YamlLint-System-Package-Documentation
+        title: >-
+          The package shall contain the XML documentation of each assembly and the Markdown API reference
+          generated from it in the api folder.
+        tags: [system]
+        justification: |
+          Consumers, including AI coding agents, discover the public types and how to use them from the
+          documentation that ships in the package, without leaving it. FileAssert asserts that each
+          assembly has its XML documentation file, and that the api folder holds the API index and the
+          pages of every namespace.
+        tests:
+          - YamlLint_Package_Packed_ContainsLibraryAssemblies
+          - ApiMark_NuGetPackageContainsDocs
+
+      - id: YamlLint-System-Package-Metadata
+        title: >-
+          The package shall name DEMA Consulting as its author, declare the MIT license expression, and
+          contain the README and the icon that its nuspec references.
+        tags: [system]
+        justification: |
+          Package feeds and consumers rely on the publisher, license, README, and icon metadata to
+          identify and evaluate the package. FileAssert asserts the nuspec entries and that the README
+          and icon files are present, and the assembly-level test confirms the assembly names the same
+          product and company.
+        tests:
+          - YamlLint_Package_Packed_HasPackageMetadata
           - YamlLint_Assembly_Loaded_HasPackageMetadata
+
+      - id: YamlLint-System-Package-Symbols
+        title: The build shall produce a symbols package alongside the library package.
+        tags: [system]
+        justification: |
+          Consumers debug into the library through its symbols package, which is published together
+          with the library package. FileAssert asserts that exactly one symbols package is produced
+          next to the library package.
+        tests:
+          - YamlLint_Package_Packed_ContainsLibraryAssemblies
 
       - id: YamlLint-System-ToolIndependent
         title: The library shall be usable without the YamlLint tool and shall not depend on it.
@@ -50,21 +100,23 @@ sections:
       - id: YamlLint-System-LoadConfiguration
         title: >-
           The library shall load a yamllint-format configuration from a file, from text, or from inline
-          configuration data, and shall report every error of an invalid configuration with its file, line,
-          and column.
+          configuration data.
         tags: [system]
         justification: |
           YamlLint is a yamllint-compatible linter, so the configuration files that projects already have
-          must load, and a mistake in a configuration must be reported where it was made, with everything
-          else that is wrong, so that it can be corrected in one pass. Applications that embed the library
-          depend on this to apply a project's configuration without the tool.
+          must load. Applications that embed the library depend on this to apply a project's configuration
+          without the tool, whether it sits in a file, in text that the application holds, or in inline
+          configuration data such as a preset name.
         children:
           - YamlLint-Configuration-LoadFile
           - YamlLint-Configuration-Extends
           - YamlLint-Configuration-KnownRules
-          - YamlLint-Configuration-ReportErrors
           - YamlLint-Configuration-Discovery
           - YamlLint-Configuration-Resolution
+          - YamlLint-OTS-YamlDotNet-Positions-Nodes
+          - YamlLint-OTS-YamlDotNet-NodeModel-ScalarStyles
+          - YamlLint-OTS-YamlDotNet-NodeModel-DuplicateKeys
+          - YamlLint-OTS-YamlDotNet-NodeModel-EmptyInput
           - YamlLint-Configuration-LoadText
           - YamlLint-Configuration-LoadConfigData
           - YamlLint-Configuration-LoadRules
@@ -73,83 +125,147 @@ sections:
           - YamlLint-Configuration-LoadLocale
           - YamlLint-Configuration-ExtendsFile
           - YamlLint-Configuration-ExtendsOverlay
+          - YamlLint-Configuration-UnimplementedOptions
+          - YamlLint-Configuration-DiscoveryNames
+          - YamlLint-Configuration-DiscoveryNone
+          - YamlLint-Configuration-ResolutionRoot
+        tests:
+          - YamlLint_Configuration_YamllintFile_LoadsSettings
+          - YamlLint_Configuration_InlineData_LoadsPresetAndTextOrReportsErrors
+          - YamlLint_Configuration_Resolver_AppliesPrecedence
+
+      - id: YamlLint-System-ReportConfigurationErrors
+        title: >-
+          The library shall report every error of an invalid configuration with its file, line, and column.
+        tags: [system]
+        justification: |
+          A mistake in a configuration must be reported where it was made, together with everything else
+          that is wrong, so that it can be corrected in one pass.
+        children:
+          - YamlLint-Configuration-ReportErrors
           - YamlLint-Configuration-ExtendsErrors
           - YamlLint-Configuration-UnknownRule
           - YamlLint-Configuration-InvalidOption
-          - YamlLint-Configuration-UnimplementedOptions
           - YamlLint-Configuration-InvalidValues
           - YamlLint-Configuration-ErrorPositions
           - YamlLint-Configuration-NoSettingsOnError
           - YamlLint-Configuration-SyntaxErrors
-          - YamlLint-Configuration-DiscoveryNames
-          - YamlLint-Configuration-DiscoveryNone
-          - YamlLint-Configuration-ResolutionRoot
           - YamlLint-Configuration-ResolutionErrors
         tests:
-          - YamlLint_Configuration_YamllintFile_LoadsSettings
           - YamlLint_Configuration_InvalidFile_ReportsPositionedErrors
+          - YamlLint_Configuration_InlineData_LoadsPresetAndTextOrReportsErrors
 
       - id: YamlLint-System-InCodeSettings
         title: >-
-          The library shall let an application build and change the settings of a lint run in code, lint a
-          text that the application already holds, and share the settings between threads.
+          The library shall let an application build and change the settings of a lint run in code.
         tags: [system]
         justification: |
-          Applications that embed the library, such as editors, build tasks, and services, lint text that is
-          not in a file and describe the run in code instead of a configuration file. They lint from several
-          threads with the same settings, so the settings and the linting of a text must be safe for
-          concurrent use.
+          Applications that embed the library, such as editors, build tasks, and services, describe the run
+          in code instead of a configuration file.
         children:
           - YamlLint-Configuration-InCodeSettings
           - YamlLint-Configuration-Immutable
           - YamlLint-Configuration-AllRules
-          - YamlLint-Linting-LintText
-          - YamlLint-Linting-ConcurrentUse
         tests:
           - YamlLint_Settings_BuiltInCode_ControlLinting
+
+      - id: YamlLint-System-LintText
+        title: >-
+          The library shall lint a text that the application already holds, without a file.
+        tags: [system]
+        justification: |
+          Editors and services lint text that is not in a file, so the engine must accept the text and a
+          display path directly.
+        children:
+          - YamlLint-Linting-LintText
+        tests:
+          - YamlLint_Settings_BuiltInCode_ControlLinting
+
+      - id: YamlLint-System-ConcurrentUse
+        title: >-
+          The library shall let several threads lint with the same settings at the same time, and every
+          thread shall get the problems that a single-threaded run gets.
+        tags: [system]
+        justification: |
+          Applications lint from several threads with one set of settings, so the settings and the linting
+          of a text must be safe for concurrent use.
+        children:
+          - YamlLint-Linting-ConcurrentUse
+        tests:
+          - YamlLint_Lint_SharedSettings_ConcurrentUse_GivesIdenticalResults
 
       - id: YamlLint-System-SelectFiles
         title: >-
           The library shall select the YAML files to lint from the files and directories that an application
-          names, honoring the YAML file patterns and the ignore patterns of the settings, in a deterministic
-          order.
+          names, honoring the YAML file patterns of the settings.
         tags: [system]
         justification: |
           A linter is run on a project folder. Which files that means is described by the configuration, in
-          the notation that yamllint users know, and reports are only comparable between runs and machines
-          when the files come in the same order.
+          the notation that yamllint users know.
         children:
           - YamlLint-FileSelection-SelectFiles
-          - YamlLint-FileSelection-IgnorePatterns
-          - YamlLint-FileSelection-Order
           - YamlLint-FileSelection-DefaultDirectory
           - YamlLint-FileSelection-ExplicitFiles
           - YamlLint-FileSelection-DisplayPath
-          - YamlLint-FileSelection-IgnoreSyntax
-          - YamlLint-FileSelection-IgnoreEscapes
-          - YamlLint-FileSelection-IgnoreNegation
-          - YamlLint-FileSelection-IgnoreAnchoring
-          - YamlLint-FileSelection-IgnoreWildcards
           - YamlLint-FileSelection-Deduplication
           - YamlLint-FileSelection-Immutable
           - YamlLint-FileSelection-NullArguments
         tests:
           - YamlLint_Lint_Directory_SelectsYamlFilesAndHonorsIgnore
 
-      - id: YamlLint-System-FileFailures
+      - id: YamlLint-System-IgnorePatterns
         title: >-
-          The library shall report a path that does not exist and a file that cannot be read or is not valid
-          text as a failure, and shall still lint the other files.
+          The library shall not select the files that the ignore patterns of the settings name.
         tags: [system]
         justification: |
-          One mistyped argument or one unreadable file must not hide the findings for the rest of the files,
-          and the failure must be reported, not silently dropped, so that a run that did not check
-          everything cannot be mistaken for a clean one.
+          Generated and vendored folders are named in the configuration and must stay out of the results.
+        children:
+          - YamlLint-FileSelection-IgnorePatterns
+          - YamlLint-FileSelection-IgnoreSyntax
+          - YamlLint-FileSelection-IgnoreEscapes
+          - YamlLint-FileSelection-IgnoreNegation
+          - YamlLint-FileSelection-IgnoreAnchoring
+          - YamlLint-FileSelection-IgnoreWildcards
+        tests:
+          - YamlLint_Lint_Directory_SelectsYamlFilesAndHonorsIgnore
+
+      - id: YamlLint-System-SelectionOrder
+        title: >-
+          The library shall select the files to lint in a deterministic order.
+        tags: [system]
+        justification: |
+          Reports are only comparable between runs and machines when the files come in the same order.
+        children:
+          - YamlLint-FileSelection-Order
+        tests:
+          - YamlLint_Lint_Directory_SelectsYamlFilesAndHonorsIgnore
+
+      - id: YamlLint-System-FileFailures
+        title: >-
+          The library shall report a path that does not exist as a failure and shall still lint the other
+          files.
+        tags: [system]
+        justification: |
+          One mistyped argument must not hide the findings for the rest of the files, and the failure must be
+          reported, not silently dropped, so that a run that did not check everything cannot be mistaken for
+          a clean one.
         children:
           - YamlLint-FileSelection-MissingPaths
           - YamlLint-FileSelection-InvalidPaths
           - YamlLint-FileSelection-UnreadableDirectories
           - YamlLint-FileSelection-FailuresContinue
+        tests:
+          - YamlLint_LintFiles_MissingAndInvalidFiles_ReportFailures
+
+      - id: YamlLint-System-UnreadableFiles
+        title: >-
+          The library shall report a file that cannot be read or is not valid text as a failure and shall
+          still lint the other files.
+        tags: [system]
+        justification: |
+          One unreadable file must not hide the findings for the rest of the files, and the failure must be
+          reported, not silently dropped.
+        children:
           - YamlLint-Linting-LintFiles
           - YamlLint-Linting-Encodings
           - YamlLint-Linting-ByteOrderMark
@@ -161,89 +277,153 @@ sections:
 
       - id: YamlLint-System-CheckRules
         title: >-
-          The library shall check the lint rules that it implements and report each violation with the
-          message of yamllint and the line and column where it is.
+          The library shall check the lint rules that it implements.
         tags: [system]
         justification: |
-          The rules are what a user gets from the linter. Reporting the same message at the same position as
-          yamllint makes the results familiar, lets editors and CI systems link to the problem, and keeps a
-          project's existing suppressions and fixes meaningful.
+          The rules are what a user gets from the linter, so every implemented rule must run and report
+          its violations.
         children:
           - YamlLint-Linting-RunRules
-          - YamlLint-Linting-OptionPreflight
           - YamlLint-Rules-ImplementedRules
           - YamlLint-Rules-LineModel
           - YamlLint-Rules-RuleOptions
+          - YamlLint-Linting-OptionPreflight
           - YamlLint-Rules-LineTerminators
           - YamlLint-Rules-LineMeasure
-          - YamlLint-Rules-FindingPosition
           - YamlLint-Rules-IndependentRules
         tests:
           - YamlLint_Lint_LineRuleViolations_ReportsProblems
 
+      - id: YamlLint-System-RuleMessages
+        title: >-
+          The library shall report each violation of a rule with the message of yamllint and the line and
+          column where yamllint reports it.
+        tags: [system]
+        justification: |
+          Reporting the same message at the same position as yamllint makes the results familiar, lets
+          editors and CI systems link to the problem, and keeps a project's existing suppressions and fixes
+          meaningful.
+        children:
+          - YamlLint-Rules-FindingPosition
+        tests:
+          - YamlLint_Lint_EachRule_ReportsMessageAndLocation
+
       - id: YamlLint-System-SyntaxErrors
         title: >-
-          The library shall report YAML that does not parse as a problem with the position of the error,
-          and shall still check the line-based rules of that file.
+          The library shall report YAML that does not parse as a problem with the position of the error.
         tags: [system]
         justification: |
           A file that is not valid YAML cannot be linted by the rules that need its structure, but the user
-          must be told why, where, and also about the problems that can still be found, so that one run
-          shows everything that is wrong.
+          must be told why and where.
         children:
+          - YamlLint-OTS-YamlDotNet-Positions-LineEndings
+          - YamlLint-OTS-YamlDotNet-SyntaxErrors-Position
+          - YamlLint-OTS-YamlDotNet-SyntaxErrors-MultipleDocuments
           - YamlLint-Linting-SyntaxProblems
-          - YamlLint-Linting-SyntaxWithLineRules
         tests:
           - YamlLint_Lint_InvalidYaml_ReportsSyntaxProblem
+
+      - id: YamlLint-System-SyntaxAndLineRules
+        title: >-
+          The library shall check the line-based rules of a file that does not parse and return their
+          problems together with the syntax problem.
+        tags: [system]
+        justification: |
+          The user must be told about the problems that can still be found, so that one run shows everything
+          that is wrong.
+        children:
+          - YamlLint-Linting-SyntaxWithLineRules
+        tests:
+          - YamlLint_Lint_SyntaxErrorAndLineRule_ReportsBoth
 
       - id: YamlLint-System-Directives
         title: >-
           The library shall honor yamllint directive comments that disable and enable rules for a range of
-          lines, for one line, or for a whole file.
+          lines or for one line.
         tags: [system]
         justification: |
           Existing yamllint users silence individual findings with comments in the YAML itself. Those
           comments must keep working so that a project can adopt the library without editing its files.
         children:
+          - YamlLint-OTS-YamlDotNet-Positions-Tokens
+          - YamlLint-OTS-YamlDotNet-Comments-Scalars
+          - YamlLint-OTS-YamlDotNet-Comments-Failure
           - YamlLint-Linting-Directives
           - YamlLint-Linting-DirectiveLine
-          - YamlLint-Linting-DisableFile
           - YamlLint-Linting-DirectiveRuleLists
           - YamlLint-Linting-DirectiveCommentsOnly
         tests:
           - YamlLint_Lint_DirectiveComments_SuppressProblems
 
-      - id: YamlLint-System-Levels
+      - id: YamlLint-System-DisableFile
         title: >-
-          The library shall report the problems of a rule at the level of its settings, shall skip rules
-          that the settings disable, and shall skip the files that a rule's ignore patterns name.
+          The library shall honor the yamllint directive comment that disables rules for a whole file.
         tags: [system]
         justification: |
-          Projects adopt rules gradually: some findings are errors that must be fixed, some are warnings,
-          and some rules are off or do not apply to parts of the tree. The configuration states which, and
-          the results must follow it.
+          Existing yamllint users exclude a whole file from the rules with a first-line comment. That comment
+          must keep working so that a project can adopt the library without editing its files.
+        children:
+          - YamlLint-Linting-DisableFile
+        tests:
+          - YamlLint_Lint_DisableFileDirective_SuppressesRuleProblems
+
+      - id: YamlLint-System-Levels
+        title: >-
+          The library shall report the problems of a rule at the level of its settings.
+        tags: [system]
+        justification: |
+          Projects adopt rules gradually: some findings are errors that must be fixed and some are warnings.
+          The configuration states which, and the results must follow it.
         children:
           - YamlLint-Linting-Levels
-          - YamlLint-Linting-DisabledRules
-          - YamlLint-Linting-RuleIgnore
         tests:
           - YamlLint_Lint_RuleLevelsAndDisable_AreHonored
 
+      - id: YamlLint-System-DisabledRules
+        title: >-
+          The library shall skip the rules that the settings disable.
+        tags: [system]
+        justification: |
+          Some rules are off in a project, and a disabled rule must not report.
+        children:
+          - YamlLint-Linting-DisabledRules
+        tests:
+          - YamlLint_Lint_RuleLevelsAndDisable_AreHonored
+
+      - id: YamlLint-System-RuleIgnore
+        title: >-
+          The library shall skip the files that the ignore patterns of a rule name, for that rule only.
+        tags: [system]
+        justification: |
+          Some rules do not apply to parts of the tree, and the other rules must still check those files.
+        children:
+          - YamlLint-Linting-RuleIgnore
+        tests:
+          - YamlLint_Lint_RuleIgnorePatterns_SkipNamedFilesForThatRule
+
       - id: YamlLint-System-ProblemModel
         title: >-
-          The library shall describe each problem with its file, line, column, level, rule, and message, and
-          shall return the problems in a deterministic order.
+          The library shall describe each problem with its file, line, column, level, rule, and message.
         tags: [system]
         justification: |
           Tools and applications turn problems into console lines, annotations, and reports. They need every
-          field, and results that are the same on every machine and in every run, so that outputs can be
-          compared and tested.
+          field.
         children:
           - YamlLint-Linting-ProblemModel
           - YamlLint-Linting-ProblemCounts
-          - YamlLint-Linting-ProblemOrdering
           - YamlLint-Linting-Immutable
           - YamlLint-Linting-FilesChecked
+        tests:
+          - YamlLint_Lint_Problem_CarriesLocationLevelRuleAndMessage
+
+      - id: YamlLint-System-ProblemOrder
+        title: >-
+          The library shall return the problems in a deterministic order.
+        tags: [system]
+        justification: |
+          Results that are the same on every machine and in every run can be compared and tested.
+        children:
+          - YamlLint-Linting-ProblemOrdering
         tests:
           - YamlLint_Lint_Problem_CarriesLocationLevelRuleAndMessage
 

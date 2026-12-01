@@ -470,6 +470,7 @@ reviews:
     paths:
       - "docs/reqstream/yamllint-tool/platform-requirements.yaml"
       - "docs/design/introduction.md"
+      - "docs/design/yamllint-tool.md"
       - "docs/design/yamllint-tool/**/*.md"
       - "docs/design/ots.md"
       - "docs/verification/ots.md"

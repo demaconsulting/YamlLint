@@ -225,6 +225,13 @@ jobs:
       # package id and metadata). These run here, against the real artifact, rather than inside
       # the test suite - packing is a build activity. The results are linked as evidence for the
       # YamlLint-System-Package requirement.
+      #
+      # The two positional arguments are FileAssert test selectors (tags from .fileassert.yaml),
+      # not folders: 'packages' selects the three package assertions
+      # (YamlLint_Package_Packed_ContainsLibraryAssemblies, YamlLint_Package_Packed_HasPackageMetadata,
+      # and the ApiMark OTS evidence ApiMark_NuGetPackageContainsDocs) and 'library-project'
+      # selects the project-file guard. Together they run all four library assertions; the
+      # TRX file records each by name.
       - name: Assert Library Package with FileAssert
         run: >
           dotnet fileassert

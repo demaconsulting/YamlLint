@@ -133,5 +133,7 @@ Review-sets: defined in `.reviewmark.yaml`
 
 ## References
 
-- YamlLint User Guide
-- YamlLint Repository (<https://github.com/demaconsulting/YamlLint>)
+- yamllint documentation, the behavior and the configuration format that YamlLint is compatible with
+  (<https://yamllint.readthedocs.io/>)
+- YAML Ain't Markup Language (YAML) Version 1.2.2, the language that YamlLint checks
+  (<https://yaml.org/spec/1.2.2/>)

@@ -36,6 +36,20 @@ line 1 column 14, line 2 column 1, line 2 column 7), and the end position follow
 
 **Expected**: The mapping is reported as flow style, and the scalars start in columns 2, 5, 8, and 11 of line 1.
 
+#### Scanner tokens carry 1-based positions
+
+**Scenario**: A two-entry block mapping is read token by token with the scanner.
+
+**Expected**: The scalar tokens start at line 1 column 1, line 1 column 14, line 2 column 1, and line 2 column 7, the
+first key ends at line 1 column 12, and the value indicators start at 1:12 and 2:5.
+
+#### Scalar nodes of the node model carry positions
+
+**Scenario**: A two-entry block mapping is loaded into the node model.
+
+**Expected**: The key and value scalar nodes start at the same 1-based positions as the parser scalars, and the first
+key ends at line 1 column 12.
+
 #### CRLF input is numbered like LF input
 
 **Scenario**: The same three-line document is read with LF and with CRLF line endings.
@@ -148,8 +162,9 @@ token appears, so a caller must stop at the first error token.
 **Scenario**: A flow sequence nested 1,000 levels deep is read on a thread with a 256 KiB stack, so that any
 recursion in the parser would fail.
 
-**Expected**: Reading finishes within the time allowed without an exception, and the deepest level seen is 1,000.
-The parsing thread is a background thread, so a parser that never finishes cannot keep the test host alive.
+**Expected**: Reading finishes without an exception, and the deepest level seen is 1,000. No elapsed-time limit is
+asserted; protection against a parser that never finishes belongs to the timeout of the CI job, outside the test, and
+the parsing thread is a background thread, so it cannot keep the test host alive.
 
 #### Independent parsers give identical results on many threads (pinned, no requirement)
 
