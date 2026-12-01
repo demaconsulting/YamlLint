@@ -53,7 +53,11 @@ public class LintingSubsystemTests
         ["hyphens"] = "---\n-   a\n...\n",
         ["indentation"] = "---\na:\n  b:\n     c: 1\n...\n",
         ["document-start"] = "a: 1\n...\n",
-        ["document-end"] = "---\na: 1\n"
+        ["document-end"] = "---\na: 1\n",
+        ["truthy"] = "---\na: yes\n...\n",
+        ["octal-values"] = "---\na: 010\n...\n",
+        ["float-values"] = "---\na: .inf\n...\n",
+        ["empty-values"] = "---\na:\n...\n"
     };
 
     /// <summary>
@@ -62,10 +66,14 @@ public class LintingSubsystemTests
     [Fact]
     public void LintingSubsystem_ImplementedRules_EachReportsThroughEngine()
     {
-        // Arrange: a sample for every implemented rule, and the default settings with document-end turned on,
-        // which the default settings leave off
+        // Arrange: a sample for every implemented rule, and the default settings with the rules turned on that the
+        // default settings leave off (float-values with its option that forbids infinite values)
         var implemented = RuleCatalog.ImplementedRuleIds;
-        var settings = YamlLintSettings.Default.WithRule("document-end", RuleSettings.Enable(RuleLevel.Error));
+        var settings = YamlLintSettings.Default
+            .WithRule("document-end", RuleSettings.Enable(RuleLevel.Error))
+            .WithRule("octal-values", RuleSettings.Enable(RuleLevel.Error))
+            .WithRule("empty-values", RuleSettings.Enable(RuleLevel.Error))
+            .WithRule("float-values", RuleSettings.Enable(RuleLevel.Error, ("forbid-inf", OptionValue.Boolean(true))));
 
         // Act: lint each sample
         var reported = implemented.ToDictionary(

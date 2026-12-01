@@ -327,6 +327,67 @@ public class RuleOptionsTests
     }
 
     /// <summary>
+    ///     Validates that a list option whose items must come from a set of choices returns the set list, including
+    ///     the empty list and repeated items, and the default when it is not set.
+    /// </summary>
+    [Fact]
+    public void OptionReader_ReadChoiceList_AcceptedValues_ReturnTheList()
+    {
+        // Arrange: readers over a list of choices, an empty list, a repeated item, and no option
+        var valid = new OptionReader(Options(("items", OptionValue.List(["b", "a"]))), "items");
+        var empty = new OptionReader(Options(("items", OptionValue.List([]))), "items");
+        var repeated = new OptionReader(Options(("items", OptionValue.List(["a", "a"]))), "items");
+        var unset = new OptionReader(Options(), "items");
+
+        // Act: read each with the choices a, b, and c
+        var validItems = valid.ReadChoiceList("items", ["c"], "a", "b", "c");
+        var emptyItems = empty.ReadChoiceList("items", ["c"], "a", "b", "c");
+        var repeatedItems = repeated.ReadChoiceList("items", ["c"], "a", "b", "c");
+        var unsetItems = unset.ReadChoiceList("items", ["c"], "a", "b", "c");
+
+        // Assert: the set lists are returned, the default when not set, and nothing is reported
+        Assert.Equal(["b", "a"], validItems);
+        Assert.Empty(emptyItems);
+        Assert.Equal(["a", "a"], repeatedItems);
+        Assert.Equal(["c"], unsetItems);
+        Assert.All([valid, empty, repeated, unset], reader => Assert.Empty(reader.Problems));
+    }
+
+    /// <summary>
+    ///     Validates that a list option whose items must come from a set of choices reports a value of another
+    ///     kind, an item that is not a choice, and an item in another case, naming the option and the choices.
+    /// </summary>
+    /// <param name="kind">The kind of the invalid value.</param>
+    [Theory]
+    [InlineData("boolean")]
+    [InlineData("integer")]
+    [InlineData("text")]
+    [InlineData("unknown")]
+    [InlineData("case")]
+    public void OptionReader_ReadChoiceList_OtherValues_ReportsProblem(string kind)
+    {
+        // Arrange: a reader over a value that is not a list of the choices
+        OptionValue value = kind switch
+        {
+            "boolean" => OptionValue.Boolean(true),
+            "integer" => OptionValue.Integer(1),
+            "text" => OptionValue.Text("a"),
+            "unknown" => OptionValue.List(["a", "d"]),
+            _ => OptionValue.List(["A"])
+        };
+        var reader = new OptionReader(Options(("items", value)), "items");
+
+        // Act: read with the choices a, b, and c
+        var items = reader.ReadChoiceList("items", ["c"], "a", "b", "c");
+
+        // Assert: the default is returned and the problem names the option and the choices
+        Assert.Equal(["c"], items);
+        var problem = Assert.Single(reader.Problems);
+        Assert.Equal("items", problem.OptionName);
+        Assert.Equal("option \"items\" must be a list of values from: a, b, c", problem.Message);
+    }
+
+    /// <summary>
     ///     Validates that the option that says which flow collections are forbidden accepts true, false, and the word
     ///     non-empty, and gives the default when it is not set.
     /// </summary>

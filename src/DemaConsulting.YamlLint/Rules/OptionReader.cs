@@ -258,4 +258,27 @@ internal sealed class OptionReader
         _problems.Add(new RuleOptionProblem(name, $"option \"{name}\" must be a list of text values"));
         return defaultValue;
     }
+
+    /// <summary>
+    ///     Reads a list-of-text option whose items must all be among a fixed set of choices.
+    /// </summary>
+    /// <param name="name">The option name.</param>
+    /// <param name="defaultValue">The value used when the option is not set or is invalid.</param>
+    /// <param name="choices">The accepted items, compared case-sensitively.</param>
+    /// <returns>The set list, or <paramref name="defaultValue"/>.</returns>
+    public IReadOnlyList<string> ReadChoiceList(string name, IReadOnlyList<string> defaultValue, params string[] choices)
+    {
+        if (!_options.TryGetValue(name, out var option))
+        {
+            return defaultValue;
+        }
+
+        if (option.TryGetList(out var value) && value.All(item => choices.Contains(item, StringComparer.Ordinal)))
+        {
+            return value;
+        }
+
+        _problems.Add(new RuleOptionProblem(name, $"option \"{name}\" must be a list of values from: {string.Join(", ", choices)}"));
+        return defaultValue;
+    }
 }

@@ -196,6 +196,10 @@ public class YamlLinterTests
     [InlineData("indentation", "---\na:\n  b:\n     c: 1\n...\n", 4, 6, "Error", "wrong indentation: expected 4 but found 5")]
     [InlineData("document-start", "a: 1\n...\n", 1, 1, "Warning", "missing document start \"---\"")]
     [InlineData("document-end", "---\na: 1\n", 2, 1, "Error", "missing document end \"...\"")]
+    [InlineData("truthy", "---\na: yes\n...\n", 2, 4, "Warning", "truthy value should be one of [false, true]")]
+    [InlineData("octal-values", "---\na: 010\n...\n", 2, 7, "Error", "forbidden implicit octal value \"010\"")]
+    [InlineData("float-values", "---\na: .nan\n...\n", 2, 4, "Error", "forbidden not a number value \".nan\"")]
+    [InlineData("empty-values", "---\na:\n...\n", 2, 3, "Error", "empty value in block mapping")]
     public void YamlLinter_LintText_TokenRuleViolation_ReportsProblemOfThatRule(
         string ruleId,
         string text,
@@ -204,8 +208,12 @@ public class YamlLinterTests
         string level,
         string message)
     {
-        // Arrange: the default settings, with the document end rule on, which the default settings leave off
-        var settings = YamlLintSettings.Default.WithRule("document-end", RuleSettings.Enable(RuleLevel.Error));
+        // Arrange: the default settings, with the rules on that the default settings leave off
+        var settings = YamlLintSettings.Default
+            .WithRule("document-end", RuleSettings.Enable(RuleLevel.Error))
+            .WithRule("octal-values", RuleSettings.Enable(RuleLevel.Error))
+            .WithRule("empty-values", RuleSettings.Enable(RuleLevel.Error))
+            .WithRule("float-values", RuleSettings.Enable(RuleLevel.Error, ("forbid-nan", OptionValue.Boolean(true))));
 
         // Act: lint the text
         var problems = YamlLinter.LintText(text, "a.yaml", settings).Problems;

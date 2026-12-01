@@ -353,6 +353,29 @@ public class RulesSubsystemTests
     [InlineData("comments", "ignore-shebangs", "boolean:true")]
     [InlineData("comments", "min-spaces-from-content", "integer:-1")]
     [InlineData("comments", "min-spaces-from-content", "integer:4")]
+    [InlineData("truthy", "allowed-values", "list:true,false")]
+    [InlineData("truthy", "allowed-values", "list:yes,no,on,off")]
+    [InlineData("truthy", "allowed-values", "list:")]
+    [InlineData("truthy", "check-keys", "boolean:true")]
+    [InlineData("truthy", "check-keys", "boolean:false")]
+    [InlineData("octal-values", "forbid-implicit-octal", "boolean:true")]
+    [InlineData("octal-values", "forbid-implicit-octal", "boolean:false")]
+    [InlineData("octal-values", "forbid-explicit-octal", "boolean:true")]
+    [InlineData("octal-values", "forbid-explicit-octal", "boolean:false")]
+    [InlineData("float-values", "require-numeral-before-decimal", "boolean:true")]
+    [InlineData("float-values", "require-numeral-before-decimal", "boolean:false")]
+    [InlineData("float-values", "forbid-scientific-notation", "boolean:true")]
+    [InlineData("float-values", "forbid-scientific-notation", "boolean:false")]
+    [InlineData("float-values", "forbid-nan", "boolean:true")]
+    [InlineData("float-values", "forbid-nan", "boolean:false")]
+    [InlineData("float-values", "forbid-inf", "boolean:true")]
+    [InlineData("float-values", "forbid-inf", "boolean:false")]
+    [InlineData("empty-values", "forbid-in-block-mappings", "boolean:true")]
+    [InlineData("empty-values", "forbid-in-block-mappings", "boolean:false")]
+    [InlineData("empty-values", "forbid-in-flow-mappings", "boolean:true")]
+    [InlineData("empty-values", "forbid-in-flow-mappings", "boolean:false")]
+    [InlineData("empty-values", "forbid-in-block-sequences", "boolean:true")]
+    [InlineData("empty-values", "forbid-in-block-sequences", "boolean:false")]
     public void RulesSubsystem_ImplementedRules_ValidOptionValue_IsAcceptedThroughCatalog(string ruleId, string option, string spec)
     {
         // Arrange: one option with a value of the documented kind and range
@@ -361,6 +384,7 @@ public class RulesSubsystemTests
         {
             "boolean" => OptionValue.Boolean(bool.Parse(parts[1])),
             "integer" => OptionValue.Integer(int.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture)),
+            "list" => OptionValue.List(parts[1].Length == 0 ? [] : parts[1].Split(',')),
             _ => OptionValue.Text(parts[1])
         };
         var options = new Dictionary<string, OptionValue> { [option] = value };
@@ -444,6 +468,24 @@ public class RulesSubsystemTests
     [InlineData("comments", "ignore-shebangs", "list")]
     [InlineData("comments", "min-spaces-from-content", "boolean")]
     [InlineData("comments", "min-spaces-from-content", "below")]
+    [InlineData("truthy", "allowed-values", "boolean")]
+    [InlineData("truthy", "allowed-values", "integer")]
+    [InlineData("truthy", "allowed-values", "text")]
+    [InlineData("truthy", "allowed-values", "list")]
+    [InlineData("truthy", "check-keys", "integer")]
+    [InlineData("truthy", "check-keys", "text")]
+    [InlineData("truthy", "check-keys", "list")]
+    [InlineData("octal-values", "forbid-implicit-octal", "integer")]
+    [InlineData("octal-values", "forbid-implicit-octal", "text")]
+    [InlineData("octal-values", "forbid-explicit-octal", "integer")]
+    [InlineData("octal-values", "forbid-explicit-octal", "list")]
+    [InlineData("float-values", "require-numeral-before-decimal", "integer")]
+    [InlineData("float-values", "forbid-scientific-notation", "text")]
+    [InlineData("float-values", "forbid-nan", "list")]
+    [InlineData("float-values", "forbid-inf", "integer")]
+    [InlineData("empty-values", "forbid-in-block-mappings", "integer")]
+    [InlineData("empty-values", "forbid-in-flow-mappings", "text")]
+    [InlineData("empty-values", "forbid-in-block-sequences", "list")]
     public void RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName(string ruleId, string option, string kind)
     {
         // Arrange: one option with a value that the rule cannot accept
@@ -577,7 +619,10 @@ public class RulesSubsystemTests
             ["hyphens"] = Yaml.Lines("---", "a:", "  -   x", "b: 2", "..."),
             ["indentation"] = Yaml.Lines("---", "a:", "  b:", "     c: 1", "..."),
             ["document-start"] = Yaml.Lines("a: 1", "b: 2", "..."),
-            ["document-end"] = Yaml.Lines("---", "a: 1", "b: 2")
+            ["document-end"] = Yaml.Lines("---", "a: 1", "b: 2"),
+            ["truthy"] = Yaml.Lines("---", "a: yes", "b: 2", "..."),
+            ["octal-values"] = Yaml.Lines("---", "a: 010", "b: 2", "..."),
+            ["empty-values"] = Yaml.Lines("---", "a:", "b: 2", "...")
         };
 
         // Act: check each document with every implemented rule
@@ -589,6 +634,205 @@ public class RulesSubsystemTests
             Assert.All(byRule, r => Assert.Equal(r.Key == violated, r.Value.Count > 0));
         }
     }
+
+    /// <summary>
+    ///     Validates that the rules for the values of scalars report the expected findings on one document that
+    ///     violates each of them.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_ValueRules_OneDocument_EachRuleReportsItsFindings()
+    {
+        // Arrange: a document with a truthy word, two octal numbers, a decimal without a digit before the point,
+        // and an empty value, and the four rules created through the catalog; the float rule needs an option
+        var document = SourceDocument.Create(Yaml.Lines("---", "a: yes", "b: 010", "c: .5", "d:", "e: 0o7", "..."));
+        var none = new Dictionary<string, OptionValue>();
+        var numeral = new Dictionary<string, OptionValue> { ["require-numeral-before-decimal"] = OptionValue.Boolean(true) };
+
+        // Act: check with each rule
+        var truthy = RuleCatalog.Create("truthy", none).Rule!.Check(document).ToList();
+        var octal = RuleCatalog.Create("octal-values", none).Rule!.Check(document).ToList();
+        var floats = RuleCatalog.Create("float-values", numeral).Rule!.Check(document).ToList();
+        var empty = RuleCatalog.Create("empty-values", none).Rule!.Check(document).ToList();
+
+        // Assert: each rule reports its own findings at their positions
+        Assert.Equal([new RuleFinding(2, 4, "truthy value should be one of [false, true]")], truthy);
+        Assert.Equal(
+            [
+                new RuleFinding(3, 7, "forbidden implicit octal value \"010\""),
+                new RuleFinding(6, 7, "forbidden explicit octal value \"0o7\"")
+            ],
+            octal);
+        Assert.Equal([new RuleFinding(4, 4, "forbidden decimal missing 0 prefix \".5\"")], floats);
+        Assert.Equal([new RuleFinding(5, 3, "empty value in block mapping")], empty);
+    }
+
+    /// <summary>
+    ///     Validates that every option of the rules for the values of scalars, set through the catalog, changes
+    ///     what the rule reports.
+    /// </summary>
+    /// <param name="ruleId">The rule name.</param>
+    /// <param name="option">The option name.</param>
+    /// <param name="spec">The value as <c>kind:value</c>, where the kind is <c>boolean</c> or <c>list</c>.</param>
+    /// <param name="text">The text to check.</param>
+    /// <param name="expected">The number of findings with the option set.</param>
+    [Theory]
+    [InlineData("truthy", "allowed-values", "list:yes,no", "a: yes\nb: true\n", 1)]
+    [InlineData("truthy", "allowed-values", "list:true,false", "a: yes\nb: true\n", 1)]
+    [InlineData("truthy", "check-keys", "boolean:false", "yes: 1\n", 0)]
+    [InlineData("truthy", "check-keys", "boolean:true", "yes: 1\n", 1)]
+    [InlineData("octal-values", "forbid-implicit-octal", "boolean:false", "a: 010\n", 0)]
+    [InlineData("octal-values", "forbid-implicit-octal", "boolean:true", "a: 010\n", 1)]
+    [InlineData("octal-values", "forbid-explicit-octal", "boolean:false", "a: 0o10\n", 0)]
+    [InlineData("octal-values", "forbid-explicit-octal", "boolean:true", "a: 0o10\n", 1)]
+    [InlineData("float-values", "require-numeral-before-decimal", "boolean:true", "a: .5\n", 1)]
+    [InlineData("float-values", "require-numeral-before-decimal", "boolean:false", "a: .5\n", 0)]
+    [InlineData("float-values", "forbid-scientific-notation", "boolean:true", "a: 1e3\n", 1)]
+    [InlineData("float-values", "forbid-scientific-notation", "boolean:false", "a: 1e3\n", 0)]
+    [InlineData("float-values", "forbid-nan", "boolean:true", "a: .nan\n", 1)]
+    [InlineData("float-values", "forbid-nan", "boolean:false", "a: .nan\n", 0)]
+    [InlineData("float-values", "forbid-inf", "boolean:true", "a: .inf\n", 1)]
+    [InlineData("float-values", "forbid-inf", "boolean:false", "a: .inf\n", 0)]
+    [InlineData("empty-values", "forbid-in-block-mappings", "boolean:false", "a:\n", 0)]
+    [InlineData("empty-values", "forbid-in-block-mappings", "boolean:true", "a:\n", 1)]
+    [InlineData("empty-values", "forbid-in-flow-mappings", "boolean:false", "{a: }\n", 0)]
+    [InlineData("empty-values", "forbid-in-flow-mappings", "boolean:true", "{a: }\n", 1)]
+    [InlineData("empty-values", "forbid-in-block-sequences", "boolean:false", "-\n", 0)]
+    [InlineData("empty-values", "forbid-in-block-sequences", "boolean:true", "-\n", 1)]
+    public void RulesSubsystem_ValueRules_Option_ChangesWhatIsReported(string ruleId, string option, string spec, string text, int expected)
+    {
+        // Arrange: the rule created through the catalog with one option set
+        var parts = spec.Split(':', 2);
+        OptionValue value = parts[0] == "list" ? OptionValue.List(parts[1].Split(',')) : OptionValue.Boolean(bool.Parse(parts[1]));
+        var rule = RuleCatalog.Create(ruleId, new Dictionary<string, OptionValue> { [option] = value }).Rule!;
+
+        // Act: check the text
+        var findings = rule.Check(SourceDocument.Create(text)).ToList();
+
+        // Assert: the option decides how many findings there are
+        Assert.Equal(expected, findings.Count);
+    }
+
+    /// <summary>
+    ///     Validates that the rule for floating-point numbers reports nothing with its default options, because every
+    ///     option is off by default.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_FloatValuesRule_NoOptions_ReportsNothing()
+    {
+        // Arrange: a document with every form that an option of the rule can report
+        var document = SourceDocument.Create(Yaml.Lines("---", "a: .5", "b: 1e3", "c: .nan", "d: -.inf", "..."));
+
+        // Act: check with the rule created from the catalog without options
+        var findings = RuleCatalog.Create("float-values", new Dictionary<string, OptionValue>()).Rule!.Check(document).ToList();
+
+        // Assert: nothing is reported
+        Assert.Empty(findings);
+    }
+
+    /// <summary>
+    ///     Validates that the rules for the values of scalars check the tokens before a syntax error and not those after
+    ///     it, without throwing.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_ValueRules_TextWithSyntaxError_ReportOnlyBeforeFailure()
+    {
+        // Arrange: a document with one violation of each rule on the lines before a quoted scalar that is never
+        // closed; the float rule needs an option
+        var document = SourceDocument.Create(Yaml.Lines("a: yes", "b: 010", "c:", "d: .5", "e: 'x"));
+        var none = new Dictionary<string, OptionValue>();
+        var numeral = new Dictionary<string, OptionValue> { ["require-numeral-before-decimal"] = OptionValue.Boolean(true) };
+
+        // Act: check with each rule created through the catalog
+        var truthy = RuleCatalog.Create("truthy", none).Rule!.Check(document).ToList();
+        var octal = RuleCatalog.Create("octal-values", none).Rule!.Check(document).ToList();
+        var floats = RuleCatalog.Create("float-values", numeral).Rule!.Check(document).ToList();
+        var empty = RuleCatalog.Create("empty-values", none).Rule!.Check(document).ToList();
+
+        // Assert: the violations before the error are reported
+        Assert.NotNull(document.Tokens.Failure);
+        Assert.Equal([new RuleFinding(1, 4, "truthy value should be one of [false, true]")], truthy);
+        Assert.Equal([new RuleFinding(2, 7, "forbidden implicit octal value \"010\"")], octal);
+        Assert.Equal([new RuleFinding(4, 4, "forbidden decimal missing 0 prefix \".5\"")], floats);
+        Assert.Equal([new RuleFinding(3, 3, "empty value in block mapping")], empty);
+    }
+
+    /// <summary>
+    ///     Validates that the rules for the values of scalars report columns in code points, so that a character
+    ///     outside the Basic Multilingual Plane does not shift a finding.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_ValueRules_AstralCharacters_ReportCodePointColumns()
+    {
+        // Arrange: a flow sequence with an emoji before a truthy word, an octal number, and a decimal, and a flow
+        // mapping with an emoji key that has an empty value
+        var document = SourceDocument.Create(Yaml.Lines("[\U0001F600, yes, 010, .5]", "---", "{\U0001F600: }"));
+        var none = new Dictionary<string, OptionValue>();
+        var numeral = new Dictionary<string, OptionValue> { ["require-numeral-before-decimal"] = OptionValue.Boolean(true) };
+
+        // Act: check with each rule created through the catalog
+        var truthy = RuleCatalog.Create("truthy", none).Rule!.Check(document).ToList();
+        var octal = RuleCatalog.Create("octal-values", none).Rule!.Check(document).ToList();
+        var floats = RuleCatalog.Create("float-values", numeral).Rule!.Check(document).ToList();
+        var empty = RuleCatalog.Create("empty-values", none).Rule!.Check(document).ToList();
+
+        // Assert: each emoji counts as one column
+        Assert.Equal([new RuleFinding(1, 5, "truthy value should be one of [false, true]")], truthy);
+        Assert.Equal([new RuleFinding(1, 13, "forbidden implicit octal value \"010\"")], octal);
+        Assert.Equal([new RuleFinding(1, 15, "forbidden decimal missing 0 prefix \".5\"")], floats);
+        Assert.Equal([new RuleFinding(3, 4, "empty value in flow mapping")], empty);
+    }
+
+    /// <summary>
+    ///     Validates that the edits that the rules for the values of scalars give for their findings fix the document
+    ///     that the findings are about: the edited text has no finding of the rule.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_ValueRules_Edits_FixTheDocumentThroughCatalog()
+    {
+        // Arrange: a document with a truthy word, an octal number in both forms, a decimal with an exponent that has
+        // no digit before the point, and an empty value; the float rule needs its two options
+        var text = Yaml.Lines("---", "a: Yes", "b: 010", "c: .5e1", "d:", "e: 0o7", "...");
+        var none = new Dictionary<string, OptionValue>();
+        var floatOptions = new Dictionary<string, OptionValue>
+        {
+            ["require-numeral-before-decimal"] = OptionValue.Boolean(true),
+            ["forbid-scientific-notation"] = OptionValue.Boolean(true)
+        };
+        var truthy = Assert.IsType<TruthyRule>(RuleCatalog.Create("truthy", none).Rule);
+        var octal = Assert.IsType<OctalValuesRule>(RuleCatalog.Create("octal-values", none).Rule);
+        var floats = Assert.IsType<FloatValuesRule>(RuleCatalog.Create("float-values", floatOptions).Rule);
+        var empty = Assert.IsType<EmptyValuesRule>(RuleCatalog.Create("empty-values", none).Rule);
+
+        // Act: apply the edits of each rule to the document
+        var truthyText = ApplyEdits(text, truthy.Analyze(SourceDocument.Create(text)));
+        var octalText = ApplyEdits(text, octal.Analyze(SourceDocument.Create(text)));
+        var floatText = ApplyEdits(text, floats.Analyze(SourceDocument.Create(text)));
+        var emptyText = ApplyEdits(text, empty.Analyze(SourceDocument.Create(text)));
+
+        // Assert: each edited text has the canonical form, and no finding of the rule that was fixed
+        Assert.Equal(Yaml.Lines("---", "a: true", "b: 010", "c: .5e1", "d:", "e: 0o7", "..."), truthyText);
+        Assert.Equal(Yaml.Lines("---", "a: Yes", "b: 8", "c: .5e1", "d:", "e: '0o7'", "..."), octalText);
+        Assert.Equal(Yaml.Lines("---", "a: Yes", "b: 010", "c: 5.0", "d:", "e: 0o7", "..."), floatText);
+        Assert.Equal(Yaml.Lines("---", "a: Yes", "b: 010", "c: .5e1", "d: null", "e: 0o7", "..."), emptyText);
+        Assert.Empty(truthy.Check(SourceDocument.Create(truthyText)));
+        Assert.Empty(octal.Check(SourceDocument.Create(octalText)));
+        Assert.Empty(floats.Check(SourceDocument.Create(floatText)));
+        Assert.Empty(empty.Check(SourceDocument.Create(emptyText)));
+    }
+
+    /// <summary>
+    ///     Applies the edits of the findings of a value rule to a text, from the last edit to the first; findings of
+    ///     one scalar that share an edit apply it once.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="findings">The findings, each with an edit, in document order.</param>
+    /// <returns>The edited text.</returns>
+    private static string ApplyEdits(string text, IEnumerable<ValueFinding> findings) =>
+        findings
+            .Select(f => f.Edit!.Value)
+            .Distinct()
+            .Reverse()
+            .Aggregate(text, (current, edit) => current[..edit.StartIndex] + edit.Replacement + current[edit.EndIndex..]);
 
     /// <summary>
     ///     Validates that the spacing rules report the expected findings on one document that violates each of them.
@@ -924,7 +1168,8 @@ public class RulesSubsystemTests
             ["---", "a: 1", "...", "---", "b: 2", "..."],
             ["---", "a  : 1", "b: [x,y]", "c:", "  -   z", "..."],
             ["---", "a: { b }", "c: [ d ]", "e: { }", "..."],
-            ["---", "a: 1 #c", "# d", "  # e", "b: 2", "..."]
+            ["---", "a: 1 #c", "# d", "  # e", "b: 2", "..."],
+            ["---", "a: yes", "b: 010", "c: 0o7", "d:", "e: [x, 1]", "..."]
         ];
         string[] tokenRules =
         [

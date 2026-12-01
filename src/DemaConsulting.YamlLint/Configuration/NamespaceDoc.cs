@@ -85,12 +85,16 @@ namespace DemaConsulting.YamlLint.Configuration;
 ///         <item><term><c>document-end</c></term><description>off / off</description></item>
 ///         <item><term><c>document-start</c></term><description>warning / off</description></item>
 ///         <item><term><c>empty-lines</c></term><description>error / warning</description></item>
+///         <item><term><c>empty-values</c></term><description>off / off</description></item>
+///         <item><term><c>float-values</c></term><description>off / off</description></item>
 ///         <item><term><c>hyphens</c></term><description>error / warning</description></item>
 ///         <item><term><c>indentation</c></term><description>error / warning (<c>indent-sequences</c> consistent)</description></item>
 ///         <item><term><c>line-length</c></term><description>error / warning (<c>allow-non-breakable-inline-mappings</c> true)</description></item>
 ///         <item><term><c>new-line-at-end-of-file</c></term><description>error / error</description></item>
 ///         <item><term><c>new-lines</c></term><description>error / error</description></item>
+///         <item><term><c>octal-values</c></term><description>off / off</description></item>
 ///         <item><term><c>trailing-spaces</c></term><description>error / error</description></item>
+///         <item><term><c>truthy</c></term><description>warning / off</description></item>
 ///     </list>
 ///     <para>
 ///         <b>Errors are data, not exceptions.</b> A configuration problem (invalid YAML, an unknown key or rule name,

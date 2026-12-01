@@ -37,7 +37,17 @@ public class DocumentLinterTests
     /// <param name="ruleIds">The rules to enable.</param>
     /// <returns>The settings.</returns>
     private static YamlLintSettings Enabling(params string[] ruleIds) =>
-        ruleIds.Aggregate(new YamlLintSettings(), (settings, id) => settings.WithRule(id, RuleSettings.Enable()));
+        ruleIds.Aggregate(
+            new YamlLintSettings(),
+            (settings, id) => settings.WithRule(id, RuleSettings.Enable(RuleLevel.Error, SampleOptions.GetValueOrDefault(id, []))));
+
+    /// <summary>
+    ///     The options that a rule needs before it reports anything, because its defaults allow everything.
+    /// </summary>
+    private static readonly Dictionary<string, (string Name, OptionValue Value)[]> SampleOptions = new(StringComparer.Ordinal)
+    {
+        ["float-values"] = [("forbid-inf", OptionValue.Boolean(true))]
+    };
 
     /// <summary>
     ///     Lints a text with the given settings.
@@ -172,7 +182,11 @@ public class DocumentLinterTests
         ("hyphens", "-   a\n", 1, 4, "too many spaces after hyphen"),
         ("indentation", "a:\n  b:\n     c: 1\n", 3, 6, "wrong indentation: expected 4 but found 5"),
         ("document-start", "a: 1\n", 1, 1, "missing document start \"---\""),
-        ("document-end", "---\na: 1\n", 2, 1, "missing document end \"...\"")
+        ("document-end", "---\na: 1\n", 2, 1, "missing document end \"...\""),
+        ("truthy", "a: yes\n", 1, 4, "truthy value should be one of [false, true]"),
+        ("octal-values", "a: 010\n", 1, 7, "forbidden implicit octal value \"010\""),
+        ("float-values", "a: .inf\n", 1, 4, "forbidden infinite value \".inf\""),
+        ("empty-values", "a:\n", 1, 3, "empty value in block mapping")
     ];
 
     /// <summary>

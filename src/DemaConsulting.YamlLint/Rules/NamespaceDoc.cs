@@ -64,6 +64,10 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         <item><term><c>new-line-at-end-of-file</c></term><description>No options. A non-empty file that does not end with a line break.</description></item>
 ///         <item><term><c>new-lines</c></term><description>Option <c>type</c> (text, exactly one of <c>unix</c>, <c>dos</c>, or <c>platform</c>, lower case; default <c>unix</c>). A line break that is not the required kind.</description></item>
 ///         <item><term><c>empty-lines</c></term><description>Options <c>max</c> (whole number from 0 to 2147483647, default 2), <c>max-start</c> (whole number from 0 to 2147483647, default 0), and <c>max-end</c> (whole number from 0 to 2147483647, default 0). Too many blank lines in a row, at the start, or at the end.</description></item>
+///         <item><term><c>truthy</c></term><description>Options <c>allowed-values</c> (list of text, each item one of <c>YES</c>, <c>Yes</c>, <c>yes</c>, <c>NO</c>, <c>No</c>, <c>no</c>, <c>TRUE</c>, <c>True</c>, <c>true</c>, <c>FALSE</c>, <c>False</c>, <c>false</c>, <c>ON</c>, <c>On</c>, <c>on</c>, <c>OFF</c>, <c>Off</c>, <c>off</c>; default <c>true</c> and <c>false</c>) and <c>check-keys</c> (boolean, default true). A plain word that YAML loaders read as a boolean and that is not allowed; only <c>true</c> and <c>false</c> spellings in a document that declares YAML 1.2.</description></item>
+///         <item><term><c>octal-values</c></term><description>Options <c>forbid-implicit-octal</c> (boolean, default true) and <c>forbid-explicit-octal</c> (boolean, default true). A plain number that is a zero followed by octal digits, or <c>0o</c> followed by octal digits.</description></item>
+///         <item><term><c>float-values</c></term><description>Options <c>require-numeral-before-decimal</c>, <c>forbid-scientific-notation</c>, <c>forbid-nan</c>, and <c>forbid-inf</c> (booleans, all default false). A decimal that starts with the point, a number with an exponent, a value that is not a number, or an infinite value, when its option is on.</description></item>
+///         <item><term><c>empty-values</c></term><description>Options <c>forbid-in-block-mappings</c>, <c>forbid-in-flow-mappings</c>, and <c>forbid-in-block-sequences</c> (booleans, all default true). A mapping value or sequence entry that has no content.</description></item>
 ///     </list>
 ///     <para>
 ///         <b>Fixability.</b> <c>RuleCatalog.GetFixability</c> tells how much of what a rule reports the fixer (see
@@ -82,7 +86,8 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         unquoted number; a quoted number is text) inside the range above, so a negative number (below -1 for the spacing options of <c>braces</c>, <c>brackets</c>, <c>colons</c>, <c>commas</c>, <c>comments</c>, and <c>hyphens</c>, where -1 switches a check off), a fraction, or text
 ///         is an error such as <c>option "max" must be a whole number at least 0</c>; a boolean must be an
 ///         <c>OptionValue.Boolean</c> (an unquoted <c>true</c> or <c>false</c> in a file; the option <c>forbid</c> of
-///         <c>braces</c> and <c>brackets</c> also accepts the text <c>non-empty</c>); a choice must be one of the
+///         <c>braces</c> and <c>brackets</c> also accepts the text <c>non-empty</c>); a list must be an
+///         <c>OptionValue.List</c> of text whose items are among the accepted words (<c>truthy: allowed-values</c>); a choice must be one of the
 ///         listed words, compared case-sensitively (<c>option "type" must be one of: unix, dos, platform</c>); and the
 ///         name of an option is case-sensitive, an unknown name is an error that lists the allowed names, and a rule
 ///         without options rejects every option. The option <c>spaces</c> of <c>indentation</c> is a whole number from 1 or the word <c>consistent</c>, and <c>indent-sequences</c> is a boolean or one of the words <c>whatever</c> and <c>consistent</c> (<c>option "spaces" must be a whole number of at least 1 or consistent</c>). A rule that is not implemented accepts any option unchecked.

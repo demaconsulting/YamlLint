@@ -78,12 +78,16 @@ public static class RuleCatalog
         DocumentEndRule.Descriptor,
         DocumentStartRule.Descriptor,
         EmptyLinesRule.Descriptor,
+        EmptyValuesRule.Descriptor,
+        FloatValuesRule.Descriptor,
         HyphensRule.Descriptor,
         IndentationRule.Descriptor,
         LineLengthRule.Descriptor,
         NewLineAtEndOfFileRule.Descriptor,
         NewLinesRule.Descriptor,
-        TrailingSpacesRule.Descriptor
+        OctalValuesRule.Descriptor,
+        TrailingSpacesRule.Descriptor,
+        TruthyRule.Descriptor
     ];
 
     /// <summary>

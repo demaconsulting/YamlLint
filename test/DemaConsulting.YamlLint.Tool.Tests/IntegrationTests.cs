@@ -710,10 +710,11 @@ public class IntegrationTests
         // a nested key that is indented too far, trailing spaces, three blank lines, a long line, spaces around a
         // colon, a comma, and a hyphen, spaces
         // inside braces and brackets, a close comment without a starting space, a comment that is indented like
-        // neither entry, and no final line feed or document end, with the line break rule set to Windows line
-        // breaks and the document end rule turned on
+        // neither entry, a truthy word, an octal number, an infinite value, an empty value, and no final line feed or
+        // document end, with the line break rule set to Windows line breaks and the document end, octal, empty, and
+        // float rules turned on
         using var sandbox = new LintSandbox();
-        const string configuration = "{extends: default, rules: {new-lines: {type: dos}, document-end: enable}}";
+        const string configuration = "{extends: default, rules: {new-lines: {type: dos}, document-end: enable, octal-values: enable, empty-values: enable, float-values: {forbid-inf: true}}}";
         var longLine = "d: " + string.Join(' ', Enumerable.Repeat("word", 25));
         sandbox.Write(
             "all.yaml",

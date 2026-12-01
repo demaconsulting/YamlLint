@@ -55,12 +55,12 @@ a name; the report names the rule of each problem in parentheses, and
 `warning`, and some rules have options. The presets `default` and `relaxed`
 set them; see [[configuration]].
 
-**Checked now.** These fourteen rules report problems, and each has a card:
+**Checked now.** These eighteen rules report problems, and each has a card:
 
 - `braces`, `brackets`, `colons`, `commas`, `comments`, `comments-indentation`,
   `hyphens`, `document-start`, `document-end`, `line-length`,
-  `trailing-spaces`, `new-line-at-end-of-file`, `new-lines`, and
-  `empty-lines`.
+  `trailing-spaces`, `new-line-at-end-of-file`, `new-lines`, `empty-lines`,
+  `truthy`, `octal-values`, `float-values`, and `empty-values`.
 - `syntax` is not one of the 23 rules. It reports YAML that cannot be
   parsed, and it is always on; see [[syntax]].
 
@@ -69,7 +69,7 @@ at the level in the column `default`, and `extends: relaxed` at the level in
 the column `relaxed`; `disabled` means that the preset leaves the rule off. A
 rule that is not checked yet is listed too, because a configuration may name it.
 
-**Accepted, not checked yet.** The other 9 rules are accepted in the
+**Accepted, not checked yet.** The other 5 rules are accepted in the
 configuration, with their options, so a configuration written for the Python
 yamllint loads. They report nothing until a later version checks them. More
 rules are coming; run `yamllint help rules` after an update.
