@@ -46,9 +46,10 @@ public static class SettingsLocator
 
     /// <summary>
     ///     Gets the file names that are recognized as configuration files, in the order they are tried within
-    ///     one directory.
+    ///     one directory. The list is a read-only wrapper, so a caller cannot change the search order by
+    ///     casting it to an array.
     /// </summary>
-    public static IReadOnlyList<string> FileNames => Names;
+    public static IReadOnlyList<string> FileNames { get; } = Array.AsReadOnly(Names);
 
     /// <summary>
     ///     Finds the nearest configuration file, starting at a directory and moving up through its parents.

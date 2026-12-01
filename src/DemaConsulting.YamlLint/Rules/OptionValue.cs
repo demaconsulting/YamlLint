@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Collections.ObjectModel;
 using System.Globalization;
 
 namespace DemaConsulting.YamlLint.Rules;
@@ -54,7 +55,7 @@ public sealed class OptionValue : IEquatable<OptionValue>
     /// <summary>
     ///     The list content, meaningful when <see cref="Kind"/> is <see cref="OptionKind.List"/>.
     /// </summary>
-    private readonly string[]? _list;
+    private readonly ReadOnlyCollection<string>? _list;
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="OptionValue"/> class.
@@ -71,7 +72,7 @@ public sealed class OptionValue : IEquatable<OptionValue>
         bool boolean,
         int integer,
         string? text,
-        string[]? list,
+        ReadOnlyCollection<string>? list,
         int? line,
         int? column)
     {
@@ -147,7 +148,7 @@ public sealed class OptionValue : IEquatable<OptionValue>
             throw new ArgumentNullException(nameof(values), "A list option must not contain null values.");
         }
 
-        return new OptionValue(OptionKind.List, false, 0, null, copy, null, null);
+        return new OptionValue(OptionKind.List, false, 0, null, new ReadOnlyCollection<string>(copy), null, null);
     }
 
     /// <summary>
@@ -202,7 +203,10 @@ public sealed class OptionValue : IEquatable<OptionValue>
     /// <summary>
     ///     Gets the list content when the value is a list.
     /// </summary>
-    /// <param name="value">Receives a read-only view of the list, or an empty list when the kind differs.</param>
+    /// <param name="value">
+    ///     Receives a read-only view of the list, or an empty list when the kind differs. The view cannot be
+    ///     cast to a mutable collection to change the value.
+    /// </param>
     /// <returns><see langword="true"/> when <see cref="Kind"/> is <see cref="OptionKind.List"/>.</returns>
     public bool TryGetList(out IReadOnlyList<string> value)
     {
@@ -228,7 +232,7 @@ public sealed class OptionValue : IEquatable<OptionValue>
             OptionKind.Boolean => _boolean == other._boolean,
             OptionKind.Integer => _integer == other._integer,
             OptionKind.Text => string.Equals(_text, other._text, StringComparison.Ordinal),
-            _ => _list!.AsSpan().SequenceEqual(other._list)
+            _ => _list!.SequenceEqual(other._list!, StringComparer.Ordinal)
         };
     }
 

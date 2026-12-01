@@ -46,6 +46,26 @@ public class SourceDocumentTests
     }
 
     /// <summary>
+    ///     Validates that the lines of a document cannot be changed by casting the list to a mutable collection.
+    /// </summary>
+    [Fact]
+    public void SourceDocument_Lines_CastToMutableCollection_CannotChangeDocument()
+    {
+        // Arrange: a document with two lines
+        var document = SourceDocument.Create("a\nb\n");
+
+        // Act: try to change the lines through every mutable interface the list offers
+        Assert.IsNotType<List<SourceLine>>(document.Lines);
+        var asList = Assert.IsAssignableFrom<IList<SourceLine>>(document.Lines);
+        Assert.True(asList.IsReadOnly);
+        Assert.Throws<NotSupportedException>(() => asList.Clear());
+        Assert.Throws<NotSupportedException>(() => asList.Add(new SourceLine(3, "c", "\n")));
+
+        // Assert: the document is unchanged
+        Assert.Equal(["a", "b"], document.Lines.Select(l => l.Text));
+    }
+
+    /// <summary>
     ///     Validates that line feeds and carriage-return line feeds split lines and are kept as terminators.
     /// </summary>
     [Fact]

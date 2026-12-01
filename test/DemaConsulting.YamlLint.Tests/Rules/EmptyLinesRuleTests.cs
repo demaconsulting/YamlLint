@@ -355,6 +355,62 @@ public class EmptyLinesRuleTests
     }
 
     /// <summary>
+    ///     Validates that every option has the documented default when it is not set: two blank lines inside
+    ///     the document, none at the start, and none at the end.
+    /// </summary>
+    [Fact]
+    public void EmptyLinesRule_Check_NoOptions_AppliesEachDocumentedDefault()
+    {
+        // Arrange: a document with a run of two blank lines inside, one at the start, and one at the end
+        var inside = Yaml.Lines("a: 1", string.Empty, string.Empty, "b: 2");
+        var start = Yaml.Lines(string.Empty, "a: 1");
+        var end = Yaml.Lines("a: 1", string.Empty);
+        var tooMany = Yaml.Lines("a: 1", string.Empty, string.Empty, string.Empty, "b: 2");
+
+        // Act: check each with no options
+        var insideFindings = Check(inside);
+        var startFindings = Check(start);
+        var endFindings = Check(end);
+        var tooManyFindings = Check(tooMany);
+
+        // Assert: max is 2, max-start is 0, and max-end is 0
+        Assert.Empty(insideFindings);
+        Assert.Equal([Finding(1, 1, 0)], startFindings);
+        Assert.Equal([Finding(2, 1, 0)], endFindings);
+        Assert.Equal([Finding(4, 3, 2)], tooManyFindings);
+    }
+
+    /// <summary>
+    ///     Validates that each option that is invalid is reported on its own, including <c>max-end</c>.
+    /// </summary>
+    /// <param name="name">The option name.</param>
+    /// <param name="useText">Whether to give text rather than a negative number.</param>
+    [Theory]
+    [InlineData("max", false)]
+    [InlineData("max", true)]
+    [InlineData("max-start", false)]
+    [InlineData("max-start", true)]
+    [InlineData("max-end", false)]
+    [InlineData("max-end", true)]
+    public void EmptyLinesRule_Create_SingleInvalidOption_ReportsThatOption(string name, bool useText)
+    {
+        // Arrange: one option with a negative number or text
+        var options = new Dictionary<string, OptionValue>
+        {
+            [name] = useText ? OptionValue.Text("none") : OptionValue.Integer(-1)
+        };
+
+        // Act: create the rule
+        var creation = EmptyLinesRule.Descriptor.Create(options);
+
+        // Assert: no rule, and the one problem names the option and what is accepted
+        Assert.Null(creation.Rule);
+        var problem = Assert.Single(creation.Problems);
+        Assert.Equal(name, problem.OptionName);
+        Assert.Contains("whole number at least 0", problem.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Validates that a null document is rejected immediately.
     /// </summary>
     [Fact]

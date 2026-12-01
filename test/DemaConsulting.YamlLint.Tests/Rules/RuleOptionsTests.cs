@@ -323,6 +323,29 @@ public class RuleOptionsTests
         Assert.Contains("whole number at least 0", reader.Problems[1].Message, StringComparison.Ordinal);
         Assert.Contains("one of: unix, dos", reader.Problems[2].Message, StringComparison.Ordinal);
         Assert.Contains("list of text values", reader.Problems[3].Message, StringComparison.Ordinal);
+        Assert.Contains("whole number at least 0", reader.Problems[4].Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Validates that the list of a list value cannot be used to change the value.
+    /// </summary>
+    [Fact]
+    public void OptionValue_TryGetList_CastToMutableCollection_CannotChangeValue()
+    {
+        // Arrange: a list value
+        var value = OptionValue.List(["a", "b"]);
+        Assert.True(value.TryGetList(out var list));
+
+        // Act: try every way to change the content through the returned list
+        Assert.IsNotType<string[]>(list);
+        var asList = Assert.IsAssignableFrom<IList<string>>(list);
+        Assert.True(asList.IsReadOnly);
+        Assert.Throws<NotSupportedException>(() => asList[0] = "changed");
+
+        // Assert: the value is unchanged
+        Assert.True(value.TryGetList(out var after));
+        Assert.Equal(["a", "b"], after);
+        Assert.Equal(OptionValue.List(["a", "b"]), value);
     }
 
     /// <summary>

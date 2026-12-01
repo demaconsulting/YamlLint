@@ -44,6 +44,7 @@ public static partial class SettingsLoader
     {
         YamlNode? patterns = null;
         YamlNode? files = null;
+        YamlNode? patternsKey = null;
         YamlNode? filesKey = null;
         foreach (var (key, value) in mapping.Children)
         {
@@ -51,6 +52,7 @@ public static partial class SettingsLoader
             {
                 case YamlScalarNode { Value: IgnoreKey }:
                     patterns = value;
+                    patternsKey = key;
                     break;
                 case YamlScalarNode { Value: IgnoreFromFileKey }:
                     files = value;
@@ -59,10 +61,11 @@ public static partial class SettingsLoader
             }
         }
 
-        // The two forms are alternatives, as in yamllint
+        // The two forms are alternatives, as in yamllint; the key that comes second is the one in the way
         if (patterns is not null && files is not null)
         {
-            own.Add(At($"\"{IgnoreKey}\" and \"{IgnoreFromFileKey}\" cannot be used together", filesKey!.Start, context.SourceName));
+            var offending = filesKey!.Start.Index > patternsKey!.Start.Index ? filesKey : patternsKey;
+            own.Add(At($"\"{IgnoreKey}\" and \"{IgnoreFromFileKey}\" cannot be used together", offending.Start, context.SourceName));
             return null;
         }
 
@@ -83,7 +86,7 @@ public static partial class SettingsLoader
     /// <returns>The patterns, or <see langword="null"/> when the value is in error.</returns>
     private static IgnorePatternSet? ReadIgnorePatterns(YamlNode value, LoadContext context, List<SettingsDiagnostic> own)
     {
-        if (value is YamlScalarNode { Value: { } block } && !IsNull(value))
+        if (value is YamlScalarNode { Value: { } block } && IsText(value))
         {
             return IgnorePatternSet.Parse(block);
         }
@@ -101,7 +104,7 @@ public static partial class SettingsLoader
     /// <returns>The patterns of all the files, or <see langword="null"/> when the value or a file is in error.</returns>
     private static IgnorePatternSet? ReadIgnoreFiles(YamlNode value, LoadContext context, List<SettingsDiagnostic> own)
     {
-        List<(string Text, YamlNode Node)>? paths = value is YamlScalarNode scalar && !IsNull(value)
+        List<(string Text, YamlNode Node)>? paths = value is YamlScalarNode scalar && IsText(value)
             ? [(scalar.Value!, scalar)]
             : ReadTextNodes(value, context, own, $"\"{IgnoreFromFileKey}\" must be a file path or a list of file paths");
         if (paths is null)
@@ -147,8 +150,8 @@ public static partial class SettingsLoader
     /// <returns>The locale name, or <see langword="null"/> when the value is in error.</returns>
     private static string? ReadLocale(YamlNode value, LoadContext context, List<SettingsDiagnostic> own)
     {
-        // An empty quoted string means the system locale in yamllint, so it is accepted; a null is not text
-        if (value is YamlScalarNode { Value: { } text } && !IsNull(value))
+        // An empty quoted string means the system locale in yamllint, so it is accepted; a null, boolean, or number is not text
+        if (value is YamlScalarNode { Value: { } text } && IsText(value))
         {
             return text;
         }
@@ -173,7 +176,7 @@ public static partial class SettingsLoader
         string message,
         bool requireList)
     {
-        if (!requireList && value is YamlScalarNode { Value: { } single } && !IsNull(value))
+        if (!requireList && value is YamlScalarNode { Value: { } single } && IsText(value))
         {
             return [single];
         }
@@ -207,7 +210,7 @@ public static partial class SettingsLoader
         var failed = false;
         foreach (var item in sequence.Children)
         {
-            if (item is YamlScalarNode { Value: { } text } && !IsNull(item))
+            if (item is YamlScalarNode { Value: { } text } && IsText(item))
             {
                 items.Add((text, item));
             }

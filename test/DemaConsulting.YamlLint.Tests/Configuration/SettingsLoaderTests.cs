@@ -482,6 +482,115 @@ public class SettingsLoaderTests
     }
 
     /// <summary>
+    ///     Validates that a configuration that gives both ignore forms is reported at the key that comes second,
+    ///     whichever form that is.
+    /// </summary>
+    [Fact]
+    public void SettingsLoader_Parse_IgnoreFromFileBeforeIgnore_ReportsIgnoreKey()
+    {
+        // Arrange and act: the file form first, the pattern form second
+        var diagnostic = Assert.Single(Fail(Lines("ignore-from-file: .gitignore", "ignore: a")));
+
+        // Assert: reported at the second key, which is the pattern form
+        Assert.Equal((2, 1), (diagnostic.Line, diagnostic.Column));
+        Assert.Contains("cannot be used together", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Validates that unquoted booleans and numbers are not accepted where text is required: the
+    ///     <c>ignore</c> value, an <c>ignore-from-file</c> path, a <c>yaml-files</c> pattern, and the locale.
+    /// </summary>
+    /// <param name="yaml">The configuration.</param>
+    /// <param name="line">The expected line.</param>
+    /// <param name="column">The expected column.</param>
+    [Theory]
+    [InlineData("ignore: true\n", 1, 9)]
+    [InlineData("ignore: 42\n", 1, 9)]
+    [InlineData("ignore:\n  - a\n  - 1.5\n", 3, 5)]
+    [InlineData("ignore-from-file: false\n", 1, 19)]
+    [InlineData("ignore-from-file: 7\n", 1, 19)]
+    [InlineData("ignore-from-file:\n  - 0x1F\n", 2, 5)]
+    [InlineData("yaml-files:\n  - '*.yaml'\n  - true\n", 3, 5)]
+    [InlineData("yaml-files:\n  - 12\n", 2, 5)]
+    [InlineData("locale: true\n", 1, 9)]
+    [InlineData("locale: 5\n", 1, 9)]
+    [InlineData("locale: .inf\n", 1, 9)]
+    [InlineData("rules:\n  braces:\n    ignore: false\n", 3, 13)]
+    public void SettingsLoader_Parse_TypedScalarWhereTextRequired_IsErrorAtValue(string yaml, int line, int column)
+    {
+        // Arrange and act: a configuration with a boolean or a number where text is required
+        var diagnostic = Assert.Single(Fail(yaml));
+
+        // Assert: one shape error at the offending value
+        Assert.Equal((line, column), (diagnostic.Line, diagnostic.Column));
+    }
+
+    /// <summary>
+    ///     Validates that the same spellings are accepted as text when they are quoted, and that unquoted
+    ///     text that merely resembles a number is still text.
+    /// </summary>
+    [Fact]
+    public void SettingsLoader_Parse_QuotedOrTextLikeScalars_AreAcceptedAsText()
+    {
+        // Arrange and act: quoted booleans and numbers, a block scalar, and text that only looks numeric
+        var settings = Load(Lines(
+            "locale: 'true'",
+            "yaml-files:",
+            "  - '123'",
+            "  - 1.2.3",
+            "  - 0xZZ",
+            "  - '*.yaml'",
+            "ignore: |",
+            "  42"));
+
+        // Assert: all of them are kept as text
+        Assert.Equal("true", settings.Locale);
+        Assert.Equal(["123", "1.2.3", "0xZZ", "*.yaml"], settings.YamlFiles);
+        Assert.NotNull(settings.Ignore);
+    }
+
+    /// <summary>
+    ///     Validates that a rule of a configuration must be known and that an implemented rule rejects an
+    ///     unknown option, a wrong kind, and an out-of-range value, each at its position.
+    /// </summary>
+    [Fact]
+    public void SettingsLoader_Parse_UnknownRuleAndInvalidOptions_AreReportedTogether()
+    {
+        // Arrange and act: an unknown rule, an unknown option, a wrong kind, and a value out of range
+        var diagnostics = Fail(Lines(
+            "rules:",
+            "  no-such-rule: enable",
+            "  line-length:",
+            "    unknown-option: 1",
+            "    max: many",
+            "  empty-lines:",
+            "    max-end: -1"));
+
+        // Assert: one diagnostic per problem, at the lines where they are written
+        Assert.Equal([2, 4, 5, 7], diagnostics.Select(d => d.Line));
+    }
+
+    /// <summary>
+    ///     Validates that a rule that is known but not implemented accepts options of every kind.
+    /// </summary>
+    [Fact]
+    public void SettingsLoader_Parse_UnimplementedRuleWithAnyOptionKinds_IsAccepted()
+    {
+        // Arrange and act: options of several kinds on a rule that is not implemented
+        var settings = Load(Lines(
+            "rules:",
+            "  indentation:",
+            "    spaces: 2",
+            "    indent-sequences: consistent",
+            "    check-multi-line-strings: false"));
+
+        // Assert: the options are kept unchecked
+        Assert.Equal(OptionValue.Integer(2), settings.GetRule("indentation").Options["spaces"]);
+        Assert.Equal(OptionValue.Text("consistent"), settings.GetRule("indentation").Options["indent-sequences"]);
+        Assert.Equal(OptionValue.Boolean(false), settings.GetRule("indentation").Options["check-multi-line-strings"]);
+    }
+
+    /// <summary>
     ///     Validates that the ignored paths of a single rule are read as a block or a list, and that the rule
     ///     keeps its options.
     /// </summary>

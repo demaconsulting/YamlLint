@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Globalization;
 using DemaConsulting.YamlLint.FileSelection;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
@@ -431,6 +432,50 @@ public static partial class SettingsLoader
     /// <returns><see langword="true"/> when the node is an unquoted empty value, <c>~</c>, or <c>null</c>.</returns>
     private static bool IsNull(YamlNode node) =>
         node is YamlScalarNode { Style: ScalarStyle.Plain, Value: null or "" or "~" or "null" or "Null" or "NULL" };
+
+    /// <summary>
+    ///     Determines whether a node is a scalar that holds text.
+    /// </summary>
+    /// <remarks>
+    ///     A quoted, literal, or folded scalar is always text. An unquoted scalar is text unless it is YAML
+    ///     null, a boolean (<c>true</c> or <c>false</c>), or a number, which YAML reads as typed values:
+    ///     the settings that are file paths, patterns, or names do not accept those, so a configuration that
+    ///     writes <c>yaml-files: [1]</c> or <c>locale: true</c> is reported instead of being read as text.
+    /// </remarks>
+    /// <param name="node">The node to test.</param>
+    /// <returns><see langword="true"/> when the node is a scalar whose value is text.</returns>
+    private static bool IsText(YamlNode node)
+    {
+        if (node is not YamlScalarNode { Value: { } text } scalar)
+        {
+            return false;
+        }
+
+        // Anything that is not plain cannot be resolved to another type
+        if (scalar.Style != ScalarStyle.Plain)
+        {
+            return true;
+        }
+
+        return !IsNull(node) && !IsTypedPlainScalar(text);
+    }
+
+    /// <summary>
+    ///     Determines whether the text of an unquoted scalar reads as a boolean or a number.
+    /// </summary>
+    /// <param name="text">The text of the scalar.</param>
+    /// <returns><see langword="true"/> for a boolean, integer, floating-point number, or <c>.inf</c> and <c>.nan</c> spelling.</returns>
+    private static bool IsTypedPlainScalar(string text) =>
+        text is "true" or "True" or "TRUE" or "false" or "False" or "FALSE"
+            or ".inf" or ".Inf" or ".INF" or "+.inf" or "+.Inf" or "+.INF" or "-.inf" or "-.Inf" or "-.INF"
+            or ".nan" or ".NaN" or ".NAN"
+        || text.StartsWith("0x", StringComparison.Ordinal) && text.Length > 2 && text[2..].All(Uri.IsHexDigit)
+        || text.StartsWith("0o", StringComparison.Ordinal) && text.Length > 2 && text[2..].All(c => c is >= '0' and <= '7')
+        || double.TryParse(
+            text,
+            NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent,
+            CultureInfo.InvariantCulture,
+            out _);
 
     /// <summary>
     ///     Creates a diagnostic positioned at a YAML mark.

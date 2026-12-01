@@ -101,6 +101,7 @@ internal sealed class SourceDocument
             start = feed + 1;
         }
 
-        return new SourceDocument(text, lines);
+        // Expose a read-only wrapper so a caller cannot change the lines by casting the list back
+        return new SourceDocument(text, lines.AsReadOnly());
     }
 }

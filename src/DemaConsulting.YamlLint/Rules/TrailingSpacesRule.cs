@@ -25,10 +25,13 @@ namespace DemaConsulting.YamlLint.Rules;
 /// </summary>
 /// <remarks>
 ///     The rule reports <c>trailing spaces</c> at the column of the first space or tab of the run of whitespace
-///     that ends the line. A line that consists only of spaces and tabs is reported at column 1. The carriage
-///     return of a carriage return and line feed terminator is not part of the line and is never reported. The
-///     rule has no options. It is stateless, so the one instance is immutable and safe for concurrent use; it is
-///     synchronous and cannot be canceled.
+///     that ends the line. A line that consists only of spaces and tabs is reported at column 1. As in yamllint,
+///     the run of whitespace that ends the line is found first (spaces, tabs, form feeds, vertical tabs, and
+///     carriage returns all belong to it) and is reported only when its first character is a space or a tab:
+///     a run that begins with a form feed or a vertical tab, such as a form feed followed by spaces, is not
+///     reported. The carriage return of a carriage return and line feed terminator is not part of the line
+///     and is never reported. The rule has no options. It is stateless, so the one instance is immutable and
+///     safe for concurrent use; it is synchronous and cannot be canceled.
 /// </remarks>
 internal sealed class TrailingSpacesRule : ILintRule
 {
