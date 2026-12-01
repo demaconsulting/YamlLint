@@ -272,12 +272,16 @@ eight rules that are not checked yet are accepted and listed by `yamllint help r
 | `document-end` | off | off |
 | `document-start` | warning | off |
 | `empty-lines` | error | warning |
+| `empty-values` | off | off |
+| `float-values` | off | off |
 | `hyphens` | error | warning |
 | `indentation` | error | warning (`indent-sequences: consistent`) |
 | `line-length` | error | warning (`allow-non-breakable-inline-mappings: true`) |
 | `new-line-at-end-of-file` | error | error |
 | `new-lines` | error | error |
+| `octal-values` | off | off |
 | `trailing-spaces` | error | error |
+| `truthy` | warning | off |
 
 ```yaml
 extends: default
@@ -346,6 +350,10 @@ Every rule has a name, a level, and optionally options. `yamllint help <rule>` e
 | `brackets` | A flow sequence `[...]` that is forbidden, or has spaces inside the brackets | error |
 | `comments` | A comment with no space after `#`, or fewer than 2 spaces after content | warning |
 | `comments-indentation` | A comment on its own line not indented like the content around it | warning |
+| `truthy` | A plain `yes`, `no`, `on`, `off`, or spelling of `true` or `false` that is not allowed | warning |
+| `octal-values` | A plain number such as `010` or `0o10` that a loader may read as octal | disabled |
+| `float-values` | A float such as `.5`, `10e-6`, `.nan`, or `.inf` that an option forbids | disabled |
+| `empty-values` | A mapping value or a hyphen with no content, which loads as null | disabled |
 
 The options of `line-length` are `max`, `allow-non-breakable-words` (default `true`), and
 `allow-non-breakable-inline-mappings` (default `false`). The other options are:
@@ -360,6 +368,12 @@ The options of `line-length` are `max`, `allow-non-breakable-words` (default `tr
   `max-spaces-inside` (0), `min-spaces-inside-empty` (-1), and `max-spaces-inside-empty` (-1).
 - `comments`: `require-starting-space` (`true`), `ignore-shebangs` (`true`), and `min-spaces-from-content` (2).
 - `comments-indentation`: no options.
+- `truthy`: `allowed-values` (`['true', 'false']`; a list of the 18 words `yes`, `Yes`, `YES`, `no`, `No`, `NO`,
+  `true`, `True`, `TRUE`, `false`, `False`, `FALSE`, `on`, `On`, `ON`, `off`, `Off`, `OFF`) and `check-keys` (`true`).
+- `octal-values`: `forbid-implicit-octal` (`true`) and `forbid-explicit-octal` (`true`).
+- `float-values`: `require-numeral-before-decimal`, `forbid-scientific-notation`, `forbid-nan`, and `forbid-inf` (all
+  `false`).
+- `empty-values`: `forbid-in-block-mappings`, `forbid-in-flow-mappings`, and `forbid-in-block-sequences` (all `true`).
 
 Every option that counts spaces is an unquoted whole number from -1 up, and -1 switches that check off. For the
 empty-collection options of `braces` and `brackets`, -1 means that the option for a collection that is not empty
@@ -386,9 +400,7 @@ version checks them; until then they have no fix either:
 | `float-values` | disabled |
 | `key-duplicates` | error |
 | `key-ordering` | disabled |
-| `octal-values` | disabled |
 | `quoted-strings` | disabled |
-| `truthy` | warning |
 
 More rules are coming, and the fixes of the new rules with them. `yamllint help rules` always shows what the
 installed version checks.

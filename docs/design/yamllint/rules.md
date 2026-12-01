@@ -238,3 +238,17 @@ differences that are known, and accepted, are these, each with its cause.
   scanner of YamlDotNet reads an empty key, so `indentation` has nothing to report.
 - **Several findings at the position of the syntax problem.** The library drops the first in the sorted order, and
   yamllint the first it generated; the number of findings is the same.
+- **The words in `truthy: allowed-values`.** yamllint reads an unquoted `[true, false]` as booleans and rejects the
+  configuration, because only the 18 words as text are valid. This library reads the text of each item whether it is
+  quoted or not, so an unquoted list is accepted. A word that is not one of the 18 is an error in both, with different
+  wording of the message.
+- **`{key:}` and `[key:]`.** The YAML scanner of YamlDotNet reads the colon directly before the closing brace or bracket
+  as the last character of a plain key, where PyYAML reads the value indicator. `PlainScalarScanner` gives such a key
+  without the colon, so the rules for truthy, octal, and float values check the key itself, and `EmptyValuesRule` treats
+  `{key:}` as a key with an empty value, as yamllint does; the other rules still see the plain scalar `key:`. The same
+  text before a comma (`{key:, other: 1}`) is read correctly by the scanner.
+- **The edits of the value rules.** yamllint only reports. The four value rules also expose the exact span and the
+  canonical replacement text of each finding for a fix. The replacements keep the data that the file has under YAML 1.1,
+  with these exceptions that a fix must guard: a number with an exponent that YAML 1.1 reads as text (`1e3`, or `1.5e3`
+  without a sign in the exponent) is written out as a decimal, and `0o10`, which YAML 1.1 reads as text, is quoted so
+  that it stays text.

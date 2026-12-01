@@ -22,6 +22,9 @@ N/A - standard test environment.
   give the default when they are not set, and report any other value with the option name and what is accepted.
 - The option that says which flow collections are forbidden accepts `true`, `false`, and the word `non-empty` only,
   defaults to `false`, and reports any other value with the option name and what is accepted.
+- A list option whose items must come from a fixed set of choices returns the list that is set (the empty list too) or
+  the default, and reports a value that is not a list or an item that is not a choice, with the option name and the
+  choices.
 
 #### Test Scenarios
 

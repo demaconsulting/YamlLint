@@ -1,0 +1,204 @@
+---
+# Software Unit Requirements for the OctalValuesRule Unit
+#
+# The OctalValuesRule unit implements the octal-values rule: it forbids plain numbers that start with 0 or 0o and that
+# YAML loaders may read as octal numbers.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        sections:
+          - title: OctalValuesRule Unit Requirements
+            requirements:
+              - id: YamlLint-OctalValuesRule-Implicit
+                title: >-
+                  The OctalValuesRule shall report the message "forbidden implicit octal value" with the number in
+                  double quotes for a plain scalar that is a zero followed by one or more of the digits 0 to 7,
+                  on the line where the scalar starts, at the column just after its last character.
+                justification: |
+                  A YAML 1.1 loader reads such a number as octal, so the code 010 silently becomes 8, and yamllint
+                  reports the end of the number.
+                tests:
+                  - OctalValuesRule_Check_ImplicitOctal_ReportsAtEndOfNumber
+
+              - id: YamlLint-OctalValuesRule-Explicit
+                title: >-
+                  The OctalValuesRule shall report the message "forbidden explicit octal value" with the number in
+                  double quotes for a plain scalar that is 0o followed by one or more of the digits 0 to 7, on the
+                  line where the scalar starts, at the column just after its last character.
+                justification: |
+                  YAML 1.2 reads such a number as octal, and yamllint reports the end of the number.
+                tests:
+                  - OctalValuesRule_Check_ExplicitOctal_ReportsAtEndOfNumber
+
+              - id: YamlLint-OctalValuesRule-OtherNumbers
+                title: >-
+                  The OctalValuesRule shall report nothing for a number that has a sign, an underscore, the digit 8
+                  or 9, a capital O, or other text, and for the number 0.
+                justification: |
+                  These are not octal numbers in the sense of the rule, and a rule that reports them makes every file
+                  noisy.
+                tests:
+                  - OctalValuesRule_Check_OtherNumbers_ReportsNothing
+
+              - id: YamlLint-OctalValuesRule-Quoted
+                title: >-
+                  The OctalValuesRule shall report nothing for a quoted scalar or a block scalar.
+                justification: |
+                  A quoted or block scalar is text, whatever its characters say.
+                tests:
+                  - OctalValuesRule_Check_QuotedAndBlockScalars_ReportsNothing
+
+              - id: YamlLint-OctalValuesRule-Tag
+                title: >-
+                  The OctalValuesRule shall report nothing for a plain scalar that directly follows a tag, and shall
+                  still check a plain scalar that directly follows an anchor.
+                justification: |
+                  A tag such as !!str or !!int gives the scalar an explicit type, while an anchor does not.
+                tests:
+                  - OctalValuesRule_Check_ScalarAfterTag_ReportsNothingButAfterAnchorIsChecked
+
+              - id: YamlLint-OctalValuesRule-Positions
+                title: >-
+                  The OctalValuesRule shall check the keys and the values of mappings and the entries of flow
+                  collections.
+                justification: |
+                  A number is as surprising as a key as it is as a value.
+                tests:
+                  - OctalValuesRule_Check_KeysValuesAndFlowEntries_ReportsEach
+                  - OctalValuesRule_Check_KeyBeforeClosingBracket_ReportsEndOfNumberWithoutColon
+
+              - id: YamlLint-OctalValuesRule-ImplicitOption
+                title: >-
+                  The OctalValuesRule shall not report the numbers that start with 0 when the option
+                  forbid-implicit-octal is false, and shall still report the numbers that start with 0o.
+                justification: |
+                  A project can allow one form and forbid the other.
+                tests:
+                  - OctalValuesRule_Check_Options_SwitchOffEachCheck
+
+              - id: YamlLint-OctalValuesRule-ExplicitOption
+                title: >-
+                  The OctalValuesRule shall not report the numbers that start with 0o when the option
+                  forbid-explicit-octal is false, and shall still report the numbers that start with 0.
+                justification: |
+                  A project can allow one form and forbid the other.
+                tests:
+                  - OctalValuesRule_Check_Options_SwitchOffEachCheck
+
+              - id: YamlLint-OctalValuesRule-Comments
+                title: >-
+                  The OctalValuesRule shall not check the text of comments, and shall report a number that has a
+                  comment after it.
+                justification: |
+                  A comment is not a value, and it must not hide the value before it.
+                tests:
+                  - OctalValuesRule_Check_Comments_AreNotChecked
+
+              - id: YamlLint-OctalValuesRule-MultiLine
+                title: >-
+                  The OctalValuesRule shall report nothing for a plain scalar that spans several lines.
+                justification: |
+                  Such a scalar folds its lines into one text with spaces, which is never a number.
+                tests:
+                  - OctalValuesRule_Check_MultiLinePlainScalar_ReportsNothing
+
+              - id: YamlLint-OctalValuesRule-LineEndings
+                title: >-
+                  The OctalValuesRule shall give the same findings for carriage return and line feed line endings as
+                  for line feed line endings, and for text without a final line break.
+                justification: |
+                  The findings must not depend on the line ending of the file.
+                tests:
+                  - OctalValuesRule_Check_CrlfAndLf_GiveSameFindings
+                  - OctalValuesRule_Check_NoFinalLineBreak_ReportsLikeWithOne
+
+              - id: YamlLint-OctalValuesRule-Position
+                title: >-
+                  The OctalValuesRule shall report columns that are not shifted by a character outside the Basic
+                  Multilingual Plane in the text.
+                justification: |
+                  yamllint counts positions in characters, so such a character must not move a finding.
+                tests:
+                  - OctalValuesRule_Check_AstralCharacterBefore_ReportsCodePointColumn
+
+              - id: YamlLint-OctalValuesRule-Documents
+                title: >-
+                  The OctalValuesRule shall check every document of a text that has several documents, and shall
+                  report nothing for a text without content.
+                justification: |
+                  A file with several documents is checked as a whole, and an empty file is valid.
+                tests:
+                  - OctalValuesRule_Check_SeveralDocuments_ChecksEachOne
+                  - OctalValuesRule_Check_NoContent_ReportsNothing
+
+              - id: YamlLint-OctalValuesRule-SyntaxError
+                title: >-
+                  The OctalValuesRule shall check the tokens that were read before a syntax error and report nothing
+                  for a text whose scanner failed before its first tokens were settled, without throwing.
+                justification: |
+                  A file with a syntax error is still checked up to the error, and the error must not stop the
+                  linter.
+                tests:
+                  - OctalValuesRule_Check_TextWithSyntaxError_ChecksTokensBeforeTheError
+                  - OctalValuesRule_Check_FailureBeforeContent_ReportsNothing
+
+              - id: YamlLint-OctalValuesRule-Options
+                title: >-
+                  The OctalValuesRule shall forbid both forms when the options are not set.
+                justification: |
+                  The defaults of yamllint make the rule usable without any option.
+                tests:
+                  - OctalValuesRule_Create_NoOptions_CreatesRuleWithId
+                  - OctalValuesRule_Check_NoOptions_ForbidsBothForms
+
+              - id: YamlLint-OctalValuesRule-OptionsInvalid
+                title: >-
+                  The OctalValuesRule shall reject a value of the option forbid-implicit-octal or forbid-explicit-octal
+                  that is not a boolean, naming the option.
+                justification: |
+                  A value that the rule cannot use must be reported where it was made, not replaced by a default.
+                tests:
+                  - OctalValuesRule_Create_OptionOfWrongKind_ReportsOptionProblem
+
+              - id: YamlLint-OctalValuesRule-OptionsUnknown
+                title: >-
+                  The OctalValuesRule shall reject an option that it does not have, and report it together with the
+                  invalid options.
+                justification: |
+                  A misspelled option that is silently ignored makes the rule behave differently from what the
+                  user configured.
+                tests:
+                  - OctalValuesRule_Create_UnknownAndInvalidOptions_AreReportedTogether
+
+              - id: YamlLint-OctalValuesRule-NullDocument
+                title: >-
+                  The OctalValuesRule shall throw an argument null exception when the document given to it is null,
+                  when it is called.
+                justification: |
+                  A missing document is a programming error of the caller, and it must show at the call and not
+                  when the findings are read.
+                tests:
+                  - OctalValuesRule_Check_NullDocument_ThrowsArgumentNullException
+
+              - id: YamlLint-OctalValuesRule-Edit
+                title: >-
+                  The OctalValuesRule shall give, for each finding, the exact span of the scalar and the text that a
+                  fix writes in its place: the decimal value of an implicit octal number, and the single-quoted
+                  scalar for an explicit octal number.
+                justification: |
+                  A fix must replace exactly the text of the scalar, and keep the value that the file has under
+                  YAML 1.1, where 010 is 8 and 0o10 is text.
+                tests:
+                  - OctalValuesRule_Analyze_Finding_HasSpanAndReplacement
+                  - OctalValuesRule_Analyze_ApplyingEdits_LeavesNoFinding
+
+              - id: YamlLint-OctalValuesRule-EditYaml12
+                title: >-
+                  The OctalValuesRule shall give, in a document that is declared as YAML 1.2, the number without
+                  leading zeros for an implicit octal number and the decimal value for an explicit octal number.
+                justification: |
+                  YAML 1.2 reads 010 as the number 10 and 0o10 as 8, and a fix must keep that value.
+                tests:
+                  - OctalValuesRule_Analyze_Yaml12Document_ReplacesWithYaml12Value

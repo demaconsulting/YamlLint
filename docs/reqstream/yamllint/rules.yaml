@@ -79,6 +79,11 @@ sections:
               - YamlLint-IndentationRule-SpacesInvalid
               - YamlLint-IndentationRule-IndentSequencesInvalid
               - YamlLint-IndentationRule-StringsInvalid
+              - YamlLint-RuleOptions-ChoiceListInvalid
+              - YamlLint-TruthyRule-OptionsInvalid
+              - YamlLint-OctalValuesRule-OptionsInvalid
+              - YamlLint-FloatValuesRule-OptionsInvalid
+              - YamlLint-EmptyValuesRule-OptionsInvalid
             tests:
               - RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName
               - RulesSubsystem_CatalogToRules_InvalidOptions_ReportedBeforeChecking
@@ -103,6 +108,10 @@ sections:
               - YamlLint-CommentsRule-OptionsUnknown
               - YamlLint-CommentsIndentationRule-OptionsUnknown
               - YamlLint-IndentationRule-OptionsUnknown
+              - YamlLint-TruthyRule-OptionsUnknown
+              - YamlLint-OctalValuesRule-OptionsUnknown
+              - YamlLint-FloatValuesRule-OptionsUnknown
+              - YamlLint-EmptyValuesRule-OptionsUnknown
             tests:
               - RulesSubsystem_ImplementedRules_CreateFromCatalog_AcceptDefaultsAndRejectUnknownOption
               - RulesSubsystem_ImplementedRulesWithoutOptions_AnyOption_IsReported
@@ -181,8 +190,13 @@ sections:
               - YamlLint-FlowCollectionRule-Position
               - YamlLint-CommentsRule-Position
               - YamlLint-CommentsIndentationRule-Position
+              - YamlLint-TruthyRule-Position
+              - YamlLint-OctalValuesRule-Position
+              - YamlLint-FloatValuesRule-Position
+              - YamlLint-EmptyValuesRule-Position
             tests:
               - RulesSubsystem_CatalogToRules_OptionsAndDocument_ProduceFindings
+              - RulesSubsystem_ValueRules_AstralCharacters_ReportCodePointColumns
 
           - id: YamlLint-Rules-TokenView
             title: >-
@@ -266,9 +280,15 @@ sections:
               - YamlLint-CommentsRule-SyntaxError
               - YamlLint-CommentsIndentationRule-SyntaxError
               - YamlLint-IndentationRule-SyntaxError
+              - YamlLint-PlainScalarScanner-SyntaxError
+              - YamlLint-TruthyRule-SyntaxError
+              - YamlLint-OctalValuesRule-SyntaxError
+              - YamlLint-FloatValuesRule-SyntaxError
+              - YamlLint-EmptyValuesRule-SyntaxError
             tests:
               - RulesSubsystem_TokenView_TextWithSyntaxError_KeepsTokensBeforeFailure
               - RulesSubsystem_TokenRules_OnTextWithSyntaxError_DoNotThrowAndStopAtFailure
+              - RulesSubsystem_ValueRules_TextWithSyntaxError_ReportOnlyBeforeFailure
 
           - id: YamlLint-Rules-DocumentMarkers
             title: >-
@@ -699,6 +719,160 @@ sections:
               - RulesSubsystem_IndentationRule_OneDocument_ReportsItsFindings
               - RulesSubsystem_DocumentMarkerRules_TwoDocuments_EachRuleReportsItsFindings
 
+          - id: YamlLint-Rules-TruthyValues
+            title: >-
+              The Rules subsystem shall report the plain words that YAML loaders read as booleans (yes, no, on, off,
+              and the spellings of true and false) unless they are allowed, for the keys and values of block and flow
+              collections, and not for quoted scalars, block scalars, tagged scalars, or comments, with the message and
+              position of yamllint.
+            justification: |
+              Words such as yes and on silently become booleans, and a key such as no can merge with another entry. A
+              project that moves from yamllint expects the same findings at the same places.
+            children:
+              - YamlLint-TruthyRule-Words
+              - YamlLint-TruthyRule-OtherText
+              - YamlLint-TruthyRule-Message
+              - YamlLint-TruthyRule-Quoted
+              - YamlLint-TruthyRule-Tag
+              - YamlLint-TruthyRule-KeysAndValues
+              - YamlLint-TruthyRule-Yaml12
+              - YamlLint-TruthyRule-Yaml12End
+              - YamlLint-TruthyRule-Comments
+              - YamlLint-TruthyRule-MultiLine
+              - YamlLint-TruthyRule-LineEndings
+              - YamlLint-TruthyRule-Documents
+              - YamlLint-TruthyRule-NullDocument
+            tests:
+              - RulesSubsystem_ValueRules_OneDocument_EachRuleReportsItsFindings
+              - RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings
+
+          - id: YamlLint-Rules-OctalValues
+            title: >-
+              The Rules subsystem shall report the plain numbers that start with 0 or 0o and that YAML loaders may read
+              as octal numbers, unless the option for that form is false, with the message and position of yamllint.
+            justification: |
+              A code such as 010 silently becomes 8 in a YAML 1.1 loader, and a project that moves from yamllint
+              expects the same findings at the same places.
+            children:
+              - YamlLint-OctalValuesRule-Implicit
+              - YamlLint-OctalValuesRule-Explicit
+              - YamlLint-OctalValuesRule-OtherNumbers
+              - YamlLint-OctalValuesRule-Quoted
+              - YamlLint-OctalValuesRule-Tag
+              - YamlLint-OctalValuesRule-Positions
+              - YamlLint-OctalValuesRule-Comments
+              - YamlLint-OctalValuesRule-MultiLine
+              - YamlLint-OctalValuesRule-LineEndings
+              - YamlLint-OctalValuesRule-Documents
+              - YamlLint-OctalValuesRule-NullDocument
+            tests:
+              - RulesSubsystem_ValueRules_OneDocument_EachRuleReportsItsFindings
+              - RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings
+
+          - id: YamlLint-Rules-FloatValues
+            title: >-
+              The Rules subsystem shall report the decimals without a digit before the point, the numbers with an
+              exponent, the values that are not a number, and the infinite values, each only when its option is true,
+              with the message and position of yamllint.
+            justification: |
+              A project limits the forms of floating-point numbers that its files may use, and a project that moves from
+              yamllint expects the same findings at the same places.
+            children:
+              - YamlLint-FloatValuesRule-Numeral
+              - YamlLint-FloatValuesRule-Scientific
+              - YamlLint-FloatValuesRule-Nan
+              - YamlLint-FloatValuesRule-Inf
+              - YamlLint-FloatValuesRule-Quoted
+              - YamlLint-FloatValuesRule-Tag
+              - YamlLint-FloatValuesRule-Positions
+              - YamlLint-FloatValuesRule-Comments
+              - YamlLint-FloatValuesRule-MultiLine
+              - YamlLint-FloatValuesRule-LineEndings
+              - YamlLint-FloatValuesRule-Documents
+              - YamlLint-FloatValuesRule-NullDocument
+            tests:
+              - RulesSubsystem_ValueRules_OneDocument_EachRuleReportsItsFindings
+              - RulesSubsystem_FloatValuesRule_NoOptions_ReportsNothing
+
+          - id: YamlLint-Rules-EmptyValues
+            title: >-
+              The Rules subsystem shall report the colons of block and flow mappings and the hyphens of block
+              sequences that have no content after them, each only when its option is true, with the message and
+              position of yamllint.
+            justification: |
+              An entry with no content loads as null, often because of an indentation mistake, and a project that moves
+              from yamllint expects the same findings at the same places.
+            children:
+              - YamlLint-EmptyValuesRule-BlockMapping
+              - YamlLint-EmptyValuesRule-FlowMapping
+              - YamlLint-EmptyValuesRule-BlockSequence
+              - YamlLint-EmptyValuesRule-WithContent
+              - YamlLint-EmptyValuesRule-Comments
+              - YamlLint-EmptyValuesRule-LineEndings
+              - YamlLint-EmptyValuesRule-Documents
+              - YamlLint-EmptyValuesRule-NullDocument
+            tests:
+              - RulesSubsystem_ValueRules_OneDocument_EachRuleReportsItsFindings
+              - RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings
+
+          - id: YamlLint-Rules-ValueRuleSettings
+            title: >-
+              The Rules subsystem shall let the options of the truthy, octal-values, float-values, and empty-values
+              rules, set through the catalog, change what the rule reports.
+            justification: |
+              Each option is a documented switch of yamllint, and a configuration that sets it must have the effect
+              that it has in yamllint.
+            children:
+              - YamlLint-TruthyRule-CheckKeys
+              - YamlLint-TruthyRule-AllowedValues
+              - YamlLint-OctalValuesRule-ImplicitOption
+              - YamlLint-OctalValuesRule-ExplicitOption
+              - YamlLint-FloatValuesRule-Independent
+              - YamlLint-EmptyValuesRule-Independent
+            tests:
+              - RulesSubsystem_ValueRules_Option_ChangesWhatIsReported
+
+          - id: YamlLint-Rules-PlainScalars
+            title: >-
+              The Rules subsystem shall present the plain scalars of a document to the rules for truthy, octal, and
+              float values with their text, extent, tag, key, and YAML version context, and not present quoted or block
+              scalars.
+            justification: |
+              The three rules decide on the text of a plain scalar and are silent when a tag or quotes give it an
+              explicit meaning, so they need the same view of the scalars.
+            children:
+              - YamlLint-PlainScalarScanner-Scalars
+              - YamlLint-PlainScalarScanner-Styles
+              - YamlLint-PlainScalarScanner-Tag
+              - YamlLint-PlainScalarScanner-Key
+              - YamlLint-PlainScalarScanner-Version
+              - YamlLint-PlainScalarScanner-LineEndings
+              - YamlLint-PlainScalarScanner-NoScalars
+              - YamlLint-PlainScalarScanner-ReadOnly
+              - YamlLint-PlainScalarScanner-NullDocument
+            tests:
+              - RulesSubsystem_ValueRules_OneDocument_EachRuleReportsItsFindings
+
+          - id: YamlLint-Rules-ValueRuleEdits
+            title: >-
+              The Rules subsystem shall give, for each finding of the truthy, octal-values, float-values, and
+              empty-values rules, the exact span of the text and the canonical replacement that a fix writes, so that
+              the edited document has no finding of the rule.
+            justification: |
+              A fix must change exactly the text of a finding and must keep the data of the file, so the rules that know
+              the canonical forms expose them.
+            children:
+              - YamlLint-PlainScalarScanner-Edits
+              - YamlLint-TruthyRule-Edit
+              - YamlLint-TruthyRule-EditWord
+              - YamlLint-OctalValuesRule-Edit
+              - YamlLint-OctalValuesRule-EditYaml12
+              - YamlLint-FloatValuesRule-Edit
+              - YamlLint-FloatValuesRule-NoEdit
+              - YamlLint-EmptyValuesRule-Edit
+            tests:
+              - RulesSubsystem_ValueRules_Edits_FixTheDocumentThroughCatalog
+
           - id: YamlLint-Rules-IndependentRules
             title: >-
               The Rules subsystem shall let a document that violates one implemented rule produce no finding
@@ -729,8 +903,13 @@ sections:
               - YamlLint-IndentationRule-Options
               - YamlLint-BracesRule-Id
               - YamlLint-BracketsRule-Id
+              - YamlLint-TruthyRule-Options
+              - YamlLint-OctalValuesRule-Options
+              - YamlLint-FloatValuesRule-Options
+              - YamlLint-EmptyValuesRule-Options
             tests:
               - RulesSubsystem_ImplementedRules_CreateFromCatalog_AcceptDefaultsAndRejectUnknownOption
+              - RulesSubsystem_FloatValuesRule_NoOptions_ReportsNothing
 
           - id: YamlLint-Rules-RuleOptionValues
             title: >-
@@ -744,6 +923,7 @@ sections:
               - YamlLint-RuleOptions-IntegerOrWord
               - YamlLint-RuleOptions-BooleanOrWord
               - YamlLint-IndentationRule-OptionValues
+              - YamlLint-RuleOptions-ChoiceList
               - YamlLint-DocumentStartRule-PresentOption
               - YamlLint-DocumentEndRule-PresentOption
               - YamlLint-FlowCollectionRule-ForbidValues

@@ -148,3 +148,21 @@ sections:
                   A misspelled word must not silently take the default.
                 tests:
                   - OptionReader_ReadBooleanOrWord_OtherValues_ReportsProblem
+              - id: YamlLint-RuleOptions-ChoiceList
+                title: >-
+                  The RuleOptions unit shall read an option that is a list of text values from a fixed set of choices
+                  as the list that is set, including the empty list, and as the default when the option is not set.
+                justification: |
+                  The truthy rule accepts a list of words, and an empty list means that no word is allowed.
+                tests:
+                  - OptionReader_ReadChoiceList_AcceptedValues_ReturnTheList
+
+              - id: YamlLint-RuleOptions-ChoiceListInvalid
+                title: >-
+                  The RuleOptions unit shall report a value of a list option from a fixed set of choices that is not a
+                  list, or that has an item that is not a choice or is in another case, naming the option and the
+                  choices.
+                justification: |
+                  A misspelled word must not silently change what a rule accepts.
+                tests:
+                  - OptionReader_ReadChoiceList_OtherValues_ReportsProblem

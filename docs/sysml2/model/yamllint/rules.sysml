@@ -24,6 +24,11 @@ package YamlLint_RulesSubsystem {
     public import YamlLint_ScalarResolver::*;
     public import YamlLint_LineWrapper::*;
     public import YamlLint_IndentationRule::*;
+    public import YamlLint_PlainScalarScanner::*;
+    public import YamlLint_TruthyRule::*;
+    public import YamlLint_OctalValuesRule::*;
+    public import YamlLint_FloatValuesRule::*;
+    public import YamlLint_EmptyValuesRule::*;
     private import SoftwareItemMetadata::*;
 
     part def RulesSubsystem {
@@ -61,5 +66,10 @@ package YamlLint_RulesSubsystem {
         part scalarResolver : ScalarResolver;
         part lineWrapper : LineWrapper;
         part indentationRule : IndentationRule;
+        part plainScalarScanner : PlainScalarScanner;
+        part truthyRule : TruthyRule;
+        part octalValuesRule : OctalValuesRule;
+        part floatValuesRule : FloatValuesRule;
+        part emptyValuesRule : EmptyValuesRule;
     }
 }

@@ -232,6 +232,15 @@ reported. This scenario is tested by `YamlLint_Lint_CommentRuleViolations_Report
 and the relaxed settings do not check comments. This scenario is tested by
 `YamlLint_Lint_CommentRulePresets_FollowTheirDefinition`.
 
+**YamlLint_Lint_ValueRuleViolations_ReportsProblems**: A document with a truthy word, an octal number, an infinite
+value, and an empty value is linted with the default settings plus the three rules that the default settings leave off;
+the four problems are reported with the message and position of yamllint, the truthy problem as a warning and the others
+as errors. This scenario is tested by `YamlLint_Lint_ValueRuleViolations_ReportsProblems`.
+
+**YamlLint_Lint_ValueRulePresets_FollowTheirDefinition**: The default settings report truthy words as warnings and leave
+the octal, float, and empty values rules off, and the relaxed settings leave all four off. This scenario is tested by
+`YamlLint_Lint_ValueRulePresets_FollowTheirDefinition`.
+
 **YamlLint_Lint_TokenRulesOnInvalidYaml_ReportsSyntaxAndEarlierProblems**: A document without a start marker whose last
 line has a quoted scalar that is never closed gives the missing-marker warning before the error and the `syntax`
 problem, in order. This scenario is tested by `YamlLint_Lint_TokenRulesOnInvalidYaml_ReportsSyntaxAndEarlierProblems`.

@@ -55,6 +55,11 @@ This document covers the verification design for the following software items:
     - **BracketsRule** — the brackets rule
     - **CommentsRule** — the comments rule
     - **CommentsIndentationRule** — the comments-indentation rule
+    - **PlainScalarScanner** — the plain scalars of a document with the context that the value rules share
+    - **TruthyRule** — the truthy rule
+    - **OctalValuesRule** — the octal-values rule
+    - **FloatValuesRule** — the float-values rule
+    - **EmptyValuesRule** — the empty-values rule
 - **YamlLintTool** — system, subsystem, and unit verification:
   - **Program** — entry point and execution orchestrator
   - **Cli** subsystem

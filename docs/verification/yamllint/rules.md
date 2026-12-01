@@ -160,9 +160,9 @@ reported and, because the scanner never reached the end of
 the stream, no end marker. This scenario is tested by
 `RulesSubsystem_TokenRules_OnTextWithSyntaxError_DoNotThrowAndStopAtFailure`.
 
-**RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings**: Five documents, with and without markers, with spacing
-violations, and with comments, give the same findings of the token rules with both line endings. This scenario is tested
-by `RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings`.
+**RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings**: Six documents, with and without markers, with spacing
+violations, with comments, and with truthy, octal, and empty values, give the same findings of the token rules with
+both line endings. This scenario is tested by `RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings`.
 
 **RulesSubsystem_Catalog_Lists_CannotBeChangedByCallers**: The lists of known and implemented rules are read-only when
 cast to `IList<string>`, and a rule is still created from an implemented name. This scenario is tested by

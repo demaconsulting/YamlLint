@@ -58,6 +58,11 @@ default when the option is not set. When the value has the wrong kind, or an int
 range, or a text is not one of the choices, they add a problem that names the option and what is accepted and
 return the default. Reading never throws for bad values. The problems are exposed through `Problems`.
 
+**OptionReader.ReadChoiceList(name, default, choices)**: Reads a list option whose items must all be among a fixed set
+of choices, compared case-sensitively. It returns the list that is set (the empty list included), or the default when
+the option is not set. A value that is not a list, or a list with an item that is not a choice, adds a problem that says
+`option "name" must be a list of values from:` and the choices, and gives the default.
+
 #### Error Handling
 
 Bad option values are reported as `RuleOptionProblem` entries, never thrown, so that a configuration with several

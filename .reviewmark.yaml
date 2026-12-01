@@ -642,6 +642,8 @@ reviews:
 
   - id: YamlLint-Rules-FixableRule
     title: Review that YamlLint Rules FixableRule Implementation is Correct
+  - id: YamlLint-Rules-PlainScalarScanner
+    title: Review that YamlLint Rules PlainScalarScanner Implementation is Correct
     context:
       - docs/design/yamllint.md
       - docs/reqstream/yamllint.yaml
@@ -665,6 +667,17 @@ reviews:
 
   - id: YamlLint-Rules-FixEdits
     title: Review that YamlLint Rules FixEdits Implementation is Correct
+      - "docs/reqstream/yamllint/rules/plain-scalar-scanner.yaml"
+      - "docs/design/yamllint/rules/plain-scalar-scanner.md"
+      - "docs/verification/yamllint/rules/plain-scalar-scanner.md"
+      - "src/**/Rules/PlainScalarScanner.cs"
+      - "src/**/Rules/PlainScalar.cs"
+      - "src/**/Rules/ValueEdit.cs"
+      - "src/**/Rules/ValueFinding.cs"
+      - "test/**/Rules/PlainScalarScannerTests.cs"
+
+  - id: YamlLint-Rules-TruthyRule
+    title: Review that YamlLint Rules TruthyRule Implementation is Correct
     context:
       - docs/design/yamllint.md
       - docs/reqstream/yamllint.yaml
@@ -681,6 +694,14 @@ reviews:
 
   - id: YamlLint-Rules-ScalarResolver
     title: Review that YamlLint Rules ScalarResolver Implementation is Correct
+      - "docs/reqstream/yamllint/rules/truthy-rule.yaml"
+      - "docs/design/yamllint/rules/truthy-rule.md"
+      - "docs/verification/yamllint/rules/truthy-rule.md"
+      - "src/**/Rules/TruthyRule.cs"
+      - "test/**/Rules/TruthyRuleTests.cs"
+
+  - id: YamlLint-Rules-OctalValuesRule
+    title: Review that YamlLint Rules OctalValuesRule Implementation is Correct
     context:
       - docs/design/yamllint.md
       - docs/reqstream/yamllint.yaml
@@ -695,6 +716,14 @@ reviews:
 
   - id: YamlLint-Rules-LineWrapper
     title: Review that YamlLint Rules LineWrapper Implementation is Correct
+      - "docs/reqstream/yamllint/rules/octal-values-rule.yaml"
+      - "docs/design/yamllint/rules/octal-values-rule.md"
+      - "docs/verification/yamllint/rules/octal-values-rule.md"
+      - "src/**/Rules/OctalValuesRule.cs"
+      - "test/**/Rules/OctalValuesRuleTests.cs"
+
+  - id: YamlLint-Rules-FloatValuesRule
+    title: Review that YamlLint Rules FloatValuesRule Implementation is Correct
     context:
       - docs/design/yamllint.md
       - docs/reqstream/yamllint.yaml
@@ -812,6 +841,25 @@ reviews:
       - "docs/verification/yamllint/fixing/unified-diff.md"
       - "src/**/Fixing/UnifiedDiff.cs"
       - "test/**/Fixing/UnifiedDiffTests.cs"
+      - "docs/reqstream/yamllint/rules/float-values-rule.yaml"
+      - "docs/design/yamllint/rules/float-values-rule.md"
+      - "docs/verification/yamllint/rules/float-values-rule.md"
+      - "src/**/Rules/FloatValuesRule.cs"
+      - "test/**/Rules/FloatValuesRuleTests.cs"
+
+  - id: YamlLint-Rules-EmptyValuesRule
+    title: Review that YamlLint Rules EmptyValuesRule Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/empty-values-rule.yaml"
+      - "docs/design/yamllint/rules/empty-values-rule.md"
+      - "docs/verification/yamllint/rules/empty-values-rule.md"
+      - "src/**/Rules/EmptyValuesRule.cs"
+      - "test/**/Rules/EmptyValuesRuleTests.cs"
 
   # YamlLintTool - Specials
   - id: YamlLintTool-Architecture

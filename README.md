@@ -17,8 +17,8 @@ YamlLint is being developed as a .NET equivalent of Python's yamllint and yamlfi
 yamllint-compatible `.yamllint.yaml` configuration, so a project can lint its YAML without installing Python, and
 `yamllint --fix` fixes what it can without changing what the YAML loads to.
 
-**Status**: under active development. This version lints with 14 of yamllint's 23 rules: the line rules
-(`line-length`, `trailing-spaces`, `new-line-at-end-of-file`, `new-lines`, and `empty-lines`) and the rules for
+**Status**: under active development. This version lints with 18 of yamllint's 23 rules: the line rules
+(`line-length`, `trailing-spaces`, `new-line-at-end-of-file`, `new-lines`, and `empty-lines`), the rules for
 document markers, spacing, flow collections, and comments (`document-start`, `document-end`, `colons`, `commas`,
 `hyphens`, `braces`, `brackets`, `comments`, and `comments-indentation`). It also reports YAML that does not parse.
 All 23 rule names are accepted in the configuration, with their options; the other 9 rules do not report anything
@@ -218,6 +218,10 @@ These 15 rules report problems in this version, and each has a help topic (`yaml
 | `brackets` | Forbidden flow sequences, or spaces inside `[` and `]` | error |
 | `comments` | A comment without a space after `#`, or too close to its content | warning |
 | `comments-indentation` | A comment that is not indented like the content around it | warning |
+| `truthy` | Plain `yes`, `no`, `on`, `off`, and other spellings of booleans that are not allowed | warning |
+| `octal-values` | Plain numbers such as `010` and `0o10` that a loader may read as octal | disabled |
+| `float-values` | Floats such as `.5`, `10e-6`, `.nan`, and `.inf`, when an option forbids them | disabled |
+| `empty-values` | Mapping values and list entries with no content | disabled |
 
 In addition, the always-on `syntax` problem reports YAML that cannot be parsed.
 

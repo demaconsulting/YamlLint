@@ -41,4 +41,8 @@ package YamlLint_RuleCatalog {
     dependency RuleCatalog to YamlLint_CommentsIndentationRule::CommentsIndentationRule;
     dependency RuleCatalog to YamlLint_HyphensRule::HyphensRule;
     dependency RuleCatalog to YamlLint_IndentationRule::IndentationRule;
+    dependency RuleCatalog to YamlLint_TruthyRule::TruthyRule;
+    dependency RuleCatalog to YamlLint_OctalValuesRule::OctalValuesRule;
+    dependency RuleCatalog to YamlLint_FloatValuesRule::FloatValuesRule;
+    dependency RuleCatalog to YamlLint_EmptyValuesRule::EmptyValuesRule;
 }

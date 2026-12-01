@@ -397,6 +397,28 @@ sections:
           - YamlLint_Lint_CommentRuleViolations_ReportsProblems
           - YamlLint_Lint_CommentRulePresets_FollowTheirDefinition
 
+      - id: YamlLint-System-ValueRules
+        title: >-
+          The library shall check the rules of yamllint for the values of scalars, namely truthy words, octal numbers,
+          the forms of floating-point numbers, and empty values, with the message and position of yamllint, and shall
+          give for each finding the span and canonical replacement text that a fix writes.
+        tags: [system]
+        justification: |
+          These rules decide on the text and the structure of the values of a file. A project that moves from yamllint
+          expects the same findings at the same places, and a file that is fixed must keep its data, so the library
+          knows the exact text to replace and its canonical form.
+        children:
+          - YamlLint-Rules-TruthyValues
+          - YamlLint-Rules-OctalValues
+          - YamlLint-Rules-FloatValues
+          - YamlLint-Rules-EmptyValues
+          - YamlLint-Rules-ValueRuleSettings
+          - YamlLint-Rules-PlainScalars
+          - YamlLint-Rules-ValueRuleEdits
+        tests:
+          - YamlLint_Lint_ValueRuleViolations_ReportsProblems
+          - YamlLint_Lint_ValueRulePresets_FollowTheirDefinition
+
       - id: YamlLint-System-TokenRulesOnInvalidYaml
         title: >-
           The library shall check the token-based rules on the part of a file that precedes a YAML syntax error and
