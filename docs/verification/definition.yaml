@@ -52,6 +52,7 @@ input-files:
   - docs/verification/yamllint-tool/utilities.md
   - docs/verification/yamllint-tool/utilities/path-helpers.md
   - docs/verification/ots.md
+  - docs/verification/ots/tools/apimark.md
   - docs/verification/ots/tools/buildmark.md
   - docs/verification/ots/tools/fileassert.md
   - docs/verification/ots/help-cards.md

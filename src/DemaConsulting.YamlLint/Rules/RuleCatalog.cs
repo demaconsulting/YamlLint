@@ -25,13 +25,12 @@ namespace DemaConsulting.YamlLint.Rules;
 ///     implements.
 /// </summary>
 /// <remarks>
-///     The catalog is the single place that knows which rules exist. Configuration validates rule names
-///     against <see cref="RuleIds"/> and creates rules through it, and the linting engine is its only
-///     consumer when it builds the rules to run. A rule that is known but not implemented is accepted in
-///     configuration (so that existing yamllint configurations load) but is not checked, and its options
-///     are accepted without validation. Making a rule implemented is a local change: add its class and
-///     add its descriptor to the implemented list below. All members are stateless and safe for
-///     concurrent use.
+///     Use the catalog to validate or list rule names before putting them in settings: the 23 names in
+///     <see cref="RuleIds"/> are the only names that a configuration or <c>YamlLintSettings.WithRule</c>
+///     accepts, and <see cref="ImplementedRuleIds"/> are the ones that report problems. A rule that is known
+///     but not implemented is accepted in configuration (so that existing yamllint configurations load) but
+///     is not checked, and its options are accepted without validation. The catalog is read-only: it cannot
+///     be extended by callers. All members are stateless, perform no I/O, and are safe for concurrent use.
 /// </remarks>
 public static class RuleCatalog
 {

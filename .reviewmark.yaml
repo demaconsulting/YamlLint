@@ -100,6 +100,7 @@ reviews:
       - "docs/reqstream/yamllint/configuration.yaml"
       - "docs/design/yamllint/configuration.md"
       - "docs/verification/yamllint/configuration.md"
+      - "src/DemaConsulting.YamlLint/Configuration/NamespaceDoc.cs"
       - "test/**/Configuration/ConfigurationSubsystemTests.cs"
       - "test/**/TestSupport/TempDirectory.cs"
 
@@ -167,6 +168,7 @@ reviews:
       - "docs/reqstream/yamllint/file-selection.yaml"
       - "docs/design/yamllint/file-selection.md"
       - "docs/verification/yamllint/file-selection.md"
+      - "src/DemaConsulting.YamlLint/FileSelection/NamespaceDoc.cs"
       - "test/**/FileSelection/FileSelectionSubsystemTests.cs"
       - "test/**/TestSupport/TempDirectory.cs"
 
@@ -215,6 +217,7 @@ reviews:
       - "docs/reqstream/yamllint/linting.yaml"
       - "docs/design/yamllint/linting.md"
       - "docs/verification/yamllint/linting.md"
+      - "src/DemaConsulting.YamlLint/Linting/NamespaceDoc.cs"
       - "test/**/Linting/LintingSubsystemTests.cs"
       - "test/**/TestSupport/TempDirectory.cs"
       - "test/**/TestSupport/Yaml.cs"
@@ -304,6 +307,7 @@ reviews:
       - "docs/reqstream/yamllint/rules.yaml"
       - "docs/design/yamllint/rules.md"
       - "docs/verification/yamllint/rules.md"
+      - "src/DemaConsulting.YamlLint/Rules/NamespaceDoc.cs"
       - "test/**/Rules/RulesSubsystemTests.cs"
       - "test/**/TestSupport/Yaml.cs"
 
@@ -603,6 +607,13 @@ reviews:
       - "test/**/Utilities/PathHelpersTests.cs"
 
   # OTS Items
+  - id: OTS-ApiMark
+    title: Review that ApiMark Provides Required Functionality
+    paths:
+      - "docs/reqstream/ots/tools/apimark.yaml"
+      - "docs/design/ots/tools/apimark.md"
+      - "docs/verification/ots/tools/apimark.md"
+
   - id: OTS-BuildMark
     title: Review that BuildMark Provides Required Functionality
     paths:

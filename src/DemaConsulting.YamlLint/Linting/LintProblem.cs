@@ -28,6 +28,8 @@ namespace DemaConsulting.YamlLint.Linting;
 /// </summary>
 /// <remarks>
 ///     The identifier of a rule that this version checks is one of <see cref="Rules.RuleCatalog.ImplementedRuleIds"/>.
+///     The <c>yamllint</c> command-line tool explains a rule with <c>yamllint help &lt;rule-id&gt;</c>; the library
+///     itself carries no help text.
 ///     The pseudo-rule <c>syntax</c> reports YAML that does not parse; it is always checked, always reports
 ///     at <see cref="RuleLevel.Error"/>, and is not part of the rule catalog. The record is immutable and
 ///     safe for concurrent use.

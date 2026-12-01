@@ -43,6 +43,41 @@
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
     <AnalysisLevel>latest</AnalysisLevel>
 
+    <!-- API Documentation Configuration -->
+    <!-- ApiMark turns this project's XML doc comments into gradually-disclosed Markdown API
+         reference (api.md index -> namespace -> type -> member) for coding agents and developers.
+         - Output defaults to $(MSBuildProjectDirectory)\api (git-ignored, regenerated on every build).
+         - Generation runs once per build for the first target framework only, which is correct
+           because the public surface is identical across target frameworks.
+         - ApiMarkPackDocs ships the generated api/ tree inside the NuGet package.
+         - ApiMarkLibraryDescription is the landing text of api.md (before the namespace table): the
+           install line, target frameworks, a runnable hello-world and where to start. Keep the
+           hello-world compiling when the API changes.
+         - ApiMarkEnforceDocs fails the build on any public API member lacking an XML doc summary,
+           so the shipped reference cannot silently develop gaps. -->
+    <ApiMarkPackDocs>true</ApiMarkPackDocs>
+    <ApiMarkLibraryDescription>YamlLint lints YAML files with yamllint-compatible configuration: lint a text or a set of files, read the problems (rule id, level, line, column, message), and load `.yamllint.yaml` configuration, without Python.
+
+Install: `dotnet add package DemaConsulting.YamlLint` (targets net10.0 and net11.0). The same engine is available as the `yamllint` command-line tool in the `DemaConsulting.YamlLint.Tool` package.
+
+Hello lint, with one string. A real run loads settings with `SettingsLoader` and lints files with `YamlLinter.LintFilesAsync`; configuration errors, missing files and undecodable files are returned as data, not thrown.
+
+```csharp
+using System;
+using DemaConsulting.YamlLint.Configuration;
+using DemaConsulting.YamlLint.Linting;
+
+LintResult result = YamlLinter.LintText("key: value   \n", "config/app.yaml", YamlLintSettings.Default);
+foreach (LintProblem problem in result.Problems)
+{
+    Console.WriteLine($"{problem.FilePath}:{problem.Line}:{problem.Column}: {problem.Level} {problem.Message} [{problem.RuleId}]");
+}
+```
+
+Where to start: load or build settings (presets, configuration files, errors as diagnostics): [Configuration](DemaConsulting.YamlLint.Configuration.md). Lint a text or files and read the result (problems, failures, cancellation, thread-safety): [Linting](DemaConsulting.YamlLint.Linting.md). List the files that would be linted and use ignore patterns: [FileSelection](DemaConsulting.YamlLint.FileSelection.md). Find the rules and their options: [Rules](DemaConsulting.YamlLint.Rules.md).</ApiMarkLibraryDescription>
+    <ApiMarkEnforceDocs>Public</ApiMarkEnforceDocs>
+    <ApiMarkEnforceDocsSeverity>Error</ApiMarkEnforceDocsSeverity>
+
     <!-- SBOM Configuration -->
     <GenerateSBOM>true</GenerateSBOM>
     <SBOMPackageName>$(PackageId)</SBOMPackageName>
@@ -57,6 +92,7 @@
 
   <!-- Build Tool Dependencies -->
   <ItemGroup>
+    <PackageReference Include="DemaConsulting.ApiMark.MSBuild" Version="0.5.12" PrivateAssets="All" />
     <PackageReference Include="Microsoft.Sbom.Targets" Version="4.1.13" PrivateAssets="All" />
     <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.403" PrivateAssets="All" />
   </ItemGroup>

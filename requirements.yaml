@@ -56,4 +56,5 @@ includes:
   - docs/reqstream/ots/tools/pandoc.yaml
   - docs/reqstream/ots/tools/weasyprint.yaml
   - docs/reqstream/ots/tools/fileassert.yaml
+  - docs/reqstream/ots/tools/apimark.yaml
   - docs/reqstream/ots/tools/sysml2tools.yaml

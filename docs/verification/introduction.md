@@ -55,6 +55,7 @@ This document covers the verification design for the following software items:
 
 **OTS items:**
 
+- **ApiMark** — API reference generation tool
 - **BuildMark** — build-notes documentation tool
 - **FileAssert** — document assertion tool
 - **HelpCards** — built-in help library

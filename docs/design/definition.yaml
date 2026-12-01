@@ -55,6 +55,7 @@ input-files:
   - docs/design/yamllint-tool/utilities.md
   - docs/design/yamllint-tool/utilities/path-helpers.md
   - docs/design/ots.md
+  - docs/design/ots/tools/apimark.md
   - docs/design/ots/tools/buildmark.md
   - docs/design/ots/tools/fileassert.md
   - docs/design/ots/help-cards.md

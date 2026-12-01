@@ -38,6 +38,8 @@ The project currently provides:
   for CI (`--strict`, `--no-warnings`)
 - **Embeddable Library**: `DemaConsulting.YamlLint` offers the same engine to applications, safe to use from
   many threads and supporting cancellation
+- **API Reference**: A generated Markdown API reference in the library package's `api/` folder, organized for
+  gradual disclosure so a developer or a coding agent reads one small page at a time
 - **Self-Validation**: Built-in validation tests with TRX/JUnit output
 - **Built-in Help**: `yamllint help` serves Markdown help cards ([DemaConsulting.HelpCards][link-helpcards])
   with runnable examples, search, and JSON output for AI agents
@@ -249,6 +251,17 @@ foreach (var problem in result.Problems)
 settings instance can be used from many threads at once, and `LintFilesAsync` honors its `CancellationToken` by
 throwing `OperationCanceledException`.
 
+### API Reference
+
+The `DemaConsulting.YamlLint` package ships its API reference as Markdown in the package's `api/` folder, generated
+from the XML doc comments by [ApiMark][link-apimark] and organized for gradual disclosure, so a developer or a coding
+agent can read one small page at a time. Start at `api/api.md` (the index, one row per namespace), open a namespace
+page for an overview, the common usage steps, and a complete example, then follow the links to type and member pages.
+For example, `DemaConsulting.YamlLint.Linting` shows how to lint text or files and read the problems, and
+`DemaConsulting.YamlLint.Configuration` shows how to load, find, and change settings. To read it from a restored
+package, open the package folder in the NuGet global-packages cache, or unzip the `.nupkg`. When building from source,
+the same files are written to `src/DemaConsulting.YamlLint/api/`.
+
 ## Error Handling
 
 Unrecognized arguments cause the tool to print an error message to standard error and exit
@@ -354,3 +367,4 @@ By contributing to this project, you agree that your contributions will be licen
 [link-guide]: https://github.com/demaconsulting/YamlLint/blob/main/docs/user_guide/introduction.md
 [link-continuous-compliance]: https://github.com/demaconsulting/ContinuousCompliance
 [link-helpcards]: https://www.nuget.org/packages/DemaConsulting.HelpCards
+[link-apimark]: https://github.com/demaconsulting/ApiMark

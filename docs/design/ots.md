@@ -25,6 +25,7 @@ OTS tools build, test, and document the tool but never ship. They are parts of t
 
 ![OTS Tools](ToolchainView.svg)
 
+- ApiMark (*apimark.md*) — API reference generation tool
 - BuildMark (*buildmark.md*) — build-notes documentation tool
 - FileAssert (*fileassert.md*) — document assertion tool
 - Pandoc (*pandoc.md*) — Markdown-to-HTML conversion tool
