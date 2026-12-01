@@ -63,36 +63,41 @@ set them; see [[configuration]].
 - `syntax` is not one of the 23 rules. It reports YAML that cannot be
   parsed, and it is always on; see [[syntax]].
 
+**Levels in the presets.** `extends: default` enables the rules of the table
+at the level in the column `default`, and `extends: relaxed` at the level in
+the column `relaxed`; `disabled` means that the preset leaves the rule off. A
+rule that is not checked yet is listed too, because a configuration may name it.
+
 **Accepted, not checked yet.** The other 9 rules are accepted in the
 configuration, with their options, so a configuration written for the Python
 yamllint loads. They report nothing until a later version checks them. More
 rules are coming; run `yamllint help rules` after an update.
 
-| Rule | Level in `default` | Checked now |
-| --- | --- | --- |
-| `anchors` | error | not yet |
-| `braces` | error | yes: [[braces]] |
-| `brackets` | error | yes: [[brackets]] |
-| `colons` | error | yes: [[colons]] |
-| `commas` | error | yes: [[commas]] |
-| `comments` | warning | yes: [[comments]] |
-| `comments-indentation` | warning | yes: [[comments-indentation]] |
-| `document-end` | disabled | yes: [[document-end]] |
-| `document-start` | warning | yes: [[document-start]] |
-| `empty-lines` | error | yes: [[empty-lines]] |
-| `empty-values` | disabled | not yet |
-| `float-values` | disabled | not yet |
-| `hyphens` | error | yes: [[hyphens]] |
-| `indentation` | error | not yet |
-| `key-duplicates` | error | not yet |
-| `key-ordering` | disabled | not yet |
-| `line-length` | error | yes: [[line-length]] |
-| `new-line-at-end-of-file` | error | yes: [[new-line-at-end-of-file]] |
-| `new-lines` | error | yes: [[new-lines]] |
-| `octal-values` | disabled | not yet |
-| `quoted-strings` | disabled | not yet |
-| `trailing-spaces` | error | yes: [[trailing-spaces]] |
-| `truthy` | warning | not yet |
+| Rule | Level in `default` | Level in `relaxed` | Checked now |
+| --- | --- | --- | --- |
+| `anchors` | error | error | not yet |
+| `braces` | error | warning | yes: [[braces]] |
+| `brackets` | error | warning | yes: [[brackets]] |
+| `colons` | error | warning | yes: [[colons]] |
+| `commas` | error | warning | yes: [[commas]] |
+| `comments` | warning | disabled | yes: [[comments]] |
+| `comments-indentation` | warning | disabled | yes: [[comments-indentation]] |
+| `document-end` | disabled | disabled | yes: [[document-end]] |
+| `document-start` | warning | disabled | yes: [[document-start]] |
+| `empty-lines` | error | warning | yes: [[empty-lines]] |
+| `empty-values` | disabled | disabled | not yet |
+| `float-values` | disabled | disabled | not yet |
+| `hyphens` | error | warning | yes: [[hyphens]] |
+| `indentation` | error | warning | not yet |
+| `key-duplicates` | error | error | not yet |
+| `key-ordering` | disabled | disabled | not yet |
+| `line-length` | error | warning | yes: [[line-length]] |
+| `new-line-at-end-of-file` | error | error | yes: [[new-line-at-end-of-file]] |
+| `new-lines` | error | error | yes: [[new-lines]] |
+| `octal-values` | disabled | disabled | not yet |
+| `quoted-strings` | disabled | disabled | not yet |
+| `trailing-spaces` | error | error | yes: [[trailing-spaces]] |
+| `truthy` | warning | disabled | not yet |
 
 **How to change a rule.**
 

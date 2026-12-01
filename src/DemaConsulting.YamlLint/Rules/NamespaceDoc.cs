@@ -43,7 +43,9 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         <c>braces</c>, <c>brackets</c>, <c>colons</c>, <c>commas</c>, <c>comments</c>, <c>comments-indentation</c>,
 ///         <c>hyphens</c>, <c>document-start</c>, and <c>document-end</c> read the tokens and comments of the YAML
 ///         text, and on a file with a syntax error they check the text before the error. This table matches this version; the authority is
-///         <c>RuleCatalog.ImplementedRuleIds</c>.
+///         <c>RuleCatalog.ImplementedRuleIds</c>. Which of these rules the presets <c>default</c> and <c>relaxed</c>
+///         (<c>extends: default</c> and <c>extends: relaxed</c>) enable, and at which level, is the table in
+///         <c>DemaConsulting.YamlLint.Configuration</c>.
 ///     </para>
 ///     <list type="table">
 ///         <listheader><term>Rule id</term><description>Options (default) and what is reported</description></listheader>

@@ -58,7 +58,9 @@ namespace DemaConsulting.YamlLint.Linting;
 ///     <para>
 ///         <b>A problem</b> (<c>LintProblem</c>) has <c>FilePath</c> (as shown to users, with <c>/</c> separators),
 ///         <c>Line</c> and <c>Column</c> (both 1-based; the column counts characters), <c>Level</c>
-///         (<c>RuleLevel.Error</c> or <c>RuleLevel.Warning</c>, the level the settings give the rule), <c>RuleId</c>
+///         (<c>RuleLevel.Error</c> or <c>RuleLevel.Warning</c>, the level the settings give the rule; to print it in
+///         the lower case form of configuration files and of the tool, use
+///         <c>problem.Level.ToString().ToLowerInvariant()</c>, which gives <c>error</c> or <c>warning</c>), <c>RuleId</c>
 ///         (for example <c>line-length</c>; it is one of <c>RuleCatalog.ImplementedRuleIds</c> or the pseudo-rule
 ///         <c>syntax</c> for YAML that does not parse, which is always checked (except in a file that
 ///         <c># yamllint disable-file</c> skips) and always reports an error), and

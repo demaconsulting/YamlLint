@@ -192,6 +192,26 @@ warnings and larger limits. A configuration without `extends` starts with no rul
 `extends: default`. `extends` also accepts the path of another configuration file; the rules of your file change
 the base option by option.
 
+This table gives the level of each rule that is checked now in each preset (a rule that is off reports nothing). The
+nine rules that are not checked yet are accepted and listed by `yamllint help rules`.
+
+| Rule | `default` | `relaxed` |
+| :--- | :--- | :--- |
+| `braces` | error | warning (`max-spaces-inside: 1`) |
+| `brackets` | error | warning (`max-spaces-inside: 1`) |
+| `colons` | error | warning |
+| `commas` | error | warning |
+| `comments` | warning | off |
+| `comments-indentation` | warning | off |
+| `document-end` | off | off |
+| `document-start` | warning | off |
+| `empty-lines` | error | warning |
+| `hyphens` | error | warning |
+| `line-length` | error | warning (`allow-non-breakable-inline-mappings: true`) |
+| `new-line-at-end-of-file` | error | error |
+| `new-lines` | error | error |
+| `trailing-spaces` | error | error |
+
 ```yaml
 extends: default
 

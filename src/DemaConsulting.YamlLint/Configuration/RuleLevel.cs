@@ -24,8 +24,17 @@ namespace DemaConsulting.YamlLint.Configuration;
 ///     How serious the problems of a rule are.
 /// </summary>
 /// <remarks>
-///     Errors make a lint run fail; warnings are reported but let the run succeed unless strict mode is
-///     requested. The level is a property of the rule's settings, not of the rule itself.
+///     <para>
+///         Errors make a lint run fail; warnings are reported but let the run succeed unless strict mode is
+///         requested. The level is a property of the rule's settings, not of the rule itself.
+///     </para>
+///     <para>
+///         <b>Showing a level as text.</b> <c>ToString()</c> gives the member names <c>Error</c> and <c>Warning</c>.
+///         Configuration files and the output of the <c>yamllint</c> tool use the lower case words <c>error</c> and
+///         <c>warning</c>; get them with <c>level.ToString().ToLowerInvariant()</c>, and read them back with
+///         <c>Enum.Parse&lt;RuleLevel&gt;(text, ignoreCase: true)</c>. The library offers no other conversion,
+///         because the lower case form is a presentation of the two members and not a separate value.
+///     </para>
 /// </remarks>
 public enum RuleLevel
 {

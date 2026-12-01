@@ -122,7 +122,7 @@ Add it to `ignore` if you want it skipped.
 
 **Presets.** `default` enables the usual rules; a few of them are warnings,
 and several are off. `relaxed` extends `default` with more warnings and larger
-limits. The card [[rules]] lists the rules and their default levels. Under
+limits. The card [[rules]] lists the rules and their levels in each preset. Under
 `extends`, your `rules` change the base option by option; `disable` replaces
 the setting, and your `ignore` or `yaml-files` replaces the base value.
 
