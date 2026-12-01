@@ -19,7 +19,8 @@ test is named in the OTS requirements and tracked by ReqStream.
 
 ### Test Environment
 
-The standard CI build job after the Release build and the packing of the library. The test runs with the other
+The standard CI build job after the Release build and the packing of the library. The test is selected by the
+`packages` tag of `.fileassert.yaml` (`dotnet fileassert packages library-project`) and runs with the other
 package assertions, before the tool package is packed. No network access or external services are required.
 
 ### Acceptance Criteria
