@@ -304,17 +304,17 @@ public class VerifyApplicationTests
     [Fact]
     public async Task VerifyApplication_RunAsync_FixCheckFixerUnavailable_IsASetupError()
     {
-        // Arrange: the adapter of the library fixer, which is not integrated yet
+        // Arrange: a fixer that reports itself as unavailable
         using var directory = new TemporaryDirectory();
         directory.WriteFile("a.yaml", MissingStart);
-        var services = new VerifyServices(new FakeTheirLinter(), new FakePyYamlLoader(), new YamlFixerAdapter());
+        var services = new VerifyServices(new FakeTheirLinter(), new FakePyYamlLoader(), new FakeFixer { Available = false });
 
         // Act: run fix-check
         var outcome = await RunAsync(directory, services, "fix-check", "a.yaml", "--config", "default");
 
-        // Assert: exit code 2 that points at the adapter
+        // Assert: exit code 2 that gives the reason
         Assert.Equal(VerifyApplication.UsageError, outcome.ExitCode);
-        Assert.Contains("YamlFixerAdapter", outcome.Error, StringComparison.Ordinal);
+        Assert.Contains("the fake fixer is not available", outcome.Error, StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -400,24 +400,43 @@ public class VerifyApplicationTests
         var library = VerifyServices.Create(VerifyOptions.Parse(["fix-check", "x"]));
         var identity = VerifyServices.Create(VerifyOptions.Parse(["fix-check", "x", "--fixer", "identity"]));
 
-        // Assert: the library adapter is not available yet, the identity fixer is
+        // Assert: both adapters are available
         Assert.IsType<YamlFixerAdapter>(library.Fixer);
-        Assert.False(library.Fixer.IsAvailable(out var reason));
-        Assert.Contains("YamlFixerAdapter.cs", reason, StringComparison.Ordinal);
+        Assert.True(library.Fixer.IsAvailable(out var reason));
+        Assert.Equal(string.Empty, reason);
         Assert.IsType<IdentityFixAdapter>(identity.Fixer);
         Assert.True(identity.Fixer.IsAvailable(out _));
     }
 
     /// <summary>
-    ///     Validates that the adapter of the library fixer refuses to fix until it is integrated.
+    ///     Validates that the adapter of the library fixer returns the text that the fix engine produces.
     /// </summary>
     [Fact]
-    public void YamlFixerAdapter_Fix_NotIntegrated_ThrowsNotSupported()
+    public void YamlFixerAdapter_Fix_TextWithProblems_ReturnsTheFixedText()
+    {
+        // Arrange: the adapter, and a text that needs a document start and has trailing spaces
+        var adapter = new YamlFixerAdapter();
+
+        // Act: fix it with the default settings
+        var attempt = adapter.Fix("a: 1  \n", "a.yaml", YamlLint.Configuration.YamlLintSettings.Default);
+
+        // Assert: the fix engine added the marker and removed the spaces, and nothing was refused
+        Assert.Equal("---\na: 1\n", attempt.Text);
+        Assert.Null(attempt.RefusedReason);
+    }
+
+    /// <summary>
+    ///     Validates that the adapter of the library fixer rejects null arguments.
+    /// </summary>
+    [Fact]
+    public void YamlFixerAdapter_Fix_NullArguments_ThrowsArgumentNullException()
     {
         // Arrange: the adapter
         var adapter = new YamlFixerAdapter();
 
-        // Act and assert: it cannot fix yet
-        Assert.Throws<NotSupportedException>(() => adapter.Fix("a: 1\n", "a.yaml", YamlLint.Configuration.YamlLintSettings.Default));
+        // Act and assert: each null argument is rejected
+        Assert.Throws<ArgumentNullException>(() => adapter.Fix(null!, "a.yaml", YamlLint.Configuration.YamlLintSettings.Default));
+        Assert.Throws<ArgumentNullException>(() => adapter.Fix("a: 1\n", null!, YamlLint.Configuration.YamlLintSettings.Default));
+        Assert.Throws<ArgumentNullException>(() => adapter.Fix("a: 1\n", "a.yaml", null!));
     }
 }

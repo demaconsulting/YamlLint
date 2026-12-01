@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 using DemaConsulting.YamlLint.Configuration;
+using DemaConsulting.YamlLint.Fixing;
 
 namespace DemaConsulting.YamlLint.Verify.FixCheck;
 
@@ -34,7 +35,7 @@ internal sealed record FixAttempt(string Text, string? RefusedReason = null);
 /// </summary>
 /// <remarks>
 ///     fix-check knows the fixer only through this interface, so the library API of the fixer can change without
-///     touching the checks. The single class to update after the fix engine is integrated is
+///     touching the checks. The single class that calls the fix engine is
 ///     <see cref="YamlFixerAdapter"/>.
 /// </remarks>
 internal interface IYamlFixAdapter
@@ -66,17 +67,17 @@ internal interface IYamlFixAdapter
 /// </summary>
 /// <remarks>
 ///     <para>
-///         <b>This is the single place to update after the fix engine is integrated.</b> The engine is built on
-///         another branch; until it is merged this adapter reports itself as unavailable and <c>fix-check</c>
-///         stops with a setup error (use <c>--fixer identity</c> to exercise the checks without a fixer).
+///         This is the single place that calls the fix engine: <see cref="Fix"/> calls
+///         <c>YamlFixer.FixText(text, displayPath, settings)</c> and maps the <c>FixedFile</c> into a
+///         <see cref="FixAttempt"/>. If the API of the fixer changes, only the body of <see cref="Fix"/> changes;
+///         nothing else in the verifier depends on the fixer.
 ///     </para>
 ///     <para>
-///         To integrate: (1) make <see cref="IsAvailable"/> return <see langword="true"/> and (2) make
-///         <see cref="Fix"/> call the library, which is assumed to be
-///         <c>YamlFixer.Fix(string text, string displayPath, YamlLintSettings settings)</c> returning the fixed text
-///         and, when it refuses a fix that would change the data, a refusal reason; map that into a
-///         <see cref="FixAttempt"/>. If the real signature differs, only the body of <see cref="Fix"/> changes.
-///         Nothing else in the verifier depends on the fixer.
+///         The engine refuses a fix that would change the data of the file and still applies the others, and it
+///         leaves the problem in the file. The adapter therefore returns the text that the engine produced and no
+///         refusal, so that the checks of fix-check (data, comments, stability, lint clean) look at what the engine
+///         wrote; a refused fix shows up as a problem that is left (the lint-clean check) with the rule that it
+///         belongs to. Use <c>--fixer identity</c> to exercise the checks without a fixer.
 ///     </para>
 /// </remarks>
 internal sealed class YamlFixerAdapter : IYamlFixAdapter
@@ -87,10 +88,8 @@ internal sealed class YamlFixerAdapter : IYamlFixAdapter
     /// <inheritdoc />
     public bool IsAvailable(out string reason)
     {
-        reason = "The fix engine (YamlFixer) is not part of this build of the library yet; update "
-            + "tools/YamlLint.Verify/FixCheck/YamlFixerAdapter.cs after the fix engine is integrated "
-            + "(or use --fixer identity to test the checks themselves).";
-        return false;
+        reason = string.Empty;
+        return true;
     }
 
     /// <inheritdoc />
@@ -99,7 +98,8 @@ internal sealed class YamlFixerAdapter : IYamlFixAdapter
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(displayPath);
         ArgumentNullException.ThrowIfNull(settings);
-        throw new NotSupportedException("The fix engine of the library is not integrated yet (see YamlFixerAdapter).");
+        var fixedFile = YamlFixer.FixText(text, displayPath, settings);
+        return new FixAttempt(fixedFile.FixedText);
     }
 }
 
