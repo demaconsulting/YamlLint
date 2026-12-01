@@ -86,10 +86,21 @@ sections:
 
           - id: YamlLintTool-SelfTest-LintValidationReporting
             title: >-
-              The tool shall report the outcomes of the lint self-validation tests in the validation output and
-              in the results file.
+              The tool shall report the outcomes of the lint and fix self-validation tests in the validation output
+              and in the results file.
             justification: |
-              The lint self-tests give a regulated project evidence in the same TRX or JUnit file as the other
-              self-tests, so that requirements traceability can cite them by name.
+              The lint and fix self-tests give a regulated project evidence in the same TRX or JUnit file as the
+              other self-tests, so that requirements traceability can cite them by name.
             tests:
               - SelfTestSubsystem_ValidationWorkflow_LintTests_PassAndAppearInResults
+
+          - id: YamlLintTool-SelfTest-FixValidation
+            title: The tool shall include a self-validation test that fixes a file and lints the result.
+            justification: |
+              Qualifying a tool that rewrites files means showing that it repairs a file, in the environment where
+              it is used, without leaving a problem behind that the fix could have repaired.
+            children:
+              - YamlLintTool-Validation-FixRepairsProblems
+            tests:
+              - SelfTestSubsystem_ValidationWorkflow_LintTests_PassAndAppearInResults
+              - SelfTestSubsystem_ValidationWorkflow_NoResultFiles_CompletesSuccessfully

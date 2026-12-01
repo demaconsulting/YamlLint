@@ -196,3 +196,34 @@ sections:
                   by `--silent`, kept in the log, and never lost in the exit code.
                 tests:
                   - LintCommand_Run_SilentWithLog_HidesConsoleOutputAndLogsReport
+
+              - id: YamlLintTool-LintCommand-FixDispatch
+                title: >-
+                  The LintCommand class shall fix the files that the paths select, instead of only reporting
+                  their problems, when `--fix` is set.
+                justification: |
+                  The fix command is a mode of the command that the user already runs; it uses the same
+                  configuration and the same selection of files as a lint run, so that the files that were
+                  reported are the files that are fixed.
+                tests:
+                  - LintCommand_Run_FixOption_FixesFileInsteadOfOnlyReporting
+
+              - id: YamlLintTool-LintCommand-FixConfigErrorsStop
+                title: >-
+                  The LintCommand class shall fix no file and exit with code 1 when the configuration has an
+                  error.
+                justification: |
+                  Fixing with settings that could not be read would change the files in a way that the user did
+                  not ask for.
+                tests:
+                  - LintCommand_Run_FixOptionWithInvalidConfiguration_FixesNoFileAndExitsOne
+
+              - id: YamlLintTool-LintCommand-FixCancellation
+                title: >-
+                  The LintCommand class shall report a canceled fix run as a failure with exit code 1, by a
+                  message that names the fix run, instead of throwing.
+                justification: |
+                  Ctrl+C in a long fix run must end the tool with a clear message and a non-zero exit code rather
+                  than an unhandled exception, and the message must not say that a lint run was canceled.
+                tests:
+                  - LintCommand_RunWithCancellation_CanceledFixRun_ReportsFixCancellationAndExitsOne

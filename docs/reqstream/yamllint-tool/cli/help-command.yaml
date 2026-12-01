@@ -56,14 +56,14 @@ sections:
 
               - id: YamlLintTool-HelpCommand-RuleTopics
                 title: >-
-                  The HelpCommand class shall offer the twenty-two topics of the tool, from getting started to
+                  The HelpCommand class shall offer the twenty-three topics of the tool, from getting started to
                   the card of each checked rule, as root cards.
                 justification: |
                   A root card is the only way to reach a rule with `yamllint help line-length`, and the
                   index lists the root cards. A fixed, closed set makes a missing or extra topic a test
                   failure instead of a gap that users find.
                 tests:
-                  - HelpCommand_RootCardIds_ShippedCatalog_AreTheTwentyTwoTopics
+                  - HelpCommand_RootCardIds_ShippedCatalog_AreTheTwentyThreeTopics
                   - HelpCommand_TryRun_RuleTag_ListsRuleCards
 
               - id: YamlLintTool-HelpCommand-RuleCards
@@ -156,3 +156,65 @@ sections:
                   A suggestion that does not work sends the reader into a second failure.
                 tests:
                   - HelpCommand_TryRun_WrongTopicName_SuggestsOnlyTopicsThatResolve
+
+              - id: YamlLintTool-HelpCommand-RuleFixability
+                title: >-
+                  The HelpCommand class shall state on the card of every rule that the library checks whether
+                  `--fix` fixes the problems of the rule (yes, partial, or no), with the value that the library
+                  reports for the rule.
+                justification: |
+                  A person or an AI agent that reads a rule card must know whether to run `yamllint --fix` or to
+                  repair the problem by hand. The library is the source of truth, so a rule that gains or loses
+                  fixes fails a test until its card says so.
+                tests:
+                  - HelpCommand_CreateOptions_EveryImplementedRule_CardStatesFixabilityOfTheLibrary
+
+              - id: YamlLintTool-HelpCommand-SyntaxNeverFixed
+                title: >-
+                  The HelpCommand class shall say on the `syntax` card that a syntax error is never fixed and that
+                  a file with one is not changed.
+                justification: |
+                  A syntax error cannot be fixed without guessing what the author meant; the reader must know to
+                  repair it by hand, and that the other problems of the file wait until then.
+                tests:
+                  - HelpCommand_CreateOptions_SyntaxCard_StatesThatSyntaxErrorsAreNeverFixed
+
+              - id: YamlLintTool-HelpCommand-RulesFixable
+                title: >-
+                  The HelpCommand class shall state in the card that lists all rules whether `--fix` fixes the
+                  problems of each rule, with the value that the library reports.
+                justification: |
+                  The list of rules is where a reader compares them; the fixability belongs next to the status of
+                  each rule there.
+                tests:
+                  - HelpCommand_CreateOptions_RulesCard_ListsEveryRuleWithItsStatus
+
+              - id: YamlLintTool-HelpCommand-FixingTopic
+                title: >-
+                  The HelpCommand class shall provide a root card `fixing` that explains `--fix` and `--dry-run`,
+                  and that is found by the names `fix` and `autofix` and by a search for `fix`.
+                justification: |
+                  A user or an AI agent that wants the files repaired looks for `fix`; the topic must answer what
+                  the tool promises, how to preview, and what the exit codes are.
+                tests:
+                  - HelpCommand_TryRun_FixingCard_IsRootCardFoundByAliasesAndSearch
+
+              - id: YamlLintTool-HelpCommand-FixingChildTopics
+                title: >-
+                  The HelpCommand class shall provide the cards `fixing/rules`, `fixing/long-lines`, and
+                  `fixing/json` as children of the fixing card, and print each of them.
+                justification: |
+                  The fixed rules, the wrapping of long lines, and the JSON fields are too long for the topic
+                  itself; a reader who needs one of them must be able to reach it from the topic.
+                tests:
+                  - HelpCommand_TryRun_FixingChildCard_IsPrintedAndBelongsToFixing
+
+              - id: YamlLintTool-HelpCommand-FixingExamples
+                title: >-
+                  The HelpCommand class shall print every example of the fixing card when it is asked for with
+                  `--example`.
+                justification: |
+                  The examples show a messy file, the preview, the fix, and the clean lint of the result; a reader
+                  must be able to print each one to try it.
+                tests:
+                  - HelpCommand_TryRun_FixingCardExamples_ArePrintedByExampleOption

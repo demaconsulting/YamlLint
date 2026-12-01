@@ -1,0 +1,289 @@
+---
+# Software Unit Requirements for the FixCommand Class
+#
+# The FixCommand class runs the fix command (`--fix`): it calls the DemaConsulting.YamlLint library to
+# fix the files, reports what was fixed and what remains, and sets the exit code. It contains no fixing
+# logic: the library decides which fixes apply and whether a fix may be written.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Cli Subsystem Requirements
+        sections:
+          - title: FixCommand Unit Requirements
+            requirements:
+              - id: YamlLintTool-FixCommand-FixesPaths
+                title: >-
+                  The FixCommand class shall fix the problems that have a fix in the files and directories given
+                  on the command line.
+                justification: |
+                  Repairing the files that the user names is the purpose of `--fix`. The selection and the fixing
+                  are done by the library; the command only passes the paths and reports the result.
+                tests:
+                  - FixCommand_RunAsync_FixableFile_RewritesFileAndReportsFixes
+                  - FixCommand_RunAsync_SettingsAndPaths_FixesTheNamedFile
+
+              - id: YamlLintTool-FixCommand-FixesCurrentDirectory
+                title: The FixCommand class shall fix the current directory, recursively, when no path is given.
+                justification: |
+                  Running `yamllint --fix` in a repository repairs the repository, as a lint run lints it.
+                tests:
+                  - FixCommand_RunAsync_SeveralFiles_FixesEachAndSumsTheCounts
+
+              - id: YamlLintTool-FixCommand-WritesChangedFiles
+                title: The FixCommand class shall write each file that a fix changed.
+                justification: |
+                  A fix that is only reported would leave the work to the user; the files must hold the fixed text
+                  once the command has finished.
+                tests:
+                  - FixCommand_RunAsync_FixableFile_RewritesFileAndReportsFixes
+                  - FixCommand_RunAsync_SeveralFiles_FixesEachAndSumsTheCounts
+
+              - id: YamlLintTool-FixCommand-LeavesUnchangedFiles
+                title: The FixCommand class shall not write a file that no fix changed.
+                justification: |
+                  Rewriting an unchanged file would change its modification time, which makes builds and file
+                  watchers react to a file that has the same content, and it would risk the file for no benefit.
+                tests:
+                  - FixCommand_RunAsync_CleanFile_PrintsNothingAndDoesNotWriteTheFile
+                  - FixCommand_RunAsync_SeveralFiles_FixesEachAndSumsTheCounts
+
+              - id: YamlLintTool-FixCommand-ReportsChangedFiles
+                title: >-
+                  The FixCommand class shall report each file that a fix changed in one line with the number of
+                  problems fixed and the number for each rule.
+                justification: |
+                  The user must see which files the tool changed and what it did to them, so that the change can be
+                  reviewed in the version control system with the right expectations.
+                tests:
+                  - FixCommand_RunAsync_FixableFile_RewritesFileAndReportsFixes
+                  - FixCommand_RunAsync_OneProblemInOneFile_UsesSingularNouns
+
+              - id: YamlLintTool-FixCommand-ReportsTotal
+                title: >-
+                  The FixCommand class shall report the total number of problems fixed and of files changed after
+                  the files.
+                justification: |
+                  The total tells at a glance how large the change is, and an absent total tells that nothing was
+                  changed.
+                tests:
+                  - FixCommand_RunAsync_SeveralFiles_FixesEachAndSumsTheCounts
+                  - FixCommand_RunAsync_OneProblemInOneFile_UsesSingularNouns
+
+              - id: YamlLintTool-FixCommand-ReportsRemaining
+                title: >-
+                  The FixCommand class shall report the problems that remain after the fixes in the format that
+                  `--format` selects.
+                justification: |
+                  A problem that has no fix, or whose fix was refused, still has to be fixed by a person or an AI
+                  agent. The report of the remaining problems has the shape of a lint report, so that the same
+                  consumers can read it.
+                tests:
+                  - FixCommand_RunAsync_RemainingError_ReportsItAndExitsOne
+                  - FixCommand_RunAsync_ForbiddenBraces_AreReportedAndNotRemoved
+                  - FixCommand_RunAsync_ParsableFormat_ReportsRemainingProblemsOneLineEach
+                  - FixCommand_RunAsync_GitHubFormat_ReportsRemainingProblemsAsAnnotations
+
+              - id: YamlLintTool-FixCommand-ExitCode
+                title: >-
+                  The FixCommand class shall set exit code 0 when no error-level problem and no failure remains
+                  after the fixes.
+                justification: |
+                  A run that has repaired everything must pass a build; warnings that remain must be able to pass
+                  too, unless `--strict` is set.
+                tests:
+                  - FixCommand_RunAsync_FixableFile_RewritesFileAndReportsFixes
+                  - FixCommand_RunAsync_RemainingWarning_ExitCodeFollowsStrictAndNoWarnings
+
+              - id: YamlLintTool-FixCommand-ExitCodeErrors
+                title: >-
+                  The FixCommand class shall set exit code 1 when an error-level problem or a failure remains
+                  after the fixes, also when `--strict` is set.
+                justification: |
+                  A fix run must not hide an error that it could not repair, or a path that it could not check,
+                  behind the exit code 0 of the files that it did repair.
+                tests:
+                  - FixCommand_RunAsync_RemainingError_ReportsItAndExitsOne
+                  - FixCommand_RunAsync_MissingPath_ReportsFailureAndFixesOtherPaths
+
+              - id: YamlLintTool-FixCommand-ExitCodeStrict
+                title: >-
+                  The FixCommand class shall set exit code 2 when only warnings remain after the fixes and
+                  `--strict` is set.
+                justification: |
+                  Projects that fail the build on warnings choose it with `--strict`, and the exit code 2 tells a
+                  script that the remaining problems are warnings only.
+                tests:
+                  - FixCommand_RunAsync_RemainingWarning_ExitCodeFollowsStrictAndNoWarnings
+                  - FixCommand_RunAsync_RefusedFixStrict_ExitsTwo
+
+              - id: YamlLintTool-FixCommand-NoWarnings
+                title: >-
+                  The FixCommand class shall leave warnings that `--no-warnings` hides out of the report and
+                  not count them towards the exit code of `--strict`.
+                justification: |
+                  A warning that the user asked not to see must not fail the build, or the output and the exit
+                  code would disagree.
+                tests:
+                  - FixCommand_RunAsync_RemainingWarning_ExitCodeFollowsStrictAndNoWarnings
+
+              - id: YamlLintTool-FixCommand-DryRun
+                title: The FixCommand class shall write no file when `--dry-run` is set.
+                justification: |
+                  A preview is only useful when it is safe: the user must be able to see what `--fix` would do to
+                  the files without any of them being changed.
+                tests:
+                  - FixCommand_RunAsync_DryRun_WritesNothingShowsDiffAndExitsOne
+                  - FixCommand_RunAsync_DryRunSeveralProblems_UsesPluralNouns
+
+              - id: YamlLintTool-FixCommand-DryRunReport
+                title: >-
+                  The FixCommand class shall report, when `--dry-run` is set, each file that would change in one
+                  line with the number of problems that would be fixed, and the total.
+                justification: |
+                  The preview tells the same story as the real run, in the conditional, so that the user can
+                  compare the two.
+                tests:
+                  - FixCommand_RunAsync_DryRun_WritesNothingShowsDiffAndExitsOne
+                  - FixCommand_RunAsync_DryRunSeveralProblems_UsesPluralNouns
+
+              - id: YamlLintTool-FixCommand-DryRunDiff
+                title: >-
+                  The FixCommand class shall print the change of each file that would change as a unified diff
+                  when `--dry-run` is set.
+                justification: |
+                  A unified diff is the form of change that reviewers, editors, and AI agents already read, so the
+                  preview can be checked before the files are written.
+                tests:
+                  - FixCommand_RunAsync_DryRun_WritesNothingShowsDiffAndExitsOne
+
+              - id: YamlLintTool-FixCommand-DryRunExitCode
+                title: >-
+                  The FixCommand class shall set an exit code of at least 1 when `--dry-run` is set and a file
+                  would change.
+                justification: |
+                  A dry run can gate a build: it fails when the files are not yet fixed, and it passes when they
+                  are, in the way that a formatter check does. When nothing would change, the exit code is that of
+                  the remaining problems.
+                tests:
+                  - FixCommand_RunAsync_DryRun_WritesNothingShowsDiffAndExitsOne
+                  - FixCommand_RunAsync_DryRunWithChanges_ExitCodeIsAtLeastOne
+                  - FixCommand_RunAsync_DryRunNothingToFix_PrintsNothingAndExitsZero
+                  - FixCommand_RunAsync_DryRunNothingToChangeWithWarning_ExitsZero
+
+              - id: YamlLintTool-FixCommand-RefusedFixes
+                title: >-
+                  The FixCommand class shall report a fix that the library refused on stderr with the file, line,
+                  column, rule, and the reason.
+                justification: |
+                  A fix that would change what the file loads to must not be applied, and the user must learn why
+                  a reported problem is still there and where it is, to fix it by hand.
+                tests:
+                  - FixCommand_RunAsync_RefusedFix_WritesNoteToStderrAndKeepsExitCodeOfRemainingProblems
+
+              - id: YamlLintTool-FixCommand-RefusedFixesExitCode
+                title: The FixCommand class shall not change the exit code because of a refused fix.
+                justification: |
+                  The problem that a refused fix leaves is reported and counted like any remaining problem; the
+                  note about the refusal only explains it, so the exit code stays that of a lint run.
+                tests:
+                  - FixCommand_RunAsync_RefusedFix_WritesNoteToStderrAndKeepsExitCodeOfRemainingProblems
+                  - FixCommand_RunAsync_RefusedFixStrict_ExitsTwo
+
+              - id: YamlLintTool-FixCommand-SyntaxErrors
+                title: >-
+                  The FixCommand class shall leave a file with a syntax error unchanged and report the syntax
+                  error.
+                justification: |
+                  A file that does not parse cannot be fixed without guessing what the author meant, and a guess
+                  could change the meaning of the file.
+                tests:
+                  - FixCommand_RunAsync_SyntaxError_LeavesFileUnchangedAndExitsOne
+
+              - id: YamlLintTool-FixCommand-FileFailures
+                title: >-
+                  The FixCommand class shall report a path or file that cannot be checked on stderr and in the
+                  JSON report, set exit code 1, and still fix the other files.
+                justification: |
+                  A single unreadable file must not stop the repair of the others, and it must not pass silently as
+                  if it had been fixed.
+                tests:
+                  - FixCommand_RunAsync_MissingPath_ReportsFailureAndFixesOtherPaths
+
+              - id: YamlLintTool-FixCommand-WriteFailures
+                title: >-
+                  The FixCommand class shall report a file that cannot be written as a failure on stderr, set exit
+                  code 1, and leave the file as it was.
+                justification: |
+                  A fixed file that cannot be written must not be taken for a fixed file, and the user needs the
+                  name of the file to give it write access.
+                tests:
+                  - windows@FixCommand_RunAsync_ReadOnlyFile_ReportsCannotWriteTheFile
+
+              - id: YamlLintTool-FixCommand-DisabledRules
+                title: The FixCommand class shall not fix the problems of a rule that the configuration disables.
+                justification: |
+                  A project that switches a rule off has decided that the rule does not apply; fixing it would
+                  change the files against that decision.
+                tests:
+                  - FixCommand_RunAsync_DisabledRule_IsNotFixed
+
+              - id: YamlLintTool-FixCommand-IgnoredFiles
+                title: The FixCommand class shall not fix a file that the ignore patterns of the configuration cover.
+                justification: |
+                  Generated and vendored files are ignored for a reason, and a fix must not change them.
+                tests:
+                  - FixCommand_RunAsync_IgnoredFile_IsNotFixed
+
+              - id: YamlLintTool-FixCommand-Directives
+                title: >-
+                  The FixCommand class shall not fix a problem that a directive comment of the file switches off
+                  for its line.
+                justification: |
+                  A directive is the author's explicit exception for a line; a fix must respect it as the report
+                  of a lint run does.
+                tests:
+                  - FixCommand_RunAsync_DisableLineDirective_IsNotFixed
+
+              - id: YamlLintTool-FixCommand-JsonReport
+                title: >-
+                  The FixCommand class shall give the JSON report of a fix run the details of the fix, with the
+                  diff of each file for a dry run, and the problems that remain.
+                justification: |
+                  A program or an AI agent that drives the fix needs one parsable answer that says what was done,
+                  what was refused, and what is left.
+                tests:
+                  - FixCommand_RunAsync_JsonFormat_ReportsFixObjectAndFixableProblems
+                  - FixCommand_RunAsync_JsonFormatDryRun_ReportsDiffAndNothingWritten
+                  - FixCommand_RunAsync_JsonFormatRefusedFix_ListsRefusedFix
+
+              - id: YamlLintTool-FixCommand-JsonRemainingFixable
+                title: >-
+                  The FixCommand class shall mark a remaining problem that no fix exists for as not fixable, and
+                  one whose fix was refused as fixable, in the JSON report.
+                justification: |
+                  A program decides from this field whether another run of the fix could help; a problem that has
+                  no fix at all must not invite another run.
+                tests:
+                  - FixCommand_RunAsync_JsonFormatForbiddenBraces_ProblemIsNotFixable
+                  - FixCommand_RunAsync_JsonFormatRefusedFix_ListsRefusedFix
+
+              - id: YamlLintTool-FixCommand-NoFiles
+                title: >-
+                  The FixCommand class shall write a note to stderr, and not fail, when no YAML file was found to
+                  fix.
+                justification: |
+                  An empty report is otherwise indistinguishable from a clean one; the note tells the user that
+                  nothing was checked, while an empty directory is not an error.
+                tests:
+                  - FixCommand_RunAsync_NoYamlFiles_WritesNoteAndExitsZero
+
+              - id: YamlLintTool-FixCommand-ContextOutput
+                title: >-
+                  The FixCommand class shall write all output through the context, so that `--silent` and `--log`
+                  apply to fix runs.
+                justification: |
+                  Fix output must follow the same output rules as every other output of the tool: hidden by
+                  `--silent`, kept in the log, and never lost in the exit code.
+                tests:
+                  - FixCommand_RunAsync_SilentWithLog_FixesHidesConsoleOutputAndLogsReport

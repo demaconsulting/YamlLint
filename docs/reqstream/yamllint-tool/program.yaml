@@ -21,7 +21,7 @@ sections:
           - id: YamlLintTool-Program-Help
             title: >-
               The Program class shall support -?, -h, and --help flags to display usage information that lists
-              every option, including the `--result` alias of `--results`.
+              every option, including the `--result` alias of `--results` and the `--fix` and `--dry-run` options.
             justification: |
               Users need access to command-line usage documentation without requiring
               external resources.
@@ -91,14 +91,28 @@ sections:
               - Program_Run_NoArgumentsInCleanDirectory_PrintsNothingAndSucceeds
               - Program_Main_LintFile_ReturnsLintExitCode
 
+          - id: YamlLintTool-Program-Fix
+            title: >-
+              The Program class shall fix the files given as arguments, or the current directory, without
+              printing a banner, when `--fix` is set and no version, help, or validate flag is set, and return the
+              exit code of the fix.
+            justification: |
+              `--fix` is a mode of the default action. A banner would corrupt the parsable and JSON formats of
+              the remaining problems, and the exit code must tell a pipeline whether anything remains or, for a
+              dry run, would change.
+            tests:
+              - Program_Main_FixFile_ReturnsFixExitCode
+              - Program_Main_FixFileWithRemainingError_ReturnsOne
+
           - id: YamlLintTool-Program-Cancellation
             title: >-
-              The Program class shall cancel a running lint when the user presses Ctrl+C, keep the process alive
-              so that the run ends with a failure report, and exit with code 1.
+              The Program class shall cancel a running lint or fix when the user presses Ctrl+C, keep the process
+              alive so that the run ends with a failure report, and exit with code 1.
             justification: |
-              Ctrl+C in a long lint run must end the tool with a clear message and a non-zero exit code, with the
-              output flushed, rather than killing the process in the middle of a report.
+              Ctrl+C in a long lint or fix run must end the tool with a clear message and a non-zero exit code,
+              with the output flushed, rather than killing the process in the middle of a report.
             tests:
               - Program_RequestCancellation_CancelRequested_CancelsTokenAndKeepsProcessAlive
               - Program_RequestCancellation_NullArguments_ThrowsArgumentNullException
               - Program_RunWithCancellation_CanceledToken_ReportsCancellationAndExitsOne
+              - Program_RunWithCancellation_CanceledFixRun_ReportsFixCancellationAndKeepsFile

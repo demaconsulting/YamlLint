@@ -59,6 +59,7 @@ includes:
   - docs/reqstream/yamllint-tool/program.yaml
   - docs/reqstream/yamllint-tool/cli.yaml
   - docs/reqstream/yamllint-tool/cli/context.yaml
+  - docs/reqstream/yamllint-tool/cli/fix-command.yaml
   - docs/reqstream/yamllint-tool/cli/help-command.yaml
   - docs/reqstream/yamllint-tool/cli/lint-command.yaml
   - docs/reqstream/yamllint-tool/cli/problem-formatter.yaml

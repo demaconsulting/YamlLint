@@ -108,3 +108,15 @@ sections:
                   control the tool.
                 tests:
                   - Validation_Run_LintHonorsConfiguration_ReportsPassed
+
+              - id: YamlLintTool-Validation-FixRepairsProblems
+                title: >-
+                  The Validation class shall run a self-test that fixes a file with trailing spaces and a line over
+                  80 characters with the built-in default preset, and pass only when the exit code is 0, the fixed
+                  file has neither, and linting the fixed file reports nothing.
+                justification: |
+                  Proves, in the deployment environment, that the tool repairs the problems that it has fixes for,
+                  writes the result, and leaves a file that passes its own lint, which is what users rely on when
+                  they run `--fix` in a pipeline.
+                tests:
+                  - Validation_Run_FixRepairsProblems_ReportsPassed

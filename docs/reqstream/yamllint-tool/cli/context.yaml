@@ -217,3 +217,41 @@ sections:
                 tests:
                   - Context_WriteNote_NotSilent_WritesToErrorWithoutFailing
                   - Context_WriteNote_SilentWithLog_WritesOnlyToLogFile
+
+              - id: YamlLintTool-Context-FixOption
+                title: The Context class shall parse the `--fix` flag, which does not imply `--dry-run`.
+                justification: |
+                  The flag selects the fix command instead of the lint report, and a fix that only previews
+                  would be a different action than the user asked for.
+                tests:
+                  - Context_Create_FixFlag_SetsFixOnly
+                  - Context_Create_FixAndDryRunWithOtherOptions_ParsesAllOfThem
+                  - Context_Create_FixAfterDoubleDash_IsTreatedAsPath
+
+              - id: YamlLintTool-Context-DryRunOption
+                title: The Context class shall parse the `--dry-run` flag together with `--fix`, in either order.
+                justification: |
+                  The flag turns the fix into a preview that writes nothing, and users give options in any order.
+                tests:
+                  - Context_Create_FixAndDryRunFlags_SetsBoth
+
+              - id: YamlLintTool-Context-DryRunNeedsFix
+                title: >-
+                  The Context class shall reject `--dry-run` given without `--fix` with an error that names both
+                  options.
+                justification: |
+                  A dry run of nothing is a mistake of the command line, and it must not pass as a lint run that
+                  the user believes has previewed a fix.
+                tests:
+                  - Context_Create_DryRunWithoutFix_ThrowsArgumentException
+
+              - id: YamlLintTool-Context-FixListFilesExclusive
+                title: >-
+                  The Context class shall reject `--fix` and `--list-files` given together, in either order, with
+                  an error that names both options.
+                justification: |
+                  Listing the selected files lints nothing and fixing changes them; running both would leave it
+                  open which of the two actions the user meant.
+                tests:
+                  - Context_Create_FixWithListFiles_ThrowsArgumentException
+                  - Context_Create_FixDryRunWithListFiles_ThrowsArgumentException

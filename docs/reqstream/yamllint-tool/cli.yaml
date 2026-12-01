@@ -4,8 +4,8 @@
 # PURPOSE:
 # - Define requirements for the YamlLintTool Cli subsystem
 # - The Cli subsystem spans Context.cs (command-line argument parsing and I/O), HelpCommand.cs
-#   (the built-in help command), LintCommand.cs (the lint command), and ProblemFormatter.cs
-#   (the output formats)
+#   (the built-in help command), LintCommand.cs (the lint command), FixCommand.cs (the fix command),
+#   and ProblemFormatter.cs (the output formats)
 # - Subsystem requirements describe the externally visible command-line interface behavior
 
 sections:
@@ -42,6 +42,7 @@ sections:
               - YamlLintTool-Context-ConsoleOutput
               - YamlLintTool-Context-NoteOutput
               - YamlLintTool-LintCommand-ContextOutput
+              - YamlLintTool-FixCommand-ContextOutput
             tests:
               - CliSubsystem_SilentFlow_ContextAndProgram_SuppressesOutput
               - CliSubsystem_ErrorOutput_ContextAndProgram_WritesErrorToStderr
@@ -168,6 +169,9 @@ sections:
               - YamlLintTool-HelpCommand-TopicLookup
               - YamlLintTool-HelpCommand-TopicAliases
               - YamlLintTool-HelpCommand-TopicSuggestions
+              - YamlLintTool-HelpCommand-FixingTopic
+              - YamlLintTool-HelpCommand-FixingChildTopics
+              - YamlLintTool-HelpCommand-FixingExamples
             tests:
               - CliSubsystem_HelpCommand_TopicRequested_PrintsTopic
 
@@ -234,6 +238,7 @@ sections:
               - YamlLintTool-LintCommand-ConfigErrors
               - YamlLintTool-LintCommand-ConfigErrorsJson
               - YamlLintTool-LintCommand-ConfigErrorsStop
+              - YamlLintTool-LintCommand-FixConfigErrorsStop
             tests:
               - CliSubsystem_ConfigFlow_InvalidConfiguration_ReportsPositionedErrorAndExitsOne
 
@@ -349,6 +354,7 @@ sections:
               nothing was checked, while an empty directory is not an error.
             children:
               - YamlLintTool-LintCommand-NoFiles
+              - YamlLintTool-FixCommand-NoFiles
             tests:
               - CliSubsystem_NoFilesFlow_EmptyDirectory_WritesNoteAndExitsZero
 
@@ -361,3 +367,194 @@ sections:
               - YamlLintTool-LintCommand-Cancellation
             tests:
               - CliSubsystem_CancellationFlow_CanceledToken_ReportsFailureAndExitsOne
+
+          - id: YamlLintTool-Cli-Fix
+            title: >-
+              The Cli subsystem shall fix the problems that have a fix in the files and directories that it lints,
+              and write the files that changed, when `--fix` is set.
+            justification: |
+              Repairing the files themselves saves the person or the AI agent the work of editing each reported
+              problem by hand. The files that are fixed are the files that a lint run reports, selected by the
+              same configuration.
+            children:
+              - YamlLintTool-Context-FixOption
+              - YamlLintTool-LintCommand-FixDispatch
+              - YamlLintTool-FixCommand-FixesPaths
+              - YamlLintTool-FixCommand-FixesCurrentDirectory
+              - YamlLintTool-FixCommand-WritesChangedFiles
+              - YamlLintTool-FixCommand-LeavesUnchangedFiles
+            tests:
+              - CliSubsystem_FixFlow_FileWithProblem_FixesFileAndLintsCleanAfterwards
+
+          - id: YamlLintTool-Cli-FixReport
+            title: >-
+              The Cli subsystem shall report each file that a fix changed, with the number of problems fixed, and
+              the total of the run.
+            justification: |
+              The user must see what the tool changed in order to review the change.
+            children:
+              - YamlLintTool-FixCommand-ReportsChangedFiles
+              - YamlLintTool-FixCommand-ReportsTotal
+            tests:
+              - CliSubsystem_FixFlow_FileWithProblem_FixesFileAndLintsCleanAfterwards
+
+          - id: YamlLintTool-Cli-FixRemaining
+            title: >-
+              The Cli subsystem shall report the problems that remain after a fix in the format that `--format`
+              selects.
+            justification: |
+              A problem that no fix repaired still needs a person or an AI agent, and the report of the remaining
+              problems has the shape of a lint report so that the same consumers can read it.
+            children:
+              - YamlLintTool-FixCommand-ReportsRemaining
+              - YamlLintTool-ProblemFormatter-FixTextFormats
+            tests:
+              - CliSubsystem_FixFlow_JsonFormat_ReportsFixAndProblemsInOneObject
+              - CliSubsystem_FixFlow_RemainingWarnings_ExitCodeFollowsStrictAndNoWarnings
+
+          - id: YamlLintTool-Cli-FixExitCodes
+            title: >-
+              The Cli subsystem shall set the exit code of a fix run from the problems that remain and the failures,
+              as a lint run does: 0, 1 for an error or a failure, and 2 for warnings only with `--strict`.
+            justification: |
+              Pipelines decide by the exit code; a fix run that repaired everything must pass, and a fix run that
+              left an error must fail.
+            children:
+              - YamlLintTool-FixCommand-ExitCode
+              - YamlLintTool-FixCommand-ExitCodeErrors
+              - YamlLintTool-FixCommand-ExitCodeStrict
+              - YamlLintTool-FixCommand-NoWarnings
+            tests:
+              - CliSubsystem_FixFlow_FileWithProblem_FixesFileAndLintsCleanAfterwards
+              - CliSubsystem_FixFlow_JsonFormat_ReportsFixAndProblemsInOneObject
+              - CliSubsystem_FixFlow_RemainingWarnings_ExitCodeFollowsStrictAndNoWarnings
+
+          - id: YamlLintTool-Cli-FixConfiguration
+            title: >-
+              The Cli subsystem shall fix only the problems that the configuration enables, in the files that it
+              does not ignore, and not the lines that a directive exempts.
+            justification: |
+              A project configures what it wants checked; a fix that changed more would work against that decision.
+            children:
+              - YamlLintTool-FixCommand-DisabledRules
+              - YamlLintTool-FixCommand-IgnoredFiles
+              - YamlLintTool-FixCommand-Directives
+            tests:
+              - CliSubsystem_FixFlow_Configuration_LimitsTheFix
+
+          - id: YamlLintTool-Cli-FixSyntaxErrors
+            title: The Cli subsystem shall leave a file with a syntax error unchanged and report the error.
+            justification: |
+              A file that does not parse cannot be fixed without guessing what the author meant.
+            children:
+              - YamlLintTool-FixCommand-SyntaxErrors
+            tests:
+              - CliSubsystem_FixFlow_SyntaxError_LeavesFileAndExitsOne
+
+          - id: YamlLintTool-Cli-FixFailures
+            title: >-
+              The Cli subsystem shall report paths and files that cannot be read or written during a fix as
+              failures with exit code 1, without stopping the other files.
+            justification: |
+              A failure must be visible and must fail the run, but one bad path must not stop the repair of the
+              other files.
+            children:
+              - YamlLintTool-FixCommand-FileFailures
+              - YamlLintTool-FixCommand-WriteFailures
+            tests:
+              - CliSubsystem_FixFlow_MissingPath_ReportsFailureAndFixesOtherPaths
+
+          - id: YamlLintTool-Cli-FixRefused
+            title: >-
+              The Cli subsystem shall report a fix that the library refused on stderr, without changing the exit
+              code of the remaining problems.
+            justification: |
+              A refused fix leaves its problem in the report; the note explains why, and the exit code stays that
+              of the problems that remain.
+            children:
+              - YamlLintTool-FixCommand-RefusedFixes
+              - YamlLintTool-FixCommand-RefusedFixesExitCode
+            tests:
+              - CliSubsystem_FixFlow_RefusedFix_ReportsNoteAndKeepsExitCode
+
+          - id: YamlLintTool-Cli-FixDryRun
+            title: >-
+              The Cli subsystem shall show what `--fix` would change, as a report per file and a unified diff, and
+              write no file, when `--dry-run` is set.
+            justification: |
+              A preview lets the user and the review process see the change before any file is touched.
+            children:
+              - YamlLintTool-Context-DryRunOption
+              - YamlLintTool-FixCommand-DryRun
+              - YamlLintTool-FixCommand-DryRunReport
+              - YamlLintTool-FixCommand-DryRunDiff
+            tests:
+              - CliSubsystem_FixFlow_DryRun_ShowsDiffLeavesFileAndExitsOne
+
+          - id: YamlLintTool-Cli-FixDryRunExitCode
+            title: The Cli subsystem shall exit with at least code 1 when `--dry-run` is set and a file would change.
+            justification: |
+              A dry run can gate a build, as a formatter check does, so that unfixed files fail the pipeline.
+            children:
+              - YamlLintTool-FixCommand-DryRunExitCode
+            tests:
+              - CliSubsystem_FixFlow_DryRun_ShowsDiffLeavesFileAndExitsOne
+
+          - id: YamlLintTool-Cli-DryRunNeedsFix
+            title: >-
+              The Cli subsystem shall reject `--dry-run` without `--fix` with an error and exit code 1 before any
+              file is read.
+            justification: |
+              A dry run of nothing is a mistake of the command line; it must fail instead of passing as a lint run.
+            children:
+              - YamlLintTool-Context-DryRunNeedsFix
+            tests:
+              - CliSubsystem_InvalidArgs_FixOptionMisuse_ReportsErrorAndExitsOne
+
+          - id: YamlLintTool-Cli-FixListFilesExclusive
+            title: >-
+              The Cli subsystem shall reject `--fix` and `--list-files` given together with an error and exit code
+              1 before any file is read.
+            justification: |
+              Listing the selected files and fixing them are different actions, so the combination is a usage error.
+            children:
+              - YamlLintTool-Context-FixListFilesExclusive
+            tests:
+              - CliSubsystem_InvalidArgs_FixOptionMisuse_ReportsErrorAndExitsOne
+
+          - id: YamlLintTool-Cli-FixJson
+            title: >-
+              The Cli subsystem shall describe a fix run in the `fix` object of the JSON report, with the diff of
+              each file for a dry run.
+            justification: |
+              A program or an AI agent that drives the fix needs the outcome as data: what was changed or would
+              change, what was refused, and what is left.
+            children:
+              - YamlLintTool-FixCommand-JsonReport
+              - YamlLintTool-ProblemFormatter-JsonFix
+              - YamlLintTool-ProblemFormatter-JsonFixRefused
+              - YamlLintTool-ProblemFormatter-JsonFixDiff
+              - YamlLintTool-ProblemFormatter-JsonNoFix
+            tests:
+              - CliSubsystem_FixFlow_JsonFormat_ReportsFixAndProblemsInOneObject
+
+          - id: YamlLintTool-Cli-FixableProblems
+            title: The Cli subsystem shall state for every problem of the JSON report whether `--fix` has a fix for it.
+            justification: |
+              A program decides from this whether to run the fix or to repair the problem itself.
+            children:
+              - YamlLintTool-ProblemFormatter-JsonFixable
+              - YamlLintTool-FixCommand-JsonRemainingFixable
+            tests:
+              - CliSubsystem_FixFlow_JsonFormat_ReportsFixAndProblemsInOneObject
+
+          - id: YamlLintTool-Cli-FixCancellation
+            title: >-
+              The Cli subsystem shall report a canceled fix run as a failure with exit code 1 and change no file.
+            justification: |
+              Ctrl+C in a long fix run must end the tool with a clear message and a non-zero exit code rather
+              than an unhandled exception.
+            children:
+              - YamlLintTool-LintCommand-FixCancellation
+            tests:
+              - CliSubsystem_CancellationFlow_CanceledFixRun_ReportsFailureAndExitsOne
