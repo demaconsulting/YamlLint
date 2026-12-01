@@ -29,6 +29,7 @@ input-files:
   - docs/design/ots/tools/buildmark.md
   - docs/design/ots/tools/fileassert.md
   - docs/design/ots/help-cards.md
+  - docs/design/ots/yamldotnet.md
   - docs/design/ots/tools/pandoc.md
   - docs/design/ots/tools/reqstream.md
   - docs/design/ots/tools/reviewmark.md

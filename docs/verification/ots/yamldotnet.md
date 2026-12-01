@@ -1,0 +1,150 @@
+## YamlDotNet Verification
+
+This document provides the verification evidence for the YamlDotNet OTS software item. Requirements for this OTS
+item are defined in the YamlDotNet OTS Software Requirements document.
+
+### Required Functionality
+
+YamlDotNet is the YAML library used by the `DemaConsulting.YamlLint` library. YamlLint depends on it to report
+the exact line and column of every key, value, comment, and syntax error, to fail on malformed input, to report
+comments only where a comment is written, to load configuration files into a node model that rejects duplicate
+keys, and to be used from many threads with independent instances.
+
+### Verification Approach
+
+YamlDotNet has no self-validation mode. It is verified by integration tests in the dedicated OTS test project
+`test/OtsSoftwareTests` (`YamlDotNetTests.cs`), which reference the YamlDotNet package directly and not the
+YamlLint projects. Each scenario describes a behavior that YamlLint relies on and that the tests confirm, by
+reading the events, tokens, or nodes of small YAML texts and asserting on them. No files are needed. The
+scenarios that record places where the library does less than YamlLint needs or fails in an unexpected way pin the
+behavior that the YamlLint units compensate for, so that a library update that changes it is noticed. The
+scenarios without a requirement record library behavior (accepted duplicate keys and undefined aliases in the
+event parser, a leading byte order mark, deep nesting, parallel use) and are accepted as valid tests.
+
+### Test Scenarios
+
+#### Block mapping keys and values carry 1-based positions
+
+**Scenario**: A two-entry block mapping is read event by event.
+
+**Expected**: The scalars are the keys and values in order, their start positions are 1-based (line 1 column 1,
+line 1 column 14, line 2 column 1, line 2 column 7), and the end position follows the last character.
+
+#### Flow mapping entries carry positions
+
+**Scenario**: A flow mapping on one line is read.
+
+**Expected**: The mapping is reported as flow style, and the scalars start in columns 2, 5, 8, and 11 of line 1.
+
+#### CRLF input is numbered like LF input
+
+**Scenario**: The same three-line document is read with LF and with CRLF line endings.
+
+**Expected**: Every scalar has the same line and column in both.
+
+#### Bad indentation throws a positioned exception
+
+**Scenario**: A nested mapping followed by a key indented one space is read.
+
+**Expected**: A YAML exception is thrown whose start is line 3, column 2, and whose message is not empty.
+
+#### An unclosed flow sequence throws
+
+**Scenario**: A flow sequence that is never closed is read with the parser.
+
+**Expected**: A YAML exception is thrown whose start is line 2, column 1.
+
+#### Tab indentation throws a YAML exception
+
+**Scenario**: A nested mapping indented with a tab is read.
+
+**Expected**: A YAML exception is thrown and its start has a line of at least 1.
+
+#### The scanner fails on an unclosed flow sequence without a position
+
+**Scenario**: A flow sequence that is never closed is read with the scanner.
+
+**Expected**: Tokens are delivered, then an `InvalidOperationException` is thrown instead of a YAML exception, so
+a caller must treat any exception from the scanner as a failure.
+
+#### Several documents parse
+
+**Scenario**: Two documents separated by a document marker are read.
+
+**Expected**: Two document starts appear without failure, and the second is on line 2.
+
+#### Comments are reported with text, inline flag, and position
+
+**Scenario**: A comment on its own line and a trailing comment are read with a scanner that reports comments.
+
+**Expected**: Two comment tokens appear with the texts `top` and `inline`, the inline flags false and true, and
+the positions 1:1 and 2:6.
+
+#### A hash inside a scalar is not a comment
+
+**Scenario**: A hash inside a double-quoted, a single-quoted, and a literal block scalar is read.
+
+**Expected**: No comment token appears.
+
+#### Tokens before a scanner failure are kept
+
+**Scenario**: A comment followed by an unclosed flow sequence is read with the scanner.
+
+**Expected**: The scanner fails, and the comment before the failure was delivered first.
+
+#### The node model maps block and flow collections with positions
+
+**Scenario**: A block mapping that holds a flow mapping and a flow sequence is loaded.
+
+**Expected**: The structure is mapped, the flow styles are reported, and the key and the sequence start at 3:3 and
+3:6.
+
+#### The node model distinguishes scalar styles
+
+**Scenario**: One value of each style (plain, double-quoted, single-quoted, literal) is loaded.
+
+**Expected**: The styles are reported as such and the literal value keeps its line feed.
+
+#### A duplicate key is rejected at the second key
+
+**Scenario**: A mapping with the same key twice, the second on line 3, is loaded.
+
+**Expected**: A YAML exception is thrown whose start is line 3, column 1.
+
+#### Empty and comment-only input loads as no document
+
+**Scenario**: Empty text, blank lines, and a comment-only text are loaded.
+
+**Expected**: The stream has no document.
+
+#### The parser accepts duplicate keys (pinned, no requirement)
+
+**Scenario**: A mapping with the same key twice is read with the parser.
+
+**Expected**: All four scalars arrive, and the second occurrence has its own position on line 2.
+
+#### The parser accepts an undefined alias (pinned, no requirement)
+
+**Scenario**: A value that is an alias to an anchor that is not defined is read.
+
+**Expected**: One alias event appears and nothing is thrown.
+
+#### A leading byte order mark does not fail (pinned, no requirement)
+
+**Scenario**: A text that starts with the byte order mark character followed by a mapping is read.
+
+**Expected**: The stream parses and holds one mapping.
+
+#### Deeply nested flow input parses without exhausting the stack (pinned, no requirement)
+
+**Scenario**: A flow sequence nested 1,000 levels deep is read on a thread with a 256 KiB stack, so that any
+recursion in the parser would fail.
+
+**Expected**: Reading finishes within the time allowed without an exception, and the deepest level seen is 1,000.
+The parsing thread is a background thread, so a parser that never finishes cannot keep the test host alive.
+
+#### Independent parsers give identical results on many threads (pinned, no requirement)
+
+**Scenario**: The same document is parsed by independent parser instances from up to 16 threads, 200 times.
+
+**Expected**: Every result, as a list of values with their positions, equals the sequential result.

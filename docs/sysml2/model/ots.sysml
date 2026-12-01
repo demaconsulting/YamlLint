@@ -12,4 +12,14 @@ package OtsDependencies {
             requirementFiles = ("docs/reqstream/ots/help-cards.yaml");
         }
     }
+
+    part def YamlDotNet {
+        doc /* OTS: YamlDotNet. */
+
+        metadata info : SoftwareInfo {
+            designFiles = ("docs/design/ots/yamldotnet.md");
+            verificationFiles = ("docs/verification/ots/yamldotnet.md");
+            requirementFiles = ("docs/reqstream/ots/yamldotnet.yaml");
+        }
+    }
 }

@@ -21,6 +21,7 @@ includes:
   - docs/reqstream/yamllint-tool/utilities/path-helpers.yaml
   - docs/reqstream/yamllint-tool/platform-requirements.yaml
   - docs/reqstream/ots/help-cards.yaml
+  - docs/reqstream/ots/yamldotnet.yaml
   - docs/reqstream/ots/tools/xunit.yaml
   - docs/reqstream/ots/tools/reqstream.yaml
   - docs/reqstream/ots/tools/buildmark.yaml

@@ -15,6 +15,8 @@ Runtime OTS items are linked into the tool and ship with it. They are parts of t
 `docs/sysml2/model/ots.sysml`, and each unit that uses one declares a dependency on it:
 
 - HelpCards (*help-cards.md*) — built-in help library, used by `HelpCommand`
+- YamlDotNet (*yamldotnet.md*) — YAML parser and node model, used by the `DemaConsulting.YamlLint` library for
+  configuration loading, syntax checking, and directive comments; it reaches the tool as a transitive dependency
 
 ## OTS Tools
 

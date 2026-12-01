@@ -310,3 +310,11 @@ reviews:
       - "docs/reqstream/ots/tools/xunit.yaml"
       - "docs/design/ots/tools/xunit.md"
       - "docs/verification/ots/tools/xunit.md"
+
+  - id: OTS-YamlDotNet
+    title: Review that YamlDotNet Provides Required Functionality
+    paths:
+      - "docs/reqstream/ots/yamldotnet.yaml"
+      - "docs/design/ots/yamldotnet.md"
+      - "docs/verification/ots/yamldotnet.md"
+      - "test/OtsSoftwareTests/YamlDotNetTests.cs"

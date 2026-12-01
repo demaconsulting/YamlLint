@@ -29,7 +29,8 @@ its own.
 - *Contract*: The package is named `DemaConsulting.YamlLint`, carries the README, icon, MIT license
   expression, and source-link metadata, and ships `net10.0` and `net11.0` assemblies with XML
   documentation and a symbols package.
-- *Constraints*: The package contains no native assets and has no runtime package dependencies.
+- *Constraints*: The package contains no native assets. Its only runtime package dependency is
+  YamlDotNet (see *Dependencies*).
 
 **Public API**: The programmatic interface for consuming applications.
 
@@ -41,7 +42,8 @@ its own.
 
 ## Dependencies
 
-- **Runtime**: none. The library has no OTS runtime dependencies.
+- **Runtime**: YamlDotNet (OTS), the YAML parser and node model that the library uses for the
+  configuration loader, syntax checking, and directive comments (see *ots/yamldotnet.md*).
 - **Build time**: SourceLink and the SBOM targets package (both private to the build), and the
   .NET and Sonar analyzers. None of these flow to consumers of the package.
 - **Consumers**: the `DemaConsulting.YamlLint.Tool` project depends on this library, never the

@@ -1,0 +1,75 @@
+---
+# YamlDotNet OTS Software Requirements
+#
+# Requirements for the YamlDotNet YAML library functionality that the DemaConsulting.YamlLint library
+# relies on: the event parser (syntax errors with positions), the scanner with comments enabled
+# (directive comments), and the node model (configuration files).
+
+sections:
+  - title: OTS Software Requirements
+    sections:
+      - title: YamlDotNet Requirements
+        requirements:
+          - id: YamlLint-OTS-YamlDotNet-Positions
+            title: >-
+              YamlDotNet shall report the 1-based line and column of the tokens, events, and nodes that it
+              reads, for block and flow collections, and number lines the same way for LF and CRLF input.
+            justification: |
+              YamlLint reports every configuration problem and every syntax problem at its exact position,
+              and the position must match what the user's editor shows whatever the line ending. The tests
+              pin the position convention so that a library update that changes it is noticed.
+            tags: [ots]
+            tests:
+              - YamlDotNet_Parser_BlockMapping_ReportsKeysAndValuesWithOneBasedPositions
+              - YamlDotNet_Parser_FlowMapping_ReportsPositions
+              - YamlDotNet_Parser_CrlfInput_ReportsSameLinesAsLf
+
+          - id: YamlLint-OTS-YamlDotNet-SyntaxErrors
+            title: >-
+              YamlDotNet shall fail on malformed input, including bad indentation, unclosed flow collections,
+              and tab indentation, instead of returning content, shall give the position of a failure that
+              carries one, and shall parse valid multi-document input.
+            justification: |
+              YamlLint turns every parsing failure into a positioned `syntax` problem, so malformed input
+              must never be mistaken for content, and valid streams must not be reported as broken. Some
+              failures of the scanner carry no position, so the tests record which exception kinds occur.
+            tags: [ots]
+            tests:
+              - YamlDotNet_Parser_BadIndentation_ThrowsPositionedException
+              - YamlDotNet_Parser_UnclosedFlowSequence_Throws
+              - YamlDotNet_Parser_TabIndentation_ThrowsYamlException
+              - YamlDotNet_Scanner_UnclosedFlowSequence_ThrowsInvalidOperationException
+              - YamlDotNet_Parser_MultipleDocuments_Parse
+
+          - id: YamlLint-OTS-YamlDotNet-Comments
+            title: >-
+              YamlDotNet shall, with comment reporting enabled, report each comment with its text, whether it
+              trails other content, and its position, shall report no comment for a hash inside a quoted or
+              block scalar, and shall deliver the tokens read before a failure.
+            justification: |
+              YamlLint finds `# yamllint` directive comments through the scanner. A hash inside a scalar must
+              never act as a directive, and the directives that precede a scanner failure must still apply
+              to the lines before it.
+            tags: [ots]
+            tests:
+              - YamlDotNet_Scanner_Comments_ReportTextInlineAndPosition
+              - YamlDotNet_Scanner_HashInsideScalars_NotComment
+              - YamlDotNet_Scanner_FailureAfterComment_KeepsEarlierTokens
+
+          - id: YamlLint-OTS-YamlDotNet-NodeModel
+            title: >-
+              YamlDotNet shall load YAML into a node model of mappings, sequences, and scalars with positions
+              and scalar styles, including flow collections and literal block scalars, shall reject a
+              duplicate mapping key with the position of the second key, and shall load empty input as no
+              document.
+            justification: |
+              YamlLint reads its yamllint-format configuration through the node model and reports each
+              configuration problem at the position of the offending key or value. It decides on the style
+              of a scalar when it interprets option values, and it must not accept a configuration that
+              silently repeats a key.
+            tags: [ots]
+            tests:
+              - YamlDotNet_YamlStream_BlockAndFlowMapping_MapsNodesWithPositions
+              - YamlDotNet_YamlStream_ScalarStyles_Distinguished
+              - YamlDotNet_YamlStream_DuplicateKey_ThrowsAtSecondKey
+              - YamlDotNet_YamlStream_EmptyAndCommentOnly_NoDocument

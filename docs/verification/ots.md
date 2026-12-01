@@ -17,6 +17,7 @@ Internal OTS design is out of scope; only integration and usage evidence is docu
 ## Runtime OTS Items
 
 - HelpCards (*help-cards.md*) — built-in help library
+- YamlDotNet (*yamldotnet.md*) — YAML parser and node model, verified by `test/OtsSoftwareTests`
 
 ## OTS Tools
 

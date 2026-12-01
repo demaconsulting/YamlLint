@@ -1,5 +1,6 @@
 package YamlLint {
     private import SoftwareItemMetadata::*;
+    private import OtsDependencies::*;
 
     doc
     /*
@@ -19,5 +20,7 @@ package YamlLint {
             verificationFiles = ("docs/verification/yamllint.md");
             requirementFiles = ("docs/reqstream/yamllint.yaml");
         }
+
+        part yamlDotNet : YamlDotNet;
     }
 }
