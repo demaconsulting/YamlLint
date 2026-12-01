@@ -120,7 +120,7 @@ internal static class Validation
         context.WriteLine($"| Machine Name        | {Environment.MachineName,-50} |");
         context.WriteLine($"| OS Version          | {RuntimeInformation.OSDescription,-50} |");
         context.WriteLine($"| DotNet Runtime      | {RuntimeInformation.FrameworkDescription,-50} |");
-        context.WriteLine($"| Time Stamp          | {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss} UTC{"",-29} |");
+        context.WriteLine($"| Time Stamp          | {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss} UTC{"",-27} |");
         context.WriteLine("");
     }
 

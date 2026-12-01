@@ -62,6 +62,11 @@ public class ValidationTests
             // Assert: verify the summary lines are written to the log file with the counts of the self-tests
             var logContent = File.ReadAllText(logFile).ReplaceLineEndings("\n");
             Assert.Contains("\nTotal Tests: 5\nPassed: 5\nFailed: 0\n", logContent);
+
+            // Assert: every row of the header table (including the Time Stamp row) has the same width
+            var rows = logContent.Split('\n').Where(line => line.StartsWith("| ", StringComparison.Ordinal)).ToList();
+            Assert.Contains(rows, row => row.StartsWith("| Time Stamp ", StringComparison.Ordinal));
+            Assert.Single(rows.Select(row => row.Length).Distinct());
         }
         finally
         {
