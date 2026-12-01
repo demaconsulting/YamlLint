@@ -128,9 +128,10 @@ the table) are errors that name the option. Option names are case-sensitive,
 and an unknown name is an error. A configuration with a bad option is
 rejected with its position, and nothing is linted.
 
-**Fixable:** yes. `yamllint --fix` adds the allowed quotes to a string, or
-removes quotes that the string does not need, and keeps the value, so the
-loaded data does not change.
+**Fixable:** no. `yamllint --fix` does not fix the problems of this rule yet and
+leaves them in the file; fix them by hand. A later version will add the allowed
+quotes to a string, or remove quotes that the string does not need, and keep
+the value, so the loaded data does not change.
 
 A file with a syntax error is checked up to the error. The rule does not see
 text that the YAML scanner could not read; fix the syntax problem first (see

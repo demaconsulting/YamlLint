@@ -808,6 +808,56 @@ public class YamlLintTests
     }
 
     /// <summary>
+    ///     Test that the rules for the values of scalars report truthy words, octal numbers, infinite values, and
+    ///     empty values with the yamllint message at the yamllint position, at the level of the settings.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_ValueRuleViolations_ReportsProblems()
+    {
+        // Arrange: a document with a truthy word, an octal number, an infinite value, and an empty value, and
+        // settings that turn on the rules that the default settings leave off
+        var text = Yaml.Lines("---", "a: yes", "b: 010", "c: .inf", "d:");
+        var settings = YamlLintSettings.Default
+            .WithRule("octal-values", RuleSettings.Enable(RuleLevel.Error))
+            .WithRule("float-values", RuleSettings.Enable(RuleLevel.Error, ("forbid-inf", OptionValue.Boolean(true))))
+            .WithRule("empty-values", RuleSettings.Enable(RuleLevel.Error));
+
+        // Act: lint with the settings
+        var problems = YamlLinter.LintText(text, "v.yaml", settings).Problems;
+
+        // Assert: the messages, positions, and levels of yamllint, in order
+        Assert.Equal(
+            [
+                new LintProblem("v.yaml", 2, 4, RuleLevel.Warning, "truthy", "truthy value should be one of [false, true]"),
+                new LintProblem("v.yaml", 3, 7, RuleLevel.Error, "octal-values", "forbidden implicit octal value \"010\""),
+                new LintProblem("v.yaml", 4, 4, RuleLevel.Error, "float-values", "forbidden infinite value \".inf\""),
+                new LintProblem("v.yaml", 5, 3, RuleLevel.Error, "empty-values", "empty value in block mapping")
+            ],
+            problems);
+    }
+
+    /// <summary>
+    ///     Test that the presets follow their definitions for the rules for the values of scalars: the default
+    ///     settings report truthy words as warnings and leave the other three rules off, and the relaxed settings
+    ///     leave all four off.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_ValueRulePresets_FollowTheirDefinition()
+    {
+        // Arrange: a document that violates the truthy, octal, and empty values rules once each
+        var text = Yaml.Lines("---", "a: yes", "b: 010", "c:");
+
+        // Act: lint with both presets
+        var byDefault = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Default).Problems;
+        var relaxed = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Relaxed).Problems;
+
+        // Assert: only truthy reports with the default settings, and nothing with the relaxed settings
+        Assert.Multiple(
+            () => Assert.Equal([("truthy", RuleLevel.Warning)], byDefault.Select(p => (p.RuleId, p.Level))),
+            () => Assert.Empty(relaxed));
+    }
+
+    /// <summary>
     ///     Test that the comment rules report comments with the yamllint message at the yamllint position, and that
     ///     the options change what is reported.
     /// </summary>
@@ -937,7 +987,7 @@ public class YamlLintTests
             "a:" + Yaml.Spaces(3) + "1" + Yaml.Spaces(3),
             "b :" + Yaml.Spaces(2) + "[ 1 ,2 ]",
             "list:",
-            "-" + Yaml.Spaces(4) + "one",
+            "  -" + Yaml.Spaces(4) + "one",
             string.Empty,
             string.Empty,
             string.Empty,
@@ -953,7 +1003,7 @@ public class YamlLintTests
             () => Assert.Empty(YamlLinter.LintText(fixedFile.FixedText, "a.yaml", YamlLintSettings.Default).Problems),
             () => Assert.Empty(fixedFile.RefusedFixes),
             () => Assert.Empty(fixedFile.RemainingProblems),
-            () => Assert.StartsWith("---\na: 1\nb: [1, 2]\nlist:\n- one\n\n\n# a very long comment", fixedFile.FixedText, StringComparison.Ordinal),
+            () => Assert.StartsWith("---\na: 1\nb: [1, 2]\nlist:\n  - one\n\n\n# a very long comment", fixedFile.FixedText, StringComparison.Ordinal),
             () => Assert.EndsWith("\nz: last\n", fixedFile.FixedText, StringComparison.Ordinal));
     }
 
@@ -977,8 +1027,9 @@ public class YamlLintTests
             "  keep" + Yaml.Spaces(2),
             "  me");
 
-        // Act: fix with the default settings
-        var fixedFile = YamlFixer.FixText(text, "a.yaml", YamlLintSettings.Default);
+        // Act: fix with the default settings, in which the truthy rule is off because its problems cannot be fixed yet
+        var settings = YamlLintSettings.Default.WithRule("truthy", RuleSettings.Disable());
+        var fixedFile = YamlFixer.FixText(text, "a.yaml", settings);
 
         // Assert: only the spacing changed, and the trailing space inside the block scalar is a problem that stays
         var remaining = Assert.Single(fixedFile.RemainingProblems);
@@ -1229,5 +1280,61 @@ public class YamlLintTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => YamlFixer.FixFilesAsync(
             new FixFilesRequest { Settings = YamlLintSettings.Default, WorkingDirectory = temp.Path },
             source.Token));
+    }
+
+    /// <summary>
+    ///     Test that the rules for anchors, repeated keys, key order, and quoted strings report their findings with the
+    ///     yamllint message at the yamllint position, and that the options turn on the checks that are off by default.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_KeyAndStringRuleViolations_ReportsProblems()
+    {
+        // Arrange: an alias that no anchor declares, a repeated key, a key out of order, a plain string, and settings
+        // that turn on the key order and the quoted strings
+        var text = Yaml.Lines("---", "b: v", "a: *x", "b: 2");
+        var all = YamlLintSettings.Default
+            .WithRule("key-ordering", RuleSettings.Enable())
+            .WithRule("quoted-strings", RuleSettings.Enable(RuleLevel.Warning));
+
+        // Act: lint with the default settings and with the settings that turn the rules on
+        var byDefault = YamlLinter.LintText(text, "k.yaml", YamlLintSettings.Default).Problems;
+        var turnedOn = YamlLinter.LintText(text, "k.yaml", all).Problems;
+
+        // Assert: the default settings check the aliases and the repeated keys, and the others check all four rules
+        Assert.Multiple(
+            () => Assert.Equal(
+                [
+                    new LintProblem("k.yaml", 3, 4, RuleLevel.Error, "anchors", "found undeclared alias \"x\""),
+                    new LintProblem("k.yaml", 4, 1, RuleLevel.Error, "key-duplicates", "duplication of key \"b\" in mapping")
+                ],
+                byDefault),
+            () => Assert.Equal(
+                [
+                    new LintProblem("k.yaml", 2, 4, RuleLevel.Warning, "quoted-strings", "string value is not quoted with any quotes"),
+                    new LintProblem("k.yaml", 3, 1, RuleLevel.Error, "key-ordering", "wrong ordering of key \"a\" in mapping"),
+                    new LintProblem("k.yaml", 3, 4, RuleLevel.Error, "anchors", "found undeclared alias \"x\""),
+                    new LintProblem("k.yaml", 4, 1, RuleLevel.Error, "key-duplicates", "duplication of key \"b\" in mapping")
+                ],
+                turnedOn));
+    }
+
+    /// <summary>
+    ///     Test that the presets follow their definitions for these rules: the aliases and the repeated keys are errors in
+    ///     both presets, and the key order and the quoted strings are not checked in either.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_KeyAndStringRulePresets_FollowTheirDefinition()
+    {
+        // Arrange: a document that violates all four rules
+        var text = Yaml.Lines("---", "b: v", "a: *x", "b: 2");
+
+        // Act: lint with both presets
+        var byDefault = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Default).Problems;
+        var relaxed = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Relaxed).Problems;
+
+        // Assert: the same two errors in both presets
+        Assert.Multiple(
+            () => Assert.Equal([("anchors", RuleLevel.Error), ("key-duplicates", RuleLevel.Error)], byDefault.Select(p => (p.RuleId, p.Level))),
+            () => Assert.Equal([("anchors", RuleLevel.Error), ("key-duplicates", RuleLevel.Error)], relaxed.Select(p => (p.RuleId, p.Level))));
     }
 }

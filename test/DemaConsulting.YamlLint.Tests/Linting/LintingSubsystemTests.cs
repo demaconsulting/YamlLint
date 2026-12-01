@@ -57,7 +57,11 @@ public class LintingSubsystemTests
         ["truthy"] = "---\na: yes\n...\n",
         ["octal-values"] = "---\na: 010\n...\n",
         ["float-values"] = "---\na: .inf\n...\n",
-        ["empty-values"] = "---\na:\n...\n"
+        ["empty-values"] = "---\na:\n...\n",
+        ["anchors"] = "---\n- *a\n...\n",
+        ["key-duplicates"] = "---\na: 1\na: 2\n...\n",
+        ["key-ordering"] = "---\nb: 1\na: 2\n...\n",
+        ["quoted-strings"] = "---\na: QUOTE\n...\n"
     };
 
     /// <summary>
@@ -66,14 +70,22 @@ public class LintingSubsystemTests
     [Fact]
     public void LintingSubsystem_ImplementedRules_EachReportsThroughEngine()
     {
-        // Arrange: a sample for every implemented rule, and the default settings with the rules turned on that the
-        // default settings leave off (float-values with its option that forbids infinite values)
+        // Arrange: a sample for every implemented rule, and the default settings with the rules that the default
+        // settings leave off turned on (float-values with its option that forbids infinite values); quoted-strings
+        // only asks for strings that match QUOTE to be quoted, so that the samples of the other rules stay clean
         var implemented = RuleCatalog.ImplementedRuleIds;
         var settings = YamlLintSettings.Default
             .WithRule("document-end", RuleSettings.Enable(RuleLevel.Error))
             .WithRule("octal-values", RuleSettings.Enable(RuleLevel.Error))
             .WithRule("empty-values", RuleSettings.Enable(RuleLevel.Error))
-            .WithRule("float-values", RuleSettings.Enable(RuleLevel.Error, ("forbid-inf", OptionValue.Boolean(true))));
+            .WithRule("float-values", RuleSettings.Enable(RuleLevel.Error, ("forbid-inf", OptionValue.Boolean(true))))
+            .WithRule("key-ordering", RuleSettings.Enable(RuleLevel.Error))
+            .WithRule(
+                "quoted-strings",
+                RuleSettings.Enable(
+                    RuleLevel.Error,
+                    ("required", OptionValue.Boolean(false)),
+                    ("extra-required", OptionValue.List(["QUOTE"]))));
 
         // Act: lint each sample
         var reported = implemented.ToDictionary(

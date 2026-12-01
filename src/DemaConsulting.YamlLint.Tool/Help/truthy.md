@@ -111,10 +111,9 @@ of the 18 words, or a value that is not a list, is an error. `check-keys` is
 name is an error. A configuration with a bad option is rejected with its
 position, and nothing is linted.
 
-**Fixable:** yes. `--fix` writes the first allowed word with the same meaning
-(`true` or `false` when they are allowed), and the tagged scalar `!!bool true`
-or `!!bool false` when no allowed word has that meaning. The data of the file
-does not change.
+**Fixable:** no. `yamllint --fix` does not fix the problems of this rule yet and leaves
+them in the file; fix them by hand. A later version will write the first
+allowed word with the same meaning, so the data of the file does not change.
 
 A file with a syntax error is checked up to the error. The rule does not see
 text that the YAML scanner could not read; fix the syntax problem first (see

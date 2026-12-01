@@ -116,9 +116,10 @@ valid regular expression, is an error that names the option. Option names are
 case-sensitive, and an unknown name is an error. A configuration with a bad
 option is rejected with its position, and nothing is linted.
 
-**Fixable:** yes. `yamllint --fix` sorts the entries of a mapping and keeps
-each comment with the entry that it belongs to, so the loaded data does not
-change.
+**Fixable:** no. `yamllint --fix` does not fix the problems of this rule yet and
+leaves them in the file; fix them by hand. A later version will sort the
+entries of a mapping and keep each comment with its entry, so the loaded data
+does not change.
 
 A file with a syntax error is checked up to the error. The rule does not see
 text that the YAML scanner could not read; fix the syntax problem first (see

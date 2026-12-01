@@ -201,6 +201,10 @@ public class YamlLinterTests
     [InlineData("octal-values", "---\na: 010\n...\n", 2, 7, "Error", "forbidden implicit octal value \"010\"")]
     [InlineData("float-values", "---\na: .nan\n...\n", 2, 4, "Error", "forbidden not a number value \".nan\"")]
     [InlineData("empty-values", "---\na:\n...\n", 2, 3, "Error", "empty value in block mapping")]
+    [InlineData("anchors", "---\n- *a\n...\n", 2, 3, "Error", "found undeclared alias \"a\"")]
+    [InlineData("key-duplicates", "---\na: 1\na: 2\n...\n", 3, 1, "Error", "duplication of key \"a\" in mapping")]
+    [InlineData("key-ordering", "---\nb: 1\na: 2\n...\n", 3, 1, "Error", "wrong ordering of key \"a\" in mapping")]
+    [InlineData("quoted-strings", "---\na: QUOTE\n...\n", 2, 4, "Error", "string value is not quoted")]
     public void YamlLinter_LintText_TokenRuleViolation_ReportsProblemOfThatRule(
         string ruleId,
         string text,
@@ -209,19 +213,27 @@ public class YamlLinterTests
         string level,
         string message)
     {
-        // Arrange: the default settings, with the rules on that the default settings leave off
+        // Arrange: the default settings, with the rules on that the default settings leave off; quoted strings are
+        // optional, and only a string that matches QUOTE must be quoted, so that the other texts stay clean
         var settings = YamlLintSettings.Default
             .WithRule("document-end", RuleSettings.Enable(RuleLevel.Error))
             .WithRule("octal-values", RuleSettings.Enable(RuleLevel.Error))
             .WithRule("empty-values", RuleSettings.Enable(RuleLevel.Error))
-            .WithRule("float-values", RuleSettings.Enable(RuleLevel.Error, ("forbid-nan", OptionValue.Boolean(true))));
+            .WithRule("float-values", RuleSettings.Enable(RuleLevel.Error, ("forbid-nan", OptionValue.Boolean(true))))
+            .WithRule("key-ordering", RuleSettings.Enable(RuleLevel.Error))
+            .WithRule(
+                "quoted-strings",
+                RuleSettings.Enable(
+                    RuleLevel.Error,
+                    ("required", OptionValue.Boolean(false)),
+                    ("extra-required", OptionValue.List(["QUOTE"]))));
 
         // Act: lint the text
         var problems = YamlLinter.LintText(text, "a.yaml", settings).Problems;
 
         // Assert: exactly one problem, of the rule that the text violates, with the level of the settings
         Assert.Equal(
-            [new LintProblem("a.yaml", line, column, Enum.Parse<RuleLevel>(level), ruleId, message, Fixable: true)],
+            [new LintProblem("a.yaml", line, column, Enum.Parse<RuleLevel>(level), ruleId, message, Fixable: RuleCatalog.GetFixability(ruleId) != RuleFixability.None)],
             problems);
     }
 

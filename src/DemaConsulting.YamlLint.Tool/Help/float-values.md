@@ -115,12 +115,13 @@ Option names are case-sensitive, and an unknown name is an error. A
 configuration with a bad option is rejected with its position, and nothing is
 linted.
 
-**Fixable:** partial. `--fix` writes a decimal that starts with the point with
-a zero (`.5` becomes `0.5`), and writes a number with an exponent out as a
-decimal with the same value and at least one digit after the point (`10e-6`
-becomes `0.00001`, `1e3` becomes `1000.0`). A forbidden `.nan` or `.inf` has no
-other spelling, so it is not fixed. Some YAML 1.1 loaders read a number such as
-`1e3` as text; `--fix` refuses a change that would change the data of the file.
+**Fixable:** no. `yamllint --fix` does not fix the problems of this rule yet and leaves
+them in the file; fix them by hand. A later version will write a decimal that
+starts with the point with a zero (`.5` becomes `0.5`), and a number with an
+exponent as a decimal with the same value. A forbidden `.nan` or `.inf` has no
+other spelling, so it will not be fixed. Some YAML 1.1 loaders read a number
+such as `1e3` as text; a fix will be refused when it would change the data of
+the file.
 
 A file with a syntax error is checked up to the error. The rule does not see
 text that the YAML scanner could not read; fix the syntax problem first (see

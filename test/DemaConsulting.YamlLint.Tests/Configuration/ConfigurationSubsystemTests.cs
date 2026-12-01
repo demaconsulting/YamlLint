@@ -525,21 +525,6 @@ public class ConfigurationSubsystemTests
     }
 
     /// <summary>
-    ///     Validates that options of a rule that is not implemented are accepted without being checked.
-    /// </summary>
-    [Fact]
-    public void ConfigurationSubsystem_UnimplementedRuleOptions_AreAcceptedUnchecked()
-    {
-        // Arrange and act: options with values that no real rule would accept, on rules that are not implemented
-        var unimplemented = RuleCatalog.RuleIds.First(id => !RuleCatalog.IsImplemented(id));
-        var result = SettingsLoader.Parse($"rules:\n  {unimplemented}:\n    anything: [1, 2]\n    other: -5\n", "u.yaml");
-
-        // Assert: the options are kept as written
-        Assert.True(result.Succeeded, string.Join(Environment.NewLine, result.Diagnostics));
-        Assert.Equal(OptionValue.Integer(-5), result.Settings!.GetRule(unimplemented).Options["other"]);
-    }
-
-    /// <summary>
     ///     Validates that values of the wrong shape or type are all reported together, each at its position.
     /// </summary>
     [Fact]

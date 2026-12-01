@@ -99,22 +99,6 @@ public class DocumentLinterTests
     }
 
     /// <summary>
-    ///     Validates that an enabled rule that is not implemented is accepted and not checked.
-    /// </summary>
-    [Fact]
-    public void DocumentLinter_Configure_EnabledRuleNotImplemented_IsSkipped()
-    {
-        // Arrange: settings that enable a rule that this version does not check
-        var settings = new YamlLintSettings().WithRule("indentation", RuleSettings.Enable());
-
-        // Act: configure
-        var rules = DocumentLinter.Configure(settings);
-
-        // Assert: no rule is configured and no exception is thrown
-        Assert.Empty(rules);
-    }
-
-    /// <summary>
     ///     Validates that invalid options of several rules are all listed in one exception.
     /// </summary>
     [Fact]
@@ -186,7 +170,11 @@ public class DocumentLinterTests
         ("truthy", "a: yes\n", 1, 4, "truthy value should be one of [false, true]"),
         ("octal-values", "a: 010\n", 1, 7, "forbidden implicit octal value \"010\""),
         ("float-values", "a: .inf\n", 1, 4, "forbidden infinite value \".inf\""),
-        ("empty-values", "a:\n", 1, 3, "empty value in block mapping")
+        ("empty-values", "a:\n", 1, 3, "empty value in block mapping"),
+        ("anchors", "- *a\n", 1, 3, "found undeclared alias \"a\""),
+        ("key-duplicates", "a: 1\na: 2\n", 2, 1, "duplication of key \"a\" in mapping"),
+        ("key-ordering", "b: 1\na: 2\n", 2, 1, "wrong ordering of key \"a\" in mapping"),
+        ("quoted-strings", "a: b\n", 1, 4, "string value is not quoted with any quotes")
     ];
 
     /// <summary>
@@ -222,7 +210,7 @@ public class DocumentLinterTests
         var problems = Lint(text, Enabling(ruleId));
 
         // Assert: exactly one problem with every field set
-        Assert.Equal([new LintProblem("a.yaml", line, column, RuleLevel.Error, ruleId, message, Fixable: true)], problems);
+        Assert.Equal([new LintProblem("a.yaml", line, column, RuleLevel.Error, ruleId, message, Fixable: RuleCatalog.GetFixability(ruleId) != RuleFixability.None)], problems);
     }
 
     /// <summary>
@@ -247,13 +235,13 @@ public class DocumentLinterTests
     public void DocumentLinter_Lint_AllImplementedRulesEnabled_EachReportsItsOwnProblem()
     {
         // Arrange: a text that breaks every implemented rule once
-        var text = "a  : 1 \r\n" + "b: " + new string('x', 40) + " " + new string('y', 40) + "\r\n\r\n\r\n\r\nc: [x,  y]\r\nd:\r\n  -   z\r\ng: 1 #c\r\n # d\r\ne: { x: 1}\r\nf: [ y]\r\nk:\r\n  l:\r\n     m: 1";
+        var text = "a  : 1 \r\n" + "b: " + new string('x', 40) + " " + new string('y', 40) + "\r\n\r\n\r\n\r\nc: [x,  y]\r\nd:\r\n  -   z\r\ng: 1 #c\r\n # d\r\ne: { x: 1}\r\nf: [ y]\r\nn: yes\r\no: 010\r\np: .inf\r\nq:\r\nk:\r\n  l:\r\n     m: 1\r\nh: *q\r\na: 2";
         var settings = Enabling([.. RuleCatalog.ImplementedRuleIds]);
 
         // Act: lint
         var problems = Lint(text, settings);
 
-        // Assert: the problems of all fifteen rules are present
+        // Assert: the problems of all implemented rules are present
         Assert.Equal(
             [.. RuleCatalog.ImplementedRuleIds.Order(StringComparer.Ordinal)],
             problems.Select(p => p.RuleId).Distinct().Order(StringComparer.Ordinal));

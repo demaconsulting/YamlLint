@@ -111,10 +111,11 @@ or false`). Option names are case-sensitive, and an unknown name is an error.
 A configuration with a bad option is rejected with its position, and nothing
 is linted.
 
-**Fixable:** partial. A repeated anchor can be renamed together with the
-aliases that follow it, and an unused anchor can be removed, without changing
-the data. An alias of an undeclared anchor is invalid YAML data, so it cannot
-be fixed.
+**Fixable:** no. `yamllint --fix` does not fix the problems of this rule yet and
+leaves them in the file; fix them by hand. A later version will rename a
+repeated anchor together with the aliases that follow it, and remove an unused
+anchor, without changing the data. An alias of an undeclared anchor is invalid
+YAML data, so it cannot be fixed.
 
 **Failing YAML** (from `bad`; the problem is at line 4, column 7):
 

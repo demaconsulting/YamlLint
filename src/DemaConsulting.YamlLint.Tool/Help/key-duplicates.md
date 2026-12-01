@@ -109,9 +109,10 @@ unquoted; a quoted word, a number, or a list is an error (`option
 case-sensitive, and an unknown name is an error. A configuration with a bad
 option is rejected with its position, and nothing is linted.
 
-**Fixable:** yes. `yamllint --fix` keeps the last value of a repeated key,
-which is the value that loaders keep, and removes the earlier entry, so the
-loaded data does not change.
+**Fixable:** no. `yamllint --fix` does not fix the problems of this rule yet and
+leaves them in the file; fix them by hand. A later version will keep the last
+value of a repeated key, which is the value that loaders keep, so the loaded
+data does not change.
 
 A file with a syntax error is checked up to the error. The rule does not see
 text that the YAML scanner could not read; fix the syntax problem first (see

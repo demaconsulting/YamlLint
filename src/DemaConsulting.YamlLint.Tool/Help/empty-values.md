@@ -108,9 +108,10 @@ true or false`). Option names are case-sensitive, and an unknown name is an
 error. A configuration with a bad option is rejected with its position, and
 nothing is linted.
 
-**Fixable:** yes. `--fix` writes a space and the word `null` right after the
-colon or hyphen, which keeps the value and the rest of the line, including a
-comment.
+**Fixable:** no. `yamllint --fix` does not fix the problems of this rule yet and leaves
+them in the file; fix them by hand. A later version will write a space and the
+word `null` right after the colon or hyphen, which keeps the value and the rest
+of the line, including a comment.
 
 A file with a syntax error is checked up to the error. The rule does not see
 text that the YAML scanner could not read; fix the syntax problem first (see

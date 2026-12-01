@@ -38,7 +38,7 @@ internal static class TestSettings
     ///     The names of the rules that read the tokens of a document and are therefore turned off in
     ///     <see cref="LineRules"/>.
     /// </summary>
-    private static readonly string[] TokenRuleIds = ["braces", "brackets", "colons", "commas", "comments", "comments-indentation", "hyphens", "indentation", "document-start", "document-end"];
+    private static readonly string[] TokenRuleIds = ["anchors", "braces", "brackets", "colons", "commas", "comments", "comments-indentation", "hyphens", "indentation", "document-start", "document-end", "truthy", "key-duplicates"];
 
     /// <summary>
     ///     Gets the default settings with the token-based rules turned off.

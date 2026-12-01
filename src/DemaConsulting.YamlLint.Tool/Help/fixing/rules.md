@@ -56,9 +56,10 @@ removes the first marker and refuses the second.
 
 **Not yet fixable.** The 9 rules `indentation`, `truthy`, `octal-values`,
 `float-values`, `empty-values`, `key-duplicates`, `key-ordering`,
-`quoted-strings`, and `anchors` are accepted in the configuration but not yet
-checked (see [[rules]]), so they are not yet fixed either. They will get fixes
-when they are checked, with the same promise: the data stays the same.
+`quoted-strings`, and `anchors` are checked (see [[rules]]) but not yet fixed:
+`yamllint --fix` leaves their problems in the file and reports them, and
+`yamllint help <rule>` says how to fix them by hand. They will get fixes in a
+later version, with the same promise: the data stays the same.
 
 **Good practice.** Commit your files first, run `yamllint --fix --dry-run` to
 see the change, run `yamllint --fix`, and review the diff. Then lint again;

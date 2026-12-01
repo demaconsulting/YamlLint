@@ -258,32 +258,6 @@ public class RulesSubsystemTests
     }
 
     /// <summary>
-    ///     Validates that a rule that is known but not implemented accepts options of every kind without
-    ///     validating them and creates no rule.
-    /// </summary>
-    [Fact]
-    public void RulesSubsystem_UnimplementedRules_OptionsOfEveryKind_AreAcceptedWithoutRule()
-    {
-        // Arrange: options of every kind, with values that no real rule would accept
-        var options = new Dictionary<string, OptionValue>
-        {
-            ["flag"] = OptionValue.Boolean(true),
-            ["count"] = OptionValue.Integer(-5),
-            ["mode"] = OptionValue.Text("anything"),
-            ["items"] = OptionValue.List(["a", "b"])
-        };
-        var unimplemented = RuleCatalog.RuleIds.Where(id => !RuleCatalog.IsImplemented(id)).ToList();
-
-        // Act: create each rule that is not implemented
-        var creations = unimplemented.Select(id => RuleCatalog.Create(id, options)).ToList();
-
-        // Assert: there are such rules, and none gives a rule or a problem
-        Assert.NotEmpty(unimplemented);
-        Assert.All(creations, c => Assert.Null(c.Rule));
-        Assert.All(creations, c => Assert.Empty(c.Problems));
-    }
-
-    /// <summary>
     ///     Validates that every option of every implemented rule accepts values of its documented kind and
     ///     range through the catalog, including the limits that switch a check off with -1.
     /// </summary>
@@ -376,6 +350,17 @@ public class RulesSubsystemTests
     [InlineData("empty-values", "forbid-in-flow-mappings", "boolean:false")]
     [InlineData("empty-values", "forbid-in-block-sequences", "boolean:true")]
     [InlineData("empty-values", "forbid-in-block-sequences", "boolean:false")]
+    [InlineData("anchors", "forbid-undeclared-aliases", "boolean:false")]
+    [InlineData("anchors", "forbid-duplicated-anchors", "boolean:true")]
+    [InlineData("anchors", "forbid-unused-anchors", "boolean:true")]
+    [InlineData("key-duplicates", "forbid-duplicated-merge-keys", "boolean:true")]
+    [InlineData("key-ordering", "ignored-keys", "list:^name$,x")]
+    [InlineData("quoted-strings", "quote-type", "text:single")]
+    [InlineData("quoted-strings", "quote-type", "text:consistent")]
+    [InlineData("quoted-strings", "required", "text:only-when-needed")]
+    [InlineData("quoted-strings", "required", "boolean:false")]
+    [InlineData("quoted-strings", "allow-quoted-quotes", "boolean:true")]
+    [InlineData("quoted-strings", "check-keys", "boolean:true")]
     public void RulesSubsystem_ImplementedRules_ValidOptionValue_IsAcceptedThroughCatalog(string ruleId, string option, string spec)
     {
         // Arrange: one option with a value of the documented kind and range
@@ -486,6 +471,21 @@ public class RulesSubsystemTests
     [InlineData("empty-values", "forbid-in-block-mappings", "integer")]
     [InlineData("empty-values", "forbid-in-flow-mappings", "text")]
     [InlineData("empty-values", "forbid-in-block-sequences", "list")]
+    [InlineData("anchors", "forbid-undeclared-aliases", "text")]
+    [InlineData("anchors", "forbid-duplicated-anchors", "integer")]
+    [InlineData("anchors", "forbid-unused-anchors", "list")]
+    [InlineData("key-duplicates", "forbid-duplicated-merge-keys", "integer")]
+    [InlineData("key-duplicates", "forbid-duplicated-merge-keys", "text")]
+    [InlineData("key-ordering", "ignored-keys", "text")]
+    [InlineData("key-ordering", "ignored-keys", "boolean")]
+    [InlineData("quoted-strings", "quote-type", "integer")]
+    [InlineData("quoted-strings", "quote-type", "text")]
+    [InlineData("quoted-strings", "required", "text")]
+    [InlineData("quoted-strings", "required", "integer")]
+    [InlineData("quoted-strings", "allow-quoted-quotes", "list")]
+    [InlineData("quoted-strings", "check-keys", "integer")]
+    [InlineData("quoted-strings", "extra-required", "text")]
+    [InlineData("quoted-strings", "extra-allowed", "boolean")]
     public void RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName(string ruleId, string option, string kind)
     {
         // Arrange: one option with a value that the rule cannot accept
@@ -601,8 +601,9 @@ public class RulesSubsystemTests
     [Fact]
     public void RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports()
     {
-        // Arrange: fifteen documents, each with exactly one kind of violation; every document that is not about the
-        // document markers starts with a marker and ends with an end marker
+        // Arrange: one document for each rule that reports with its default options, with exactly one kind of
+        // violation; every document that is not about the document markers starts with a marker and ends with an
+        // end marker
         var documents = new Dictionary<string, string>
         {
             ["trailing-spaces"] = Yaml.Lines("---", "a: 1 ", "b: 2", "..."),
@@ -615,14 +616,18 @@ public class RulesSubsystemTests
             ["colons"] = Yaml.Lines("---", "a  : 1", "b: 2", "..."),
             ["comments"] = Yaml.Lines("---", "a: 1 # c", "b: 2", "..."),
             ["comments-indentation"] = Yaml.Lines("---", "a: 1", "  # c", "b: 2", "..."),
-            ["commas"] = Yaml.Lines("---", "a: [x,y]", "b: 2", "..."),
-            ["hyphens"] = Yaml.Lines("---", "a:", "  -   x", "b: 2", "..."),
+            ["commas"] = Yaml.Lines("---", "a: [1,2]", "b: 2", "..."),
+            ["hyphens"] = Yaml.Lines("---", "a:", "  -   1", "b: 2", "..."),
             ["indentation"] = Yaml.Lines("---", "a:", "  b:", "     c: 1", "..."),
             ["document-start"] = Yaml.Lines("a: 1", "b: 2", "..."),
             ["document-end"] = Yaml.Lines("---", "a: 1", "b: 2"),
             ["truthy"] = Yaml.Lines("---", "a: yes", "b: 2", "..."),
             ["octal-values"] = Yaml.Lines("---", "a: 010", "b: 2", "..."),
-            ["empty-values"] = Yaml.Lines("---", "a:", "b: 2", "...")
+            ["empty-values"] = Yaml.Lines("---", "a:", "b: 2", "..."),
+            ["anchors"] = Yaml.Lines("---", "a: *x", "b: 2", "..."),
+            ["key-duplicates"] = Yaml.Lines("---", "a: 1", "a: 2", "..."),
+            ["key-ordering"] = Yaml.Lines("---", "b: 1", "a: 2", "..."),
+            ["quoted-strings"] = Yaml.Lines("---", "a: b", "c: 2", "...")
         };
 
         // Act: check each document with every implemented rule
@@ -1044,7 +1049,7 @@ public class RulesSubsystemTests
     {
         // Arrange: a mapping whose nested key is indented one space too far, a list that is indented as required, and
         // a list that is not indented under a key, in a document with both markers
-        var text = Yaml.Lines("---", "a:", "  b:", "     c: 1", "  d:", "    - e", "f:", "- g", "...");
+        var text = Yaml.Lines("---", "a:", "  b:", "     c: 1", "  d:", "    - 5", "f:", "- 6", "...");
 
         // Act: check with every implemented rule created from the catalog
         var findings = CheckWithImplementedRules(text);
@@ -1275,12 +1280,14 @@ public class RulesSubsystemTests
             ["---", "a  : 1", "b: [x,y]", "c:", "  -   z", "..."],
             ["---", "a: { b }", "c: [ d ]", "e: { }", "..."],
             ["---", "a: 1 #c", "# d", "  # e", "b: 2", "..."],
-            ["---", "a: yes", "b: 010", "c: 0o7", "d:", "e: [x, 1]", "..."]
+            ["---", "a: yes", "b: 010", "c: 0o7", "d:", "e: [x, 1]", "..."],
+            ["---", "a: &x 1", "a: *y", "c: v", "..."]
         ];
         string[] tokenRules =
         [
             "braces", "brackets", "colons", "commas", "comments", "comments-indentation", "hyphens", "indentation",
-            "document-start", "document-end"
+            "document-start", "document-end", "truthy", "octal-values", "empty-values", "anchors", "key-duplicates",
+            "key-ordering", "quoted-strings"
         ];
 
         foreach (var lines in documents)

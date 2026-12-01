@@ -86,11 +86,11 @@ public class HelpCommandTests
     }
 
     /// <summary>
-    ///     Test that the root cards are the topics of the tool (the usage topics, the fixing topic, and the rule
-    ///     cards), and that the catalog shows exactly them.
+    ///     Test that the root cards are the topics of the tool (the usage topics, the fixing topic, and one card
+    ///     for each rule), and that the catalog shows exactly them.
     /// </summary>
     [Fact]
-    public void HelpCommand_RootCardIds_ShippedCatalog_AreTheTwentyThreeTopics()
+    public void HelpCommand_RootCardIds_ShippedCatalog_AreTheExpectedTopics()
     {
         // Arrange: the topics that the tool must offer and the catalog it ships
         string[] expected =
@@ -98,7 +98,8 @@ public class HelpCommandTests
             "getting-started", "command-line", "configuration", "directives", "output-formats", "rules", "syntax",
             "self-validation", "fixing", "line-length", "trailing-spaces", "new-line-at-end-of-file", "new-lines",
             "empty-lines", "document-start", "document-end", "colons", "commas", "hyphens", "braces", "brackets",
-            "comments", "comments-indentation", "indentation"
+            "comments", "comments-indentation", "indentation", "truthy", "octal-values", "float-values",
+            "empty-values", "anchors", "key-duplicates", "key-ordering", "quoted-strings"
         ];
         var catalog = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration());
 
@@ -260,7 +261,12 @@ public class HelpCommandTests
             var fixLine = entry.Body[entry.Start..entry.Body.IndexOf("\n\n", entry.Start, StringComparison.Ordinal)];
             Assert.Contains("yamllint --fix", fixLine.ReplaceLineEndings(" "), StringComparison.Ordinal);
             var howToFix = entry.Body[entry.Body.IndexOf("**How to fix", StringComparison.Ordinal)..];
-            Assert.Contains("yamllint --fix", howToFix, StringComparison.Ordinal);
+
+            // A rule that has no fix yet does not tell the reader to run the fixer
+            if (RuleCatalog.GetFixability(entry.Id) != RuleFixability.None)
+            {
+                Assert.Contains("yamllint --fix", howToFix, StringComparison.Ordinal);
+            }
         });
     }
 

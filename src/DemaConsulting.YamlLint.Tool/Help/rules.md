@@ -1,6 +1,6 @@
 ---
 title: Rules
-summary: All 23 yamllint rules, which ones are checked now, and how to turn rules off.
+summary: All 23 yamllint rules, whether --fix fixes them, and how to turn rules off.
 aliases:
   - rule-list
   - checks
@@ -55,28 +55,23 @@ a name; the report names the rule of each problem in parentheses, and
 `warning`, and some rules have options. The presets `default` and `relaxed`
 set them; see [[configuration]].
 
-**Checked now.** These eighteen rules report problems, and each has a card:
+**Checked now.** All 23 rules report problems, and each has a card:
 
-- `braces`, `brackets`, `colons`, `commas`, `comments`, `comments-indentation`,
-  `hyphens`, `document-start`, `document-end`, `line-length`,
-  `trailing-spaces`, `new-line-at-end-of-file`, `new-lines`, `empty-lines`,
-  `truthy`, `octal-values`, `float-values`, and `empty-values`.
+- `anchors`, `braces`, `brackets`, `colons`, `commas`, `comments`,
+  `comments-indentation`, `document-end`, `document-start`, `empty-lines`,
+  `empty-values`, `float-values`, `hyphens`, `indentation`, `key-duplicates`,
+  `key-ordering`, `line-length`, `new-line-at-end-of-file`, `new-lines`,
+  `octal-values`, `quoted-strings`, `trailing-spaces`, and `truthy`.
 - `syntax` is not one of the 23 rules. It reports YAML that cannot be
   parsed, and it is always on; see [[syntax]].
 
 **Levels in the presets.** `extends: default` enables the rules of the table
 at the level in the column `default`, and `extends: relaxed` at the level in
-the column `relaxed`; `disabled` means that the preset leaves the rule off. A
-rule that is not checked yet is listed too, because a configuration may name it.
-
-**Accepted, not checked yet.** The other 5 rules are accepted in the
-configuration, with their options, so a configuration written for the Python
-yamllint loads. They report nothing until a later version checks them. More
-rules are coming; run `yamllint help rules` after an update.
+the column `relaxed`; `disabled` means that the preset leaves the rule off.
 
 | Rule | Level in `default` | Level in `relaxed` | Checked now | Fixable |
 | --- | --- | --- | --- | --- |
-| `anchors` | error | error | not yet | no |
+| `anchors` | error | error | yes: [[anchors]] | no |
 | `braces` | error | warning | yes: [[braces]] | partial |
 | `brackets` | error | warning | yes: [[brackets]] | partial |
 | `colons` | error | warning | yes: [[colons]] | yes |
@@ -86,24 +81,24 @@ rules are coming; run `yamllint help rules` after an update.
 | `document-end` | disabled | disabled | yes: [[document-end]] | partial |
 | `document-start` | warning | disabled | yes: [[document-start]] | partial |
 | `empty-lines` | error | warning | yes: [[empty-lines]] | partial |
-| `empty-values` | disabled | disabled | not yet | no |
-| `float-values` | disabled | disabled | not yet | no |
+| `empty-values` | disabled | disabled | yes: [[empty-values]] | no |
+| `float-values` | disabled | disabled | yes: [[float-values]] | no |
 | `hyphens` | error | warning | yes: [[hyphens]] | yes |
 | `indentation` | error | warning | yes: [[indentation]] | no |
-| `key-duplicates` | error | error | not yet | no |
-| `key-ordering` | disabled | disabled | not yet | no |
+| `key-duplicates` | error | error | yes: [[key-duplicates]] | no |
+| `key-ordering` | disabled | disabled | yes: [[key-ordering]] | no |
 | `line-length` | error | warning | yes: [[line-length]] | partial |
 | `new-line-at-end-of-file` | error | error | yes: [[new-line-at-end-of-file]] | yes |
 | `new-lines` | error | error | yes: [[new-lines]] | yes |
-| `octal-values` | disabled | disabled | not yet | no |
-| `quoted-strings` | disabled | disabled | not yet | no |
+| `octal-values` | disabled | disabled | yes: [[octal-values]] | no |
+| `quoted-strings` | disabled | disabled | yes: [[quoted-strings]] | no |
 | `trailing-spaces` | error | error | yes: [[trailing-spaces]] | partial |
-| `truthy` | warning | disabled | not yet | no |
+| `truthy` | warning | disabled | yes: [[truthy]] | no |
 
 **Fixable.** `yamllint --fix` repairs the problems of a rule when the column
 says `yes`, and repairs most of them when it says `partial`; each rule card
-says what is left. A rule that is not checked yet has nothing to fix. See
-[[fixing]].
+says what is left. A rule that says `no` is not fixed yet: its problems are
+reported but `--fix` leaves them. See [[fixing]].
 
 **How to change a rule.**
 

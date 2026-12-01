@@ -348,67 +348,38 @@ public class SettingsLoaderTests
     }
 
     /// <summary>
-    ///     Validates that the options of a rule that this version does not implement are accepted without
-    ///     validation.
-    /// </summary>
-    [Fact]
-    public void SettingsLoader_Parse_OptionsOfUnimplementedRule_AreAcceptedUnchecked()
-    {
-        // Arrange: options of rules that are known but not implemented, with values that no rule would accept
-        var yaml = Lines(
-            "rules:",
-            "  float-values:",
-            "    spaces: 2",
-            "    indent-sequences: true",
-            "    nonsense: [a, b]",
-            "  truthy:",
-            "    allowed-values: ['true', 'false', 'on']",
-            "    level: warning");
-
-        // Act: load it
-        var settings = Load(yaml);
-
-        // Assert: the options are stored with their kinds
-        var floatValues = settings.GetRule("float-values").Options;
-        Assert.Equal(OptionValue.Integer(2), floatValues["spaces"]);
-        Assert.Equal(OptionValue.Boolean(true), floatValues["indent-sequences"]);
-        Assert.Equal(OptionValue.List(["a", "b"]), floatValues["nonsense"]);
-        Assert.Equal(OptionValue.List(["true", "false", "on"]), settings.GetRule("truthy").Options["allowed-values"]);
-        Assert.Equal(RuleLevel.Warning, settings.GetRule("truthy").Level);
-    }
-
-    /// <summary>
     ///     Validates how scalars become option values: quoting forces text, and plain scalars become booleans,
-    ///     whole numbers, or text.
+    ///     whole numbers, or text; the rules accept only the kind that they expect, so a wrong spelling is an error.
     /// </summary>
     [Fact]
     public void SettingsLoader_Parse_OptionScalarKinds_FollowQuotingAndSpelling()
     {
-        // Arrange: an unimplemented rule so that every kind is accepted
-        var yaml = Lines(
+        // Arrange: valid spellings of a boolean and of whole numbers, and spellings that are text
+        var valid = Lines(
             "rules:",
-            "  indentation:",
-            "    a: true",
-            "    b: 'true'",
-            "    c: 42",
-            "    d: \"42\"",
-            "    e: 1.5",
-            "    f: -3",
-            "    g: 99999999999",
-            "    h: text");
+            "  line-length:",
+            "    max: 42",
+            "    allow-non-breakable-words: true",
+            "  colons:",
+            "    max-spaces-before: -1");
+        string[] textSpellings =
+        [
+            Lines("rules:", "  line-length:", "    max: '42'"),
+            Lines("rules:", "  line-length:", "    max: \"42\""),
+            Lines("rules:", "  line-length:", "    max: 1.5"),
+            Lines("rules:", "  line-length:", "    max: 99999999999"),
+            Lines("rules:", "  line-length:", "    allow-non-breakable-words: 'true'")
+        ];
 
-        // Act: load it
-        var options = Load(yaml).GetRule("indentation").Options;
+        // Act: load them
+        var settings = Load(valid);
+        var failures = textSpellings.Select(Fail).ToList();
 
-        // Assert: kinds
-        Assert.Equal(OptionValue.Boolean(true), options["a"]);
-        Assert.Equal(OptionValue.Text("true"), options["b"]);
-        Assert.Equal(OptionValue.Integer(42), options["c"]);
-        Assert.Equal(OptionValue.Text("42"), options["d"]);
-        Assert.Equal(OptionValue.Text("1.5"), options["e"]);
-        Assert.Equal(OptionValue.Integer(-3), options["f"]);
-        Assert.Equal(OptionValue.Text("99999999999"), options["g"]);
-        Assert.Equal(OptionValue.Text("text"), options["h"]);
+        // Assert: plain scalars are a boolean and whole numbers, and the other spellings are not accepted
+        Assert.Equal(OptionValue.Integer(42), settings.GetRule("line-length").Options["max"]);
+        Assert.Equal(OptionValue.Boolean(true), settings.GetRule("line-length").Options["allow-non-breakable-words"]);
+        Assert.Equal(OptionValue.Integer(-1), settings.GetRule("colons").Options["max-spaces-before"]);
+        Assert.All(failures, diagnostics => Assert.Single(diagnostics));
     }
 
     /// <summary>
@@ -568,26 +539,6 @@ public class SettingsLoaderTests
 
         // Assert: one diagnostic per problem, at the lines where they are written
         Assert.Equal([2, 4, 5, 7], diagnostics.Select(d => d.Line));
-    }
-
-    /// <summary>
-    ///     Validates that a rule that is known but not implemented accepts options of every kind.
-    /// </summary>
-    [Fact]
-    public void SettingsLoader_Parse_UnimplementedRuleWithAnyOptionKinds_IsAccepted()
-    {
-        // Arrange and act: options of several kinds on a rule that is not implemented
-        var settings = Load(Lines(
-            "rules:",
-            "  float-values:",
-            "    spaces: 2",
-            "    indent-sequences: consistent",
-            "    check-multi-line-strings: false"));
-
-        // Assert: the options are kept unchecked
-        Assert.Equal(OptionValue.Integer(2), settings.GetRule("float-values").Options["spaces"]);
-        Assert.Equal(OptionValue.Text("consistent"), settings.GetRule("float-values").Options["indent-sequences"]);
-        Assert.Equal(OptionValue.Boolean(false), settings.GetRule("float-values").Options["check-multi-line-strings"]);
     }
 
     /// <summary>

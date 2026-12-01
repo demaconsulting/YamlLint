@@ -38,11 +38,12 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         <see langword="null"/>).
 ///     </para>
 ///     <para>
-///         <b>Implemented now:</b> the problems of these rules are reported; every other rule is accepted in
-///         configuration, with its options, but not checked. The line-based rules read the lines of a file; the rules
+///         <b>Implemented now:</b> the problems of all 23 rules are reported. The line-based rules read the lines of a file; the rules
 ///         <c>braces</c>, <c>brackets</c>, <c>colons</c>, <c>commas</c>, <c>comments</c>, <c>comments-indentation</c>,
-///         <c>hyphens</c>, <c>indentation</c>, <c>document-start</c>, and <c>document-end</c> read the tokens and
-///         comments of the YAML text, and on a file with a syntax error they check the text before the error. This table matches this version; the authority is
+///         <c>hyphens</c>, <c>indentation</c>, <c>document-start</c>, <c>document-end</c>, <c>truthy</c>,
+///         <c>octal-values</c>, <c>float-values</c>, <c>empty-values</c>, <c>anchors</c>, <c>key-duplicates</c>,
+///         <c>key-ordering</c>, and <c>quoted-strings</c> read the tokens and comments of the YAML
+///         text, and on a file with a syntax error they check the text before the error. This table matches this version; the authority is
 ///         <c>RuleCatalog.ImplementedRuleIds</c>. Which of these rules the presets <c>default</c> and <c>relaxed</c>
 ///         (<c>extends: default</c> and <c>extends: relaxed</c>) enable, and at which level, is the table in
 ///         <c>DemaConsulting.YamlLint.Configuration</c>.
@@ -81,8 +82,9 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         scalars), <c>empty-lines</c> (not inside scalars), <c>document-start</c> and <c>document-end</c> (not a
 ///         marker that separates documents), <c>braces</c> and <c>brackets</c> (not a forbidden collection), and
 ///         <c>line-length</c> (not a key that is too long, an alias, or a comment that is a list, a URL, a directive,
-///         or commented-out YAML); and <c>None</c> for the rules that are accepted but not checked yet, which have no
-///         fix yet. The help card of each rule says the same as <c>Fixable: yes</c>, <c>partial</c>, or <c>no</c>.
+///         or commented-out YAML); and <c>None</c> for the other 9 rules (<c>anchors</c>, <c>empty-values</c>,
+///         <c>float-values</c>, <c>indentation</c>, <c>key-duplicates</c>, <c>key-ordering</c>, <c>octal-values</c>,
+///         <c>quoted-strings</c>, and <c>truthy</c>), which are not fixed yet. The help card of each rule says the same as <c>Fixable: yes</c>, <c>partial</c>, or <c>no</c>.
 ///     </para>
 ///     <para>
 ///         <b>Valid option values.</b> Every option of an implemented rule is checked when settings are loaded or when
@@ -90,11 +92,15 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         unquoted number; a quoted number is text) inside the range above, so a negative number (below -1 for the spacing options of <c>braces</c>, <c>brackets</c>, <c>colons</c>, <c>commas</c>, <c>comments</c>, and <c>hyphens</c>, where -1 switches a check off), a fraction, or text
 ///         is an error such as <c>option "max" must be a whole number at least 0</c>; a boolean must be an
 ///         <c>OptionValue.Boolean</c> (an unquoted <c>true</c> or <c>false</c> in a file; the option <c>forbid</c> of
-///         <c>braces</c> and <c>brackets</c> also accepts the text <c>non-empty</c>); a list must be an
-///         <c>OptionValue.List</c> of text whose items are among the accepted words (<c>truthy: allowed-values</c>); a choice must be one of the
+///         <c>braces</c> and <c>brackets</c> also accepts the text <c>non-empty</c>, and the option <c>required</c> of
+///         <c>quoted-strings</c> the text <c>only-when-needed</c>); a list must be an <c>OptionValue.List</c> of text,
+///         whose items are among the accepted words (<c>truthy: allowed-values</c>) or, for <c>ignored-keys</c>,
+///         <c>extra-required</c>, and <c>extra-allowed</c>, are regular expressions (.NET syntax, searched anywhere in
+///         the text; an entry that is not a valid expression is an error); a choice must be one of the
 ///         listed words, compared case-sensitively (<c>option "type" must be one of: unix, dos, platform</c>); and the
 ///         name of an option is case-sensitive, an unknown name is an error that lists the allowed names, and a rule
-///         without options rejects every option. The option <c>spaces</c> of <c>indentation</c> is a whole number from 1 or the word <c>consistent</c>, and <c>indent-sequences</c> is a boolean or one of the words <c>whatever</c> and <c>consistent</c> (<c>option "spaces" must be a whole number of at least 1 or consistent</c>). A rule that is not implemented accepts any option unchecked.
+///         without options rejects every option. The option <c>spaces</c> of <c>indentation</c> is a whole number from 1 or the word <c>consistent</c>, and <c>indent-sequences</c> is a boolean or one of the words <c>whatever</c> and <c>consistent</c> (<c>option "spaces" must be a whole number of at least 1 or consistent</c>). Two options that cannot be used together are an error too (<c>quoted-strings</c>
+///         with <c>extra-required</c> and <c>required: true</c>).
 ///     </para>
 ///     <para>
 ///         Besides these, the pseudo-rule <c>syntax</c> reports YAML that does not parse, with the reason that the YAML

@@ -98,10 +98,12 @@ or false`). Option names are case-sensitive, and an unknown name is an error.
 A configuration with a bad option is rejected with its position, and nothing
 is linted.
 
-**Fixable:** yes. `--fix` writes the value that the file has now under YAML
-1.1: `010` becomes the decimal number `8`, and `0o10`, which YAML 1.1 reads as
-text, becomes the quoted text `'0o10'`. In a document with the directive
-`%YAML 1.2`, `010` becomes `10` and `0o10` becomes `8`.
+**Fixable:** no. `yamllint --fix` does not fix the problems of this rule yet and leaves
+them in the file; fix them by hand. A later version will write the value that
+the file has now under YAML 1.1: `010` becomes the decimal number `8`, and
+`0o10`, which YAML 1.1 reads as text, becomes the quoted text `'0o10'`. In a
+document with the directive `%YAML 1.2`, `010` becomes `10` and `0o10` becomes
+`8`.
 
 A file with a syntax error is checked up to the error. The rule does not see
 text that the YAML scanner could not read; fix the syntax problem first (see

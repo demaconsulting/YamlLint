@@ -97,8 +97,9 @@ be right yet, for example a list under a key that is not indented before the
 file has shown how far it indents anything, the message is `wrong indentation:
 expected at least N`. Columns count characters (Unicode code points).
 
-**Fixable:** yes. The expected indentation of every line is known, so a fix
-re-indents the lines without changing the data. This version does not fix.
+**Fixable:** no. `yamllint --fix` does not fix the problems of this rule yet and
+leaves them in the file; fix them by hand. A later version will re-indent the
+lines without changing the data.
 
 Each option is a `name`, then its default, then its meaning:
 
