@@ -681,4 +681,258 @@ public class CommentsRuleTests
         var exception = Assert.Throws<ArgumentNullException>(() => rule.Check(null!));
         Assert.Equal("document", exception.ParamName);
     }
+
+    /// <summary>
+    ///     Analyzes a text with a rule created with the given options.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="options">The options.</param>
+    /// <returns>The fixes.</returns>
+    private static List<RuleFix> Analyze(string text, params (string Name, OptionValue Value)[] options) =>
+        RuleFixing.Analyze(CommentsRule.Descriptor, text, options);
+
+    /// <summary>
+    ///     Validates that the missing space after the number signs is inserted, with the exact edit.
+    /// </summary>
+    [Theory]
+    [InlineData("#comment\n", 1)]
+    [InlineData("##comment\n", 2)]
+    [InlineData("###comment\n", 3)]
+    [InlineData("a: 1\n#comment\n", 6)]
+    [InlineData("#\tcomment\n", 1)]
+    [InlineData("#!shebang\n#!second\n", 11)]
+    public void CommentsRule_Analyze_MissingStartingSpace_InsertsItAfterTheNumberSigns(string text, int offset)
+    {
+        // Arrange: a comment without a space after its number signs
+
+        // Act: analyze with the defaults
+        var fixes = Analyze(text);
+
+        // Assert: the last finding has one edit that inserts a space after the signs
+        var fix = fixes[^1];
+        Assert.Equal(MissingSpace, fix.Finding.Message);
+        Assert.Equal([TextEdit.Insert(offset, " ")], fix.Edits);
+    }
+
+    /// <summary>
+    ///     Validates that a comment that complies or has no text after the signs has no fix.
+    /// </summary>
+    [Theory]
+    [InlineData("# comment\n")]
+    [InlineData("#\n")]
+    [InlineData("###\n")]
+    [InlineData("##  comment\n")]
+    [InlineData("a: 'x #y'\n")]
+    [InlineData("a: |\n  #not a comment\n")]
+    [InlineData("a: 1  # c\n")]
+    [InlineData("")]
+    public void CommentsRule_Analyze_Compliant_ReturnsNoFixes(string text)
+    {
+        // Arrange: comments that comply, and text that only looks like a comment
+
+        // Act: analyze with the defaults
+        var fixes = Analyze(text);
+
+        // Assert: nothing
+        Assert.Empty(fixes);
+    }
+
+    /// <summary>
+    ///     Validates that the shebang on the first line is exempt by default and fixed when the exemption is off,
+    ///     and that a shebang anywhere else is a comment like others.
+    /// </summary>
+    [Theory]
+    [InlineData("#!/bin/sh\na: 1\n", true, "#!/bin/sh\na: 1\n")]
+    [InlineData("#!/bin/sh\na: 1\n", false, "# !/bin/sh\na: 1\n")]
+    [InlineData("a: 1\n#!/bin/sh\n", true, "a: 1\n# !/bin/sh\n")]
+    [InlineData(" #!/bin/sh\na: 1\n", true, " # !/bin/sh\na: 1\n")]
+    [InlineData("##!/bin/sh\na: 1\n", true, "## !/bin/sh\na: 1\n")]
+    public void CommentsRule_Analyze_Shebang_IsFixedOnlyWhenNotExempt(string text, bool ignoreShebangs, string expected)
+    {
+        // Arrange: a shebang-like comment on the first line or elsewhere
+
+        // Act: analyze with the option
+        var fixes = Analyze(text, RuleFixing.Bool("ignore-shebangs", ignoreShebangs));
+
+        // Assert: the text after the edits
+        Assert.Equal(expected, RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates the boundary of <c>min-spaces-from-content</c>: the missing spaces are inserted in front of an
+    ///     inline comment, and a comment at the limit is left alone.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 1 # c\n", 2, "a: 1  # c\n")]
+    [InlineData("a: 1  # c\n", 2, "a: 1  # c\n")]
+    [InlineData("a: 1   # c\n", 2, "a: 1   # c\n")]
+    [InlineData("a: 1 # c\n", 1, "a: 1 # c\n")]
+    [InlineData("a: 1 # c\n", 0, "a: 1 # c\n")]
+    [InlineData("a: 1 # c\n", -1, "a: 1 # c\n")]
+    [InlineData("a: 1 # c\n", 5, "a: 1     # c\n")]
+    [InlineData("a: 1 # c\n", 3, "a: 1   # c\n")]
+    [InlineData("a: 1\t# c\n", 2, "a: 1\t # c\n")]
+    [InlineData("a: [1,2] # c\n", 2, "a: [1,2]  # c\n")]
+    [InlineData("- a # c\n", 2, "- a  # c\n")]
+    public void CommentsRule_Analyze_MinSpacesFromContent_AddsExactlyTheMissingSpaces(string text, int minSpaces, string expected)
+    {
+        // Arrange: an inline comment that is closer to the content than, at, or beyond the limit
+
+        // Act: analyze with the limit
+        var fixes = Analyze(text, RuleFixing.Int("min-spaces-from-content", minSpaces));
+
+        // Assert: the text after the edits
+        Assert.Equal(expected, RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates that a comment on its own line is not checked for the distance from content.
+    /// </summary>
+    [Fact]
+    public void CommentsRule_Analyze_OwnLineComment_HasNoDistanceFix()
+    {
+        // Arrange: an indented comment on a line of its own
+        const string text = "a:\n  # c\n  b: 1\n";
+
+        // Act: analyze with a large distance
+        var fixes = Analyze(text, RuleFixing.Int("min-spaces-from-content", 9));
+
+        // Assert: nothing
+        Assert.Empty(fixes);
+    }
+
+    /// <summary>
+    ///     Validates that an inline comment that lacks both the starting space and the distance gets two fixes with
+    ///     edits at different offsets.
+    /// </summary>
+    [Fact]
+    public void CommentsRule_Analyze_BothProblemsInOneComment_HaveTwoFixes()
+    {
+        // Arrange: a comment that is one space from the content and has no space after the sign
+        const string text = "a: 1 #c\n";
+
+        // Act: analyze with the defaults
+        var fixes = Analyze(text);
+
+        // Assert: the distance first, then the starting space, and the text is repaired
+        Assert.Equal([TooFew(2), MissingSpace], fixes.Select(f => f.Finding.Message));
+        Assert.Equal([TextEdit.Insert(5, " ")], fixes[0].Edits);
+        Assert.Equal([TextEdit.Insert(6, " ")], fixes[1].Edits);
+        Assert.Equal("a: 1  # c\n", RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates that the starting space is not inserted when the option is off.
+    /// </summary>
+    [Fact]
+    public void CommentsRule_Analyze_RequireStartingSpaceOff_InsertsNoSpaceAfterTheSigns()
+    {
+        // Arrange: a comment without a starting space
+        const string text = "#comment\n";
+
+        // Act: analyze with the option off
+        var fixes = Analyze(text, RuleFixing.Bool("require-starting-space", false));
+
+        // Assert: nothing
+        Assert.Empty(fixes);
+    }
+
+    /// <summary>
+    ///     Validates that offsets are UTF-16 offsets when a surrogate pair is in front of the comment.
+    /// </summary>
+    [Fact]
+    public void CommentsRule_Analyze_SurrogatePairBeforeComment_UsesUtf16Offsets()
+    {
+        // Arrange: a value outside the basic plane followed by a comment that is one space away and has no starting space
+        const string text = "a: \U0001F600 #c\n";
+
+        // Act: analyze
+        var fixes = Analyze(text);
+
+        // Assert: spaces are inserted before the number sign and after it
+        Assert.Equal("a: \U0001F600  # c\n", RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates the contract of a fixable rule: layout phase, no relaxation, and null arguments rejected.
+    /// </summary>
+    [Fact]
+    public void CommentsRule_Analyze_Contract_PhaseRelaxationAndNullArguments()
+    {
+        // Arrange: the rule and a document
+        var rule = RuleFixing.Create(CommentsRule.Descriptor);
+        var document = SourceDocument.Create("a: 1\n");
+
+        // Act and assert: phase, relaxation, and the named null arguments
+        Assert.Equal(FixPhase.Layout, rule.Phase);
+        Assert.Equal(DataRelaxation.None, rule.Relaxation);
+        Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!, FixContext.Default)).ParamName);
+        Assert.Equal("context", Assert.Throws<ArgumentNullException>(() => rule.Analyze(document, null!)).ParamName);
+    }
+
+    /// <summary>
+    ///     Validates that the fix repairs comments end to end.
+    /// </summary>
+    [Theory]
+    [InlineData("#comment\na: 1\n", "# comment\na: 1\n")]
+    [InlineData("##comment\r\na: 1\r\n", "## comment\r\na: 1\r\n")]
+    [InlineData("a: 1 # c\n", "a: 1  # c\n")]
+    [InlineData("a: 1 #c\n", "a: 1  # c\n")]
+    [InlineData("a: 1\n---\nb: 2 #c\n", "a: 1\n---\nb: 2  # c\n")]
+    [InlineData("a:\n  - x # c\n  - y #d\n", "a:\n  - x  # c\n  - y  # d\n")]
+    [InlineData("a: |\n  #not a comment\n  x # also not\n", "a: |\n  #not a comment\n  x # also not\n")]
+    [InlineData("a: \"x #y\"\n", "a: \"x #y\"\n")]
+    [InlineData("a: [1, 2] #c\n", "a: [1, 2]  # c\n")]
+    [InlineData("#!/bin/sh\na: 1\n", "#!/bin/sh\na: 1\n")]
+    [InlineData("# only comment", "# only comment")]
+    [InlineData("", "")]
+    public void CommentsRule_Fix_Comments_AreRepaired(string text, string expected)
+    {
+        // Arrange: comments on their own lines and behind content, in block, flow, and several documents
+
+        // Act: fix with only this rule enabled
+        var fixedFile = FixSupport.FixOnly(text, "comments");
+
+        // Assert: the comments are repaired, and nothing remains
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+        Assert.Empty(fixedFile.RefusedFixes);
+    }
+
+    /// <summary>
+    ///     Validates that the options are honored by the fix end to end.
+    /// </summary>
+    [Fact]
+    public void CommentsRule_Fix_Options_AreHonored()
+    {
+        // Arrange: a shebang, a comment without a starting space, and a comment close to its content
+        const string text = "#!/bin/sh\n#c\na: 1 # d\n";
+
+        // Act: fix with the shebang not exempt, one space from content, and the starting space required
+        var fixedFile = FixSupport.FixOnly(
+            text,
+            "comments",
+            RuleFixing.Bool("ignore-shebangs", false),
+            RuleFixing.Int("min-spaces-from-content", 1));
+
+        // Assert: the shebang is fixed, the content distance of one is accepted
+        Assert.Equal("# !/bin/sh\n# c\na: 1 # d\n", fixedFile.FixedText);
+    }
+
+    /// <summary>
+    ///     Validates that a rule disabled by a directive and a document with a syntax error are not changed.
+    /// </summary>
+    [Theory]
+    [InlineData("# yamllint disable rule:comments\n#c\na: 1 #d\n")]
+    [InlineData("a: [1 #c\n")]
+    public void CommentsRule_Fix_DisabledOrSyntaxError_LeavesTheTextUnchanged(string text)
+    {
+        // Arrange: a region where the rule is disabled, or a syntax error
+
+        // Act: fix
+        var fixedFile = FixSupport.FixOnly(text, "comments");
+
+        // Assert: unchanged
+        Assert.Equal(text, fixedFile.FixedText);
+    }
 }

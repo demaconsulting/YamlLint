@@ -413,4 +413,188 @@ public class CommentsIndentationRuleTests
         var exception = Assert.Throws<ArgumentNullException>(() => rule.Check(null!));
         Assert.Equal("document", exception.ParamName);
     }
+
+    /// <summary>
+    ///     Analyzes a text with the rule.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The fixes.</returns>
+    private static List<RuleFix> Analyze(string text) => RuleFixing.Analyze(CommentsIndentationRule.Descriptor, text);
+
+    /// <summary>
+    ///     Validates that a comment moves to the nearer of the indentation of the content before and after it.
+    /// </summary>
+    [Theory]
+    [InlineData("a:\n  b: 1\n   # c\nc: 2\n", "a:\n  b: 1\n  # c\nc: 2\n")]
+    [InlineData("a:\n  b: 1\n    # c\nc: 2\n", "a:\n  b: 1\n  # c\nc: 2\n")]
+    [InlineData("a:\n  b: 1\n # c\nc: 2\n", "a:\n  b: 1\n# c\nc: 2\n")]
+    [InlineData("a:\n    b: 1\n  # c\n    d: 2\n", "a:\n    b: 1\n    # c\n    d: 2\n")]
+    [InlineData("a:\n    b: 1\n   # c\nz: 2\n", "a:\n    b: 1\n    # c\nz: 2\n")]
+    public void CommentsIndentationRule_Analyze_MisindentedComment_MovesToTheNearerAcceptedIndentation(string text, string expected)
+    {
+        // Arrange: a comment between content with different indentation
+
+        // Act: analyze
+        var fixes = Analyze(text);
+
+        // Assert: the text after the edits
+        Assert.Equal(expected, RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates that, when both accepted indentations are as near, the comment takes the indentation of the
+    ///     content after it, and that the edit replaces the whole indentation.
+    /// </summary>
+    [Fact]
+    public void CommentsIndentationRule_Analyze_Tie_TakesTheIndentationOfTheNextContent()
+    {
+        // Arrange: a comment at indentation one between content at two before it and zero after it
+        const string text = "a:\n  b: 1\n # c\nc: 2\n";
+
+        // Act: analyze
+        var fix = Assert.Single(Analyze(text));
+
+        // Assert: the finding is at the number sign and the edit replaces the indentation by the next one (none)
+        Assert.Equal(new RuleFinding(3, 2, NotIndented), fix.Finding);
+        Assert.Equal([TextEdit.Replace(10, 11, string.Empty)], fix.Edits);
+    }
+
+    /// <summary>
+    ///     Validates the exact edit when the nearer indentation is the one of the content before the comment.
+    /// </summary>
+    [Fact]
+    public void CommentsIndentationRule_Analyze_NearerPreviousContent_ReplacesTheIndentationByThePreviousOne()
+    {
+        // Arrange: a comment at indentation three between content at two before it and zero after it
+        const string text = "a:\n  b: 1\n   # c\nc: 2\n";
+
+        // Act: analyze
+        var fix = Assert.Single(Analyze(text));
+
+        // Assert: the three spaces are replaced by two
+        Assert.Equal([TextEdit.Replace(10, 13, "  ")], fix.Edits);
+    }
+
+    /// <summary>
+    ///     Validates that consecutive comments are fixed to the indentation of the first of them, in the end.
+    /// </summary>
+    [Fact]
+    public void CommentsIndentationRule_Analyze_ConsecutiveComments_FollowTheFirstOne()
+    {
+        // Arrange: two comment lines of different wrong indentation between content
+        const string text = "a:\n  b: 1\n # c1\n    # c2\nc: 2\n";
+
+        // Act: analyze
+        var fixes = Analyze(text);
+
+        // Assert: both are reported, the first moves to the next content, the second is judged against the
+        // first as it was written
+        Assert.Equal([3, 4], fixes.Select(f => f.Finding.Line));
+        Assert.Equal("a:\n  b: 1\n# c1\n # c2\nc: 2\n", RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates that comments that are indented like the content before or after them, an inline comment, and
+    ///     the first comment after a block scalar have no fix.
+    /// </summary>
+    [Theory]
+    [InlineData("a:\n  b: 1\n  # c\nc: 2\n")]
+    [InlineData("a:\n  b: 1\n# c\nc: 2\n")]
+    [InlineData("a: 1\n   # no content after it\n")]
+    [InlineData("a:\n  b: 1 # inline\nc: 2\n")]
+    [InlineData("a: |\n    x\n  # after block scalar\nb: 1\n")]
+    [InlineData("# first\na: 1\n")]
+    [InlineData("a: 1\n# last\n")]
+    [InlineData("")]
+    public void CommentsIndentationRule_Analyze_AcceptedComment_ReturnsNoFixes(string text)
+    {
+        // Arrange: comments with an accepted indentation, or exempt ones
+
+        // Act: analyze
+        var fixes = Analyze(text);
+
+        // Assert: nothing (the last comment is judged against the end of the stream, which has indentation 0)
+        Assert.All(fixes, f => Assert.Equal(NotIndented, f.Finding.Message));
+        Assert.Equal(text == "a: 1\n   # no content after it\n" ? 1 : 0, fixes.Count);
+    }
+
+    /// <summary>
+    ///     Validates that the second comment after a block scalar is not exempt.
+    /// </summary>
+    [Fact]
+    public void CommentsIndentationRule_Analyze_SecondCommentAfterBlockScalar_IsChecked()
+    {
+        // Arrange: a block scalar followed by two comments, the second one indented differently from the first
+        const string text = "a: |\n    x\n  # one\n # two\nb: 1\n";
+
+        // Act: analyze
+        var fixes = Analyze(text);
+
+        // Assert: the first comment is exempt, the second one is checked and moved to the content after it
+        var fix = Assert.Single(fixes);
+        Assert.Equal(4, fix.Finding.Line);
+        Assert.Equal("a: |\n    x\n  # one\n# two\nb: 1\n", RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates the contract of a fixable rule: layout phase, no relaxation, and null arguments rejected.
+    /// </summary>
+    [Fact]
+    public void CommentsIndentationRule_Analyze_Contract_PhaseRelaxationAndNullArguments()
+    {
+        // Arrange: the rule and a document
+        var rule = RuleFixing.Create(CommentsIndentationRule.Descriptor);
+        var document = SourceDocument.Create("a: 1\n");
+
+        // Act and assert: phase, relaxation, and the named null arguments
+        Assert.Equal(FixPhase.Layout, rule.Phase);
+        Assert.Equal(DataRelaxation.None, rule.Relaxation);
+        Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!, FixContext.Default)).ParamName);
+        Assert.Equal("context", Assert.Throws<ArgumentNullException>(() => rule.Analyze(document, null!)).ParamName);
+    }
+
+    /// <summary>
+    ///     Validates that the fix re-indents comments end to end, until they all comply.
+    /// </summary>
+    [Theory]
+    [InlineData("a:\n  b: 1\n   # c\nc: 2\n", "a:\n  b: 1\n  # c\nc: 2\n")]
+    [InlineData("a:\n  b: 1\n # c\nc: 2\n", "a:\n  b: 1\n# c\nc: 2\n")]
+    [InlineData("a:\r\n  b: 1\r\n # c\r\nc: 2\r\n", "a:\r\n  b: 1\r\n# c\r\nc: 2\r\n")]
+    [InlineData("a:\n  b: 1\n # c1\n    # c2\nc: 2\n", "a:\n  b: 1\n# c1\n# c2\nc: 2\n")]
+    [InlineData("  # top\na: 1\n", "# top\na: 1\n")]
+    [InlineData("a: 1\n---\n  # top\nb: 2\n", "a: 1\n---\n# top\nb: 2\n")]
+    [InlineData("- a\n - # no\n", "- a\n - # no\n")]
+    [InlineData("- a\n # c\n- b\n", "- a\n# c\n- b\n")]
+    [InlineData("a: [1,\n  # c\n  2]\n", "a: [1,\n  # c\n  2]\n")]
+    [InlineData("a: |\n    x\n  # exempt\nb: 1\n", "a: |\n    x\n  # exempt\nb: 1\n")]
+    [InlineData("a: \"x\n # not a comment\"\n", "a: \"x\n # not a comment\"\n")]
+    [InlineData("", "")]
+    public void CommentsIndentationRule_Fix_Comments_AreReindented(string text, string expected)
+    {
+        // Arrange: comments in block mappings and sequences, in several documents, and in scalars
+
+        // Act: fix with only this rule enabled
+        var fixedFile = FixSupport.FixOnly(text, "comments-indentation");
+
+        // Assert: the comments are indented like the content, and nothing remains
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+    }
+
+    /// <summary>
+    ///     Validates that a rule disabled by a directive and a document with a syntax error are not changed.
+    /// </summary>
+    [Theory]
+    [InlineData("# yamllint disable rule:comments-indentation\na:\n  b: 1\n # c\nc: 2\n")]
+    [InlineData("a: [1\n # c\n")]
+    public void CommentsIndentationRule_Fix_DisabledOrSyntaxError_LeavesTheTextUnchanged(string text)
+    {
+        // Arrange: a region where the rule is disabled, or a syntax error
+
+        // Act: fix
+        var fixedFile = FixSupport.FixOnly(text, "comments-indentation");
+
+        // Assert: unchanged
+        Assert.Equal(text, fixedFile.FixedText);
+    }
 }

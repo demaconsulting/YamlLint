@@ -363,4 +363,93 @@ public class RuleCatalogTests
         Assert.Throws<ArgumentNullException>(() => RuleCreation.FromReader(null!, () => new MarkerRule("marker")));
         Assert.Throws<ArgumentNullException>(() => RuleCreation.FromReader(reader, null!));
     }
+
+    /// <summary>
+    ///     Validates the fixability of every implemented rule that can fix problems, by identifier.
+    /// </summary>
+    [Theory]
+    [InlineData("trailing-spaces", RuleFixability.Partial)]
+    [InlineData("empty-lines", RuleFixability.Partial)]
+    [InlineData("document-start", RuleFixability.Partial)]
+    [InlineData("document-end", RuleFixability.Partial)]
+    [InlineData("braces", RuleFixability.Partial)]
+    [InlineData("brackets", RuleFixability.Partial)]
+    [InlineData("line-length", RuleFixability.Partial)]
+    [InlineData("new-line-at-end-of-file", RuleFixability.Full)]
+    [InlineData("new-lines", RuleFixability.Full)]
+    [InlineData("colons", RuleFixability.Full)]
+    [InlineData("commas", RuleFixability.Full)]
+    [InlineData("hyphens", RuleFixability.Full)]
+    [InlineData("comments", RuleFixability.Full)]
+    [InlineData("comments-indentation", RuleFixability.Full)]
+    public void RuleCatalog_GetFixability_ImplementedRule_ReturnsItsFixability(string ruleId, RuleFixability expected)
+    {
+        // Arrange: the identifier of an implemented rule
+
+        // Act: ask the catalog
+        var fixability = RuleCatalog.GetFixability(ruleId);
+
+        // Assert: the fixability the rule documents
+        Assert.Equal(expected, fixability);
+    }
+
+    /// <summary>
+    ///     Validates that a rule that is unknown, not an exact identifier, or null is not fixable.
+    /// </summary>
+    [Theory]
+    [InlineData("no-such-rule")]
+    [InlineData("")]
+    [InlineData("Trailing-Spaces")]
+    [InlineData(" colons")]
+    [InlineData(null)]
+    public void RuleCatalog_GetFixability_UnknownOrNull_ReturnsNone(string? ruleId)
+    {
+        // Arrange: an identifier that no rule has, or null
+
+        // Act: ask the catalog
+        var fixability = RuleCatalog.GetFixability(ruleId!);
+
+        // Assert: not fixable
+        Assert.Equal(RuleFixability.None, fixability);
+    }
+
+    /// <summary>
+    ///     Validates that a rule that the catalog knows but that is not implemented is not fixable.
+    /// </summary>
+    [Fact]
+    public void RuleCatalog_GetFixability_KnownButNotImplementedRule_ReturnsNone()
+    {
+        // Arrange: the rules that are known and not implemented
+        var notImplemented = RuleCatalog.RuleIds.Where(id => !RuleCatalog.IsImplemented(id)).ToList();
+
+        // Act: ask the catalog for each of them
+        var fixabilities = notImplemented.Select(RuleCatalog.GetFixability).ToList();
+
+        // Assert: none of them is fixable
+        Assert.All(fixabilities, fixability => Assert.Equal(RuleFixability.None, fixability));
+    }
+
+    /// <summary>
+    ///     Validates that a rule is a fixable rule exactly when its descriptor states a fixability, for all
+    ///     implemented rules, and that the catalog reports what the descriptor states.
+    /// </summary>
+    [Fact]
+    public void RuleCatalog_Descriptors_FixabilityMatchesTheFixableContractOfTheRule()
+    {
+        // Arrange: every implemented descriptor, created with default options
+        var descriptors = RuleCatalog.Descriptors;
+
+        // Act: create each rule and compare
+        var rows = descriptors
+            .Select(d => (d.Id, d.Fixability, IsFixable: d.Create(new Dictionary<string, OptionValue>()).Rule is IFixableRule, Catalog: RuleCatalog.GetFixability(d.Id)))
+            .ToList();
+
+        // Assert: fixable rules have a fixability other than none, the others none, and the catalog agrees
+        Assert.NotEmpty(rows);
+        Assert.All(rows, row =>
+        {
+            Assert.Equal(row.Fixability != RuleFixability.None, row.IsFixable);
+            Assert.Equal(row.Fixability, row.Catalog);
+        });
+    }
 }

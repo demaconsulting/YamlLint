@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 
 using DemaConsulting.YamlLint.Rules;
+using DemaConsulting.YamlLint.Tests.TestSupport;
 
 namespace DemaConsulting.YamlLint.Tests.Rules;
 
@@ -150,5 +151,55 @@ public class BracesRuleTests : FlowCollectionRuleTests
         // Assert: nothing is reported
         Assert.Empty(byDefault);
         Assert.Empty(forbidden);
+    }
+
+    /// <summary>
+    ///     Validates that the rule is partially fixable: spaces are fixed, forbidden collections are not.
+    /// </summary>
+    [Fact]
+    public void BracesRule_Fix_Fixability_IsPartial()
+    {
+        // Arrange: the descriptor of the rule
+
+        // Act and assert: partial, because forbidden collections cannot be rewritten
+        Assert.Equal(RuleFixability.Partial, BracesRule.Descriptor.Fixability);
+        Assert.IsAssignableFrom<IFixableRule>(Create().Rule);
+    }
+
+    /// <summary>
+    ///     Validates the fix of spaces inside braces, and that brackets are left alone.
+    /// </summary>
+    [Fact]
+    public void BracesRule_Fix_SpacesInsideBracesOnly_OnlyBracesAreChanged()
+    {
+        // Arrange: flow mappings and a flow sequence, all with spaces inside
+        const string text = "a: { b: 1 }\nc: { }\nd: [ x, y ]\n";
+
+        // Act: fix with only this rule enabled
+        var fixedFile = FixSupport.FixOnly(text, "braces");
+
+        // Assert: the braces are tight, the brackets are as they were
+        Assert.Equal("a: {b: 1}\nc: {}\nd: [ x, y ]\n", fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+    }
+
+    /// <summary>
+    ///     Validates that a forbidden flow mapping has no fix, while a flow sequence next to it is not a problem of
+    ///     this rule.
+    /// </summary>
+    [Fact]
+    public void BracesRule_Fix_ForbiddenFlowMapping_IsReportedWithoutFix()
+    {
+        // Arrange: a flow mapping and a flow sequence
+        const string text = "a: {b: 1}\nd: [x, y]\n";
+
+        // Act: fix with all flow mappings forbidden
+        var fixedFile = FixSupport.FixOnly(text, "braces", RuleFixing.Bool("forbid", true));
+
+        // Assert: nothing changes, one problem remains and it is not fixable
+        Assert.Equal(text, fixedFile.FixedText);
+        var problem = Assert.Single(fixedFile.RemainingProblems);
+        Assert.Equal(1, problem.Line);
+        Assert.False(problem.Fixable);
     }
 }
