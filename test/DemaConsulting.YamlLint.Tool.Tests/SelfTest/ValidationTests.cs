@@ -231,7 +231,7 @@ public class ValidationTests
     }
 
     /// <summary>
-    ///     Test that Run reports the test that fixes problems and checks the result as passed.
+    ///     Test that Run reports the test that fixes problems and lints the result as passed.
     /// </summary>
     [Fact]
     public void Validation_Run_FixRepairsProblems_ReportsPassed()
@@ -244,7 +244,7 @@ public class ValidationTests
             Validation.Run(context);
         }
 
-        // Assert: the test that fixes a file, lints it again, and checks the dry run passed
+        // Assert: the test that fixes a file and lints it again passed
         Assert.Contains("✓ YamlLintTool_FixRepairsProblems - Passed", log.Read());
     }
 

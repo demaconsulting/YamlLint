@@ -90,7 +90,7 @@ public class HelpCommandTests
     ///     cards), and that the catalog shows exactly them.
     /// </summary>
     [Fact]
-    public void HelpCommand_RootCardIds_ShippedCatalog_AreTheTwentyTwoTopics()
+    public void HelpCommand_RootCardIds_ShippedCatalog_AreTheTwentyThreeTopics()
     {
         // Arrange: the topics that the tool must offer and the catalog it ships
         string[] expected =

@@ -978,6 +978,7 @@ public class CliSubsystemTests
         Assert.Contains("(trailing-spaces)", lintOutput);
         Assert.Equal(0, fixExitCode);
         Assert.Contains("a.yaml: fixed 1 problem (trailing-spaces 1)", fixOutput);
+        Assert.Contains("Fixed 1 problem in 1 file.", fixOutput);
         Assert.Equal(LintSandbox.CleanYaml, File.ReadAllText(path));
         Assert.Equal(0, after);
         Assert.Equal(lintOutput.Length + fixOutput.Length, sandbox.Output.Length);
@@ -1051,6 +1052,148 @@ public class CliSubsystemTests
         Assert.Equal(1, exitCode);
         Assert.Contains($"Error: {message}", sandbox.Error);
         Assert.Equal(string.Empty, sandbox.Output);
+        Assert.Equal(LintSandbox.TrailingSpacesYaml, File.ReadAllText(path));
+    }
+
+    /// <summary>
+    ///     Test that a fix run honors the configuration: a disabled rule, an ignored file, and a directive that
+    ///     disables a rule for a line keep their problems.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_FixFlow_Configuration_LimitsTheFix()
+    {
+        // Arrange: a configuration that disables one rule and ignores one file, a file with a problem of the
+        // disabled rule, one that a directive protects, and one that is fixed, and an ignored file with a problem
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "---\nextends: default\nrules:\n  comments: disable\nignore: |\n  skipped.yaml\n");
+        const string protectedLine = "keep: 1  # yamllint disable-line rule:trailing-spaces\u0020\u0020\n";
+        var path = sandbox.Write("a.yaml", $"---\n{protectedLine}fix: 2\u0020\u0020\n#note\n");
+        var skipped = sandbox.Write("skipped.yaml", LintSandbox.TrailingSpacesYaml);
+
+        // Act: fix the working directory
+        var exitCode = LintSandbox.Run("--fix");
+
+        // Assert: only the problem that the configuration enables and the directive allows was fixed
+        Assert.Equal(0, exitCode);
+        Assert.Equal($"---\n{protectedLine}fix: 2\n#note\n", File.ReadAllText(path));
+        Assert.Equal(LintSandbox.TrailingSpacesYaml, File.ReadAllText(skipped));
+        Assert.Contains("a.yaml: fixed 1 problem (trailing-spaces 1)", sandbox.Output);
+        Assert.DoesNotContain("skipped.yaml", sandbox.Output);
+    }
+
+    /// <summary>
+    ///     Test that a file with a syntax error is not changed, and that the error is reported with exit code 1.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_FixFlow_SyntaxError_LeavesFileAndExitsOne()
+    {
+        // Arrange: an unclosed flow sequence and a trailing space that a fix would repair in a valid file
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        const string text = "---\nkey: [unclosed   \n";
+        var path = sandbox.Write("a.yaml", text);
+
+        // Act: fix the file
+        var exitCode = LintSandbox.Run("--fix", "a.yaml");
+
+        // Assert: the file is as it was, and the syntax error is reported
+        Assert.Equal(1, exitCode);
+        Assert.Equal(text, File.ReadAllText(path));
+        Assert.Contains("(syntax)", sandbox.Output);
+        Assert.DoesNotContain("Fixed", sandbox.Output);
+    }
+
+    /// <summary>
+    ///     Test that a missing path is a failure on stderr while the other paths are still fixed.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_FixFlow_MissingPath_ReportsFailureAndFixesOtherPaths()
+    {
+        // Arrange: a file with a problem and a path that does not exist
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        var path = sandbox.Write("a.yaml", LintSandbox.TrailingSpacesYaml);
+
+        // Act: fix both paths
+        var exitCode = LintSandbox.Run("--fix", "missing.yaml", "a.yaml");
+
+        // Assert: the failure is on stderr, the exit code is 1, and the other file is fixed
+        Assert.Equal(1, exitCode);
+        Assert.Contains("missing.yaml", sandbox.Error);
+        Assert.Equal(LintSandbox.CleanYaml, File.ReadAllText(path));
+    }
+
+    /// <summary>
+    ///     Test that a refused fix is a note on stderr that does not change the exit code of the remaining problems.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_FixFlow_RefusedFix_ReportsNoteAndKeepsExitCode()
+    {
+        // Arrange: two documents, where the second marker is forbidden and cannot be removed
+        using var sandbox = new LintSandbox();
+        var path = sandbox.Write("a.yaml", "a: 1\n---\nb: 2\n");
+
+        // Act: fix the file with a configuration that forbids the document start marker
+        var exitCode = LintSandbox.Run("--fix", "-d", "{extends: default, rules: {document-start: {present: false}}}", "a.yaml");
+
+        // Assert: the note names the position and the rule, the warning that remains does not fail the run, and
+        // the file is as it was
+        Assert.Equal(0, exitCode);
+        Assert.Contains("a.yaml:2:1: not fixed (document-start):", sandbox.Error);
+        Assert.Contains("(document-start)", sandbox.Output);
+        Assert.Equal("a: 1\n---\nb: 2\n", File.ReadAllText(path));
+    }
+
+    /// <summary>
+    ///     Test that the exit code of a fix run follows the warnings that remain, the strict mode, and the option
+    ///     that hides warnings.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_FixFlow_RemainingWarnings_ExitCodeFollowsStrictAndNoWarnings()
+    {
+        // Arrange: a configuration that makes long lines warnings, and a file with a fixable problem and a key
+        // too long to wrap
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\nrules:\n  line-length:\n    level: warning\n");
+        sandbox.Write("a.yaml", "---\nkey: value\u0020\u0020\n" + new string('a', 96) + ": 1\n");
+
+        // Act: fix without strict, then with strict, then with strict and no warnings
+        var lenient = LintSandbox.Run("--fix", "a.yaml");
+        var lenientOutput = sandbox.Output;
+        var strict = LintSandbox.Run("--fix", "-s", "a.yaml");
+        var strictOutput = sandbox.Output[lenientOutput.Length..];
+        var hidden = LintSandbox.Run("--fix", "-s", "--no-warnings", "a.yaml");
+        var hiddenOutput = sandbox.Output[(lenientOutput.Length + strictOutput.Length)..];
+
+        // Assert: 0, 2, and 0; the warning is reported unless hidden
+        Assert.Equal(0, lenient);
+        Assert.Contains("Fixed 1 problem in 1 file.", lenientOutput);
+        Assert.Contains("(line-length)", lenientOutput);
+        Assert.Equal(2, strict);
+        Assert.Contains("(line-length)", strictOutput);
+        Assert.Equal(0, hidden);
+        Assert.Equal(string.Empty, hiddenOutput);
+    }
+
+    /// <summary>
+    ///     Test that a canceled fix run is a failure with exit code 1 and changes no file.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_CancellationFlow_CanceledFixRun_ReportsFailureAndExitsOne()
+    {
+        // Arrange: a file with a problem and a token that is already canceled
+        using var sandbox = new LintSandbox();
+        var path = sandbox.Write("a.yaml", LintSandbox.TrailingSpacesYaml);
+        using var context = Context.Create(["--fix", "a.yaml"]);
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        // Act: run the program with the canceled token
+        Program.RunWithCancellation(context, cancellation.Token);
+
+        // Assert: the cancellation is reported on stderr, the run failed, and the file is as it was
+        Assert.Equal(1, context.ExitCode);
+        Assert.Contains("canceled", sandbox.Error);
         Assert.Equal(LintSandbox.TrailingSpacesYaml, File.ReadAllText(path));
     }
 }

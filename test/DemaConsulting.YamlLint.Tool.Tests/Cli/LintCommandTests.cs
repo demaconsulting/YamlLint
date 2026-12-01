@@ -621,6 +621,71 @@ public class LintCommandTests
     }
 
     /// <summary>
+    ///     Test that the fix option fixes the files that it names instead of only reporting their problems.
+    /// </summary>
+    [Fact]
+    public void LintCommand_Run_FixOption_FixesFileInsteadOfOnlyReporting()
+    {
+        // Arrange: a file with a problem that a fix repairs
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", DefaultConfiguration);
+        var path = sandbox.Write("a.yaml", LintSandbox.TrailingSpacesYaml);
+
+        // Act: execute the operation being tested
+        var exitCode = Lint("--fix", "a.yaml");
+
+        // Assert: the file is fixed, and the output reports the fix and no problem
+        Assert.Equal(0, exitCode);
+        Assert.Equal(LintSandbox.CleanYaml, File.ReadAllText(path));
+        Assert.Contains("a.yaml: fixed 1 problem (trailing-spaces 1)", sandbox.Output);
+        Assert.DoesNotContain("(trailing-spaces)\n", sandbox.Output.ReplaceLineEndings("\n"));
+    }
+
+    /// <summary>
+    ///     Test that a configuration error stops a fix run before any file is changed.
+    /// </summary>
+    [Fact]
+    public void LintCommand_Run_FixOptionWithInvalidConfiguration_FixesNoFileAndExitsOne()
+    {
+        // Arrange: a configuration with a misspelled rule, and a file that a fix would change
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\nrules:\n  trailing-space: enable\n");
+        var path = sandbox.Write("a.yaml", LintSandbox.TrailingSpacesYaml);
+
+        // Act: execute the operation being tested
+        var exitCode = Lint("--fix", "a.yaml");
+
+        // Assert: the error is reported, nothing was fixed, and the file is as it was
+        Assert.Equal(1, exitCode);
+        Assert.Contains("unknown rule \"trailing-space\"", sandbox.Error);
+        Assert.Equal(string.Empty, sandbox.Output);
+        Assert.Equal(LintSandbox.TrailingSpacesYaml, File.ReadAllText(path));
+    }
+
+    /// <summary>
+    ///     Test that a canceled fix run is reported as a canceled fix run, as a failure.
+    /// </summary>
+    [Fact]
+    public void LintCommand_RunWithCancellation_CanceledFixRun_ReportsFixCancellationAndExitsOne()
+    {
+        // Arrange: a file with a problem and a token that is already canceled
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", DefaultConfiguration);
+        var path = sandbox.Write("a.yaml", LintSandbox.TrailingSpacesYaml);
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        using var context = Context.Create(["--fix", "a.yaml"]);
+
+        // Act: execute the operation being tested
+        LintCommand.RunWithCancellation(context, cancellation.Token);
+
+        // Assert: the message names the fix run, the run failed, and the file is as it was
+        Assert.Equal(1, context.ExitCode);
+        Assert.Contains("The fix run was canceled.", sandbox.Error);
+        Assert.Equal(LintSandbox.TrailingSpacesYaml, File.ReadAllText(path));
+    }
+
+    /// <summary>
     ///     Test that a null context is rejected.
     /// </summary>
     [Fact]
