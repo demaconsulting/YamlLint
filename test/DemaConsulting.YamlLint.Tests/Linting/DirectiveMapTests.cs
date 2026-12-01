@@ -341,6 +341,43 @@ public class DirectiveMapTests
     }
 
     /// <summary>
+    ///     Validates that directives are found, with the same effect, in documents that end their lines with
+    ///     line feed and with carriage return and line feed.
+    /// </summary>
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    public void DirectiveMap_IsDisabled_SupportedLineEndings_GiveSameDisabledLines(string ending)
+    {
+        // Arrange: a range for one rule and a line of its own that disables the next line
+        var text = string.Concat(
+            new[] { "a: 1", "# yamllint disable rule:line-length", "b: 2", "# yamllint enable", "# yamllint disable-line", "c: 3", "d: 4" }
+                .Select(line => line + ending));
+
+        // Act: create the map
+        var map = Map(text);
+
+        // Assert: line-length is disabled from the range comment up to the enable comment, and on line 6
+        Assert.Equal([2, 3, 6], DisabledLines(map, "line-length", 7));
+    }
+
+    /// <summary>
+    ///     Validates that a lone carriage return is not a line ending, so that a directive after it is not
+    ///     recognized.
+    /// </summary>
+    [Fact]
+    public void DirectiveMap_IsDisabled_LoneCarriageReturn_IsNotALineEnding()
+    {
+        // Arrange: a document in which the line is ended by a carriage return only
+        var map = Map("a: 1\r# yamllint disable\rb: 2\n");
+
+        // Act and assert: the comment is not on a line of its own, and nothing is disabled
+        Assert.Multiple(
+            () => Assert.False(map.FileDisabled),
+            () => Assert.Empty(DisabledLines(map, "line-length", 4)));
+    }
+
+    /// <summary>
     ///     Validates that a directive on the last line without a terminator is found.
     /// </summary>
     [Fact]

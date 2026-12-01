@@ -34,12 +34,18 @@ namespace DemaConsulting.YamlLint.Linting;
 ///         A directive is a comment of the form <c># yamllint disable</c>, <c># yamllint enable</c>,
 ///         <c># yamllint disable-line</c>, or <c># yamllint disable-file</c>, optionally followed by
 ///         <c>rule:id</c> items. The spelling is exactly that of yamllint: one space after the number sign
-///         and one space between the words and the items (only <c>disable-file</c> accepts any amount of
-///         white space after the number sign, and none). Without a rule list the directive applies to all rules; ids that are not
+///         and one space between the words and the items. The only exception is <c>disable-file</c>, which
+///         yamllint accepts with any amount of white space after the number sign and before the end of the
+///         line. Without a rule list the directive applies to all rules; ids that are not
 ///         rule names are ignored. Directives are recognized only in real comments: the YamlDotNet scanner
 ///         finds the comments, so a <c>#</c> inside a quoted or block scalar is never a directive. When the
 ///         scanner fails (the text is not well-formed YAML), by an exception or by an error token, the
 ///         comments that were read before the failure still count.
+///     </para>
+///     <para>
+///         Lines end with a line feed or with a carriage return followed by a line feed, as in
+///         <see cref="SourceDocument"/>, and the last line needs no terminator. A lone carriage return is not
+///         a line ending, so a comment behind one is not on a line of its own and is not a directive.
 ///     </para>
 ///     <para>
 ///         Timing follows yamllint. <c>disable</c> and <c>enable</c> take effect on the line of the comment

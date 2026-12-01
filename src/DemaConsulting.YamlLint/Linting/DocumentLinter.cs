@@ -31,9 +31,11 @@ namespace DemaConsulting.YamlLint.Linting;
 ///     <para>
 ///         The unit is the only consumer of the rule catalog. <see cref="Configure"/> creates the rules of
 ///         the enabled settings once, so that invalid options are reported before any file is read.
-///         <see cref="Lint"/> then checks one document: it reports a YAML syntax error as the problem
-///         <c>syntax</c> (always, at level error, and not suppressed by rule directives or ignore patterns,
-///         only by a <c>disable-file</c> directive), runs every configured rule on the lines of the document
+///         <see cref="Lint"/> then checks one document. A <c>disable-file</c> directive on the first line
+///         ends the work: as in yamllint, the file is skipped, so it has no problems at all, a syntax
+///         problem included. Otherwise it reports a YAML syntax error as the problem
+///         <c>syntax</c> (always, at level error, and not suppressed by the other directives or by ignore
+///         patterns), runs every configured rule on the lines of the document
 ///         even when the document has a syntax error, drops the findings that the ignore patterns of a rule
 ///         or the directive comments suppress, and returns the problems ordered by line, column, and rule
 ///         identifier.
@@ -120,7 +122,8 @@ internal static class DocumentLinter
         ArgumentNullException.ThrowIfNull(displayPath);
         ArgumentNullException.ThrowIfNull(rules);
 
-        // A disable-file directive switches the whole file off, the syntax check included
+        // A disable-file directive skips the whole file, as in yamllint: nothing is reported, not even a
+        // syntax error, which is what lets a template that is not valid YAML be excluded from the check
         var directives = DirectiveMap.Create(document);
         if (directives.FileDisabled)
         {
@@ -129,7 +132,7 @@ internal static class DocumentLinter
 
         var problems = new List<LintProblem>();
 
-        // The syntax problem is not a rule: no directive or ignore pattern applies to it
+        // The syntax problem is not a rule: the rule directives and the ignore patterns do not apply to it
         if (SyntaxChecker.Check(document.Text) is { } syntax)
         {
             problems.Add(new LintProblem(displayPath, syntax.Line, syntax.Column, RuleLevel.Error, SyntaxRuleId, syntax.Message));

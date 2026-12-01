@@ -96,14 +96,13 @@ public static class YamlLinter
     ///     A task that gives the result: the problems of all files in selection order, the paths that could
     ///     not be selected or read, and the number of files checked.
     /// </returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="request"/> or a value in it is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="request"/> or its settings are <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">Thrown when the options of an enabled rule are invalid; the message lists every problem. It is thrown by the call, not by the returned task.</exception>
     /// <exception cref="OperationCanceledException">Thrown, by the returned task, when <paramref name="cancellationToken"/> is canceled, also when it was canceled before the call (the instance may be a <see cref="TaskCanceledException"/>).</exception>
     public static Task<LintResult> LintFilesAsync(LintFilesRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
         ArgumentNullException.ThrowIfNull(request.Settings);
-        ArgumentNullException.ThrowIfNull(request.Paths);
 
         // Invalid settings are a caller error, so they are reported by the call itself
         var rules = DocumentLinter.Configure(request.Settings);

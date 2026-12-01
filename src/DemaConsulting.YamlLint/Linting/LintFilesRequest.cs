@@ -26,10 +26,17 @@ namespace DemaConsulting.YamlLint.Linting;
 ///     The input of <see cref="YamlLinter.LintFilesAsync"/>: the settings to apply and the paths to lint.
 /// </summary>
 /// <remarks>
-///     The request is immutable and safe for concurrent use.
+///     The request is immutable and safe for concurrent use: the list that is assigned to <see cref="Paths"/>
+///     is copied when it is assigned, so changing the caller's list afterwards does not change the request,
+///     and the list that the property returns is read-only.
 /// </remarks>
 public sealed record LintFilesRequest
 {
+    /// <summary>
+    ///     The private copy of <see cref="Paths"/>.
+    /// </summary>
+    private readonly IReadOnlyList<string> _paths = Array.AsReadOnly<string>([]);
+
     /// <summary>
     ///     Gets the settings to apply: the YAML file patterns and ignore patterns that select the files, and
     ///     the rules to check.
@@ -38,9 +45,25 @@ public sealed record LintFilesRequest
 
     /// <summary>
     ///     Gets the files and directories to lint, as the user gave them: absolute, or relative to
-    ///     <see cref="WorkingDirectory"/>. An empty list lints <see cref="WorkingDirectory"/> itself.
+    ///     <see cref="WorkingDirectory"/>. An empty list lints <see cref="WorkingDirectory"/> itself. The
+    ///     list is a read-only copy of the list that was assigned.
     /// </summary>
-    public IReadOnlyList<string> Paths { get; init; } = [];
+    /// <exception cref="ArgumentNullException">Thrown when the list that is assigned, or an element of it, is <see langword="null"/>.</exception>
+    public IReadOnlyList<string> Paths
+    {
+        get => _paths;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            var copy = value.ToArray();
+            if (Array.IndexOf(copy, null) >= 0)
+            {
+                throw new ArgumentNullException(nameof(value), "A path must not be null.");
+            }
+
+            _paths = Array.AsReadOnly(copy);
+        }
+    }
 
     /// <summary>
     ///     Gets the directory that relative paths and the displayed file paths are relative to; the current
