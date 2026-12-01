@@ -172,11 +172,10 @@ file`, no file exists, and the exit code is non-zero. This scenario is tested by
 `YamlLintTool_ValidateWithUnwritableResults_DirectoryMissing_ReturnsNonZero`.
 
 **YamlLintTool_Validate_Run_CreatesFilesOnlyBelowTemporaryDirectory**: `--validate` runs as a process in an empty
-working directory with `TMP`, `TEMP`, and `TMPDIR` set to a temporary directory that does not exist yet. It exits with
-0; the temporary directory exists afterwards, because the tool created its own directories below it, and it is empty
-again apart from entries owned by the .NET runtime (`.dotnet`, `clr-debug-pipe-*`, `dotnet-diagnostic-*`), which the
-runtime creates on some platforms and the test ignores; the working directory is still empty. This scenario is tested by
-`YamlLintTool_Validate_Run_CreatesFilesOnlyBelowTemporaryDirectory`.
+working directory with `TMP`, `TEMP`, and `TMPDIR` set to an existing, watched temporary directory. It exits with 0; a
+`yamllint_validation_*` directory of the tool was created below the temporary directory, and none remains afterwards;
+the working directory is still empty. Other entries in the temporary directory are not the tool's and are not checked.
+This scenario is tested by `YamlLintTool_Validate_Run_CreatesFilesOnlyBelowTemporaryDirectory`.
 
 **YamlLintTool_Validate_Run_LeavesNoFilesInWorkingDirectory**: `--validate` runs as a process in an empty
 working directory; it exits with 0 and the directory is still empty. This scenario is tested by

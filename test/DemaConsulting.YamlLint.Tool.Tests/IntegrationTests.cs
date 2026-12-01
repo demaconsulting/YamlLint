@@ -950,64 +950,63 @@ public class IntegrationTests
     }
 
     /// <summary>
-    ///     Test that self-validation creates its files only below the temporary directory of the operating system.
+    ///     Test that self-validation creates its own temporary directories below the temporary directory of the
+    ///     operating system, removes them again, and creates none of its own files in the working directory.
     /// </summary>
     [Fact]
     public void YamlLintTool_Validate_Run_CreatesFilesOnlyBelowTemporaryDirectory()
     {
-        // Arrange: an empty working directory, and a temporary directory for the process that does not exist yet,
-        // so that it exists afterwards only if the tool created something below it
+        // The name prefix of the temporary directories that self-validation creates
+        const string toolPrefix = "yamllint_validation_";
+
+        // Arrange: an empty working directory, and an existing temporary directory for the process that is watched
+        // for the directories of the tool
         var directory = Directory.CreateTempSubdirectory("yamllint-tool-validate-").FullName;
-        var temporaryRoot = Path.Combine(Path.GetTempPath(), $"yamllint-tool-temp-{Guid.NewGuid():N}");
+        var temporaryRoot = Directory.CreateTempSubdirectory("yamllint-tool-temp-").FullName;
         var environment = new Dictionary<string, string>
         {
             ["TMP"] = temporaryRoot,
             ["TEMP"] = temporaryRoot,
             ["TMPDIR"] = temporaryRoot
         };
-
-        // Entries that the .NET runtime itself (not the tool) creates in the temporary directory on Unix platforms:
-        // ".dotnet" is created by the host/runtime on macOS, and the debugger pipes and diagnostic IPC sockets are
-        // created by the runtime. Anything else left behind is treated as a file of the tool.
-        string[] runtimeOwnedPatterns = [".dotnet", "clr-debug-pipe-*", "dotnet-diagnostic-*"];
+        using var created = new ManualResetEventSlim(initialState: false);
+        using var watcher = new FileSystemWatcher(temporaryRoot)
+        {
+            NotifyFilter = NotifyFilters.DirectoryName
+        };
+        watcher.Created += (_, e) =>
+        {
+            if (e.Name is not null && e.Name.StartsWith(toolPrefix, StringComparison.Ordinal))
+            {
+                created.Set();
+            }
+        };
+        watcher.EnableRaisingEvents = true;
         try
         {
             // Act: run self-validation in the working directory with the redirected temporary directory
             var exitCode = Runner.RunWithEnvironment(out _, directory, environment, "dotnet", _dllPath, "--validate");
 
-            // Assert: validation succeeded, the temporary directory was used (the tool created it as the parent of
-            // its own directories) and was cleaned up apart from runtime-owned entries, and nothing is in the
-            // working directory
+            // Assert: validation succeeded, a directory of the tool was created below the temporary directory (the
+            // notification may arrive after the process ended), none of them remain, and the tool created nothing
+            // in the working directory. Other entries in the temporary directory are not the tool's and are ignored.
             Assert.Equal(0, exitCode);
-            Assert.True(Directory.Exists(temporaryRoot), "The tool did not create its files below the temporary directory");
-            var leftovers = Directory.EnumerateFileSystemEntries(temporaryRoot)
-                .Select(entry => Path.GetFileName(entry))
-                .Where(name => !runtimeOwnedPatterns.Any(pattern => IsRuntimeOwned(name, pattern)))
+            Assert.True(
+                created.Wait(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken),
+                "The tool did not create its directory below the temporary directory");
+            var leftovers = Directory.EnumerateFileSystemEntries(temporaryRoot, toolPrefix + "*")
+                .Select(Path.GetFileName)
                 .ToArray();
-            Assert.True(leftovers.Length == 0, $"Left in the temporary directory: {string.Join(", ", leftovers)}");
+            Assert.True(leftovers.Length == 0, $"Left by the tool: {string.Join(", ", leftovers)}");
             Assert.Empty(Directory.EnumerateFileSystemEntries(directory));
         }
         finally
         {
+            watcher.EnableRaisingEvents = false;
             Directory.Delete(directory, recursive: true);
-            if (Directory.Exists(temporaryRoot))
-            {
-                Directory.Delete(temporaryRoot, recursive: true);
-            }
+            Directory.Delete(temporaryRoot, recursive: true);
         }
     }
-
-    /// <summary>
-    ///     Determines whether a directory entry name matches a runtime-owned name pattern.
-    /// </summary>
-    /// <param name="name">The entry name.</param>
-    /// <param name="pattern">The exact name, or a prefix followed by a trailing '*'.</param>
-    /// <returns><c>true</c> if the name matches the pattern.</returns>
-    private static bool IsRuntimeOwned(string? name, string pattern) =>
-        name is not null &&
-        (pattern.EndsWith('*')
-            ? name.StartsWith(pattern[..^1], StringComparison.Ordinal)
-            : string.Equals(name, pattern, StringComparison.Ordinal));
 
     /// <summary>
     ///     Test that self-validation leaves no file in the working directory.
