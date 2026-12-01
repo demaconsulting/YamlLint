@@ -28,7 +28,7 @@ examples:
     description: Lint it. The problem is at line 3, column 2. Exits 1.
     content: '{{tool}} broken.yaml'
     exit: 1
-    expect: '(syntax)'
+    expect: 'syntax error: while parsing a block mapping, did not find expected key'
   - name: good
     kind: source
     language: yaml
@@ -61,13 +61,22 @@ examples:
 ---
 The pseudo rule `syntax` reports YAML that the parser rejects. It is not in
 the list of the 23 rules: it is always on, always an error, and you cannot
-turn it off in the configuration.
+turn it off in the configuration (`syntax: disable` under `rules:` is an
+unknown-rule error). The JSON report gives `"rule": "syntax"` and the
+`helpCommand` `yamllint help syntax`, which prints this card.
 
-**Reported as** `syntax error: <what the parser says>` at the position where
-the parser gave up, as in `3:2  error  syntax error: While parsing a block
-mapping, did not find expected key.  (syntax)`. The position is where the
-parser noticed the problem, which can be after the real mistake. For a tab
-used as indentation the position is the start of the line (column 1).
+**Reported as** `syntax error: <why the parser stopped>` at the position where
+the parser gave up, as in `3:2  error  syntax error: while parsing a block
+mapping, did not find expected key  (syntax)`. The reason is the one the YAML
+parser gives, in lower case and without a final period; typical ones are
+`while parsing a block mapping, did not find expected key` (bad indentation),
+`while scanning a quoted scalar, found unexpected end of stream` (a missing
+closing quote), `while parsing a flow mapping, did not find expected ',' or
+'}'` (a missing brace), and `could not find the end of the flow collection
+that starts at line 1, column 4` (a `[` or `{` that is never closed). The
+position is where the parser noticed the problem, which can be after the real
+mistake. For a tab used as indentation the position is the start of the line
+(column 1).
 
 **Line rules still run.** Rules that read lines (`trailing-spaces`,
 `line-length`, `new-line-at-end-of-file`, `new-lines`, `empty-lines`) still

@@ -69,7 +69,30 @@ public class SyntaxCheckerTests
         Assert.Multiple(
             () => Assert.Equal(3, finding.Value.Line),
             () => Assert.Equal(2, finding.Value.Column),
-            () => Assert.StartsWith("syntax error: ", finding.Value.Message),
+            () => Assert.Equal(
+                "syntax error: while parsing a block mapping, did not find expected key",
+                finding.Value.Message));
+    }
+
+    /// <summary>
+    ///     Validates that the reason of an unquoted scalar error is the parser's, in the style of yamllint.
+    /// </summary>
+    [Fact]
+    public void SyntaxChecker_Check_UnclosedQuote_ReportsParserReasonInLowerCaseWithoutPeriod()
+    {
+        // Arrange: a double-quoted scalar that is never closed
+        var text = Yaml.Lines("a: \"abc");
+
+        // Act: check
+        var finding = SyntaxChecker.Check(text);
+
+        // Assert: the reason of the parser is kept, lower-cased, without a final period or position text
+        Assert.NotNull(finding);
+        Assert.Multiple(
+            () => Assert.Equal(1, finding.Value.Line),
+            () => Assert.Equal(
+                "syntax error: while scanning a quoted scalar, found unexpected end of stream",
+                finding.Value.Message),
             () => Assert.DoesNotContain("Idx:", finding.Value.Message),
             () => Assert.DoesNotContain('\n', finding.Value.Message));
     }
@@ -115,24 +138,26 @@ public class SyntaxCheckerTests
     }
 
     /// <summary>
-    ///     Validates that a failure without a position falls back to the end of the last event read and a
-    ///     generic message.
+    ///     Validates that a failure without a position or reason falls back to the end of the last event read
+    ///     and names the flow collection that was left open.
     /// </summary>
     [Fact]
-    public void SyntaxChecker_Check_FailureWithoutPosition_FallsBackToLastEventAndGenericMessage()
+    public void SyntaxChecker_Check_FailureWithoutPosition_FallsBackToLastEventAndNamesOpenFlowCollection()
     {
-        // Arrange: a flow sequence that the scanner rejects with an exception that has no position
+        // Arrange: a flow sequence that the scanner rejects with an exception that has no position or reason
         var text = Yaml.Lines("a: [1, 2", "b: c");
 
         // Act: check
         var finding = SyntaxChecker.Check(text);
 
-        // Assert: a problem is reported on line 1 with the generic message
+        // Assert: a problem is reported on line 1 and the reason says where the open collection started
         Assert.NotNull(finding);
         Assert.Multiple(
             () => Assert.Equal(1, finding.Value.Line),
             () => Assert.True(finding.Value.Column >= 1),
-            () => Assert.Equal("syntax error: the text is not valid YAML", finding.Value.Message));
+            () => Assert.StartsWith(
+                "syntax error: could not find the end of the flow collection that starts at line 1, column 4",
+                finding.Value.Message));
     }
 
     /// <summary>

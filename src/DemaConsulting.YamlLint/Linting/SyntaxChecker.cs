@@ -36,16 +36,24 @@ namespace DemaConsulting.YamlLint.Linting;
 ///         because the parser cannot recover.
 ///     </para>
 ///     <para>
-///         YamlDotNet reports most errors as a <see cref="YamlException"/> with the position of the error.
-///         Some scanner failures are plain <see cref="InvalidOperationException"/> instances without a
-///         position; they are reported at the end of the last event that was read, or at line 1, column 1
-///         when nothing was read, with a generic message because the exception carries no usable one. The
-///         position of an error caused by tab indentation is coarse. The unit is
+///         YamlDotNet reports most errors as a <see cref="YamlException"/> with the position and the reason of
+///         the error; the problem keeps the reason, in the lower-case style of yamllint and without a final
+///         period, for example <c>syntax error: while parsing a block mapping, did not find expected key</c>.
+///         Some scanner failures are plain <see cref="InvalidOperationException"/> instances that carry neither a
+///         position nor a reason; they are reported at the end of the last event that was read, or at line 1,
+///         column 1 when nothing was read, with a reason that is derived from what the parser had read: when a
+///         flow collection (<c>[</c> or <c>{</c>) was still open, the reason names where it started. The position
+///         of an error caused by tab indentation is coarse. The unit is
 ///         stateless and safe for concurrent use; it is synchronous and cannot be canceled.
 ///     </para>
 /// </remarks>
 internal static partial class SyntaxChecker
 {
+    /// <summary>
+    ///     The message of a syntax problem whose reason is unknown.
+    /// </summary>
+    private const string UnknownReason = "syntax error: the text is not valid YAML";
+
     /// <summary>
     ///     The prefix of a <see cref="YamlException"/> message that holds the start and end marks, which the
     ///     problem reports as line and column instead.
@@ -69,6 +77,9 @@ internal static partial class SyntaxChecker
 
         var parser = new Parser(new StringReader(text));
         Mark lastEnd = new(0, 1, 1);
+
+        // The collections that are open, each with whether it is a flow collection and where it started
+        var open = new List<(bool IsFlow, Mark Start)>();
         try
         {
             // Advance to the end of the stream; the parser throws at the first error
@@ -77,6 +88,7 @@ internal static partial class SyntaxChecker
                 if (parser.Current is { } current)
                 {
                     lastEnd = current.End;
+                    Track(current, open);
                 }
             }
 
@@ -88,10 +100,53 @@ internal static partial class SyntaxChecker
         }
         catch (InvalidOperationException)
         {
-            // The scanner gives no position and no usable message: the end of the last event is where the
-            // text stopped making sense
-            return At(lastEnd, "syntax error: the text is not valid YAML");
+            // The scanner gives no position and no reason: the end of the last event is where the text
+            // stopped making sense, and the open collections say what the parser was in the middle of
+            return At(lastEnd, DescribeUnknown(open));
         }
+    }
+
+    /// <summary>
+    ///     Records the opening or closing of a collection.
+    /// </summary>
+    /// <param name="parsingEvent">The event that was read.</param>
+    /// <param name="open">The open collections, innermost last.</param>
+    private static void Track(ParsingEvent parsingEvent, List<(bool IsFlow, Mark Start)> open)
+    {
+        switch (parsingEvent)
+        {
+            case SequenceStart sequence:
+                open.Add((sequence.Style == SequenceStyle.Flow, sequence.Start));
+                break;
+            case MappingStart mapping:
+                open.Add((mapping.Style == MappingStyle.Flow, mapping.Start));
+                break;
+            case SequenceEnd or MappingEnd when open.Count > 0:
+                open.RemoveAt(open.Count - 1);
+                break;
+        }
+    }
+
+    /// <summary>
+    ///     Builds the message for a failure that has no reason, from the collections that were open.
+    /// </summary>
+    /// <param name="open">The open collections, innermost last.</param>
+    /// <returns>The message, prefixed with <c>syntax error: </c>.</returns>
+    private static string DescribeUnknown(List<(bool IsFlow, Mark Start)> open)
+    {
+        // A flow collection that is still open is the usual cause: a bracket or brace that is never closed
+        for (var i = open.Count - 1; i >= 0; i--)
+        {
+            if (open[i].IsFlow)
+            {
+                var start = open[i].Start;
+                return $"syntax error: could not find the end of the flow collection that starts at line " +
+                       $"{Math.Max(1, start.Line)}, column {Math.Max(1, start.Column)} " +
+                       "(a ']', '}' or ',' may be missing)";
+            }
+        }
+
+        return UnknownReason;
     }
 
     /// <summary>
@@ -107,12 +162,27 @@ internal static partial class SyntaxChecker
     ///     Builds the message of a syntax problem from the message of an exception.
     /// </summary>
     /// <param name="exceptionMessage">The message of the exception, which may start with the position.</param>
-    /// <returns>The message without the position prefix and without line breaks, prefixed with <c>syntax error: </c>.</returns>
+    /// <returns>
+    ///     The reason without the position prefix, without line breaks and without a final period, starting with a
+    ///     lower-case letter, prefixed with <c>syntax error: </c>.
+    /// </returns>
     private static string Describe(string exceptionMessage)
     {
         var reason = PositionPrefix().Replace(exceptionMessage, string.Empty)
             .ReplaceLineEndings(" ")
-            .Trim();
-        return reason.Length == 0 ? "syntax error: the text is not valid YAML" : $"syntax error: {reason}";
+            .Trim()
+            .TrimEnd('.');
+        if (reason.Length == 0)
+        {
+            return UnknownReason;
+        }
+
+        // yamllint words its reasons in lower case, and the parser starts its sentences with "While"
+        if (char.IsUpper(reason[0]) && (reason.Length == 1 || !char.IsUpper(reason[1])))
+        {
+            reason = char.ToLowerInvariant(reason[0]) + reason[1..];
+        }
+
+        return $"syntax error: {reason}";
     }
 }

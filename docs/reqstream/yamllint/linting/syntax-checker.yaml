@@ -25,20 +25,24 @@ sections:
 
               - id: YamlLint-SyntaxChecker-ReportsSyntaxError
                 title: >-
-                  The SyntaxChecker shall report the first syntax error of a text as a finding whose message
-                  starts with `syntax error:` and does not contain a position, at the 1-based line and column
-                  of the error, and shall fall back to the end of the last event that was read, with a generic
-                  message, when the YAML library gives no position.
+                  The SyntaxChecker shall report the first syntax error of a text as a finding whose message is
+                  `syntax error: ` followed by the reason that the YAML library gives, in lower case and without
+                  a position or a final period, at the 1-based line and column of the error, and shall fall
+                  back, when the YAML library gives neither position nor reason, to the end of the last event
+                  that was read and to a reason that names the flow collection that was left open.
                 justification: |
                   Users fix a syntax error where it is reported, so the line and column must be the ones that
-                  an editor shows, and the message must read well on its own. Some failures of the YAML
-                  library have no position, and they must still be reported.
+                  an editor shows, and the message must say why the text is not valid YAML, in the wording
+                  style of yamllint, so that the cause can be found without a YAML expert. Some failures of
+                  the YAML library have neither position nor reason, and they must still be reported with
+                  the best available hint.
                 children:
                   - YamlLint-OTS-YamlDotNet-SyntaxErrors
                   - YamlLint-OTS-YamlDotNet-Positions
                 tests:
                   - SyntaxChecker_Check_BadIndentation_ReportsPositionAndMessage
+                  - SyntaxChecker_Check_UnclosedQuote_ReportsParserReasonInLowerCaseWithoutPeriod
                   - SyntaxChecker_Check_UnclosedFlowSequence_ReportsPosition
                   - SyntaxChecker_Check_TabIndentation_ReportsErrorOnTheLine
-                  - SyntaxChecker_Check_FailureWithoutPosition_FallsBackToLastEventAndGenericMessage
+                  - SyntaxChecker_Check_FailureWithoutPosition_FallsBackToLastEventAndNamesOpenFlowCollection
                   - SyntaxChecker_Check_NullText_ThrowsArgumentNullException

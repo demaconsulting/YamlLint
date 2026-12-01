@@ -22,12 +22,17 @@ The unit has no state. It returns a `RuleFinding` (line, column, message) or `nu
   are not syntax errors.
 
 Algorithm: create a YamlDotNet `Parser` over the text and advance it event by event to the end of the stream,
-remembering the end mark of the last event. On a `YamlException` (the usual failure), the finding is at the
-start mark of the exception, with the message `syntax error: ` followed by the message of the exception without the
-position prefix that YamlDotNet puts in front of it and without line breaks. On an `InvalidOperationException` (the
-failure of some scanner states, which has no position and no usable message), the finding is at the end of the last
-event that was read, or at line 1, column 1, with the message `syntax error: the text is not valid YAML`. Marks are
-1-based. The position of an error caused by tab indentation is coarse: it is the start of the enclosing collection.
+remembering the end mark of the last event and which collections are open (a start event opens one, an end event
+closes the innermost; a collection is a flow collection when its style is flow). On a `YamlException` (the usual
+failure), the finding is at the start mark of the exception, with the message `syntax error: ` followed by the
+reason of the exception: without the position prefix that YamlDotNet puts in front of it, without line breaks, without
+a final period, and with the first letter in lower case, as yamllint words its reasons (for example `syntax error:
+while parsing a block mapping, did not find expected key`). On an `InvalidOperationException` (the failure of some
+scanner states, which has neither a position nor a reason), the finding is at the end of the last event that was
+read, or at line 1, column 1, and the message names the innermost flow collection that was still open (`syntax
+error: could not find the end of the flow collection that starts at line L, column C (a ']', '}' or ',' may be
+missing)`) or, when none was open, is `syntax error: the text is not valid YAML`. Marks are 1-based. The position of
+an error caused by tab indentation is coarse: it is the start of the enclosing collection.
 
 #### Error Handling
 
