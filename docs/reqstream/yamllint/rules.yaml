@@ -1,0 +1,51 @@
+---
+# Rules Subsystem Requirements
+#
+# PURPOSE:
+# - Define requirements for the YamlLint library Rules subsystem
+# - The Rules subsystem holds the lint rule contract and catalog, the typed rule options, and the
+#   line and terminator view of a document that the line-based rules check
+# - Requirements for the individual rules and for the subsystem-level behavior of the implemented
+#   rules are added as each rule lands
+# - These subsystem requirements are linked from a system-level requirement when the linting
+#   engine that uses the rules is added
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        requirements:
+          - id: YamlLint-Rules-KnownRules
+            title: >-
+              The Rules subsystem shall know every rule name that yamllint defines, accept typed option
+              values for them, and report every invalid option of a rule at once.
+            justification: |
+              Existing yamllint configurations name rules that this library does not check yet, and they
+              must still load. A misspelled rule or option, a value of the wrong kind, or a value out of
+              range must be reported with the offending option, and all of them together, so that a user
+              can correct a configuration in one pass.
+            children:
+              - YamlLint-RuleCatalog-KnownIds
+              - YamlLint-RuleCatalog-ValidateOptions
+              - YamlLint-RuleOptions-Values
+              - YamlLint-RuleOptions-Validation
+            tests:
+              - RulesSubsystem_CatalogToRules_AllRuleIdsKnown_CreateWithoutProblems
+              - RulesSubsystem_CatalogToRules_InvalidOptions_ReportedBeforeChecking
+
+          - id: YamlLint-Rules-LineModel
+            title: >-
+              The Rules subsystem shall present a document to line-based rules as numbered lines with their
+              text, terminator, and length in characters, and rules shall report findings with the line and
+              column of the violation.
+            justification: |
+              The line-based rules check trailing spaces, line length, blank lines, and line endings. They
+              need the exact text, terminator, and length of each line, with line endings preserved, to
+              report the same findings and positions that yamllint reports.
+            children:
+              - YamlLint-SourceDocument-Lines
+              - YamlLint-SourceDocument-Terminators
+              - YamlLint-SourceDocument-Length
+            tests:
+              - RulesSubsystem_CatalogToRules_OptionsAndDocument_ProduceFindings
+              - RulesSubsystem_CatalogToRules_TwoRulesFromOneCatalog_AreIndependent

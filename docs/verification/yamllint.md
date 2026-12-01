@@ -18,8 +18,7 @@ that is not linked to a requirement:
   guarding the Trimming and Native AOT design constraint described in the system design.
 - **Assembly inspection**: unit-test-style checks in `YamlLintTests.cs` load the compiled
   `DemaConsulting.YamlLint` assembly by name and inspect its identity, metadata, target framework,
-  trim-compatibility marker, and referenced assemblies through reflection. The library exposes no
-  public types yet, so there is no behavior to exercise. No mocking is used.
+  trim-compatibility marker, and referenced assemblies through reflection. No mocking is used.
 
 The trim and AOT analyzers run on every build with warnings treated as errors, so any trim- or
 AOT-unsafe construct fails the build; the assembly-level test confirms the resulting assembly

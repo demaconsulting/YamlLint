@@ -1,0 +1,57 @@
+### RuleOptions
+
+![Rules Structure](RulesView.svg)
+
+#### Purpose
+
+`RuleOptions` holds the typed value of a rule option and the helper that a rule uses to read and validate its
+options. The value type lets configuration loading stay independent of the individual rules; the reader lets
+every rule validate its options in the same way and report all problems at once.
+
+#### Data Model
+
+- `OptionKind` (public enumeration): `Boolean`, `Integer`, `Text`, `List`.
+- `OptionValue` (public sealed immutable class): the kind, the content (a flag, an `int`, a `string`, or a copied
+  array of strings), and the optional 1-based `Line` and `Column` where the value was written. Equality compares
+  kind and content only; the position is not part of equality. Invariants: text is never `null`, list items are
+  never `null`, and a position is either absent or both parts are at least 1.
+- `RuleOptionProblem` (internal record): the option name (empty for a problem with the rule as a whole) and the
+  message.
+- `OptionReader` (internal sealed class): the explicitly set options, and the list of problems found so far.
+
+#### Key Methods
+
+**OptionValue factories** (`Boolean`, `Integer`, `Text`, `List`): Create a value of one kind; `Text` and `List`
+reject `null`, and `List` copies its items so that later changes of the source do not change the value.
+
+**OptionValue.WithPosition(line, column)**: Returns a copy of the value with a source position; the original is
+unchanged. Throws `ArgumentOutOfRangeException` for a line or column below 1.
+
+**OptionValue.TryGet\***: Return `true` and the content when the kind matches; otherwise `false` and a neutral
+value (`false`, `0`, the empty text, or an empty list).
+
+**OptionReader constructor**: Takes the explicitly set options and the option names that the rule supports.
+It reports every option whose name is not supported, in ordinal order, with a message that lists the supported
+names or says that the rule has no options. Names are case-sensitive.
+
+**OptionReader.ReadBoolean / ReadInteger / ReadChoice / ReadList**: Return the explicitly set value, or the
+default when the option is not set. When the value has the wrong kind, or an integer is outside the inclusive
+range, or a text is not one of the choices, they add a problem that names the option and what is accepted and
+return the default. Reading never throws for bad values. The problems are exposed through `Problems`.
+
+#### Error Handling
+
+Bad option values are reported as `RuleOptionProblem` entries, never thrown, so that a configuration with several
+mistakes is reported completely. Programming errors throw: `ArgumentNullException` for `null` arguments of the
+factories and the constructor, and `ArgumentOutOfRangeException` for a position below 1.
+
+#### Dependencies
+
+- **.NET BCL** — `HashCode`, `StringComparer`, `CultureInfo`, and LINQ. The unit depends on no other unit.
+
+#### Callers
+
+- **RuleCatalog** — `RuleCreation.FromReader` completes the creation of a rule from a reader.
+- Each rule unit — creates an `OptionReader` in its descriptor's factory to read its options.
+- **SettingsLoader** (configuration subsystem, added with the loader) — creates `OptionValue` instances from
+  YAML nodes and records their positions.

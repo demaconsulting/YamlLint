@@ -1,0 +1,26 @@
+package YamlLint_RuleCatalog {
+    private import SoftwareItemMetadata::*;
+
+    part def RuleCatalog {
+        doc /* Catalog of the rule names that yamllint defines and the rules implemented, with the rule contract and rule creation from options. */
+
+        metadata info : SoftwareInfo {
+            sourceFiles = (
+                "src/DemaConsulting.YamlLint/Rules/RuleCatalog.cs",
+                "src/DemaConsulting.YamlLint/Rules/ILintRule.cs",
+                "src/DemaConsulting.YamlLint/Rules/RuleFinding.cs",
+                "src/DemaConsulting.YamlLint/Rules/RuleCreation.cs",
+                "src/DemaConsulting.YamlLint/Rules/RuleDescriptor.cs"
+            );
+            testFiles = ("test/DemaConsulting.YamlLint.Tests/Rules/RuleCatalogTests.cs");
+            designFiles = ("docs/design/yamllint/rules/rule-catalog.md");
+            verificationFiles = ("docs/verification/yamllint/rules/rule-catalog.md");
+            requirementFiles = ("docs/reqstream/yamllint/rules/rule-catalog.yaml");
+        }
+    }
+
+    // Rule creation carries option problems and reads options through the option reader
+    dependency RuleCatalog to YamlLint_RuleOptions::RuleOptions;
+    // The rule contract takes the document that the rules check
+    dependency RuleCatalog to YamlLint_SourceDocument::SourceDocument;
+}

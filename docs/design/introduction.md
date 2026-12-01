@@ -18,8 +18,8 @@ requirements; it explains how they are realized.
 
 Local items:
 
-- **YamlLint**: system design for the `DemaConsulting.YamlLint` library. The library is
-  currently a package skeleton with no subsystems or units.
+- **YamlLint**: system, subsystem, and unit design for the `DemaConsulting.YamlLint` library. The
+  library is built up subsystem by subsystem; it currently contains the `Rules` subsystem.
 - **YamlLintTool**: system, subsystem, and unit design for all local components of the
   command-line tool.
 
@@ -37,6 +37,7 @@ OTS items:
 - **VersionMark**: integration and usage design.
 - **WeasyPrint**: integration and usage design.
 - **xUnit**: integration and usage design.
+- **YamlDotNet**: integration and usage design.
 
 The following topics are out of scope:
 
@@ -49,8 +50,8 @@ The software structure is modeled in SysML2 under `docs/sysml2/` and rendered to
 below by SysML2Tools as part of the build pipeline. AI agents should query the SysML2 model
 directly (see the `sysml2tools-query` skill) rather than parsing this diagram or the prose
 elsewhere in this document. The system captures the shipped runtime composition only: its
-subsystems, units, and HelpCards, the one runtime OTS library (`docs/sysml2/model/ots.sysml`). The
-other OTS items listed in Scope above are OTS tools that never ship; they are parts of the
+subsystems, units, and the runtime OTS libraries, HelpCards and YamlDotNet (`docs/sysml2/model/ots.sysml`).
+The other OTS items listed in Scope above are OTS tools that never ship; they are parts of the
 `Toolchain` in `docs/sysml2/model/tools.sysml`, drawn in *OTS Software Integration Design*.
 
 ![Software Structure](SoftwareStructureView.svg)
@@ -81,12 +82,15 @@ subsystems, support units, dependencies, inputs, and outputs with the real ones]
 ## Folder Layout
 
 - **src/** - source files and projects
-  - **DemaConsulting.YamlLint/** - library source (package skeleton; no subsystems yet)
+  - **DemaConsulting.YamlLint/** - library source
+    - **Rules/** - lint rule contract and catalog, rule options, and the line view of a document
   - **DemaConsulting.YamlLint.Tool/** - main application source
     - **Cli/** - command-line interface subsystem, including `HelpCommand.cs` for the built-in help
     - **Help/** - built-in help cards (Markdown with front matter), embedded in the assembly
     - **SelfTest/** - self-validation subsystem
     - **Utilities/** - shared utilities subsystem
+- **test/** - test projects
+  - **OtsSoftwareTests/** - integration tests of the runtime OTS items, one test file per item
 
 ## Document Conventions
 
@@ -113,6 +117,7 @@ OTS items have integration/usage design documentation parallel to system folders
 - Requirements: `docs/reqstream/ots/{ots-name}.yaml`
 - Design: `docs/design/ots/{ots-name}.md`
 - Verification: `docs/verification/ots/{ots-name}.md`
+- Tests of runtime OTS items: `test/OtsSoftwareTests/{OtsName}Tests.cs`
 - OTS tools use the same paths under an `ots/tools/` subfolder
 
 Review-sets: defined in `.reviewmark.yaml`

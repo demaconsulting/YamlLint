@@ -1,0 +1,51 @@
+---
+# Software Unit Requirements for the RuleOptions Unit
+#
+# The RuleOptions unit holds the typed values of rule options (as written in a configuration file or built in
+# code) and the helper that rules use to read and validate them.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        sections:
+          - title: RuleOptions Unit Requirements
+            requirements:
+              - id: YamlLint-RuleOptions-Values
+                title: >-
+                  The RuleOptions unit shall represent a rule option as an immutable value of one of four
+                  kinds (boolean, integer, text, or list of text), compare values by kind and content, and
+                  remember the line and column where a value was written.
+                justification: |
+                  Options reach the rules from configuration files and from code. One immutable value type
+                  lets the configuration loader stay independent of the individual rules, and lets a problem
+                  with an option be reported at the place where the option was written.
+                tests:
+                  - OptionValue_Factories_EachKind_HoldContent
+                  - OptionValue_TryGet_WrongKind_ReturnsFalse
+                  - OptionValue_Position_CreatedInCode_IsNull
+                  - OptionValue_WithPosition_Positioned_StoresPositionOnCopy
+                  - OptionValue_WithPosition_BelowOne_ThrowsArgumentOutOfRangeException
+                  - OptionValue_Equals_SameAndDifferentValues_ComparesKindAndContent
+                  - OptionValue_List_SourceChangedLater_ValueUnchanged
+                  - OptionValue_Factories_NullArguments_ThrowsArgumentNullException
+                  - OptionValue_ToString_EachKind_IsReadable
+
+              - id: YamlLint-RuleOptions-Validation
+                title: >-
+                  The RuleOptions unit shall give a rule the value of each option it reads or the rule's
+                  default when the option is not set, and shall report every option that is unknown, has the
+                  wrong kind, or is out of range, naming the option and what is accepted.
+                justification: |
+                  A misspelled or invalid option that is silently ignored makes a rule behave differently
+                  from what the user configured. Reporting each problem with the option name and the accepted
+                  values lets the user fix a configuration without guessing.
+                tests:
+                  - OptionReader_Read_NoOptions_ReturnsDefaults
+                  - OptionReader_Read_ValidValues_ReturnsSetValues
+                  - OptionReader_ReadInteger_RangeBoundaries_AreInclusive
+                  - OptionReader_Read_WrongKinds_ReportsProblems
+                  - OptionReader_Constructor_UnknownOptions_ReportsEachInOrdinalOrder
+                  - OptionReader_Constructor_RuleWithoutOptions_ReportsAnyOption
+                  - OptionReader_Constructor_DifferentCase_IsUnknown
+                  - OptionReader_Constructor_NullArguments_ThrowsArgumentNullException

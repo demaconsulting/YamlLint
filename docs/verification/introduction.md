@@ -18,8 +18,11 @@ This document covers the verification design for the following software items:
 
 **Local items:**
 
-- **YamlLint** — system verification for the `DemaConsulting.YamlLint` library (currently a
-  package skeleton with no subsystems or units)
+- **YamlLint** — system, subsystem, and unit verification for the `DemaConsulting.YamlLint` library:
+  - **Rules** subsystem
+    - **RuleCatalog** — rule catalog, rule contract, and rule creation
+    - **RuleOptions** — typed rule option values and the option reader
+    - **SourceDocument** — line and terminator view of a document
 - **YamlLintTool** — system, subsystem, and unit verification:
   - **Program** — entry point and execution orchestrator
   - **Cli** subsystem
@@ -44,6 +47,7 @@ This document covers the verification design for the following software items:
 - **VersionMark** — tool-version documentation tool
 - **WeasyPrint** — HTML-to-PDF conversion tool
 - **xUnit** — unit-testing framework
+- **YamlDotNet** — YAML parser and node model
 
 The following topics are out of scope:
 
@@ -59,8 +63,9 @@ The test folder structure mirrors the source subsystem breakdown:
 
 ```text
 test/
-├── DemaConsulting.YamlLint.Tests/       — library system-level tests
-└── DemaConsulting.YamlLint.Tool.Tests/  — unit and integration tests
+├── DemaConsulting.YamlLint.Tests/       — library system, subsystem, and unit tests
+├── DemaConsulting.YamlLint.Tool.Tests/  — tool unit and integration tests
+└── OtsSoftwareTests/                    — integration tests of the runtime OTS items
 ```
 
 ## Companion Artifact Structure
@@ -77,6 +82,7 @@ OTS items have parallel artifacts in:
 
 - Requirements: `docs/reqstream/ots/{ots-name}.yaml` (kebab-case)
 - Verification: `docs/verification/ots/{ots-name}.md` (kebab-case)
+- Tests of runtime OTS items: `test/OtsSoftwareTests/{OtsName}Tests.cs` (PascalCase for C#)
 - OTS tools use the same paths under an `ots/tools/` subfolder
 
 Review-sets: defined in `.reviewmark.yaml`

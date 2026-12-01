@@ -1,0 +1,52 @@
+---
+# Software Unit Requirements for the SourceDocument Unit
+#
+# The SourceDocument unit presents the text of a document to the line-based rules as numbered lines, each with
+# its text, its terminator, and its length in characters.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        sections:
+          - title: SourceDocument Unit Requirements
+            requirements:
+              - id: YamlLint-SourceDocument-Lines
+                title: >-
+                  The SourceDocument shall split a text into numbered lines starting at 1, give the empty
+                  text no lines, give a last line without a terminator as a line, and give text that ends
+                  with a line feed no extra empty line.
+                justification: |
+                  Every line-based rule reports a line number and relies on the same notion of what a line is,
+                  including a last line without a terminator and the end of a file. Disagreement on these
+                  cases would shift the reported positions or invent findings.
+                tests:
+                  - SourceDocument_Create_EmptyText_HasNoLines
+                  - SourceDocument_Create_NoFinalNewline_LastLineHasEmptyTerminator
+                  - SourceDocument_Create_TrailingNewline_NoExtraLine
+                  - SourceDocument_Create_BlankLines_AreEmptyLines
+                  - SourceDocument_Create_NullText_ThrowsArgumentNullException
+
+              - id: YamlLint-SourceDocument-Terminators
+                title: >-
+                  The SourceDocument shall keep the line terminator of every line exactly as written, treat
+                  a carriage return and line feed as one terminator, and leave a lone carriage return in the
+                  text of its line.
+                justification: |
+                  The rules for line endings and trailing spaces must see the original line endings, because
+                  normalizing them would hide the problems that those rules exist to report.
+                tests:
+                  - SourceDocument_Create_LfAndCrlf_SplitsWithTerminators
+                  - SourceDocument_Create_LoneCarriageReturn_StaysInLine
+
+              - id: YamlLint-SourceDocument-Length
+                title: >-
+                  The SourceDocument shall measure the length of a line in Unicode code points, counting a
+                  character outside the Basic Multilingual Plane once.
+                justification: |
+                  yamllint measures line length in characters, not in UTF-16 units, and the line-length rule
+                  must report the same limit violations for text that contains such characters.
+                tests:
+                  - SourceLine_Length_AstralCharacter_CountsCodePoints
+                  - SourceLine_Length_UnpairedSurrogate_CountsAsOne
+                  - SourceLine_Constructor_NullArguments_ThrowsArgumentNullException

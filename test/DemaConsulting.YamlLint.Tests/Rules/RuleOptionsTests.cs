@@ -1,0 +1,389 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+using DemaConsulting.YamlLint.Rules;
+
+namespace DemaConsulting.YamlLint.Tests.Rules;
+
+/// <summary>
+///     Unit tests for <see cref="OptionValue"/>, <see cref="OptionKind"/>, and <see cref="OptionReader"/>.
+/// </summary>
+public class RuleOptionsTests
+{
+    /// <summary>
+    ///     Builds an option dictionary from name and value pairs.
+    /// </summary>
+    /// <param name="options">The options to include.</param>
+    /// <returns>The dictionary.</returns>
+    private static Dictionary<string, OptionValue> Options(params (string Name, OptionValue Value)[] options) =>
+        options.ToDictionary(o => o.Name, o => o.Value, StringComparer.Ordinal);
+
+    /// <summary>
+    ///     Validates that each factory creates a value of the matching kind with the matching content.
+    /// </summary>
+    [Fact]
+    public void OptionValue_Factories_EachKind_HoldContent()
+    {
+        // Arrange / Act: create one value of every kind
+        var boolean = OptionValue.Boolean(true);
+        var integer = OptionValue.Integer(7);
+        var text = OptionValue.Text("unix");
+        var list = OptionValue.List(["a", "b"]);
+
+        // Assert: kinds and content are exposed through the matching accessors
+        Assert.Equal(OptionKind.Boolean, boolean.Kind);
+        Assert.True(boolean.TryGetBoolean(out var booleanValue) && booleanValue);
+        Assert.Equal(OptionKind.Integer, integer.Kind);
+        Assert.True(integer.TryGetInteger(out var integerValue) && integerValue == 7);
+        Assert.Equal(OptionKind.Text, text.Kind);
+        Assert.True(text.TryGetText(out var textValue) && textValue == "unix");
+        Assert.Equal(OptionKind.List, list.Kind);
+        Assert.True(list.TryGetList(out var listValue));
+        Assert.Equal(["a", "b"], listValue);
+    }
+
+    /// <summary>
+    ///     Validates that an accessor for another kind fails and gives a neutral value.
+    /// </summary>
+    [Fact]
+    public void OptionValue_TryGet_WrongKind_ReturnsFalse()
+    {
+        // Arrange: an integer value
+        var value = OptionValue.Integer(5);
+
+        // Act: ask for every other kind
+        var isBoolean = value.TryGetBoolean(out var booleanValue);
+        var isText = value.TryGetText(out var textValue);
+        var isList = value.TryGetList(out var listValue);
+
+        // Assert: all fail with neutral values
+        Assert.False(isBoolean);
+        Assert.False(booleanValue);
+        Assert.False(isText);
+        Assert.Equal(string.Empty, textValue);
+        Assert.False(isList);
+        Assert.Empty(listValue);
+        Assert.False(OptionValue.Text("x").TryGetInteger(out var integerValue));
+        Assert.Equal(0, integerValue);
+    }
+
+    /// <summary>
+    ///     Validates that a value created in code has no source position.
+    /// </summary>
+    [Fact]
+    public void OptionValue_Position_CreatedInCode_IsNull()
+    {
+        // Arrange / Act: create a value without a position
+        var value = OptionValue.Integer(1);
+
+        // Assert: no line or column
+        Assert.Null(value.Line);
+        Assert.Null(value.Column);
+    }
+
+    /// <summary>
+    ///     Validates that a position can be stored on a copy without changing the original or the equality.
+    /// </summary>
+    [Fact]
+    public void OptionValue_WithPosition_Positioned_StoresPositionOnCopy()
+    {
+        // Arrange: a value without a position
+        var original = OptionValue.Integer(80);
+
+        // Act: record a position
+        var positioned = original.WithPosition(3, 9);
+
+        // Assert: the copy carries the position, the original does not, and the two are still equal
+        Assert.Equal(3, positioned.Line);
+        Assert.Equal(9, positioned.Column);
+        Assert.Null(original.Line);
+        Assert.Equal(original, positioned);
+    }
+
+    /// <summary>
+    ///     Validates that a position below 1 is rejected.
+    /// </summary>
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(1, 0)]
+    public void OptionValue_WithPosition_BelowOne_ThrowsArgumentOutOfRangeException(int line, int column)
+    {
+        // Arrange: a value to position
+        var value = OptionValue.Boolean(true);
+
+        // Act / Assert: a line or column below 1 is rejected
+        Assert.Throws<ArgumentOutOfRangeException>(() => value.WithPosition(line, column));
+    }
+
+    /// <summary>
+    ///     Validates equality and hash codes for equal and different values.
+    /// </summary>
+    [Fact]
+    public void OptionValue_Equals_SameAndDifferentValues_ComparesKindAndContent()
+    {
+        // Arrange: equal pairs and differing values
+        var list = OptionValue.List(["a", "b"]);
+
+        // Act / Assert: equal content is equal with equal hash codes
+        Assert.Equal(OptionValue.Boolean(true), OptionValue.Boolean(true));
+        Assert.Equal(OptionValue.Text("a"), OptionValue.Text("a"));
+        Assert.Equal(list, OptionValue.List(["a", "b"]));
+        Assert.Equal(list.GetHashCode(), OptionValue.List(["a", "b"]).GetHashCode());
+        Assert.Equal(OptionValue.Integer(2).GetHashCode(), OptionValue.Integer(2).GetHashCode());
+
+        // Assert: different content, order, or kind is not equal
+        Assert.NotEqual(OptionValue.Boolean(true), OptionValue.Boolean(false));
+        Assert.NotEqual(OptionValue.Integer(1), OptionValue.Integer(2));
+        Assert.NotEqual(OptionValue.Text("a"), OptionValue.Text("A"));
+        Assert.NotEqual(list, OptionValue.List(["b", "a"]));
+        Assert.NotEqual(OptionValue.Integer(1), OptionValue.Text("1"));
+        Assert.False(list.Equals(null));
+        Assert.False(list.Equals((object)"a"));
+    }
+
+    /// <summary>
+    ///     Validates that a list value is a copy that later changes to the source do not affect.
+    /// </summary>
+    [Fact]
+    public void OptionValue_List_SourceChangedLater_ValueUnchanged()
+    {
+        // Arrange: a mutable source list
+        var source = new List<string> { "a" };
+        var value = OptionValue.List(source);
+
+        // Act: change the source
+        source.Add("b");
+
+        // Assert: the value still holds the original content
+        Assert.True(value.TryGetList(out var list));
+        Assert.Equal(["a"], list);
+    }
+
+    /// <summary>
+    ///     Validates that null arguments to the factories are rejected.
+    /// </summary>
+    [Fact]
+    public void OptionValue_Factories_NullArguments_ThrowsArgumentNullException()
+    {
+        // Arrange: no values
+
+        // Act / Assert: null text, null list, and a null item are rejected
+        Assert.Throws<ArgumentNullException>(() => OptionValue.Text(null!));
+        Assert.Throws<ArgumentNullException>(() => OptionValue.List(null!));
+        Assert.Throws<ArgumentNullException>(() => OptionValue.List(["a", null!]));
+    }
+
+    /// <summary>
+    ///     Validates the readable form of each kind of value.
+    /// </summary>
+    [Fact]
+    public void OptionValue_ToString_EachKind_IsReadable()
+    {
+        // Arrange / Act / Assert: each kind has a readable form
+        Assert.Equal("true", OptionValue.Boolean(true).ToString());
+        Assert.Equal("false", OptionValue.Boolean(false).ToString());
+        Assert.Equal("80", OptionValue.Integer(80).ToString());
+        Assert.Equal("dos", OptionValue.Text("dos").ToString());
+        Assert.Equal("[a, b]", OptionValue.List(["a", "b"]).ToString());
+    }
+
+    /// <summary>
+    ///     Validates that a reader returns the defaults when no options are set.
+    /// </summary>
+    [Fact]
+    public void OptionReader_Read_NoOptions_ReturnsDefaults()
+    {
+        // Arrange: a reader over no options
+        var reader = new OptionReader(Options(), "flag", "count", "mode", "items");
+
+        // Act: read one option of each kind
+        var flag = reader.ReadBoolean("flag", true);
+        var count = reader.ReadInteger("count", 80);
+        var mode = reader.ReadChoice("mode", "unix", "unix", "dos");
+        var items = reader.ReadList("items", ["x"]);
+
+        // Assert: the defaults are returned and nothing is reported
+        Assert.True(flag);
+        Assert.Equal(80, count);
+        Assert.Equal("unix", mode);
+        Assert.Equal(["x"], items);
+        Assert.Empty(reader.Problems);
+    }
+
+    /// <summary>
+    ///     Validates that a reader returns valid values that are set.
+    /// </summary>
+    [Fact]
+    public void OptionReader_Read_ValidValues_ReturnsSetValues()
+    {
+        // Arrange: a reader over one valid option of each kind
+        var reader = new OptionReader(
+            Options(
+                ("flag", OptionValue.Boolean(false)),
+                ("count", OptionValue.Integer(120)),
+                ("mode", OptionValue.Text("dos")),
+                ("items", OptionValue.List(["a", "b"]))),
+            "flag",
+            "count",
+            "mode",
+            "items");
+
+        // Act: read the options
+        var flag = reader.ReadBoolean("flag", true);
+        var count = reader.ReadInteger("count", 80);
+        var mode = reader.ReadChoice("mode", "unix", "unix", "dos");
+        var items = reader.ReadList("items", []);
+
+        // Assert: the set values are returned and nothing is reported
+        Assert.False(flag);
+        Assert.Equal(120, count);
+        Assert.Equal("dos", mode);
+        Assert.Equal(["a", "b"], items);
+        Assert.Empty(reader.Problems);
+    }
+
+    /// <summary>
+    ///     Validates the inclusive boundaries of an integer range.
+    /// </summary>
+    [Theory]
+    [InlineData(-1, false)]
+    [InlineData(0, true)]
+    [InlineData(10, true)]
+    [InlineData(11, false)]
+    public void OptionReader_ReadInteger_RangeBoundaries_AreInclusive(int value, bool valid)
+    {
+        // Arrange: a reader over an integer option and a range of 0 to 10
+        var reader = new OptionReader(Options(("max", OptionValue.Integer(value))), "max");
+
+        // Act: read with the range
+        var result = reader.ReadInteger("max", 5, 0, 10);
+
+        // Assert: valid values are returned; invalid ones give the default and a problem naming the range
+        Assert.Equal(valid ? value : 5, result);
+        Assert.Equal(valid ? 0 : 1, reader.Problems.Count);
+        if (!valid)
+        {
+            Assert.Equal("max", reader.Problems[0].OptionName);
+            Assert.Contains("from 0 to 10", reader.Problems[0].Message, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
+    ///     Validates that a wrong kind of value is reported with the option name and what is accepted.
+    /// </summary>
+    [Fact]
+    public void OptionReader_Read_WrongKinds_ReportsProblems()
+    {
+        // Arrange: options with the wrong kind of value, and an integer with only a minimum
+        var reader = new OptionReader(
+            Options(
+                ("flag", OptionValue.Text("yes")),
+                ("count", OptionValue.Text("many")),
+                ("mode", OptionValue.Text("mac")),
+                ("items", OptionValue.Integer(1)),
+                ("floor", OptionValue.Integer(-4))),
+            "flag",
+            "count",
+            "mode",
+            "items",
+            "floor");
+
+        // Act: read every option
+        var flag = reader.ReadBoolean("flag", true);
+        var count = reader.ReadInteger("count", 80);
+        var mode = reader.ReadChoice("mode", "unix", "unix", "dos");
+        var items = reader.ReadList("items", ["x"]);
+        var floor = reader.ReadInteger("floor", 2);
+
+        // Assert: defaults are returned and each problem names its option and what is accepted
+        Assert.True(flag);
+        Assert.Equal(80, count);
+        Assert.Equal("unix", mode);
+        Assert.Equal(["x"], items);
+        Assert.Equal(2, floor);
+        Assert.Equal(["flag", "count", "mode", "items", "floor"], reader.Problems.Select(p => p.OptionName));
+        Assert.Contains("true or false", reader.Problems[0].Message, StringComparison.Ordinal);
+        Assert.Contains("whole number at least 0", reader.Problems[1].Message, StringComparison.Ordinal);
+        Assert.Contains("one of: unix, dos", reader.Problems[2].Message, StringComparison.Ordinal);
+        Assert.Contains("list of text values", reader.Problems[3].Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Validates that unknown option names are reported in ordinal order and name the allowed options.
+    /// </summary>
+    [Fact]
+    public void OptionReader_Constructor_UnknownOptions_ReportsEachInOrdinalOrder()
+    {
+        // Arrange: two unknown options set in reverse order next to a known one
+        var reader = new OptionReader(
+            Options(("zeta", OptionValue.Integer(1)), ("max", OptionValue.Integer(2)), ("alpha", OptionValue.Integer(3))),
+            "max",
+            "min");
+
+        // Act: read the problems found by construction
+        var problems = reader.Problems;
+
+        // Assert: the unknown names are reported in ordinal order with the allowed names
+        Assert.Equal(["alpha", "zeta"], problems.Select(p => p.OptionName));
+        Assert.All(problems, p => Assert.Contains("the allowed options are: max, min", p.Message, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Validates that a rule without options reports any option as unknown and says so.
+    /// </summary>
+    [Fact]
+    public void OptionReader_Constructor_RuleWithoutOptions_ReportsAnyOption()
+    {
+        // Arrange / Act: a reader for a rule with no options over one option
+        var reader = new OptionReader(Options(("extra", OptionValue.Boolean(true))));
+
+        // Assert: the option is unknown and the message says that the rule has no options
+        var problem = Assert.Single(reader.Problems);
+        Assert.Equal("extra", problem.OptionName);
+        Assert.Contains("this rule has no options", problem.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Validates that option names are case-sensitive.
+    /// </summary>
+    [Fact]
+    public void OptionReader_Constructor_DifferentCase_IsUnknown()
+    {
+        // Arrange / Act: an option whose name differs only in case
+        var reader = new OptionReader(Options(("Max", OptionValue.Integer(1))), "max");
+
+        // Assert: the option is unknown and the known one was not set
+        Assert.Equal("Max", Assert.Single(reader.Problems).OptionName);
+        Assert.Equal(80, reader.ReadInteger("max", 80));
+    }
+
+    /// <summary>
+    ///     Validates that null arguments are rejected.
+    /// </summary>
+    [Fact]
+    public void OptionReader_Constructor_NullArguments_ThrowsArgumentNullException()
+    {
+        // Arrange: no options
+
+        // Act / Assert: null options and null known names are rejected
+        Assert.Throws<ArgumentNullException>(() => new OptionReader(null!));
+        Assert.Throws<ArgumentNullException>(() => new OptionReader(Options(), (string[])null!));
+    }
+}

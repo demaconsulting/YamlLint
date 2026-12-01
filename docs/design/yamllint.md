@@ -8,9 +8,10 @@ YamlLint is the `DemaConsulting.YamlLint` .NET class library. It is the reusable
 YamlLint product: the `yamllint` command-line tool (see the *YamlLintTool* design) consumes it,
 and any other .NET application may reference it directly.
 
-The library is currently a package skeleton. It contains no subsystems or units and exposes no
-public types; its purpose at this stage is to establish the package identity, the build and
-packaging configuration, and the compatibility constraints that every later addition must keep.
+The library is built up subsystem by subsystem. It currently contains the `Rules` subsystem (the lint rule
+contract and catalog, the typed rule options, and the line view of a document that the line-based rules
+check); further subsystems for configuration, file selection, and the linting engine are added in later
+changes. Its public API is correspondingly small: `RuleCatalog`, `OptionValue`, and `OptionKind`.
 
 **Layering.** The library owns **all linting and fixing logic**: loading of the yamllint-compatible
 `.yamllint.yaml` configuration, file discovery, YAML parsing, the lint rules, the fixes, and the
@@ -36,7 +37,8 @@ its own.
 
 - *Type*: .NET assembly.
 - *Role*: Provider.
-- *Contract*: None yet - the library exposes no public types in this release.
+- *Contract*: `RuleCatalog` (the rule names that yamllint defines and the ones this version implements),
+  `OptionValue` (the typed value of a rule option), and `OptionKind`. All other types are internal.
 - *Constraints*: Every public type added later must be trim and AOT safe, so that applications
   can be published with trimming or Native AOT.
 
@@ -56,7 +58,8 @@ N/A - not a safety-classified software item.
 
 ## Data Flow
 
-N/A - the library exposes no operations yet, so there is no input-to-output data flow to describe.
+N/A - the library exposes no end-to-end linting operation yet, so there is no input-to-output data flow to
+describe; it is described when the linting engine is added.
 
 ## Design Constraints
 

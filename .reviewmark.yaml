@@ -78,6 +78,9 @@ reviews:
       - "docs/reqstream/yamllint/platform-requirements.yaml"
       - "docs/design/introduction.md"
       - "docs/design/yamllint.md"
+      - "docs/design/yamllint/**/*.md"
+      - "docs/design/ots.md"
+      - "docs/verification/ots.md"
 
   - id: YamlLint-AllRequirements
     title: Review that All YamlLint Library Requirements are Complete
@@ -86,6 +89,69 @@ reviews:
       - docs/reqstream/yamllint.yaml
     paths:
       - "docs/reqstream/yamllint/**/*.yaml"
+
+  # YamlLint - Rules
+  - id: YamlLint-Rules
+    title: Review that YamlLint Rules Satisfies Subsystem Requirements
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules.yaml"
+      - "docs/design/yamllint/rules.md"
+      - "docs/verification/yamllint/rules.md"
+      - "test/**/Rules/RulesSubsystemTests.cs"
+      - "test/**/TestSupport/Yaml.cs"
+
+  - id: YamlLint-Rules-RuleCatalog
+    title: Review that YamlLint Rules RuleCatalog Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/rule-catalog.yaml"
+      - "docs/design/yamllint/rules/rule-catalog.md"
+      - "docs/verification/yamllint/rules/rule-catalog.md"
+      - "src/**/Rules/RuleCatalog.cs"
+      - "src/**/Rules/ILintRule.cs"
+      - "src/**/Rules/RuleFinding.cs"
+      - "src/**/Rules/RuleCreation.cs"
+      - "src/**/Rules/RuleDescriptor.cs"
+      - "test/**/Rules/RuleCatalogTests.cs"
+
+  - id: YamlLint-Rules-RuleOptions
+    title: Review that YamlLint Rules RuleOptions Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/rule-options.yaml"
+      - "docs/design/yamllint/rules/rule-options.md"
+      - "docs/verification/yamllint/rules/rule-options.md"
+      - "src/**/Rules/OptionKind.cs"
+      - "src/**/Rules/OptionValue.cs"
+      - "src/**/Rules/OptionReader.cs"
+      - "src/**/Rules/RuleOptionProblem.cs"
+      - "test/**/Rules/RuleOptionsTests.cs"
+
+  - id: YamlLint-Rules-SourceDocument
+    title: Review that YamlLint Rules SourceDocument Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/source-document.yaml"
+      - "docs/design/yamllint/rules/source-document.md"
+      - "docs/verification/yamllint/rules/source-document.md"
+      - "src/**/Rules/SourceDocument.cs"
+      - "src/**/Rules/SourceLine.cs"
+      - "test/**/Rules/SourceDocumentTests.cs"
 
   # YamlLintTool - Specials
   - id: YamlLintTool-Architecture

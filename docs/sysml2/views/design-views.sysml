@@ -37,6 +37,10 @@ package YamlLintDesignViews {
         expose UtilitiesSubsystem;
     }
 
+    view RulesView {
+        expose RulesSubsystem;
+    }
+
     view ToolchainView : InterconnectionView {
         expose OtsTools::Toolchain;
         filter not (@SysML::Documentation);

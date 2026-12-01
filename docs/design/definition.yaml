@@ -2,6 +2,8 @@
 resource-path:
   - docs/design
   - docs/design/generated
+  - docs/design/yamllint
+  - docs/design/yamllint/rules
   - docs/design/yamllint-tool
   - docs/design/yamllint-tool/cli
   - docs/design/yamllint-tool/self-test
@@ -16,6 +18,10 @@ input-files:
   - docs/design/title.txt
   - docs/design/introduction.md
   - docs/design/yamllint.md
+  - docs/design/yamllint/rules.md
+  - docs/design/yamllint/rules/rule-catalog.md
+  - docs/design/yamllint/rules/rule-options.md
+  - docs/design/yamllint/rules/source-document.md
   - docs/design/yamllint-tool.md
   - docs/design/yamllint-tool/program.md
   - docs/design/yamllint-tool/cli.md

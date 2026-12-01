@@ -1,0 +1,74 @@
+### RuleCatalog
+
+![Rules Structure](RulesView.svg)
+
+#### Purpose
+
+`RuleCatalog` is the single place that knows which lint rules exist. It lists every rule name that yamllint
+defines, reports which of them this version implements, and creates a rule from its name and options. It also
+holds the small contract that every rule follows: the `ILintRule` interface, the `RuleFinding` value that a rule
+reports, the `RuleDescriptor` through which a rule registers itself, and the `RuleCreation` result of creating a
+rule.
+
+#### Data Model
+
+`RuleCatalog` is a `public static` class with no mutable state:
+
+- the 23 rule names that yamllint defines, as a fixed array in ordinal order;
+- the descriptors of the implemented rules, as a fixed array that is empty until a rule is added, and the
+  ordinal-ordered list of their identifiers;
+- `RuleDescriptor` (internal record): the rule identifier and a factory
+  `Func<IReadOnlyDictionary<string, OptionValue>, RuleCreation>`;
+- `RuleCreation` (internal immutable class): the created `ILintRule` (or `null`) and the list of option problems;
+  it has three outcomes, built through `Success`, `Failure`, and `NotImplemented`, plus `FromReader`, which
+  turns an `OptionReader` and a rule factory into the right outcome;
+- `ILintRule` (internal interface): `Id` and `Check(SourceDocument)`;
+- `RuleFinding` (internal readonly record struct): the 1-based line, the 1-based column, and the message.
+
+Invariants: every implemented identifier is a known name; implemented identifiers are unique; a `RuleCreation`
+never holds both a rule and problems.
+
+#### Key Methods
+
+**RuleIds / ImplementedRuleIds**: Return the fixed lists, in ordinal order.
+
+**IsKnown / IsImplemented**: Return whether a name is in the respective list, by binary search with ordinal
+comparison, so names are case-sensitive; `null` is not found.
+
+**Create(id, options)**: Creates a rule from its name and the explicitly set options.
+
+- *Parameters*: `string id` — a name from `RuleIds`; `IReadOnlyDictionary<string, OptionValue> options` — the
+  options that were set explicitly (rule defaults apply to the others).
+- *Returns*: `RuleCreation`.
+- *Preconditions*: `id` is a known rule name and neither argument is `null`.
+- *Postconditions*: The result holds a rule, or at least one problem, or neither.
+
+Algorithm: (1) reject `null` arguments; (2) throw `ArgumentException` when the name is not known; (3) find the
+descriptor with the identifier; (4) when there is one, return what its factory returns; (5) otherwise return
+`RuleCreation.NotImplemented()`, which accepts the options without validation. An overload takes the descriptor
+list explicitly so that tests can exercise creation independently of which rules are implemented; the public
+behavior uses the fixed list.
+
+**RuleCreation.FromReader(reader, build)**: Returns a successful result holding `build()` when the reader found
+no problem, otherwise a failed result holding all of the reader's problems; `build` is not called in that case.
+
+#### Error Handling
+
+An unknown rule name is a programming error at this level and throws `ArgumentException` (configuration
+validates names first and reports a positioned diagnostic). Invalid options are not exceptions: they are data in
+the `RuleCreation` so that every problem can be reported at once. `RuleCreation.Failure` rejects an empty problem
+list so that a failure can always be explained. Null arguments throw `ArgumentNullException`.
+
+#### Dependencies
+
+- **RuleOptions** — `OptionValue` for the option dictionary, `OptionReader` for `RuleCreation.FromReader`, and
+  `RuleOptionProblem` for the problems.
+- **SourceDocument** — the document type that `ILintRule.Check` receives.
+- **.NET BCL** — collections, `StringComparer`, `Array.BinarySearch`, and LINQ.
+
+#### Callers
+
+- **SettingsLoader** (configuration subsystem, added with the loader) — validates rule names against `RuleIds` and
+  validates options through `Create`.
+- **DocumentLinter** (linting subsystem, added with the engine) — builds the rules to run through `Create`.
+- Each rule unit — implements `ILintRule` and registers its `RuleDescriptor`.

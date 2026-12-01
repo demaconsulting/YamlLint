@@ -10,6 +10,10 @@ includes:
   - docs/reqstream/quality.yaml
   - docs/reqstream/yamllint.yaml
   - docs/reqstream/yamllint/platform-requirements.yaml
+  - docs/reqstream/yamllint/rules.yaml
+  - docs/reqstream/yamllint/rules/rule-catalog.yaml
+  - docs/reqstream/yamllint/rules/rule-options.yaml
+  - docs/reqstream/yamllint/rules/source-document.yaml
   - docs/reqstream/yamllint-tool.yaml
   - docs/reqstream/yamllint-tool/program.yaml
   - docs/reqstream/yamllint-tool/cli.yaml

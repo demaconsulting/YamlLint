@@ -1,4 +1,5 @@
 package YamlLint {
+    public import YamlLint_RulesSubsystem::*;
     private import SoftwareItemMetadata::*;
     private import OtsDependencies::*;
 
@@ -21,6 +22,7 @@ package YamlLint {
             requirementFiles = ("docs/reqstream/yamllint.yaml");
         }
 
+        part rules : RulesSubsystem;
         part yamlDotNet : YamlDotNet;
     }
 }

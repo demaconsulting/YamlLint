@@ -27,7 +27,7 @@ namespace DemaConsulting.YamlLint.Tests;
 ///     System-level tests for the YamlLint library.
 /// </summary>
 /// <remarks>
-///     The library does not yet expose any types, so these tests load the compiled assembly by
+///     The system-level tests so far load the compiled assembly by
 ///     name and verify the package-level properties that every later release of the library must
 ///     retain: its identity, its metadata, its target framework, its trim compatibility, and its
 ///     independence from the tool.

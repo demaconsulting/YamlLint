@@ -1,0 +1,58 @@
+---
+# Software Unit Requirements for the RuleCatalog Unit
+#
+# The RuleCatalog unit is the single place that knows which lint rules exist: it lists every rule name
+# that yamllint defines, reports which rules this version implements, and creates a rule from its name and
+# options. It also holds the contract that every rule follows.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        sections:
+          - title: RuleCatalog Unit Requirements
+            requirements:
+              - id: YamlLint-RuleCatalog-KnownIds
+                title: >-
+                  The RuleCatalog shall list all 23 rule names that yamllint defines, in a fixed order, and
+                  shall tell whether a name is one of them.
+                justification: |
+                  Configuration files may name any yamllint rule, and a name that yamllint does not define is
+                  a configuration error that must be told apart from a rule that exists but is not checked.
+                  A fixed order keeps listings and messages the same on every run.
+                tests:
+                  - RuleCatalog_RuleIds_AllYamllintRules_ListsAll23InOrdinalOrder
+                  - RuleCatalog_IsKnown_Names_RecognizesOnlyYamllintRules
+                  - RuleCatalog_IsKnown_NullName_ReturnsFalse
+
+              - id: YamlLint-RuleCatalog-Implemented
+                title: >-
+                  The RuleCatalog shall list the rules that this version checks, as a subset of the rule
+                  names that yamllint defines, and shall tell whether a name is one of them.
+                justification: |
+                  Users and tools need to know which of the rules that yamllint defines are actually checked
+                  by this version, so that a rule that is accepted in configuration but not yet checked is
+                  not mistaken for a rule that passes.
+                tests:
+                  - RuleCatalog_ImplementedRuleIds_AreSubsetOfKnown
+                  - RuleCatalog_IsImplemented_UnknownName_ReturnsFalse
+                  - RuleCatalog_IsKnown_NullName_ReturnsFalse
+
+              - id: YamlLint-RuleCatalog-ValidateOptions
+                title: >-
+                  The RuleCatalog shall create a rule from its name and options, report every invalid option
+                  together instead of creating the rule, accept the options of a rule that is not checked yet
+                  without validation, and reject a name that yamllint does not define.
+                justification: |
+                  Configuration is validated when it is loaded so that a bad option is reported with the rule
+                  and option that are wrong, before any file is checked. Options of rules that are not checked
+                  yet cannot be validated, but they must not make an existing yamllint configuration fail.
+                tests:
+                  - RuleCatalog_Create_ValidOptions_ReturnsRuleWithId
+                  - RuleCatalog_Create_InvalidOption_ReportsProblem
+                  - RuleCatalog_Create_KnownButNotImplemented_AcceptsOptionsWithoutRule
+                  - RuleCatalog_Create_UnknownName_ThrowsArgumentException
+                  - RuleCatalog_Create_NullArguments_ThrowsArgumentNullException
+                  - RuleCreation_FromReader_NoProblems_BuildsRule
+                  - RuleCreation_FromReader_Problems_FailsWithoutBuildingRule
+                  - RuleCreation_Factories_InvalidArguments_Throw
