@@ -10,8 +10,10 @@ and any other .NET application may reference it directly.
 
 The library is built up subsystem by subsystem. It currently contains the `Rules` subsystem (the lint rule
 contract and catalog, the typed rule options, and the line view of a document that the line-based rules
-check); further subsystems for configuration, file selection, and the linting engine are added in later
-changes. Its public API is correspondingly small: `RuleCatalog`, `OptionValue`, and `OptionKind`.
+check) and the `FileSelection` subsystem (the gitignore-style pattern matcher and the selection of the files
+to lint); further subsystems for configuration and the linting engine are added in later changes. Its public
+API is correspondingly small: `RuleCatalog`, `OptionValue`, and `OptionKind` for the rules, and
+`IgnorePatternSet`, `FileSelector`, and their request and result records for file selection.
 
 **Layering.** The library owns **all linting and fixing logic**: loading of the yamllint-compatible
 `.yamllint.yaml` configuration, file discovery, YAML parsing, the lint rules, the fixes, and the
@@ -38,7 +40,9 @@ its own.
 - *Type*: .NET assembly.
 - *Role*: Provider.
 - *Contract*: `RuleCatalog` (the rule names that yamllint defines and the ones this version implements),
-  `OptionValue` (the typed value of a rule option), and `OptionKind`. All other types are internal.
+  `OptionValue` (the typed value of a rule option), and `OptionKind`; `IgnorePatternSet` (the gitignore-style
+  matcher) and `FileSelector` with `FileSelectionRequest`, `FileSelectionResult`, `SelectedFile`, and
+  `FileFailure` (the selection of the files to lint). All other types are internal.
 - *Constraints*: Every public type added later must be trim and AOT safe, so that applications
   can be published with trimming or Native AOT.
 

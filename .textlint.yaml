@@ -44,6 +44,8 @@ enableGlobDot: true
 
 # Project-specific technical terms and tool names
 words:
+  - alnum
+  - cntrl
   - Dema
   - distinguishability
   - demaconsulting
@@ -51,6 +53,7 @@ words:
   - ncipollo
   - nestings
   - netstandard
+  - punct
   - Sensmetry
   - Syside
   - sarif
@@ -64,6 +67,7 @@ words:
   - trimmable
   - unidirectionality
   - venv
+  - xdigit
   - yamlfix
   - yamldotnet
 

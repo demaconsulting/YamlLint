@@ -1,0 +1,100 @@
+---
+# Software Unit Requirements for the FileSelector Unit
+#
+# The FileSelector unit selects the files to lint from the paths that a user gives: it walks directories,
+# applies the YAML file patterns and the ignore patterns, orders the result deterministically, and reports
+# paths that cannot be used.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: FileSelection Subsystem Requirements
+        sections:
+          - title: FileSelector Unit Requirements
+            requirements:
+              - id: YamlLint-FileSelector-Recursion
+                title: >-
+                  The FileSelector shall walk a named directory recursively, including hidden directories,
+                  select the files whose path relative to the root matches the YAML file patterns, and use
+                  the working directory when no path is named.
+                justification: |
+                  A project folder holds YAML files at any depth, including hidden folders such as .github.
+                tests:
+                  - FileSelector_Select_Directory_SelectsMatchingFilesRecursively
+                  - FileSelector_Select_HiddenDirectory_IsWalked
+                  - FileSelector_Select_AnchoredYamlFilesPattern_SelectsOnlyTopLevel
+                  - FileSelector_Select_NoPaths_UsesWorkingDirectory
+                  - FileSelector_Select_NoWorkingDirectory_UsesCurrentDirectory
+                  - FileSelector_Select_NoYamlFilePatterns_WalkSelectsNothing
+
+              - id: YamlLint-FileSelector-ExplicitFiles
+                title: >-
+                  The FileSelector shall select a file that is named explicitly even when it does not match
+                  the YAML file patterns.
+                justification: |
+                  A user who names a file expects it to be checked, whatever its name or extension.
+                tests:
+                  - FileSelector_Select_ExplicitFileNotMatchingPatterns_IsSelected
+
+              - id: YamlLint-FileSelector-IgnoreApplied
+                title: >-
+                  The FileSelector shall apply the ignore patterns relative to the root to files found by
+                  walking and to files named explicitly, skip an ignored directory without looking inside it
+                  unless a negation pattern exists, and not ignore anything outside the root.
+                justification: |
+                  Ignore patterns are relative to the configuration, so they must apply to explicit
+                  arguments as well as to walked files. Skipping excluded directories keeps large generated
+                  trees from being walked, but a negation can re-include a file inside such a directory.
+                tests:
+                  - FileSelector_Select_ExplicitFileIgnored_IsNotSelected
+                  - FileSelector_Select_IgnoredDirectory_IsSkipped
+                  - FileSelector_Select_NegationBelowIgnoredDirectory_KeepsFile
+                  - FileSelector_Select_RootDiffersFromWorkingDirectory_PatternsRelativeToRoot
+                  - FileSelector_Select_DirectoryOutsideRoot_IgnorePatternsDoNotApply
+
+              - id: YamlLint-FileSelector-Order
+                title: >-
+                  The FileSelector shall return files in the order of the paths that were named, with the
+                  files found below a directory ordered by their relative path using ordinal comparison, and
+                  shall select a file that is reached more than once only once, at its first position.
+                justification: |
+                  File enumeration order differs between operating systems and file systems. A fixed order
+                  keeps reports reproducible, and removing duplicates avoids reporting a file twice.
+                tests:
+                  - FileSelector_Select_Directory_OrdersFilesByOrdinalPath
+                  - FileSelector_Select_ExplicitArguments_KeepArgumentOrder
+                  - FileSelector_Select_DuplicatePaths_SelectsFileOnce
+
+              - id: YamlLint-FileSelector-DisplayPath
+                title: >-
+                  The FileSelector shall give each selected file a display path that is relative to the
+                  working directory with forward slashes, or the absolute path with forward slashes when the
+                  file is outside the working directory.
+                justification: |
+                  Reports show the path of each file, and the same text on every operating system lets users
+                  and tools compare and parse the reports.
+                tests:
+                  - FileSelector_Select_DisplayPath_RelativeInsideAndAbsoluteOutside
+                  - FileSelector_Records_SameValues_AreEqual
+
+              - id: YamlLint-FileSelector-MissingPath
+                title: >-
+                  The FileSelector shall report a path that does not exist, is not valid, or whose directory
+                  cannot be read as a failure that names the path, and shall continue with the other paths.
+                justification: |
+                  One bad argument must not prevent the other files from being checked, and it must be
+                  reported so that it is not mistaken for a clean result.
+                tests:
+                  - FileSelector_Select_MissingPath_ReportsFailureAndContinues
+                  - FileSelector_Select_InvalidPath_ReportsFailure
+                  - FileSelector_Select_NullRequest_ThrowsArgumentNullException
+
+              - id: YamlLint-FileSelector-Cancellation
+                title: >-
+                  The FileSelector shall stop and throw an operation canceled exception when its
+                  cancellation token is canceled, observing the token between directories and files.
+                justification: |
+                  Walking a large tree takes time and a user who interrupts a run expects it to stop
+                  promptly.
+                tests:
+                  - FileSelector_Select_CanceledToken_ThrowsOperationCanceledException

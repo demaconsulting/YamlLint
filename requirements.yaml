@@ -10,6 +10,9 @@ includes:
   - docs/reqstream/quality.yaml
   - docs/reqstream/yamllint.yaml
   - docs/reqstream/yamllint/platform-requirements.yaml
+  - docs/reqstream/yamllint/file-selection.yaml
+  - docs/reqstream/yamllint/file-selection/ignore-pattern-set.yaml
+  - docs/reqstream/yamllint/file-selection/file-selector.yaml
   - docs/reqstream/yamllint/rules.yaml
   - docs/reqstream/yamllint/rules/rule-catalog.yaml
   - docs/reqstream/yamllint/rules/rule-options.yaml

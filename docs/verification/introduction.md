@@ -19,6 +19,9 @@ This document covers the verification design for the following software items:
 **Local items:**
 
 - **YamlLint** — system, subsystem, and unit verification for the `DemaConsulting.YamlLint` library:
+  - **FileSelection** subsystem
+    - **IgnorePatternSet** — gitignore-style pattern matcher
+    - **FileSelector** — selection of the files to lint
   - **Rules** subsystem
     - **RuleCatalog** — rule catalog, rule contract, and rule creation
     - **RuleOptions** — typed rule option values and the option reader

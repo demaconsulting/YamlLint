@@ -90,6 +90,54 @@ reviews:
     paths:
       - "docs/reqstream/yamllint/**/*.yaml"
 
+  # YamlLint - FileSelection
+  - id: YamlLint-FileSelection
+    title: Review that YamlLint FileSelection Satisfies Subsystem Requirements
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+    paths:
+      - "docs/reqstream/yamllint/file-selection.yaml"
+      - "docs/design/yamllint/file-selection.md"
+      - "docs/verification/yamllint/file-selection.md"
+      - "test/**/FileSelection/FileSelectionSubsystemTests.cs"
+      - "test/**/TestSupport/TempDirectory.cs"
+
+  - id: YamlLint-FileSelection-IgnorePatternSet
+    title: Review that YamlLint FileSelection IgnorePatternSet Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/file-selection.md
+      - docs/reqstream/yamllint/file-selection.yaml
+    paths:
+      - "docs/reqstream/yamllint/file-selection/ignore-pattern-set.yaml"
+      - "docs/design/yamllint/file-selection/ignore-pattern-set.md"
+      - "docs/verification/yamllint/file-selection/ignore-pattern-set.md"
+      - "src/**/FileSelection/IgnorePatternSet.cs"
+      - "src/**/FileSelection/IgnorePattern.cs"
+      - "src/**/FileSelection/GlobSegment.cs"
+      - "test/**/FileSelection/IgnorePatternSetTests.cs"
+
+  - id: YamlLint-FileSelection-FileSelector
+    title: Review that YamlLint FileSelection FileSelector Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/file-selection.md
+      - docs/reqstream/yamllint/file-selection.yaml
+    paths:
+      - "docs/reqstream/yamllint/file-selection/file-selector.yaml"
+      - "docs/design/yamllint/file-selection/file-selector.md"
+      - "docs/verification/yamllint/file-selection/file-selector.md"
+      - "src/**/FileSelection/FileSelector.cs"
+      - "src/**/FileSelection/SelectionWalker.cs"
+      - "src/**/FileSelection/FileSelectionRequest.cs"
+      - "src/**/FileSelection/FileSelectionResult.cs"
+      - "src/**/FileSelection/SelectedFile.cs"
+      - "src/**/FileSelection/FileFailure.cs"
+      - "test/**/FileSelection/FileSelectorTests.cs"
+
   # YamlLint - Rules
   - id: YamlLint-Rules
     title: Review that YamlLint Rules Satisfies Subsystem Requirements

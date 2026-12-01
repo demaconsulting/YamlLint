@@ -3,6 +3,7 @@ resource-path:
   - docs/design
   - docs/design/generated
   - docs/design/yamllint
+  - docs/design/yamllint/file-selection
   - docs/design/yamllint/rules
   - docs/design/yamllint-tool
   - docs/design/yamllint-tool/cli
@@ -18,6 +19,9 @@ input-files:
   - docs/design/title.txt
   - docs/design/introduction.md
   - docs/design/yamllint.md
+  - docs/design/yamllint/file-selection.md
+  - docs/design/yamllint/file-selection/ignore-pattern-set.md
+  - docs/design/yamllint/file-selection/file-selector.md
   - docs/design/yamllint/rules.md
   - docs/design/yamllint/rules/rule-catalog.md
   - docs/design/yamllint/rules/rule-options.md

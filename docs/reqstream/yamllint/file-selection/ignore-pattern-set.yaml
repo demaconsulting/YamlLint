@@ -1,0 +1,89 @@
+---
+# Software Unit Requirements for the IgnorePatternSet Unit
+#
+# The IgnorePatternSet unit is the gitignore-style matcher: it parses a block or list of patterns and tells
+# whether a path, relative to a root, is ignored. It performs no file system access.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: FileSelection Subsystem Requirements
+        sections:
+          - title: IgnorePatternSet Unit Requirements
+            requirements:
+              - id: YamlLint-IgnorePatternSet-Syntax
+                title: >-
+                  The IgnorePatternSet shall skip blank lines and comments, remove trailing spaces that are
+                  not escaped, accept lines ended by line feed or carriage return and line feed, treat a
+                  backslash-escaped leading hash or exclamation mark as an ordinary character, and parse the
+                  same patterns from a block of text and from a list.
+                justification: |
+                  Ignore patterns are written by hand in configuration files, where comments, blank lines,
+                  and editor-dependent line endings are common. The documented gitignore grammar must be
+                  followed exactly so that the same file has the same meaning here as in gitignore.
+                tests:
+                  - IgnorePatternSet_IsIgnored_Syntax_MatchesExpected
+                  - IgnorePatternSet_Empty_IgnoresNothing
+                  - IgnorePatternSet_Parse_OnlyBlankAndComments_IsEmpty
+                  - IgnorePatternSet_Patterns_ListsEffectiveLinesInOrder
+                  - IgnorePatternSet_Parse_ListAndBlock_BehaveTheSame
+                  - IgnorePatternSet_NullArguments_ThrowArgumentNullException
+
+              - id: YamlLint-IgnorePatternSet-Negation
+                title: >-
+                  The IgnorePatternSet shall let the last pattern that matches a path decide, so that a
+                  pattern that starts with an exclamation mark re-includes a path, including a path below an
+                  ignored directory.
+                justification: |
+                  The yamllint documentation shows ignoring a directory and then re-including some of its
+                  files with a negated pattern, so negation must work below an ignored directory even though
+                  git itself does not allow it.
+                tests:
+                  - IgnorePatternSet_IsIgnored_Negation_LastMatchingPatternDecides
+                  - IgnorePatternSet_HasNegation_ReflectsNegationPatterns
+
+              - id: YamlLint-IgnorePatternSet-Anchoring
+                title: >-
+                  The IgnorePatternSet shall match a pattern that contains a slash at its start or in its
+                  middle relative to the root only, and shall match a pattern without such a slash at any
+                  depth.
+                justification: |
+                  Whether a pattern such as build applies everywhere or only at the top level decides which
+                  files are linted, and gitignore defines the rule by the position of the slash.
+                tests:
+                  - IgnorePatternSet_IsIgnored_Anchoring_MatchesExpected
+
+              - id: YamlLint-IgnorePatternSet-Directories
+                title: >-
+                  The IgnorePatternSet shall restrict a pattern with a trailing slash to directories, and
+                  shall treat a path as ignored when a pattern matches one of its parent directories.
+                justification: |
+                  A pattern for a directory must exclude everything inside it, and a pattern for a directory
+                  must not exclude a file that happens to have the same name.
+                tests:
+                  - IgnorePatternSet_IsIgnored_Directories_TrailingSlashAndParents
+                  - IgnorePatternSet_IsIgnored_TrailingSlashPath_IsTreatedAsDirectory
+
+              - id: YamlLint-IgnorePatternSet-Wildcards
+                title: >-
+                  The IgnorePatternSet shall support the wildcards star, question mark, and double star,
+                  character classes with ranges, negation, and POSIX names, and backslash escapes, where star
+                  and question mark never match a slash, matching shall be case-sensitive, and an
+                  unterminated bracket shall be an ordinary character.
+                justification: |
+                  These are the pattern elements of gitignore that configuration files use. Matching them
+                  exactly, including their limits, avoids linting files that are meant to be skipped and
+                  skipping files that are meant to be linted.
+                tests:
+                  - IgnorePatternSet_IsIgnored_Wildcards_MatchExpected
+                  - IgnorePatternSet_IsIgnored_CharacterClasses_MatchExpected
+                  - IgnorePatternSet_IsIgnored_Escapes_MakeNextCharacterOrdinary
+
+              - id: YamlLint-IgnorePatternSet-Immutable
+                title: >-
+                  The IgnorePatternSet shall be immutable and safe for concurrent use by many threads.
+                justification: |
+                  A configuration is shared by every file that is linted, and files may be processed
+                  concurrently by embedding applications.
+                tests:
+                  - IgnorePatternSet_IsIgnored_ConcurrentUse_GivesSameDecisions
