@@ -1,0 +1,47 @@
+---
+# YamlLint System-Level Requirements
+#
+# PURPOSE:
+# - Define system-level requirements describing what consumers of the DemaConsulting.YamlLint
+#   library package need from it
+# - The library owns ALL linting and fixing logic (configuration loading, file discovery, rules,
+#   fixing, and results); the tool is a thin front-end that depends on it, never the reverse
+# - The library does not yet expose a functional API; these requirements cover the package-level
+#   properties and layering every release must retain. Functional requirements are added,
+#   top-down, as the library gains subsystems and units
+# - Package requirements are validated by FileAssert checks of the produced NuGet package
+#   (.fileassert.yaml, run by build.yaml) and by the system-level tests in YamlLintTests.cs,
+#   which inspect the compiled library assembly
+
+sections:
+  - title: YamlLint Requirements
+    requirements:
+      - id: YamlLint-System-Package
+        title: The library shall be distributed as the DemaConsulting.YamlLint NuGet package.
+        tags: [system]
+        justification: |
+          Consumers (including the YamlLint tool) obtain the library as a NuGet package. The
+          package identity, its net10.0 and net11.0 assemblies, and its publisher metadata must be
+          stable so that dependent projects can reference the library by a single, predictable
+          name. The primary evidence is the produced package itself: the build packs the library
+          and FileAssert inspects the resulting .nupkg (package id, lib/net10.0 and lib/net11.0
+          assemblies and XML documentation, license, README, icon, and the companion symbols
+          package). The assembly-level tests additionally confirm the compiled assembly carries
+          the same identity and metadata.
+        tests:
+          - YamlLint_Package_Packed_ContainsLibraryAssemblies
+          - YamlLint_Package_Packed_HasPackageMetadata
+          - YamlLint_Assembly_Loaded_HasPackageName
+          - YamlLint_Assembly_Loaded_HasPackageMetadata
+
+      - id: YamlLint-System-ToolIndependent
+        title: The library shall be usable without the YamlLint tool and shall not depend on it.
+        tags: [system]
+        justification: |
+          The library owns all linting and fixing logic so that any .NET application can lint and
+          fix YAML without the command-line tool; the tool is only a thin front-end that depends
+          on the library. A library that depended on the tool would invert that layering, forcing
+          consumers to take the tool (and its console, argument-parsing, and exit-code concerns)
+          with it.
+        tests:
+          - YamlLint_Assembly_Loaded_DoesNotReferenceTool

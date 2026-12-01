@@ -15,6 +15,7 @@ embed-resources: true
 input-files:
   - docs/design/title.txt
   - docs/design/introduction.md
+  - docs/design/yamllint.md
   - docs/design/yamllint-tool.md
   - docs/design/yamllint-tool/program.md
   - docs/design/yamllint-tool/cli.md

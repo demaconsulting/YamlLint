@@ -1,8 +1,10 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/DemaConsulting.YamlLint/DemaConsulting.YamlLint.csproj" />
     <Project Path="src/DemaConsulting.YamlLint.Tool/DemaConsulting.YamlLint.Tool.csproj" />
   </Folder>
   <Folder Name="/test/">
+    <Project Path="test/DemaConsulting.YamlLint.Tests/DemaConsulting.YamlLint.Tests.csproj" />
     <Project Path="test/DemaConsulting.YamlLint.Tool.Tests/DemaConsulting.YamlLint.Tool.Tests.csproj" />
   </Folder>
 </Solution>

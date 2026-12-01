@@ -80,6 +80,11 @@
     <InternalsVisibleTo Include="DemaConsulting.YamlLint.Tool.Tests" />
   </ItemGroup>
 
+  <!-- Project References -->
+  <ItemGroup>
+    <ProjectReference Include="..\DemaConsulting.YamlLint\DemaConsulting.YamlLint.csproj" />
+  </ItemGroup>
+
   <ItemGroup>
     <None Include="..\..\README.md" Pack="true" PackagePath="\" />
     <None Include="..\..\Icon.png" Pack="true" PackagePath="\" />

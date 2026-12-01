@@ -1,11 +1,12 @@
 # Introduction
 
-This document provides the verification design for the YamlLint Tool, a .NET command-line
-application that will lint and fix YAML files using yamllint-compatible configuration.
+This document provides the verification design for YamlLint, which is delivered as the
+`DemaConsulting.YamlLint` .NET library and the `DemaConsulting.YamlLint.Tool` .NET command-line
+tool, and will lint and fix YAML files using yamllint-compatible configuration.
 
 ## Purpose
 
-The purpose of this document is to describe how each requirement for the YamlLint Tool is
+The purpose of this document is to describe how each requirement for YamlLint is
 verified. For every software item — system, subsystem, and unit — this document names the
 verification approach, identifies the test scenarios (including boundary conditions and error
 paths), describes what is mocked or stubbed, and maps each requirement to at least one named
@@ -17,6 +18,8 @@ This document covers the verification design for the following software items:
 
 **Local items:**
 
+- **YamlLint** — system verification for the `DemaConsulting.YamlLint` library (currently a
+  package skeleton with no subsystems or units)
 - **YamlLintTool** — system, subsystem, and unit verification:
   - **Program** — entry point and execution orchestrator
   - **Cli** subsystem
@@ -56,6 +59,7 @@ The test folder structure mirrors the source subsystem breakdown:
 
 ```text
 test/
+├── DemaConsulting.YamlLint.Tests/       — library system-level tests
 └── DemaConsulting.YamlLint.Tool.Tests/  — unit and integration tests
 ```
 

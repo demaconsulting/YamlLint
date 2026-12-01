@@ -46,7 +46,7 @@ reviews:
 
   # Decomposition Review (only one per repository)
   - id: Decomposition
-    title: Review that YamlLintTool Decomposition Addresses the Stated Purpose
+    title: Review that YamlLint Decomposition Addresses the Stated Purpose
     context:
       - README.md
       - "docs/user_guide/**/*.md"
@@ -55,6 +55,37 @@ reviews:
       - docs/reqstream/quality.yaml
       - docs/design/introduction.md
       - "docs/sysml2/**/*.sysml"
+
+  # YamlLint (library) - Specials
+  - id: YamlLint-Architecture
+    title: Review that YamlLint Architecture Satisfies Requirements
+    context:
+      - README.md
+      - "docs/user_guide/**/*.md"
+    paths:
+      - "docs/reqstream/yamllint.yaml"
+      - "docs/design/introduction.md"
+      - "docs/design/yamllint.md"
+      - "docs/verification/introduction.md"
+      - "docs/verification/yamllint.md"
+      - "test/**/YamlLintTests.cs"
+
+  - id: YamlLint-Design
+    title: Review that YamlLint Design is Consistent and Complete
+    context:
+      - docs/reqstream/yamllint.yaml
+    paths:
+      - "docs/reqstream/yamllint/platform-requirements.yaml"
+      - "docs/design/introduction.md"
+      - "docs/design/yamllint.md"
+
+  - id: YamlLint-AllRequirements
+    title: Review that All YamlLint Library Requirements are Complete
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+    paths:
+      - "docs/reqstream/yamllint/**/*.yaml"
 
   # YamlLintTool - Specials
   - id: YamlLintTool-Architecture
