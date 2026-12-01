@@ -17,9 +17,9 @@ of an offset into a position), `TokenStream` (the token view of a text), `TokenS
 between two tokens that several rules share), `FlowCollectionRule` (the algorithm and the options that the rules for
 braces and brackets share), and one unit for each implemented rule: `TrailingSpacesRule`, `NewLineAtEndOfFileRule`,
 `NewLinesRule`, `LineLengthRule`, `EmptyLinesRule`, `DocumentStartRule`, `DocumentEndRule`, `ColonsRule`, `CommasRule`,
-`HyphensRule`, `BracesRule`, and `BracketsRule`. Each rule is a class that implements the rule contract plus one entry
-in the catalog, so adding a rule is a local change. The first five rules read lines, and the last seven read the tokens
-of the document.
+`HyphensRule`, `BracesRule`, `BracketsRule`, `CommentsRule`, and `CommentsIndentationRule`. Each rule is a class
+that implements the rule contract plus one entry in the catalog, so adding a rule is a local change. The first five
+rules read lines, and the last nine read the tokens and comments of the document.
 
 ### Interfaces
 
@@ -82,6 +82,8 @@ flowchart TD
     RuleCatalog --> DocumentEndRule
     RuleCatalog --> BracesRule
     RuleCatalog --> BracketsRule
+    RuleCatalog --> CommentsRule
+    RuleCatalog --> CommentsIndentationRule
     RuleCatalog --> ColonsRule
     RuleCatalog --> CommasRule
     RuleCatalog --> HyphensRule
@@ -125,6 +127,13 @@ flowchart TD
     FlowCollectionRule --> SourceDocument
     FlowCollectionRule --> TokenStream
     FlowCollectionRule --> TokenSpacing
+    CommentsRule --> RuleOptions
+    CommentsRule --> SourceDocument
+    CommentsRule --> TokenStream
+    CommentsRule --> TokenSpacing
+    CommentsIndentationRule --> RuleOptions
+    CommentsIndentationRule --> SourceDocument
+    CommentsIndentationRule --> TokenStream
 ```
 
 `RuleCatalog` is the only unit that other subsystems use to obtain rules. It depends on `RuleOptions` (the
@@ -135,7 +144,8 @@ view and creates it on first use, and the token view uses the text and the posit
 rule unit implements the contract of `RuleCatalog`, reads its options through `RuleOptions`, and checks a
 `SourceDocument`; the rules for colons, commas, and hyphens, and `FlowCollectionRule`, measure the space between tokens
 with `TokenSpacing`, which depends on `TokenStream` for the tokens. `BracesRule` and `BracketsRule` derive from
-`FlowCollectionRule`, which holds their algorithm and options.
+`FlowCollectionRule`, which holds their algorithm and options. The comment rules read the comment view of
+`TokenStream` and the tokens around each comment; `CommentsIndentationRule` also reads the lines of `SourceDocument`.
 
 A rule is created once for a set of options and then checks many documents, so rule instances are immutable. All
 units of the subsystem are stateless or immutable and safe for concurrent use. The rules are synchronous, CPU

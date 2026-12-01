@@ -596,6 +596,34 @@ reviews:
       - "src/**/Rules/BracketsRule.cs"
       - "test/**/Rules/BracketsRuleTests.cs"
 
+  - id: YamlLint-Rules-CommentsRule
+    title: Review that YamlLint Rules CommentsRule Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/comments-rule.yaml"
+      - "docs/design/yamllint/rules/comments-rule.md"
+      - "docs/verification/yamllint/rules/comments-rule.md"
+      - "src/**/Rules/CommentsRule.cs"
+      - "test/**/Rules/CommentsRuleTests.cs"
+
+  - id: YamlLint-Rules-CommentsIndentationRule
+    title: Review that YamlLint Rules CommentsIndentationRule Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/comments-indentation-rule.yaml"
+      - "docs/design/yamllint/rules/comments-indentation-rule.md"
+      - "docs/verification/yamllint/rules/comments-indentation-rule.md"
+      - "src/**/Rules/CommentsIndentationRule.cs"
+      - "test/**/Rules/CommentsIndentationRuleTests.cs"
+
   # YamlLintTool - Specials
   - id: YamlLintTool-Architecture
     title: Review that YamlLintTool Architecture Satisfies Requirements

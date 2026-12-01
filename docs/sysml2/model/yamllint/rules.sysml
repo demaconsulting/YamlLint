@@ -14,6 +14,8 @@ package YamlLint_RulesSubsystem {
     public import YamlLint_FlowCollectionRule::*;
     public import YamlLint_BracesRule::*;
     public import YamlLint_BracketsRule::*;
+    public import YamlLint_CommentsRule::*;
+    public import YamlLint_CommentsIndentationRule::*;
     public import YamlLint_ColonsRule::*;
     public import YamlLint_CommasRule::*;
     public import YamlLint_HyphensRule::*;
@@ -44,6 +46,8 @@ package YamlLint_RulesSubsystem {
         part flowCollectionRule : FlowCollectionRule;
         part bracesRule : BracesRule;
         part bracketsRule : BracketsRule;
+        part commentsRule : CommentsRule;
+        part commentsIndentationRule : CommentsIndentationRule;
         part colonsRule : ColonsRule;
         part commasRule : CommasRule;
         part hyphensRule : HyphensRule;

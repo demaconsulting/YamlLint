@@ -69,6 +69,7 @@ sections:
               - YamlLint-FlowCollectionRule-ForbidInvalid
               - YamlLint-FlowCollectionRule-LimitsInvalid
               - YamlLint-RuleOptions-ForbidChoice
+              - YamlLint-CommentsRule-OptionsInvalid
             tests:
               - RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName
               - RulesSubsystem_CatalogToRules_InvalidOptions_ReportedBeforeChecking
@@ -89,6 +90,8 @@ sections:
               - YamlLint-CommasRule-OptionsUnknown
               - YamlLint-HyphensRule-OptionsUnknown
               - YamlLint-FlowCollectionRule-OptionsUnknown
+              - YamlLint-CommentsRule-OptionsUnknown
+              - YamlLint-CommentsIndentationRule-OptionsUnknown
             tests:
               - RulesSubsystem_ImplementedRules_CreateFromCatalog_AcceptDefaultsAndRejectUnknownOption
               - RulesSubsystem_ImplementedRulesWithoutOptions_AnyOption_IsReported
@@ -165,6 +168,8 @@ sections:
               - YamlLint-CommasRule-Position
               - YamlLint-HyphensRule-Position
               - YamlLint-FlowCollectionRule-Position
+              - YamlLint-CommentsRule-Position
+              - YamlLint-CommentsIndentationRule-Position
             tests:
               - RulesSubsystem_CatalogToRules_OptionsAndDocument_ProduceFindings
 
@@ -245,6 +250,8 @@ sections:
               - YamlLint-CommasRule-SyntaxError
               - YamlLint-HyphensRule-SyntaxError
               - YamlLint-FlowCollectionRule-SyntaxError
+              - YamlLint-CommentsRule-SyntaxError
+              - YamlLint-CommentsIndentationRule-SyntaxError
             tests:
               - RulesSubsystem_TokenView_TextWithSyntaxError_KeepsTokensBeforeFailure
               - RulesSubsystem_TokenRules_OnTextWithSyntaxError_DoNotThrowAndStopAtFailure
@@ -330,8 +337,8 @@ sections:
 
           - id: YamlLint-Rules-SpacingLimits
             title: >-
-              The Rules subsystem shall let each spacing limit of the colons, commas, hyphens, braces, and brackets
-              rules be set to a whole number of at least -1, where -1 switches that check off.
+              The Rules subsystem shall let each spacing limit of the colons, commas, hyphens, braces, brackets, and
+              comments rules be set to a whole number of at least -1, where -1 switches that check off.
             justification: |
               Projects that align values or entries allow more spaces, and yamllint switches a check off with -1,
               so existing configurations use that value.
@@ -346,6 +353,8 @@ sections:
               - YamlLint-CommasRule-Off
               - YamlLint-HyphensRule-Limit
               - YamlLint-HyphensRule-Off
+              - YamlLint-CommentsRule-MinLimit
+              - YamlLint-CommentsRule-Off
               - YamlLint-TokenSpacing-Off
               - YamlLint-FlowCollectionRule-MaxLimit
               - YamlLint-FlowCollectionRule-MinLimit
@@ -353,6 +362,7 @@ sections:
             tests:
               - RulesSubsystem_SpacingRules_MinusOne_SwitchesOffThatCheck
               - RulesSubsystem_FlowCollectionRules_MinusOne_SwitchOffOrInheritTheCheck
+              - RulesSubsystem_CommentRules_MinusOne_SwitchesOffTheSpacesBeforeComments
 
           - id: YamlLint-Rules-EmptyCollectionLimits
             title: >-
@@ -397,6 +407,59 @@ sections:
             tests:
               - RulesSubsystem_FlowCollectionRules_OneDocument_EachRuleReportsItsFindings
               - RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings
+
+          - id: YamlLint-Rules-CommentStyle
+            title: >-
+              The Rules subsystem shall check that a comment has a space after its number signs, with an exemption
+              for the first line of a script, and that a comment that follows content on its line has a number of
+              spaces before it, by option, and report each violation with the message and position of yamllint.
+            justification: |
+              A comment that runs into its number sign or into its content is hard to read, and a project that moves
+              from yamllint expects the same findings at the same places.
+            children:
+              - YamlLint-CommentsRule-MissingSpace
+              - YamlLint-CommentsRule-StartingSpace
+              - YamlLint-CommentsRule-Shebang
+              - YamlLint-CommentsRule-ShebangElsewhere
+              - YamlLint-CommentsRule-ShebangOption
+              - YamlLint-CommentsRule-StartingSpaceOption
+              - YamlLint-CommentsRule-TooClose
+              - YamlLint-CommentsRule-FarEnough
+              - YamlLint-CommentsRule-OwnLine
+              - YamlLint-CommentsRule-ScalarContent
+              - YamlLint-CommentsRule-Order
+              - YamlLint-CommentsRule-Compliant
+              - YamlLint-CommentsRule-LastLine
+              - YamlLint-CommentsRule-LineEndings
+              - YamlLint-CommentsRule-Documents
+              - YamlLint-CommentsRule-NullDocument
+            tests:
+              - RulesSubsystem_CommentRules_OneDocument_EachRuleReportsItsFindings
+              - RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings
+
+          - id: YamlLint-Rules-CommentIndentation
+            title: >-
+              The Rules subsystem shall check that a comment on a line of its own is indented like the content before
+              it or after it, and report each violation with the message and position of yamllint.
+            justification: |
+              A comment that is not aligned with the content that it describes is misleading, and a project that moves
+              from yamllint expects the same findings at the same places.
+            children:
+              - YamlLint-CommentsIndentationRule-NotIndented
+              - YamlLint-CommentsIndentationRule-Indented
+              - YamlLint-CommentsIndentationRule-Inline
+              - YamlLint-CommentsIndentationRule-InlineReference
+              - YamlLint-CommentsIndentationRule-Consecutive
+              - YamlLint-CommentsIndentationRule-BlockScalar
+              - YamlLint-CommentsIndentationRule-ScalarContent
+              - YamlLint-CommentsIndentationRule-Documents
+              - YamlLint-CommentsIndentationRule-EndOfText
+              - YamlLint-CommentsIndentationRule-LineEndings
+              - YamlLint-CommentsIndentationRule-NullDocument
+            tests:
+              - RulesSubsystem_CommentRules_CommentNotIndentedLikeContent_IsReported
+              - RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings
+
           - id: YamlLint-Rules-ImplementedRules
             title: >-
               The Rules subsystem shall check the line-based rules that this version implements, each with the
@@ -461,6 +524,8 @@ sections:
               - YamlLint-HyphensRule-Options
               - YamlLint-FlowCollectionRule-Options
               - YamlLint-FlowCollectionRule-ForbidValues
+              - YamlLint-CommentsRule-Options
+              - YamlLint-CommentsIndentationRule-Options
               - YamlLint-BracesRule-Id
               - YamlLint-BracketsRule-Id
             tests:

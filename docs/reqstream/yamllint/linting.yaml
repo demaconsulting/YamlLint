@@ -110,6 +110,7 @@ sections:
               - LintingSubsystem_Directives_SuppressTokenRuleFindings
               - LintingSubsystem_Directives_SuppressSpacingRuleFindings
               - LintingSubsystem_Directives_SuppressFlowCollectionRuleFindings
+              - LintingSubsystem_Directives_SuppressCommentRuleFindings
 
           - id: YamlLint-Linting-Directives
             title: >-

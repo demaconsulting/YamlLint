@@ -17,7 +17,7 @@ N/A - standard test environment.
 - The help verb prints the topic index.
 - The shipped catalog passes validation with warnings treated as errors.
 - Every card prints in lines of at most 120 characters.
-- The root cards are the twenty topics, and a rule card exists for every rule the library checks.
+- The root cards are the twenty-two topics, and a rule card exists for every rule the library checks.
 - The `rules` card lists all 23 rules with the right status.
 - The help index names the tool package, the local and the global install, and the library and Python warnings, and
   the install commands of the getting-started card name the tool package.
@@ -41,10 +41,10 @@ printed with its links and tokens expanded and a fixed, long prerelease version 
 build's version; each exits with code 0 and has no line longer than 120 characters. This scenario
 is tested by `HelpCommand_TryRun_EveryCard_FitsMaximumLineWidth`.
 
-**HelpCommand_RootCardIds_ShippedCatalog_AreTheTwentyTopics**: The root cards of the shipped
-catalog and `RootCardIds` are compared with the expected twenty topics, the usage topics and the
-twelve rule cards. This scenario is tested by
-`HelpCommand_RootCardIds_ShippedCatalog_AreTheTwentyTopics`.
+**HelpCommand_RootCardIds_ShippedCatalog_AreTheTwentyTwoTopics**: The root cards of the shipped
+catalog and `RootCardIds` are compared with the expected twenty-two topics, the usage topics and the
+fourteen rule cards. This scenario is tested by
+`HelpCommand_RootCardIds_ShippedCatalog_AreTheTwentyTwoTopics`.
 
 **HelpCommand_CreateOptions_EveryImplementedRule_HasRuleCard**: For each id of
 `RuleCatalog.ImplementedRuleIds` and for `syntax`, the catalog has a root card with exactly that

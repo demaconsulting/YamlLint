@@ -38,6 +38,8 @@ includes:
   - docs/reqstream/yamllint/rules/flow-collection-rule.yaml
   - docs/reqstream/yamllint/rules/braces-rule.yaml
   - docs/reqstream/yamllint/rules/brackets-rule.yaml
+  - docs/reqstream/yamllint/rules/comments-rule.yaml
+  - docs/reqstream/yamllint/rules/comments-indentation-rule.yaml
   - docs/reqstream/yamllint/rules/trailing-spaces-rule.yaml
   - docs/reqstream/yamllint/rules/new-line-at-end-of-file-rule.yaml
   - docs/reqstream/yamllint/rules/new-lines-rule.yaml

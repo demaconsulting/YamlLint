@@ -750,6 +750,64 @@ public class YamlLintTests
     }
 
     /// <summary>
+    ///     Test that the comment rules report comments with the yamllint message at the yamllint position, and that
+    ///     the options change what is reported.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_CommentRuleViolations_ReportsProblems()
+    {
+        // Arrange: a close comment without a starting space, a comment that is indented like neither content, and
+        // settings with a minimum of 4 spaces and with the starting space not required
+        var text = Yaml.Lines("---", "a: 1 #c", "  # d", "b: 2  # e");
+        var wider = YamlLintSettings.Default.WithRule(
+            "comments",
+            RuleSettings.Enable(RuleLevel.Error, ("min-spaces-from-content", OptionValue.Integer(4)), ("require-starting-space", OptionValue.Boolean(false))));
+
+        // Act: lint with the default settings and with the other settings
+        var problems = YamlLinter.LintText(text, "c.yaml", YamlLintSettings.Default).Problems;
+        var widerProblems = YamlLinter.LintText(text, "c.yaml", wider).Problems;
+
+        // Assert: the messages, positions, and levels of yamllint
+        Assert.Multiple(
+            () => Assert.Equal(
+                [
+                    new LintProblem("c.yaml", 2, 6, RuleLevel.Warning, "comments", "too few spaces before comment: expected 2"),
+                    new LintProblem("c.yaml", 2, 7, RuleLevel.Warning, "comments", "missing starting space in comment"),
+                    new LintProblem("c.yaml", 3, 3, RuleLevel.Warning, "comments-indentation", "comment not indented like content")
+                ],
+                problems),
+            () => Assert.Equal(
+                [
+                    new LintProblem("c.yaml", 2, 6, RuleLevel.Error, "comments", "too few spaces before comment: expected 4"),
+                    new LintProblem("c.yaml", 3, 3, RuleLevel.Warning, "comments-indentation", "comment not indented like content"),
+                    new LintProblem("c.yaml", 4, 7, RuleLevel.Error, "comments", "too few spaces before comment: expected 4")
+                ],
+                widerProblems));
+    }
+
+    /// <summary>
+    ///     Test that the presets follow their definitions for the comment rules: the default settings report them as
+    ///     warnings, and the relaxed settings do not check comments.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_CommentRulePresets_FollowTheirDefinition()
+    {
+        // Arrange: a document with a close comment without a starting space, and a comment that is indented wrongly
+        var text = Yaml.Lines("---", "a: 1 #c", "  # d", "b: 2");
+
+        // Act: lint with both presets
+        var byDefault = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Default).Problems;
+        var relaxed = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Relaxed).Problems;
+
+        // Assert: the default settings report warnings, and the relaxed settings report nothing
+        Assert.Multiple(
+            () => Assert.Equal(
+                [("comments", RuleLevel.Warning), ("comments", RuleLevel.Warning), ("comments-indentation", RuleLevel.Warning)],
+                byDefault.Select(p => (p.RuleId, p.Level))),
+            () => Assert.Empty(relaxed));
+    }
+
+    /// <summary>
     ///     Test that the flow collection rules report spaces inside braces and brackets and forbidden collections
     ///     with the yamllint message at the yamllint position.
     /// </summary>

@@ -54,15 +54,16 @@ a name; the report names the rule of each problem in parentheses, and
 `warning`, and some rules have options. The presets `default` and `relaxed`
 set them; see [[configuration]].
 
-**Checked now.** These twelve rules report problems, and each has a card:
+**Checked now.** These fourteen rules report problems, and each has a card:
 
-- `braces`, `brackets`, `colons`, `commas`, `hyphens`, `document-start`,
-  `document-end`, `line-length`, `trailing-spaces`, `new-line-at-end-of-file`,
-  `new-lines`, and `empty-lines`.
+- `braces`, `brackets`, `colons`, `commas`, `comments`, `comments-indentation`,
+  `hyphens`, `document-start`, `document-end`, `line-length`,
+  `trailing-spaces`, `new-line-at-end-of-file`, `new-lines`, and
+  `empty-lines`.
 - `syntax` is not one of the 23 rules. It reports YAML that cannot be
   parsed, and it is always on; see [[syntax]].
 
-**Accepted, not checked yet.** The other 11 rules are accepted in the
+**Accepted, not checked yet.** The other 9 rules are accepted in the
 configuration, with their options, so a configuration written for the Python
 yamllint loads. They report nothing until a later version checks them. More
 rules are coming; run `yamllint help rules` after an update.
@@ -74,8 +75,8 @@ rules are coming; run `yamllint help rules` after an update.
 | `brackets` | error | yes: [[brackets]] |
 | `colons` | error | yes: [[colons]] |
 | `commas` | error | yes: [[commas]] |
-| `comments` | warning | not yet |
-| `comments-indentation` | warning | not yet |
+| `comments` | warning | yes: [[comments]] |
+| `comments-indentation` | warning | yes: [[comments-indentation]] |
 | `document-end` | disabled | yes: [[document-end]] |
 | `document-start` | warning | yes: [[document-start]] |
 | `empty-lines` | error | yes: [[empty-lines]] |

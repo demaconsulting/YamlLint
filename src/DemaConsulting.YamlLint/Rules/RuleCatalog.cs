@@ -73,6 +73,8 @@ public static class RuleCatalog
         BracketsRule.Descriptor,
         ColonsRule.Descriptor,
         CommasRule.Descriptor,
+        CommentsIndentationRule.Descriptor,
+        CommentsRule.Descriptor,
         DocumentEndRule.Descriptor,
         DocumentStartRule.Descriptor,
         EmptyLinesRule.Descriptor,

@@ -47,6 +47,8 @@ public class LintingSubsystemTests
         ["braces"] = "---\na: { b: 1}\n...\n",
         ["brackets"] = "---\na: [ b]\n...\n",
         ["colons"] = "---\na  : 1\n...\n",
+        ["comments"] = "---\na: 1 # c\n...\n",
+        ["comments-indentation"] = "---\na: 1\n  # c\n...\n",
         ["commas"] = "---\na: [b,  c]\n...\n",
         ["hyphens"] = "---\n-   a\n...\n",
         ["document-start"] = "a: 1\n...\n",
@@ -215,6 +217,40 @@ public class LintingSubsystemTests
             () => Assert.Equal([("brackets", 5)], results[1].Select(p => (p.RuleId, p.Line))),
             () => Assert.Equal([("braces", 3)], results[2].Select(p => (p.RuleId, p.Line))));
     }
+
+    /// <summary>
+    ///     Validates that directives suppress the findings of the comment rules by line and by range, and not the
+    ///     findings of other rules.
+    /// </summary>
+    [Fact]
+    public void LintingSubsystem_Directives_SuppressCommentRuleFindings()
+    {
+        // Arrange: a close comment with a directive for the line, a comment that is indented wrongly inside a range
+        // that is disabled and one after it, and a close comment with a directive for the other comment rule
+        var byLine = Yaml.Lines("---", "# yamllint disable-line rule:comments", "a: 1 #c");
+        var byRange = Yaml.Lines(
+            "---",
+            "# yamllint disable rule:comments-indentation",
+            "a: 1",
+            "  # c",
+            "# yamllint enable rule:comments-indentation",
+            "b: 2",
+            "  # d",
+            "c: 3");
+        var other = Yaml.Lines("---", "# yamllint disable rule:comments-indentation", "a: 1 # c");
+
+        // Act: lint each with the default settings
+        var results = new[] { byLine, byRange, other }
+            .Select(text => YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Default).Problems)
+            .ToArray();
+
+        // Assert: the suppressed findings are gone, and the others remain
+        Assert.Multiple(
+            () => Assert.Empty(results[0]),
+            () => Assert.Equal([("comments-indentation", 7)], results[1].Select(p => (p.RuleId, p.Line))),
+            () => Assert.Equal([("comments", 3)], results[2].Select(p => (p.RuleId, p.Line))));
+    }
+
     /// <summary>
     ///     Validates that directives suppress by rule, by line, and by file, and not the syntax problem.
     /// </summary>

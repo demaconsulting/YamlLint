@@ -307,6 +307,12 @@ public class RulesSubsystemTests
     [InlineData("brackets", "max-spaces-inside", "below")]
     [InlineData("brackets", "min-spaces-inside-empty", "text")]
     [InlineData("brackets", "max-spaces-inside-empty", "below")]
+    [InlineData("comments", "require-starting-space", "integer")]
+    [InlineData("comments", "require-starting-space", "text")]
+    [InlineData("comments", "ignore-shebangs", "integer")]
+    [InlineData("comments", "ignore-shebangs", "list")]
+    [InlineData("comments", "min-spaces-from-content", "boolean")]
+    [InlineData("comments", "min-spaces-from-content", "below")]
     public void RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName(string ruleId, string option, string kind)
     {
         // Arrange: one option with a value that the rule cannot accept
@@ -336,6 +342,7 @@ public class RulesSubsystemTests
     [Theory]
     [InlineData("trailing-spaces")]
     [InlineData("new-line-at-end-of-file")]
+    [InlineData("comments-indentation")]
     public void RulesSubsystem_ImplementedRulesWithoutOptions_AnyOption_IsReported(string ruleId)
     {
         // Arrange: an option that the rule does not have
@@ -380,7 +387,7 @@ public class RulesSubsystemTests
     [Fact]
     public void RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports()
     {
-        // Arrange: twelve documents, each with exactly one kind of violation; every document that is not about the
+        // Arrange: fourteen documents, each with exactly one kind of violation; every document that is not about the
         // document markers starts with a marker and ends with an end marker
         var documents = new Dictionary<string, string>
         {
@@ -392,6 +399,8 @@ public class RulesSubsystemTests
             ["braces"] = Yaml.Lines("---", "a: { b: 1}", "c: 2", "..."),
             ["brackets"] = Yaml.Lines("---", "a: [ b]", "c: 2", "..."),
             ["colons"] = Yaml.Lines("---", "a  : 1", "b: 2", "..."),
+            ["comments"] = Yaml.Lines("---", "a: 1 # c", "b: 2", "..."),
+            ["comments-indentation"] = Yaml.Lines("---", "a: 1", "  # c", "b: 2", "..."),
             ["commas"] = Yaml.Lines("---", "a: [x,y]", "b: 2", "..."),
             ["hyphens"] = Yaml.Lines("---", "a:", "  -   x", "b: 2", "..."),
             ["document-start"] = Yaml.Lines("a: 1", "b: 2", "..."),
@@ -518,6 +527,61 @@ public class RulesSubsystemTests
         Assert.Equal(remaining, findings.Count);
         Assert.All(findings, f => Assert.StartsWith("too many spaces inside", f.Message, StringComparison.Ordinal));
     }
+
+    /// <summary>
+    ///     Validates that the comment rules report the expected findings on one document that violates each of them.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_CommentRules_OneDocument_EachRuleReportsItsFindings()
+    {
+        // Arrange: a document with a shebang, an inline comment that is too close, a comment without a starting
+        // space, a comment that is indented like neither content, and a comment inside a block scalar
+        var text = Yaml.Lines("#!/bin/sh", "---", "a: 1 # c", "#d", "b: |", "  # e", "    x", "  # f", "c: 2", "...");
+
+        // Act: check with every implemented rule created from the catalog
+        var findings = CheckWithImplementedRules(text);
+
+        // Assert: each rule reports its own findings, and the shebang and the scalar content are not comments
+        Assert.Equal(
+            [new RuleFinding(3, 6, "too few spaces before comment: expected 2"), new RuleFinding(4, 2, "missing starting space in comment")],
+            findings["comments"]);
+        Assert.Empty(findings["comments-indentation"]);
+    }
+
+    /// <summary>
+    ///     Validates that a minimum of -1 switches off the check of the spaces before a comment, and that the check of
+    ///     the starting space remains.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_CommentRules_MinusOne_SwitchesOffTheSpacesBeforeComments()
+    {
+        // Arrange: the rule created through the catalog with the minimum set to -1
+        var options = new Dictionary<string, OptionValue> { ["min-spaces-from-content"] = OptionValue.Integer(-1) };
+        var rule = RuleCatalog.Create("comments", options).Rule!;
+
+        // Act: check a text with a close comment and a comment without a starting space
+        var findings = rule.Check(SourceDocument.Create("a: 1 #c\n")).ToList();
+
+        // Assert: only the starting space is reported
+        Assert.Equal([new RuleFinding(1, 7, "missing starting space in comment")], findings);
+    }
+
+    /// <summary>
+    ///     Validates that the comment rules report a comment that is indented like neither content.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_CommentRules_CommentNotIndentedLikeContent_IsReported()
+    {
+        // Arrange: a comment that is indented more than the entry before it and the entry after it
+        var text = Yaml.Lines("---", "a: 1", "  # c", "b: 2", "...");
+
+        // Act: check with every implemented rule created from the catalog
+        var findings = CheckWithImplementedRules(text);
+
+        // Assert: the comment indentation rule reports it at the number sign
+        Assert.Equal([new RuleFinding(3, 3, "comment not indented like content")], findings["comments-indentation"]);
+        Assert.Empty(findings["comments"]);
+    }
     /// <summary>
     ///     Validates that the rules that read tokens do not throw on a document with a syntax error and report
     ///     only on the tokens that were read before it.
@@ -527,7 +591,7 @@ public class RulesSubsystemTests
     {
         // Arrange: a document without start marker, with spaces before a colon on its first line, and whose last
         // line has a quoted scalar that is never closed
-        var text = Yaml.Lines("a  : 1", "b: 'x");
+        var text = Yaml.Lines("a  : 1 #c", "b: 2", "c: 'x");
 
         // Act: check with every implemented rule created from the catalog
         var findings = CheckWithImplementedRules(text);
@@ -536,6 +600,9 @@ public class RulesSubsystemTests
         // never ended
         Assert.Equal([new RuleFinding(1, 1, "missing document start \"---\"")], findings["document-start"]);
         Assert.Equal([new RuleFinding(1, 3, "too many spaces before colon")], findings["colons"]);
+        Assert.Equal(
+            [new RuleFinding(1, 8, "too few spaces before comment: expected 2"), new RuleFinding(1, 9, "missing starting space in comment")],
+            findings["comments"]);
         Assert.Empty(findings["document-end"]);
     }
 
@@ -551,9 +618,14 @@ public class RulesSubsystemTests
             ["a: 1", "---", "b: 2"],
             ["---", "a: 1", "...", "---", "b: 2", "..."],
             ["---", "a  : 1", "b: [x,y]", "c:", "  -   z", "..."],
-            ["---", "a: { b }", "c: [ d ]", "e: { }", "..."]
+            ["---", "a: { b }", "c: [ d ]", "e: { }", "..."],
+            ["---", "a: 1 #c", "# d", "  # e", "b: 2", "..."]
         ];
-        string[] tokenRules = ["braces", "brackets", "colons", "commas", "hyphens", "document-start", "document-end"];
+        string[] tokenRules =
+        [
+            "braces", "brackets", "colons", "commas", "comments", "comments-indentation", "hyphens", "document-start",
+            "document-end"
+        ];
 
         foreach (var lines in documents)
         {

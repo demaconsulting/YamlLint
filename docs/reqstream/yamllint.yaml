@@ -356,6 +356,8 @@ sections:
           - YamlLint-Rules-SpacingLimits
           - YamlLint-Rules-FlowCollections
           - YamlLint-Rules-EmptyCollectionLimits
+          - YamlLint-Rules-CommentStyle
+          - YamlLint-Rules-CommentIndentation
           - YamlLint-OTS-YamlDotNet-Tokens-Kinds
           - YamlLint-OTS-YamlDotNet-Tokens-Offsets
           - YamlLint-OTS-YamlDotNet-Tokens-Extents
@@ -370,6 +372,8 @@ sections:
           - YamlLint_Lint_SpacingRulePresets_FollowTheirDefinition
           - YamlLint_Lint_FlowCollectionViolations_ReportsProblems
           - YamlLint_Lint_FlowCollectionPresets_FollowTheirDefinition
+          - YamlLint_Lint_CommentRuleViolations_ReportsProblems
+          - YamlLint_Lint_CommentRulePresets_FollowTheirDefinition
 
       - id: YamlLint-System-TokenRulesOnInvalidYaml
         title: >-

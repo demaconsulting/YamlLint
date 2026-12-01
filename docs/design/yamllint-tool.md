@@ -80,7 +80,7 @@ construct safe temporary file paths.
 - *Role*: Provider.
 - *Contract*: `yamllint help` prints the topic index and `yamllint help <topic>` prints a
   topic card with its examples; HelpCards adds `--example`, `--search`, `--tag`, and `--json`. The
-  index has twenty topics, including one card for each rule that is checked, so that the id in a
+  index has twenty-two topics, including one card for each rule that is checked, so that the id in a
   problem report is also the topic: `yamllint help line-length`. Returns exit
   code 0 for success, 2 for a wrong help argument or an unknown topic, and 70 for a defective card
   catalog.

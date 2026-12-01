@@ -38,6 +38,9 @@ N/A - standard test environment.
   may be checked.
 - The rules for braces and brackets forbid flow collections, by option, and limit the spaces inside them, with the
   message and position of yamllint; for an empty collection a limit of -1 means the limit for the others.
+- The comment rules require a space after the number signs of a comment and spaces before a comment that follows
+  content, and require a comment on a line of its own to be indented like the content around it, with the message and
+  position of yamllint.
 - The spacing rules report spaces around colons, commas, and hyphens with the message and position of yamllint, and a
   limit of -1 switches that check off.
 
@@ -72,7 +75,7 @@ character too long and has no final terminator is checked with every implemented
 finding at its own line and column, the missing start marker at line 1 and the missing end marker at line 4. This
 scenario is tested by `RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings`.
 
-**RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports**: Twelve documents, each with exactly one kind
+**RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports**: Fourteen documents, each with exactly one kind
 of violation, are checked with every implemented rule; only the rule that the document violates reports. This
 scenario is tested by `RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports`.
 
@@ -96,15 +99,29 @@ an empty collection of `braces` and `brackets`, created through the catalog with
 is switched off, and an empty collection is held to the limit inside instead. This scenario is tested by
 `RulesSubsystem_FlowCollectionRules_MinusOne_SwitchOffOrInheritTheCheck`.
 
+**RulesSubsystem_CommentRules_OneDocument_EachRuleReportsItsFindings**: A document with a shebang, a close comment, a
+comment without a starting space, and a block scalar that contains number signs is checked with every implemented rule;
+`comments` reports the close comment and the comment without a space, and `comments-indentation` reports nothing. This
+scenario is tested by `RulesSubsystem_CommentRules_OneDocument_EachRuleReportsItsFindings`.
+
+**RulesSubsystem_CommentRules_MinusOne_SwitchesOffTheSpacesBeforeComments**: With `min-spaces-from-content` set to -1
+through the catalog, a close comment without a starting space is reported only for the missing space. This scenario is
+tested by `RulesSubsystem_CommentRules_MinusOne_SwitchesOffTheSpacesBeforeComments`.
+
+**RulesSubsystem_CommentRules_CommentNotIndentedLikeContent_IsReported**: A comment that is indented more than the
+entries around it is reported by `comments-indentation` at its number sign, and `comments` reports nothing. This
+scenario is tested by `RulesSubsystem_CommentRules_CommentNotIndentedLikeContent_IsReported`.
+
 **RulesSubsystem_TokenRules_OnTextWithSyntaxError_DoNotThrowAndStopAtFailure**: A document without a start marker,
-with spaces before a colon on its first line and an unclosed quote on its last line, is checked with every implemented
-rule: the start marker and the spaces before the colon are reported and, because the scanner never reached the end of
+with spaces before a colon and a close comment without a starting space on its first line and an unclosed quote on its
+last line, is checked with every implemented rule: the start marker, the spaces before the colon, and the comment are
+reported and, because the scanner never reached the end of
 the stream, no end marker. This scenario is tested by
 `RulesSubsystem_TokenRules_OnTextWithSyntaxError_DoNotThrowAndStopAtFailure`.
 
-**RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings**: Four documents, with and without markers and with spacing
-violations, give the same findings of the token rules with both line endings. This scenario is tested by
-`RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings`.
+**RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings**: Five documents, with and without markers, with spacing
+violations, and with comments, give the same findings of the token rules with both line endings. This scenario is tested
+by `RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings`.
 
 **RulesSubsystem_Catalog_Lists_CannotBeChangedByCallers**: The lists of known and implemented rules are read-only when
 cast to `IList<string>`, and a rule is still created from an implemented name. This scenario is tested by
@@ -115,12 +132,13 @@ implemented accepts options of every kind, including a negative number, without 
 rule. This scenario is tested by `RulesSubsystem_UnimplementedRules_OptionsOfEveryKind_AreAcceptedWithoutRule`.
 
 **RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName**: For each option of `line-length`,
-`empty-lines`, `new-lines`, `document-start`, `document-end`, `colons`, `commas`, `hyphens`, `braces`, and `brackets`, a
-value of the wrong kind or out of range (for the spacing options, below -1) gives no rule and one problem that names the
-option. This scenario is tested by `RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName`.
+`empty-lines`, `new-lines`, `document-start`, `document-end`, `colons`, `commas`, `hyphens`, `braces`, `brackets`, and
+`comments`, a value of the wrong kind or out of range (for the spacing options, below -1) gives no rule and one problem
+that names the option. This scenario is tested by
+`RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName`.
 
-**RulesSubsystem_ImplementedRulesWithoutOptions_AnyOption_IsReported**: `trailing-spaces` and
-`new-line-at-end-of-file` report any option as unknown and create no rule. This scenario is tested by
+**RulesSubsystem_ImplementedRulesWithoutOptions_AnyOption_IsReported**: `trailing-spaces`, `new-line-at-end-of-file`,
+and `comments-indentation` report any option as unknown and create no rule. This scenario is tested by
 `RulesSubsystem_ImplementedRulesWithoutOptions_AnyOption_IsReported`.
 
 **RulesSubsystem_TokenView_Document_ReportsTokensWithPositionsOfTheLineView**: A document with a flow collection, an

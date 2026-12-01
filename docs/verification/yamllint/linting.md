@@ -123,3 +123,8 @@ directive for another rule does not suppress a finding of `colons`. This scenari
 `braces`, a disable and enable pair suppresses a finding of `brackets` inside the range only, and a directive for
 another rule does not suppress a finding of `braces`. This scenario is tested by
 `LintingSubsystem_Directives_SuppressFlowCollectionRuleFindings`.
+
+**LintingSubsystem_Directives_SuppressCommentRuleFindings**: A disable-line directive suppresses the findings of
+`comments`, a disable and enable pair suppresses a finding of `comments-indentation` inside the range only, and a
+directive for the other comment rule does not suppress a finding of `comments`. This scenario is tested by
+`LintingSubsystem_Directives_SuppressCommentRuleFindings`.
