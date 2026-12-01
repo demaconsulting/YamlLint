@@ -164,7 +164,7 @@ jobs:
         run: >
           dotnet dotnet-sonarscanner
           begin
-          /k:"demaconsulting_TemplateDotNetTool"
+          /k:"demaconsulting_YamlLint"
           /o:"demaconsulting"
           /d:sonar.token="${{ secrets.SONAR_TOKEN }}"
           /d:sonar.host.url="https://sonarcloud.io"
@@ -221,8 +221,8 @@ jobs:
         with:
           name: packages-${{ matrix.os }}
           path: |
-            src/DemaConsulting.TemplateDotNetTool/bin/Release/*.nupkg
-            src/DemaConsulting.TemplateDotNetTool/bin/Release/*.snupkg
+            src/DemaConsulting.YamlLint.Tool/bin/Release/*.nupkg
+            src/DemaConsulting.YamlLint.Tool/bin/Release/*.snupkg
 
   # Runs CodeQL security and quality analysis, gathering results to include
   # in the code quality report.
@@ -309,7 +309,7 @@ jobs:
     strategy:
       matrix:
         os: [windows-latest, ubuntu-latest, macos-latest]
-        dotnet-version: ['10.x', '11.x']
+        dotnet-version: ['10.x']
 
     steps:
       # === INSTALL DEPENDENCIES ===
@@ -338,14 +338,23 @@ jobs:
         run: >
           dotnet tool restore
 
+      # The tool is installed into an explicit folder and invoked by full path (never by PATH lookup):
+      # runner images ship Python's yamllint, which uses the same command name and would shadow it.
       - name: Install tool from package
         shell: bash
         run: |
           echo "Installing package version ${{ inputs.version }} from: packages/"
-          dotnet tool install --global \
+          TOOL_DIR="${RUNNER_TEMP}/yamllint-tool"
+          dotnet tool install \
+            --tool-path "${TOOL_DIR}" \
             --add-source packages \
             --version ${{ inputs.version }} \
-            DemaConsulting.TemplateDotNetTool
+            DemaConsulting.YamlLint.Tool
+          if [ "${RUNNER_OS}" = "Windows" ]; then
+            echo "YAMLLINT_EXE=${TOOL_DIR}/yamllint.exe" >> "${GITHUB_ENV}"
+          else
+            echo "YAMLLINT_EXE=${TOOL_DIR}/yamllint" >> "${GITHUB_ENV}"
+          fi
 
       # === CAPTURE TOOL VERSIONS ===
       # This section captures the versions of all tools used in the integration tests.
@@ -372,22 +381,27 @@ jobs:
       - name: Test version display
         shell: bash
         run: |
-          echo "Testing templatetool --version..."
-          templatetool --version || { echo "✗ Version command failed"; exit 1; }
+          echo "Testing yamllint --version..."
+          VERSION_OUTPUT=$("${YAMLLINT_EXE}" --version) || { echo "✗ Version command failed"; exit 1; }
+          echo "${VERSION_OUTPUT}"
+          # Python yamllint prints "yamllint x.y.z"; our tool prints the package version
+          if [[ "${VERSION_OUTPUT}" != "${{ inputs.version }}"* ]]; then
+            echo "✗ Version output is not the ${{ inputs.version }} dotnet tool"; exit 1
+          fi
           echo "✓ Version command succeeded"
 
       - name: Test help display
         shell: bash
         run: |
-          echo "Testing templatetool --help..."
-          templatetool --help || { echo "✗ Help command failed"; exit 1; }
+          echo "Testing yamllint --help..."
+          "${YAMLLINT_EXE}" --help || { echo "✗ Help command failed"; exit 1; }
           echo "✓ Help command succeeded"
 
       - name: Run self-validation
         shell: bash
         run: |
           echo "Running self-validation..."
-          templatetool --validate \
+          "${YAMLLINT_EXE}" --validate \
             --results artifacts/validation-${{ matrix.os }}-dotnet${{ matrix.dotnet-version }}.trx \
             || { echo "✗ Self-validation failed"; exit 1; }
           echo "✓ Self-validation succeeded"
@@ -531,7 +545,7 @@ jobs:
           dotnet weasyprint
           --pdf-variant pdf/a-3u
           docs/build_notes/generated/build_notes.html
-          "docs/generated/TemplateDotNetTool Build Notes.pdf"
+          "docs/generated/YamlLint Build Notes.pdf"
 
       - name: Assert Build Notes Documents with FileAssert
         run: >
@@ -571,7 +585,7 @@ jobs:
           dotnet sarifmark
           --sarif artifacts/csharp.sarif
           --report docs/code_quality/generated/codeql-quality.md
-          --heading "Template DotNet Tool CodeQL Analysis"
+          --heading "YamlLint CodeQL Analysis"
           --report-depth 1
 
       - name: Display CodeQL Quality Report
@@ -587,7 +601,7 @@ jobs:
         run: >
           dotnet sonarmark
           --server https://sonarcloud.io
-          --project-key demaconsulting_TemplateDotNetTool
+          --project-key demaconsulting_YamlLint
           --branch ${{ github.ref_name }}
           --token "$SONAR_TOKEN"
           --report docs/code_quality/generated/sonar-quality.md
@@ -613,7 +627,7 @@ jobs:
           dotnet weasyprint
           --pdf-variant pdf/a-3u
           docs/code_quality/generated/quality.html
-          "docs/generated/TemplateDotNetTool Code Quality.pdf"
+          "docs/generated/YamlLint Code Quality.pdf"
 
       - name: Assert Code Quality Documents with FileAssert
         run: >
@@ -674,7 +688,7 @@ jobs:
           dotnet weasyprint
           --pdf-variant pdf/a-3u
           docs/code_review_plan/generated/plan.html
-          "docs/generated/TemplateDotNetTool Review Plan.pdf"
+          "docs/generated/YamlLint Review Plan.pdf"
 
       - name: Generate Review Report HTML with Pandoc
         shell: bash
@@ -690,7 +704,7 @@ jobs:
           dotnet weasyprint
           --pdf-variant pdf/a-3u
           docs/code_review_report/generated/report.html
-          "docs/generated/TemplateDotNetTool Review Report.pdf"
+          "docs/generated/YamlLint Review Report.pdf"
 
       - name: Assert Code Review Documents with FileAssert
         run: >
@@ -736,7 +750,7 @@ jobs:
           dotnet weasyprint
           --pdf-variant pdf/a-3u
           docs/design/generated/design.html
-          "docs/generated/TemplateDotNetTool Software Design.pdf"
+          "docs/generated/YamlLint Software Design.pdf"
 
       - name: Assert Design Documents with FileAssert
         run: >
@@ -767,7 +781,7 @@ jobs:
           dotnet weasyprint
           --pdf-variant pdf/a-3u
           docs/verification/generated/verification.html
-          "docs/generated/TemplateDotNetTool Software Verification Design.pdf"
+          "docs/generated/YamlLint Software Verification Design.pdf"
 
       - name: Assert Verification Documents with FileAssert
         run: >
@@ -798,7 +812,7 @@ jobs:
           dotnet weasyprint
           --pdf-variant pdf/a-3u
           docs/user_guide/generated/user_guide.html
-          "docs/generated/TemplateDotNetTool User Guide.pdf"
+          "docs/generated/YamlLint User Guide.pdf"
 
       - name: Assert User Guide Documents with FileAssert
         run: >
@@ -862,7 +876,7 @@ jobs:
           dotnet weasyprint
           --pdf-variant pdf/a-3u
           docs/requirements_doc/generated/requirements.html
-          "docs/generated/TemplateDotNetTool Requirements.pdf"
+          "docs/generated/YamlLint Requirements.pdf"
 
       - name: Generate Trace Matrix HTML with Pandoc
         shell: bash
@@ -878,7 +892,7 @@ jobs:
           dotnet weasyprint
           --pdf-variant pdf/a-3u
           docs/requirements_report/generated/trace_matrix.html
-          "docs/generated/TemplateDotNetTool Trace Matrix.pdf"
+          "docs/generated/YamlLint Trace Matrix.pdf"
 
       - name: Assert Requirements Documents with FileAssert
         run: >

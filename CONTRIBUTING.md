@@ -1,6 +1,6 @@
-# Contributing to Template DotNet Tool
+# Contributing to YamlLint
 
-Thank you for your interest in contributing to Template DotNet Tool! We welcome contributions from the community and
+Thank you for your interest in contributing to YamlLint! We welcome contributions from the community and
 appreciate your help in making this project better.
 
 ## Code of Conduct
@@ -18,7 +18,7 @@ If you find a bug, please create an issue on GitHub with the following informati
 - **Steps to Reproduce**: Detailed steps to reproduce the issue
 - **Expected Behavior**: What you expected to happen
 - **Actual Behavior**: What actually happened
-- **Environment**: Operating system, .NET version, Template DotNet Tool version
+- **Environment**: Operating system, .NET version, YamlLint Tool version
 - **Logs**: Any relevant error messages or logs
 
 ### Suggesting Features
@@ -57,8 +57,8 @@ We follow a standard GitHub workflow for contributions:
 1. Clone the repository:
 
    ```bash
-   git clone https://github.com/demaconsulting/TemplateDotNetTool.git
-   cd TemplateDotNetTool
+   git clone https://github.com/demaconsulting/YamlLint.git
+   cd YamlLint
    ```
 
 2. Restore dependencies:
@@ -168,7 +168,7 @@ dotnet test --collect "XPlat Code Coverage"
 
 ```bash
 # Run self-validation tests
-dotnet run --project src/DemaConsulting.TemplateDotNetTool \
+dotnet run --project src/DemaConsulting.YamlLint.Tool \
   --configuration Release --framework net10.0 --no-build -- --validate
 ```
 
@@ -199,8 +199,8 @@ spell-checking failure. Doing so defeats the purpose of spell-checking and reduc
 
 ### Help Cards
 
-The built-in help (`templatetool help`) is served from Markdown help cards in
-`src/DemaConsulting.TemplateDotNetTool/Help/`, which the DemaConsulting.HelpCards package embeds in the tool
+The built-in help (`yamllint help`) is served from Markdown help cards in
+`src/DemaConsulting.YamlLint.Tool/Help/`, which the DemaConsulting.HelpCards package embeds in the tool
 assembly. `Cli/HelpCommand.cs` is the only code that uses the package.
 
 - **One file per topic.** The path below `Help/`, without `.md`, is the card id. `_source.md` names the source
@@ -237,50 +237,6 @@ assembly. `Cli/HelpCommand.cs` is the only code that uses the package.
 Run `pwsh ./build.ps1 -Changed` after changing a card. The `HelpCommand` unit tests validate every card, with
 warnings treated as errors, and check its printed width; an integration test runs every command example against
 the built tool and compares the result with the card.
-
-### Adding Built-in Help to an Existing Tool
-
-> **Template only.** This checklist is for retrofitting DEMA Consulting tools from this template; do not copy it
-> into a tool's own `CONTRIBUTING.md`. Copy the *Help Cards* section above instead.
-
-1. **Copy verbatim**, renaming only the system, tool, and id prefixes:
-   - `Cli/HelpCommand.cs` and `Cli/HelpCommandTests.cs`;
-   - the help tests of `ProgramTests.cs`, `CliSubsystemTests.cs`, and `IntegrationTests.cs`, into the repository's
-     existing program, subsystem, and integration test files, whatever their names; run the tool in a folder with
-     the repository's runner if it takes a working directory, and add `Runner.RunInDirectory` only if none does;
-   - `ots/help-cards.*` under `docs/reqstream`, `docs/design`, and `docs/verification`, and the `HelpCards` part
-     def in `docs/sysml2/model/ots.sysml`;
-   - `cli/help-command.*` under the same three folders and `docs/sysml2/model`.
-2. **Adapt**:
-   - `HelpCommand.ToolName` (the one place the command name appears in the help code), `RootCardIds`, and the
-     cards: write the tool's own, keeping the starter cards' structure. Check every `expect` value against the
-     tool's output. Keep the install guidance of `getting-started` (the .NET version, the manifest install, the
-     global install, and the complete GitHub Actions `ci-steps` snippet with `actions/setup-dotnet`,
-     `dotnet tool restore`, and a run step), with the tool's package id, command name, and main command.
-   - `Program.Main` (the `TryRun` call before `Context.Create`) and `Program.PrintHelp` (the `help [topic]` usage
-     line and the footer). If `Main` is `private`, make it `internal` so the tests can call it, and leave a `public`
-     one as it is; first check for tests that find it by reflection.
-   - The `DemaConsulting.HelpCards` package reference, the `src/**/Help/**` pattern in `needs-review`, and the
-     `TemplateTool-Cli-HelpCommand` and `OTS-HelpCards` review sets.
-   - The help requirements of the system, Cli, and Program; the *Help Command* interface of the system design,
-     which is the design documents' one statement of the exit codes and of `--silent`/`--log` not applying; the
-     Cli and Program design and verification docs; and the file lists in `requirements.yaml`, `definition.yaml`,
-     `introduction.md`, and `ots.md`.
-   - The README usage block and any `--help` output it shows, and the user guide: put *Built-in Help* right after
-     `--help`, in the file that describes the command line in a multi-file guide. If the guide has an exit-code
-     table, add code 2 to it; otherwise state the help exit codes in *Built-in Help* and add no table.
-3. **Change together**: each requirement id with every `children` link to it; each test name with its
-   requirement, its verification scenario, and the test; the review-set ids; and the tool name in `ToolName` and
-   `_source.md` (cards use the `{{tool}}` token). Requirement ids, test-name prefixes, scenario names, and OTS
-   file names follow the repository's conventions; the template's names are placeholders.
-4. **Commit the review sets with the code.** ReviewMark fails a commit that adds source files no review set covers.
-   The build, lint, and fix scripts need no change.
-5. **Model HelpCards as runtime OTS**: a `part def` in `docs/sysml2/model/ots.sysml` (package `OtsDependencies`;
-   create the file if absent), a `part` of the system `part def`, and in the unit
-   `dependency HelpCommand to OtsDependencies::HelpCards;`. Add no `OtsView`.
-6. **Flat namespace**: when the tool has no `Cli` namespace, put `HelpCommand.cs` beside `Context.cs`, drop `.Cli`
-   from the namespaces, and place its requirement, design, verification, and SysML files beside those of
-   `Context`.
 
 ## Quality Checks
 
@@ -364,7 +320,7 @@ When creating a pull request, include:
 
 ## Requirements Management
 
-Template DotNet Tool uses [DemaConsulting.ReqStream][reqstream] for requirements traceability:
+YamlLint uses [DemaConsulting.ReqStream][reqstream] for requirements traceability:
 
 - All requirements are defined in `requirements.yaml`
 - Each requirement should be linked to test cases
@@ -389,14 +345,14 @@ Releases are managed by project maintainers. The process includes:
 
 ## License
 
-By contributing to Template DotNet Tool, you agree that your contributions will be licensed under the MIT License.
+By contributing to YamlLint, you agree that your contributions will be licensed under the MIT License.
 
-Thank you for contributing to Template DotNet Tool!
+Thank you for contributing to YamlLint!
 
-[code-of-conduct]: https://github.com/demaconsulting/TemplateDotNetTool/blob/main/CODE_OF_CONDUCT.md
+[code-of-conduct]: https://github.com/demaconsulting/YamlLint/blob/main/CODE_OF_CONDUCT.md
 [dotnet-download]: https://dotnet.microsoft.com/download
 [csharp-conventions]: https://learn.microsoft.com/en-us/dotnet/csharp/fundamentals/coding-style/coding-conventions
 [reqstream]: https://github.com/demaconsulting/ReqStream
-[discussions]: https://github.com/demaconsulting/TemplateDotNetTool/discussions
-[issues]: https://github.com/demaconsulting/TemplateDotNetTool/issues
-[security]: https://github.com/demaconsulting/TemplateDotNetTool/blob/main/SECURITY.md
+[discussions]: https://github.com/demaconsulting/YamlLint/discussions
+[issues]: https://github.com/demaconsulting/YamlLint/issues
+[security]: https://github.com/demaconsulting/YamlLint/blob/main/SECURITY.md

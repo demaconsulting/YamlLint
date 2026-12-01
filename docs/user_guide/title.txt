@@ -1,11 +1,11 @@
 ---
-title: Template DotNet Tool User Guide
-subtitle: A .NET Reference Implementation for CLI Tools
+title: YamlLint User Guide
+subtitle: YAML linting and fixing for .NET projects
 author: DEMA Consulting
-description: A .NET Reference Implementation for CLI Tools
+description: User guide for YamlLint
 lang: en-US
 keywords:
-  - Template DotNet Tool
+  - YamlLint
   - .NET
   - Command-Line Tool
   - Documentation
