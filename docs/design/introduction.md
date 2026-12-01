@@ -73,12 +73,16 @@ New linting or fixing capability is therefore added to the library as subsystems
 their own requirements, design, and verification, and the tool only gains the command-line options
 and output needed to invoke it.
 
-The diagram below is a placeholder that complements the structure view by showing how data flows
-at run time: replace its TODO boxes to show how your tool's entry point, Cli, subsystems, inputs,
-and outputs fit together.
+The diagram below complements the structure view by showing how data flows at run time. The
+`yamllint` entry point hands the paths and options to the thin `Cli` front-end, which calls the
+library; inside the library the `Linting` engine reads the YAML files, parses them with YamlDotNet,
+and runs the rules, using the settings that `Configuration` loads from `.yamllint.yaml` and the
+files that `FileSelection` picks with `yaml-files` and the ignore patterns. The problems return to
+the tool, whose problem formatter writes them in the chosen format and sets the exit code.
 
-![Placeholder architecture diagram: replace the TODO boxes for your tool entry point, Cli,
-subsystems, support units, dependencies, inputs, and outputs with the real ones](architecture.svg)
+![Run-time data flow: the yamllint entry point and Cli call the library, where Linting uses
+Configuration, FileSelection, Rules, and YamlDotNet to turn YAML files and .yamllint.yaml settings
+into problems that the tool reports and turns into an exit code](architecture.svg)
 
 ## Folder Layout
 

@@ -21,12 +21,13 @@ yamllint-compatible `.yamllint.yaml` configuration, so a project can lint its YA
 The other 18 rules are accepted in the configuration, with their options, but do not report anything yet. More
 rules and the `--fix` capability (the yamlfix equivalent) are coming.
 
-The diagram below is a placeholder workflow diagram: replace its TODO boxes (in `docs/images/workflow.svg`,
-then re-render `docs/images/workflow.png`) to show how users prepare inputs, run your tool, get its outputs,
-and use them.
+The diagram below shows the workflow: prepare the YAML files and an optional `.yamllint.yaml`, run `yamllint`
+locally, in CI, or from an AI agent, read the problems in one of four formats together with the exit code, and use
+them to fix the files, gate a pipeline, or annotate a GitHub pull request.
 
-![Placeholder workflow diagram: replace the TODO boxes to show how users prepare inputs, run your tool, get
-its outputs, and use them][workflow]
+![YamlLint workflow: prepare YAML files and an optional .yamllint.yaml, run yamllint, get problems in standard,
+parsable, github, or json format with an exit code, then fix the files, gate CI, show GitHub annotations, or let AI
+agents read the rule help][workflow]
 
 ## Features
 
