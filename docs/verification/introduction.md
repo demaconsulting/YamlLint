@@ -36,12 +36,24 @@ This document covers the verification design for the following software items:
   - **Rules** subsystem
     - **RuleCatalog** — rule catalog, rule contract, and rule creation
     - **RuleOptions** — typed rule option values and the option reader
-    - **SourceDocument** — line and terminator view of a document
+    - **SourceDocument** — line and terminator view of a document, and its token view on first use
+    - **TokenStream** — tokens and comments of a document with exact positions
+    - **TokenSpacing** — check of the spaces between two neighboring tokens
     - **TrailingSpacesRule** — the trailing-spaces rule
     - **NewLineAtEndOfFileRule** — the new-line-at-end-of-file rule
     - **NewLinesRule** — the new-lines rule
     - **LineLengthRule** — the line-length rule
     - **EmptyLinesRule** — the empty-lines rule
+    - **DocumentStartRule** — the document-start rule
+    - **DocumentEndRule** — the document-end rule
+    - **ColonsRule** — the colons rule
+    - **CommasRule** — the commas rule
+    - **HyphensRule** — the hyphens rule
+    - **FlowCollectionRule** — the shared check of flow collections for the braces and brackets rules
+    - **BracesRule** — the braces rule
+    - **BracketsRule** — the brackets rule
+    - **CommentsRule** — the comments rule
+    - **CommentsIndentationRule** — the comments-indentation rule
 - **YamlLintTool** — system, subsystem, and unit verification:
   - **Program** — entry point and execution orchestrator
   - **Cli** subsystem
@@ -66,6 +78,7 @@ This document covers the verification design for the following software items:
 - **SarifMark** — SARIF report conversion tool
 - **SonarMark** — SonarCloud quality report tool
 - **SysML2Tools** — architecture model validation and diagram rendering tool
+- **TestResults** — test result model and TRX and JUnit serializers
 - **VersionMark** — tool-version documentation tool
 - **WeasyPrint** — HTML-to-PDF conversion tool
 - **xUnit** — unit-testing framework

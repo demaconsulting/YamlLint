@@ -12,8 +12,11 @@ the fixes, and results - belongs in the library, and the tool must not contain a
 depends on the library; the library never depends on the tool.
 
 It is structured as one
-system containing one top-level unit (`Program`) and three subsystems (`Cli`, `SelfTest`,
-`Utilities`):
+system containing one top-level unit (`Program`), three subsystems (`Cli`, `SelfTest`,
+`Utilities`), and the two runtime OTS items that it uses, HelpCards and TestResults. The OTS items
+are parts of the system in the model (`docs/sysml2/model/ots.sysml`) but have no design of their own
+here; each has an integration design in `docs/design/ots/`. The diagram shows the units and
+subsystems and the two units that use an OTS item:
 
 ```mermaid
 flowchart TD
@@ -30,6 +33,10 @@ flowchart TD
     subgraph Utilities
         PathHelpers
     end
+    subgraph OTS[Runtime OTS]
+        HelpCards
+        TestResults
+    end
     Program --> HelpCommand
     Program --> Context
     Program --> LintCommand
@@ -39,6 +46,8 @@ flowchart TD
     ProblemFormatter --> Context
     Validation --> Program
     Validation --> PathHelpers
+    HelpCommand --> HelpCards
+    Validation --> TestResults
 ```
 
 `Program` is the entry point. It first offers the arguments to `HelpCommand`, which answers the
@@ -136,12 +145,12 @@ construct safe temporary file paths.
   all linting and fixing functionality. `LintCommand` calls `SettingsResolver`,
   `FileSelector`, and `YamlLinter`, and `ProblemFormatter` reads the `LintResult` and `LintProblem`
   types; see the *YamlLint* design.
-- **DemaConsulting.TestResults**: provides `TestResults`, `TestResult`, and `TestOutcome` for
-  accumulating self-validation results.
-- **DemaConsulting.TestResults.IO**: provides `TrxSerializer` and `JUnitSerializer` for writing
-  results files.
-- **DemaConsulting.HelpCards**: loads, validates, and serves the built-in help cards for the
-  `help` command (see *HelpCards*, the OTS integration design).
+- **DemaConsulting.TestResults** (runtime OTS): provides `TestResults`, `TestResult`, and `TestOutcome` for
+  accumulating self-validation results, and `TrxSerializer` and `JUnitSerializer` (namespace
+  `DemaConsulting.TestResults.IO`) for writing results files; used by `Validation` (see *TestResults*, the OTS
+  integration design).
+- **DemaConsulting.HelpCards** (runtime OTS): loads, validates, and serves the built-in help cards for the
+  `help` command; used by `HelpCommand` (see *HelpCards*, the OTS integration design).
 
 ## Risk Control Measures
 

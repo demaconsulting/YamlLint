@@ -32,6 +32,7 @@ package YamlLintTool {
         part selfTest : SelfTestSubsystem;
         part utilities : UtilitiesSubsystem;
         part helpCards : HelpCards;
+        part testResults : TestResults;
     }
 
     // The tool is a thin command-line front-end: every linting and fixing capability lives in the

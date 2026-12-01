@@ -57,6 +57,7 @@ input-files:
   - docs/verification/ots/tools/buildmark.md
   - docs/verification/ots/tools/fileassert.md
   - docs/verification/ots/help-cards.md
+  - docs/verification/ots/test-results.md
   - docs/verification/ots/yamldotnet.md
   - docs/verification/ots/tools/pandoc.md
   - docs/verification/ots/tools/reqstream.md

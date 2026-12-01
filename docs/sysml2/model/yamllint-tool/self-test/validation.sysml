@@ -15,4 +15,7 @@ package YamlLintTool_Validation {
             requirementFiles = ("docs/reqstream/yamllint-tool/self-test/validation.yaml");
         }
     }
+
+    // The self-test results are recorded in the TestResults model and written as TRX or JUnit XML
+    dependency Validation to OtsDependencies::TestResults;
 }

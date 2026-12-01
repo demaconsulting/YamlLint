@@ -35,6 +35,7 @@ OTS items:
 - **SarifMark**: integration and usage design.
 - **SonarMark**: integration and usage design.
 - **SysML2Tools**: integration and usage design.
+- **TestResults**: integration and usage design.
 - **VersionMark**: integration and usage design.
 - **WeasyPrint**: integration and usage design.
 - **xUnit**: integration and usage design.
@@ -47,13 +48,12 @@ The following topics are out of scope:
 
 ## Software Structure
 
-The software structure is modeled in SysML2 under `docs/sysml2/` and rendered to the diagram
-below by SysML2Tools as part of the build pipeline. AI agents should query the SysML2 model
-directly (see the `sysml2tools-query` skill) rather than parsing this diagram or the prose
-elsewhere in this document. The system captures the shipped runtime composition only: its
-subsystems, units, and the runtime OTS libraries, HelpCards and YamlDotNet (`docs/sysml2/model/ots.sysml`).
-The other OTS items listed in Scope above are OTS tools that never ship; they are parts of the
-`Toolchain` in `docs/sysml2/model/tools.sysml`, drawn in *OTS Software Integration Design*.
+The software structure is modeled in SysML2 under `docs/sysml2/` and rendered to the diagram below by SysML2Tools as
+part of the build pipeline. AI agents should query the SysML2 model directly (see the `sysml2tools-query` skill) rather
+than parsing this diagram or the prose elsewhere in this document. The system captures the shipped runtime composition
+only: its subsystems, units, and the runtime OTS libraries, HelpCards, TestResults, and YamlDotNet
+(`docs/sysml2/model/ots.sysml`). The other OTS items listed in Scope above are OTS tools that never ship; they are parts
+of the `Toolchain` in `docs/sysml2/model/tools.sysml`, drawn in *OTS Software Integration Design*.
 
 ![Software Structure](SoftwareStructureView.svg)
 
