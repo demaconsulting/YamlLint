@@ -116,6 +116,7 @@ internal sealed class SelectionWalker
             ProcessPath(path);
         }
 
+        // The result copies the lists, so the walker keeps no way to change a result that it returned
         return new FileSelectionResult(_files, _failures);
     }
 
@@ -220,8 +221,21 @@ internal sealed class SelectionWalker
         // Order by the path below the requested directory, whatever the root is, so that the order is stable
         var found = new List<(string Sort, string Full)>();
         Walk(directory, directory, found);
+        AddFound(found);
+    }
+
+    /// <summary>
+    ///     Adds the files that a walk collected, in the order of their sort keys, checking the cancellation
+    ///     token before each file so that a cancellation during this phase is not missed.
+    /// </summary>
+    /// <param name="found">The sort key (the path below the requested directory) and the full path of each file.</param>
+    /// <exception cref="OperationCanceledException">Thrown when the cancellation token is canceled.</exception>
+    internal void AddFound(List<(string Sort, string Full)> found)
+    {
         foreach (var (_, full) in found.OrderBy(f => f.Sort, StringComparer.Ordinal))
         {
+            _cancellationToken.ThrowIfCancellationRequested();
+
             // The patterns were already applied while walking
             AddFile(full, null);
         }

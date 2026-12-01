@@ -18,6 +18,9 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Runtime.Versioning;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using DemaConsulting.YamlLint.FileSelection;
 using DemaConsulting.YamlLint.Tests.TestSupport;
 
@@ -500,18 +503,279 @@ public class FileSelectorTests
     }
 
     /// <summary>
-    ///     Validates that a request without its required parts is rejected.
+    ///     Validates that a missing request is rejected.
     /// </summary>
     [Fact]
     public void FileSelector_Select_NullRequest_ThrowsArgumentNullException()
     {
-        // Arrange: a request whose list of paths was set to null explicitly
-        var request = new FileSelectionRequest { YamlFiles = YamlPatterns, Paths = null! };
+        // Arrange: no setup required
 
-        // Act and assert: both the missing request and the missing list are rejected
+        // Act and assert: the missing request is rejected
         Assert.Throws<ArgumentNullException>(() => FileSelector.Select(null!, TestContext.Current.CancellationToken));
-        Assert.Throws<ArgumentNullException>(() => Select(request));
     }
+
+    /// <summary>
+    ///     Validates that a request copies the lists that are assigned to it, so that changing the caller's
+    ///     lists afterwards has no effect, and that the lists it returns are read-only.
+    /// </summary>
+    [Fact]
+    public void FileSelector_Request_AssignedLists_AreCopiedAndReadOnly()
+    {
+        // Arrange: caller-owned lists assigned to a request
+        var paths = new List<string> { "a" };
+        var patterns = new List<string> { "*.yaml" };
+        var request = new FileSelectionRequest { Paths = paths, YamlFiles = patterns };
+
+        // Act: change the caller's lists, and try to change the lists of the request
+        paths.Add("b");
+        patterns.Clear();
+        var pathList = (ICollection<string>)request.Paths;
+        var patternList = (ICollection<string>)request.YamlFiles;
+
+        // Assert: the request is unchanged, and its lists are read-only even when cast
+        Assert.Multiple(
+            () => Assert.Equal(["a"], request.Paths),
+            () => Assert.Equal(["*.yaml"], request.YamlFiles),
+            () => Assert.True(pathList.IsReadOnly),
+            () => Assert.True(patternList.IsReadOnly),
+            () => Assert.Throws<NotSupportedException>(() => pathList.Add("c")),
+            () => Assert.Throws<NotSupportedException>(() => patternList.Clear()));
+    }
+
+    /// <summary>
+    ///     Validates that a request rejects null lists, null elements, and a null ignore set when they are
+    ///     assigned.
+    /// </summary>
+    [Fact]
+    public void FileSelector_Request_NullValues_AreRejectedOnAssignment()
+    {
+        // Arrange: no setup required
+
+        // Act and assert: each null value is rejected where it is assigned
+        Assert.Multiple(
+            () => Assert.Throws<ArgumentNullException>(() => new FileSelectionRequest { YamlFiles = null! }),
+            () => Assert.Throws<ArgumentNullException>(() => new FileSelectionRequest { YamlFiles = [], Paths = null! }),
+            () => Assert.Throws<ArgumentNullException>(() => new FileSelectionRequest { YamlFiles = [], Paths = [null!] }),
+            () => Assert.Throws<ArgumentNullException>(() => new FileSelectionRequest { YamlFiles = [null!] }),
+            () => Assert.Throws<ArgumentNullException>(() => new FileSelectionRequest { YamlFiles = [], Ignore = null! }));
+    }
+
+    /// <summary>
+    ///     Validates that a result copies the lists that it is created with and that its lists are read-only,
+    ///     also for the result that a selection returns.
+    /// </summary>
+    [Fact]
+    public void FileSelector_Result_Lists_AreCopiedAndReadOnly()
+    {
+        // Arrange: caller-owned lists, and a result from a real selection
+        var files = new List<SelectedFile> { new("/a/b.yaml", "b.yaml") };
+        var failures = new List<FileFailure> { new("x", "no such file or directory") };
+        var created = new FileSelectionResult(files, failures);
+        using var directory = new TempDirectory();
+        directory.WriteFile("a.yaml");
+        var selected = Select(new FileSelectionRequest { WorkingDirectory = directory.Path, Paths = ["missing"], YamlFiles = YamlPatterns });
+
+        // Act: change the caller's lists
+        files.Clear();
+        failures.Clear();
+        var createdFiles = (ICollection<SelectedFile>)created.Files;
+        var selectedFailures = (ICollection<FileFailure>)selected.Failures;
+        var (deconstructedFiles, deconstructedFailures) = created;
+
+        // Assert: the created result is unchanged, and the lists of both results are read-only
+        Assert.Multiple(
+            () => Assert.Single(created.Files),
+            () => Assert.Single(created.Failures),
+            () => Assert.Same(created.Files, deconstructedFiles),
+            () => Assert.Same(created.Failures, deconstructedFailures),
+            () => Assert.True(createdFiles.IsReadOnly),
+            () => Assert.Throws<NotSupportedException>(() => createdFiles.Add(new SelectedFile("/c.yaml", "c.yaml"))),
+            () => Assert.True(selectedFailures.IsReadOnly),
+            () => Assert.Throws<NotSupportedException>(() => selectedFailures.Clear()),
+            () => Assert.True(((ICollection<SelectedFile>)selected.Files).IsReadOnly));
+    }
+
+    /// <summary>
+    ///     Validates that a result rejects null lists and null elements.
+    /// </summary>
+    [Fact]
+    public void FileSelector_Result_NullValues_Throw()
+    {
+        // Arrange: no setup required
+
+        // Act and assert: null lists and null elements are rejected
+        Assert.Multiple(
+            () => Assert.Throws<ArgumentNullException>(() => new FileSelectionResult(null!, [])),
+            () => Assert.Throws<ArgumentNullException>(() => new FileSelectionResult([], null!)),
+            () => Assert.Throws<ArgumentNullException>(() => new FileSelectionResult([null!], [])),
+            () => Assert.Throws<ArgumentNullException>(() => new FileSelectionResult([], [null!])));
+    }
+
+    /// <summary>
+    ///     Validates that the files that a walk collected are added with the cancellation token checked, so
+    ///     that a cancellation after the walk is not missed.
+    /// </summary>
+    [Fact]
+    public void FileSelector_AddFound_CanceledToken_ThrowsOperationCanceledException()
+    {
+        // Arrange: a walker whose token is canceled, and a walked file that is waiting to be added
+        using var directory = new TempDirectory();
+        var full = directory.WriteFile("a.yaml");
+        using var source = new CancellationTokenSource();
+        var walker = new SelectionWalker(
+            directory.Path,
+            directory.Path,
+            IgnorePatternSet.Parse(YamlPatterns),
+            IgnorePatternSet.Empty,
+            source.Token);
+        source.Cancel();
+
+        // Act and assert: adding the collected files observes the token
+        Assert.Throws<OperationCanceledException>(() => walker.AddFound([("a.yaml", full)]));
+    }
+
+    /// <summary>
+    ///     Validates that a negation pattern that matches nothing in an ignored directory does not
+    ///     re-include the files in it.
+    /// </summary>
+    [Fact]
+    public void FileSelector_Select_NegationElsewhere_DoesNotReIncludeIgnoredDirectoryFiles()
+    {
+        // Arrange: an ignored directory, and a negation for a file name that is not in it
+        using var directory = new TempDirectory();
+        directory.WriteFile("vendor/a.yaml");
+        directory.WriteFile("other/b.yaml");
+        directory.WriteFile("c.yaml");
+
+        // Act: select with the directory pattern and an unrelated negation
+        var selected = SelectDisplayPaths(directory, "vendor/\n!c.yaml");
+
+        // Assert: the files of the ignored directory stay ignored
+        Assert.Equal(["c.yaml", "other/b.yaml"], selected);
+    }
+
+    /// <summary>
+    ///     Validates that a negation of the directory itself stops it from being ignored.
+    /// </summary>
+    [Fact]
+    public void FileSelector_Select_NegatedDirectory_IsWalkedAgain()
+    {
+        // Arrange: a directory that is ignored and then re-included as a whole
+        using var directory = new TempDirectory();
+        directory.WriteFile("vendor/a.yaml");
+        directory.WriteFile("b.yaml");
+
+        // Act: select with the directory pattern and its negation
+        var selected = SelectDisplayPaths(directory, "vendor/\n!vendor/");
+
+        // Assert: the files of the directory are selected
+        Assert.Equal(["b.yaml", "vendor/a.yaml"], selected);
+    }
+
+    /// <summary>
+    ///     Validates that a directory that cannot be listed is reported as a failure and that the other
+    ///     paths are still selected; skipped where the restriction cannot be applied.
+    /// </summary>
+    [Fact]
+    public void FileSelector_Select_UnreadableDirectory_ReportsFailureAndContinues()
+    {
+        // Arrange: a directory that the current user may not list, and a readable one
+        using var directory = new TempDirectory();
+        directory.WriteFile("locked/a.yaml");
+        directory.WriteFile("open/b.yaml");
+        var restore = DenyListing(directory.Combine("locked"));
+        try
+        {
+            if (restore is null || CanList(directory.Combine("locked")))
+            {
+                Assert.Skip("The directory cannot be made unreadable on this machine, or the user may read it anyway.");
+            }
+
+            // Act: select from the working directory
+            var result = Select(new FileSelectionRequest { WorkingDirectory = directory.Path, YamlFiles = YamlPatterns });
+
+            // Assert: the directory is a failure that names it, and the other file is selected
+            Assert.Multiple(
+                () => Assert.Equal([directory.Combine("locked")], result.Failures.Select(f => f.Path)),
+                () => Assert.Contains("cannot read directory", result.Failures[0].Message),
+                () => Assert.Equal(["open/b.yaml"], result.Files.Select(f => f.DisplayPath)));
+        }
+        finally
+        {
+            restore?.Invoke();
+        }
+    }
+
+    /// <summary>
+    ///     Determines whether the files of a directory can be listed.
+    /// </summary>
+    /// <param name="directory">The directory.</param>
+    /// <returns><see langword="true"/> when listing works.</returns>
+    internal static bool CanList(string directory)
+    {
+        try
+        {
+            _ = Directory.EnumerateFileSystemEntries(directory).ToList();
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    ///     Stops the current user from listing a directory.
+    /// </summary>
+    /// <param name="directory">The directory.</param>
+    /// <returns>An action that restores the access; <see langword="null"/> when the restriction cannot be applied.</returns>
+    internal static Action? DenyListing(string directory)
+    {
+        try
+        {
+            return OperatingSystem.IsWindows() ? DenyListingOnWindows(directory) : DenyListingOnUnix(directory);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    ///     Stops the current user from listing a directory with an access control entry.
+    /// </summary>
+    /// <param name="directory">The directory.</param>
+    /// <returns>An action that restores the access.</returns>
+    [SupportedOSPlatform("windows")]
+    private static Action DenyListingOnWindows(string directory)
+    {
+        var info = new DirectoryInfo(directory);
+        var security = info.GetAccessControl();
+        var rule = new FileSystemAccessRule(
+            WindowsIdentity.GetCurrent().User!,
+            FileSystemRights.ListDirectory,
+            AccessControlType.Deny);
+        security.AddAccessRule(rule);
+        info.SetAccessControl(security);
+        return () =>
+        {
+            security.RemoveAccessRule(rule);
+            info.SetAccessControl(security);
+        };
+    }
+
+    /// <summary>
+    ///     Stops the current user from listing a directory by removing all permissions.
+    /// </summary>
+    /// <param name="directory">The directory.</param>
+    /// <returns>An action that restores the access.</returns>
+    [UnsupportedOSPlatform("windows")]
+    private static Action DenyListingOnUnix(string directory)
+    {
+        File.SetUnixFileMode(directory, UnixFileMode.None);
+        return () => File.SetUnixFileMode(directory, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+    }
+
 
     /// <summary>
     ///     Validates the value semantics of the result records.
