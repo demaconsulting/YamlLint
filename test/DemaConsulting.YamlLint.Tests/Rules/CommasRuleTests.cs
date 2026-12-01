@@ -629,4 +629,245 @@ public class CommasRuleTests
         var exception = Assert.Throws<ArgumentNullException>(() => rule.Check(null!));
         Assert.Equal("document", exception.ParamName);
     }
+
+    /// <summary>
+    ///     Analyzes a text with a rule created with the given options.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="options">The options.</param>
+    /// <returns>The fixes.</returns>
+    private static List<RuleFix> Analyze(string text, params (string Name, OptionValue Value)[] options) =>
+        RuleFixing.Analyze(CommasRule.Descriptor, text, options);
+
+    /// <summary>
+    ///     Validates that the gap before a comma is deleted and a missing space after it is inserted, with exact
+    ///     edits.
+    /// </summary>
+    [Theory]
+    [InlineData("[a , b]\n", Before, 2, 3, "")]
+    [InlineData("[a   , b]\n", Before, 2, 5, "")]
+    [InlineData("[a,b]\n", TooFew, 3, 3, " ")]
+    [InlineData("[a,   b]\n", TooMany, 3, 6, " ")]
+    [InlineData("[a,\t\tb]\n", TooMany, 3, 5, " ")]
+    [InlineData("{a: 1 , b: 2}\n", Before, 5, 6, "")]
+    public void CommasRule_Analyze_GapOutsideTheLimits_ReplacesTheGapByTheAllowedSpaces(string text, string message, int start, int end, string replacement)
+    {
+        // Arrange: one comma with a gap that violates the defaults of zero before and one to one after
+
+        // Act: analyze with the defaults
+        var fix = Assert.Single(Analyze(text));
+
+        // Assert: the message and the one edit that replaces the gap
+        Assert.Equal(message, fix.Finding.Message);
+        Assert.Equal([TextEdit.Replace(start, end, replacement)], fix.Edits);
+    }
+
+    /// <summary>
+    ///     Validates that the limits are the options and that minus one switches a limit off.
+    /// </summary>
+    [Theory]
+    [InlineData("[a ,b]\n", 1, 1, 1, "[a , b]\n")]
+    [InlineData("[a   ,b]\n", 2, 1, 1, "[a  , b]\n")]
+    [InlineData("[a,b]\n", 0, 3, 3, "[a,   b]\n")]
+    [InlineData("[a,  b]\n", 0, 3, 5, "[a,   b]\n")]
+    [InlineData("[a,       b]\n", 0, 1, 3, "[a,   b]\n")]
+    [InlineData("[a,b]\n", 0, 0, 0, "[a,b]\n")]
+    [InlineData("[a, b]\n", 0, 0, 0, "[a,b]\n")]
+    [InlineData("[a ,b]\n", -1, -1, -1, "[a ,b]\n")]
+    [InlineData("[a   ,   b]\n", -1, -1, 1, "[a   , b]\n")]
+    [InlineData("[a   ,   b]\n", 0, -1, -1, "[a,   b]\n")]
+    [InlineData("[a   ,b]\n", 0, 2, -1, "[a,  b]\n")]
+    public void CommasRule_Analyze_Options_SetTheTargetGaps(string text, int maxBefore, int minAfter, int maxAfter, string expected)
+    {
+        // Arrange: the text under test
+
+        // Act: analyze with the limits
+        var fixes = Analyze(text, RuleFixing.Int("max-spaces-before", maxBefore), RuleFixing.Int("min-spaces-after", minAfter), RuleFixing.Int("max-spaces-after", maxAfter));
+
+        // Assert: the text after the edits
+        Assert.Equal(expected, RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates that a comma that starts its line moves to the end of the entry before it: one finding with
+    ///     the insertion and the deletion as the edits of one fix.
+    /// </summary>
+    [Fact]
+    public void CommasRule_Analyze_CommaStartsLine_MovesToTheEndOfThePreviousEntry()
+    {
+        // Arrange: a flow sequence in which the second entry starts with the comma
+        const string text = "[a\n , b]\n";
+
+        // Act: analyze with the defaults
+        var fix = Assert.Single(Analyze(text));
+
+        // Assert: one fix with the insertion after "a" and the deletion of the comma
+        Assert.Equal(new RuleFinding(2, 1, Before), fix.Finding);
+        Assert.Equal([TextEdit.Insert(2, ","), TextEdit.Delete(4, 5)], fix.Edits);
+        Assert.Equal("[a,\n  b]\n", RuleFixing.Apply(text, [fix]));
+    }
+
+    /// <summary>
+    ///     Validates that a comma that starts its line is moved in front of a comment that follows the entry before
+    ///     it, so that the comment is not lost into the comma.
+    /// </summary>
+    [Theory]
+    [InlineData("[a # c\n , b]\n", "[a, # c\n  b]\n")]
+    [InlineData("{a: 1 # c\n, b: 2}\n", "{a: 1, # c\n b: 2}\n")]
+    [InlineData("[a\n# c\n , b]\n", "[a,\n# c\n  b]\n")]
+    [InlineData("[a,\n b\n , c]\n", "[a,\n b,\n  c]\n")]
+    [InlineData("[a\r\n , b]\r\n", "[a,\r\n  b]\r\n")]
+    public void CommasRule_Analyze_CommaStartsLineWithComment_StaysBeforeTheComment(string text, string expected)
+    {
+        // Arrange: a comma that starts a line, with a comment on the line of the previous entry or between
+
+        // Act: analyze with the defaults
+        var fixes = Analyze(text);
+
+        // Assert: the comma is at the end of the previous entry
+        Assert.Equal(expected, RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates that a comma that starts its line is not reported when the limit before the comma is off, and
+    ///     that its gap after is still evaluated.
+    /// </summary>
+    [Fact]
+    public void CommasRule_Analyze_CommaStartsLineAndBeforeOff_OnlyTheGapAfterIsChecked()
+    {
+        // Arrange: a comma at the start of a line followed by two spaces
+        const string text = "[a\n,  b]\n";
+
+        // Act: analyze with the limit before switched off
+        var fixes = Analyze(text, RuleFixing.Int("max-spaces-before", -1));
+
+        // Assert: the gap after is reduced, and the comma stays where it is
+        Assert.Equal("[a\n, b]\n", RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates that a comma that complies, a comma at the end of a line, and commas in scalars have no fix.
+    /// </summary>
+    [Theory]
+    [InlineData("[a, b]\n")]
+    [InlineData("[a,\n b]\n")]
+    [InlineData("[a,   # c\n b]\n")]
+    [InlineData("['a ,  b', c]\n")]
+    [InlineData("a: x ,  y\n")]
+    [InlineData("{a: 1, b: 2}\n")]
+    [InlineData("")]
+    public void CommasRule_Analyze_NothingToFix_ReturnsNoFixes(string text)
+    {
+        // Arrange: commas whose gaps are within the defaults or that are not flow entries
+
+        // Act: analyze with the defaults
+        var fixes = Analyze(text);
+
+        // Assert: nothing
+        Assert.Empty(fixes);
+    }
+
+    /// <summary>
+    ///     Validates that the edits are at UTF-16 offsets when the entries contain surrogate pairs.
+    /// </summary>
+    [Fact]
+    public void CommasRule_Analyze_SurrogatePairEntries_UseUtf16Offsets()
+    {
+        // Arrange: entries outside the basic plane around a wide gap
+        const string text = "[\U0001F600 ,\U0001F600]\n";
+
+        // Act: analyze
+        var fixes = Analyze(text);
+
+        // Assert: the gap before the comma is deleted and a space after it is inserted
+        Assert.Equal("[\U0001F600, \U0001F600]\n", RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates the contract of a fixable rule: layout phase, no relaxation, and null arguments rejected.
+    /// </summary>
+    [Fact]
+    public void CommasRule_Analyze_Contract_PhaseRelaxationAndNullArguments()
+    {
+        // Arrange: the rule and a document
+        var rule = RuleFixing.Create(CommasRule.Descriptor);
+        var document = SourceDocument.Create("a: 1\n");
+
+        // Act and assert: phase, relaxation, and the named null arguments
+        Assert.Equal(FixPhase.Layout, rule.Phase);
+        Assert.Equal(DataRelaxation.None, rule.Relaxation);
+        Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!, FixContext.Default)).ParamName);
+        Assert.Equal("context", Assert.Throws<ArgumentNullException>(() => rule.Analyze(document, null!)).ParamName);
+    }
+
+    /// <summary>
+    ///     Validates that the fix repairs the spacing around commas end to end.
+    /// </summary>
+    [Theory]
+    [InlineData("[a , b]\n", "[a, b]\n")]
+    [InlineData("[a,b]\n", "[a, b]\n")]
+    [InlineData("[a ,   b ,c]\n", "[a, b, c]\n")]
+    [InlineData("{a: 1 ,b: 2}\n", "{a: 1, b: 2}\n")]
+    [InlineData("a: [1 ,2]\r\nb: [3 ,4]\r\n", "a: [1, 2]\r\nb: [3, 4]\r\n")]
+    [InlineData("a: [1 ,2]\n---\nb: {c: 3 ,d: 4}\n", "a: [1, 2]\n---\nb: {c: 3, d: 4}\n")]
+    [InlineData("[[1 ,2],[3 ,4]]\n", "[[1, 2], [3, 4]]\n")]
+    [InlineData("{a: [1 ,2],b: {c: 3 ,d: 4}}\n", "{a: [1, 2], b: {c: 3, d: 4}}\n")]
+    [InlineData("[a\n , b\n , c]\n", "[a,\n  b,\n  c]\n")]
+    [InlineData("[a # first\n , b # second\n , c]\n", "[a, # first\n  b, # second\n  c]\n")]
+    [InlineData("a: ['x ,y' ,z]\n", "a: ['x ,y', z]\n")]
+    [InlineData("a: x ,y\n", "a: x ,y\n")]
+    [InlineData("", "")]
+    public void CommasRule_Fix_Spacing_IsRepaired(string text, string expected)
+    {
+        // Arrange: flow sequences and mappings, nested and multi-line, in several documents
+
+        // Act: fix with only this rule enabled
+        var fixedFile = FixSupport.FixOnly(text, "commas");
+
+        // Assert: the spacing is as allowed, and nothing remains
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+        Assert.Empty(fixedFile.RefusedFixes);
+    }
+
+    /// <summary>
+    ///     Validates that the options are honored by the fix end to end.
+    /// </summary>
+    [Theory]
+    [InlineData("[a ,b]\n", 1, 2, 2, "[a ,  b]\n")]
+    [InlineData("[a,b]\n", 0, 1, 1, "[a, b]\n")]
+    [InlineData("[a,  b]\n", 0, 0, 0, "[a,b]\n")]
+    [InlineData("[a   ,   b]\n", -1, -1, -1, "[a   ,   b]\n")]
+    public void CommasRule_Fix_Options_AreHonored(string text, int maxBefore, int minAfter, int maxAfter, string expected)
+    {
+        // Arrange: the text under test
+
+        // Act: fix with the limits
+        var fixedFile = FixSupport.FixOnly(
+            text,
+            "commas",
+            RuleFixing.Int("max-spaces-before", maxBefore),
+            RuleFixing.Int("min-spaces-after", minAfter),
+            RuleFixing.Int("max-spaces-after", maxAfter));
+
+        // Assert: the expected text
+        Assert.Equal(expected, fixedFile.FixedText);
+    }
+
+    /// <summary>
+    ///     Validates that a rule disabled by a directive and a document with a syntax error are not changed.
+    /// </summary>
+    [Theory]
+    [InlineData("# yamllint disable rule:commas\na: [1 ,2]\n")]
+    [InlineData("a: [1 ,2\n")]
+    public void CommasRule_Fix_DisabledOrSyntaxError_LeavesTheTextUnchanged(string text)
+    {
+        // Arrange: a region where the rule is disabled, or a syntax error
+
+        // Act: fix
+        var fixedFile = FixSupport.FixOnly(text, "commas");
+
+        // Assert: unchanged
+        Assert.Equal(text, fixedFile.FixedText);
+    }
 }
