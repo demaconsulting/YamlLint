@@ -108,6 +108,7 @@ sections:
               - YamlLint-DocumentLinter-DirectivesTokenRules
             tests:
               - LintingSubsystem_Directives_SuppressTokenRuleFindings
+              - LintingSubsystem_Directives_SuppressSpacingRuleFindings
 
           - id: YamlLint-Linting-Directives
             title: >-

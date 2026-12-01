@@ -13,11 +13,12 @@ tool assembly. It is the only unit that references the HelpCards library.
 usage lines, the index preamble, and the `{{tool}}` token of the cards are derived from it.
 
 **RootCardIds**: `string[]` — the ids of the root cards, which are the topics that `yamllint help` lists. It is the one
-list of topics; a missing or extra root card fails the catalog. It holds fifteen ids: the usage topics
+list of topics; a missing or extra root card fails the catalog. It holds eighteen ids: the usage topics
 (`getting-started`, `command-line`, `configuration`, `directives`, `output-formats`, `rules`, `syntax`,
 `self-validation`) and one card for each rule that the library checks (`line-length`, `trailing-spaces`,
-`new-line-at-end-of-file`, `new-lines`, `empty-lines`, `document-start`, `document-end`). The rule cards are root cards
-because HelpCards has no suffix lookup: `yamllint help line-length` must resolve to the card `line-length`.
+`new-line-at-end-of-file`, `new-lines`, `empty-lines`, `document-start`, `document-end`, `colons`, `commas`, `hyphens`).
+The rule cards are root cards because HelpCards has no suffix lookup: `yamllint help line-length` must resolve to the
+card `line-length`.
 
 **PurposeTags**: `string[]` (private) — `tutorial`, `reference`, and `troubleshooting`. Every card
 carries at least one of these tags.

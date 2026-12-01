@@ -1,0 +1,127 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+namespace DemaConsulting.YamlLint.Rules;
+
+/// <summary>
+///     The check of the white space between two neighboring tokens, which the rules for colons, commas, hyphens,
+///     braces, and brackets share.
+/// </summary>
+/// <remarks>
+///     <para>
+///         The rules for colons, commas, hyphens, braces, and brackets all ask the same question about two
+///         neighboring tokens: when they are on the same line, are there too few or too many characters between
+///         them? <see cref="Between"/> answers it once so that the rules report the same position for the same
+///         violation. Too many characters are reported at the last character before the second token (the last
+///         space), too few at the second token itself, and each as a 1-based column in code points. A limit of
+///         <c>-1</c> switches the check of that direction off. When the maximum and the minimum are both
+///         violated, which cannot happen for a coherent pair of limits, the maximum is reported.
+///     </para>
+///     <para>
+///         <see cref="Previous"/> and <see cref="Next"/> give the neighbors of a token that a rule may look at.
+///         The class is static, stateless, and safe for concurrent use.
+///     </para>
+/// </remarks>
+internal static class TokenSpacing
+{
+    /// <summary>
+    ///     The limit value that switches a check off.
+    /// </summary>
+    public const int Off = -1;
+
+    /// <summary>
+    ///     Checks the characters between two neighboring tokens.
+    /// </summary>
+    /// <param name="first">The token on the left. Must not be <see langword="null"/>.</param>
+    /// <param name="second">The token on the right. Must not be <see langword="null"/>.</param>
+    /// <param name="minimum">The fewest characters allowed between the tokens, or <see cref="Off"/>.</param>
+    /// <param name="maximum">The most characters allowed between the tokens, or <see cref="Off"/>.</param>
+    /// <param name="tooFew">The message when there are fewer characters than <paramref name="minimum"/>.</param>
+    /// <param name="tooMany">The message when there are more characters than <paramref name="maximum"/>.</param>
+    /// <returns>
+    ///     The finding, on the line of the two tokens; or <see langword="null"/> when the tokens are on different
+    ///     lines (the end of the first on another line than the start of the second) or the gap is within the limits.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="first"/>, <paramref name="second"/>, <paramref name="tooFew"/>, or
+    ///     <paramref name="tooMany"/> is <see langword="null"/>.
+    /// </exception>
+    public static RuleFinding? Between(
+        SourceToken first,
+        SourceToken second,
+        int minimum,
+        int maximum,
+        string tooFew,
+        string tooMany)
+    {
+        ArgumentNullException.ThrowIfNull(first);
+        ArgumentNullException.ThrowIfNull(second);
+        ArgumentNullException.ThrowIfNull(tooFew);
+        ArgumentNullException.ThrowIfNull(tooMany);
+
+        // Only tokens that share a line can have spaces between them; a line break is not a space
+        if (first.End.Line != second.Start.Line)
+        {
+            return null;
+        }
+
+        var spaces = second.Start.Index - first.End.Index;
+        if (maximum != Off && spaces > maximum)
+        {
+            return new RuleFinding(second.Start.Line, second.Start.Column - 1, tooMany);
+        }
+
+        return minimum != Off && spaces < minimum
+            ? new RuleFinding(second.Start.Line, second.Start.Column, tooFew)
+            : null;
+    }
+
+    /// <summary>
+    ///     Gets the token before a token of a stream.
+    /// </summary>
+    /// <param name="stream">The token view. Must not be <see langword="null"/>.</param>
+    /// <param name="index">The index of the token in <see cref="TokenStream.Tokens"/>.</param>
+    /// <returns>The token at <c>index - 1</c>, or <see langword="null"/> for the first token.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="index"/> is outside the tokens.</exception>
+    public static SourceToken? Previous(TokenStream stream, int index)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, stream.Tokens.Count);
+        return index > 0 ? stream.Tokens[index - 1] : null;
+    }
+
+    /// <summary>
+    ///     Gets the token after a token of a stream.
+    /// </summary>
+    /// <param name="stream">The token view. Must not be <see langword="null"/>.</param>
+    /// <param name="index">The index of the token in <see cref="TokenStream.Tokens"/>.</param>
+    /// <returns>The token at <c>index + 1</c>, or <see langword="null"/> for the last token that was read.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="stream"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="index"/> is outside the tokens.</exception>
+    public static SourceToken? Next(TokenStream stream, int index)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, stream.Tokens.Count);
+        return index + 1 < stream.Tokens.Count ? stream.Tokens[index + 1] : null;
+    }
+}

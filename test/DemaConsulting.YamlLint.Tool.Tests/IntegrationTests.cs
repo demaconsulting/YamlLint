@@ -379,12 +379,13 @@ public class IntegrationTests
     public void YamlLintTool_RuleHelp_ReportedRuleId_HasHelpTopic()
     {
         // Arrange: a file that triggers every reportable problem: a syntax error, a missing document start,
-        // trailing spaces, three blank lines, a long line, and no final line feed or document end, with the line
-        // break rule set to Windows line breaks and the document end rule turned on
+        // trailing spaces, three blank lines, a long line, spaces around a colon, a comma, and a hyphen, and no
+        // final line feed or document end, with the line break rule set to Windows line breaks and the document
+        // end rule turned on
         using var sandbox = new LintSandbox();
         sandbox.Write(
             "all.yaml",
-            "a:\n  b: 1\u0020\u0020\n c: 2\n\n\n\nd: " + string.Join(' ', Enumerable.Repeat("word", 25)));
+            "a  :\n  b: 1\u0020\u0020\n c: 2\n\n\n\nf: [x,  y]\ng:\n  -   x\nd: " + string.Join(' ', Enumerable.Repeat("word", 25)));
 
         // Act: lint with the JSON format, then ask for the help topic of each reported rule
         var exitCode = Program.Main(["-f", "json", "-d", "{extends: default, rules: {new-lines: {type: dos}, document-end: enable}}", "all.yaml"]);
@@ -403,7 +404,7 @@ public class IntegrationTests
             return (entry.Rule, entry.Command, ExitCode: helpExitCode, Output: helpOutput);
         }).ToList();
 
-        // Assert: all six ids were reported, and each command prints the card of exactly that rule
+        // Assert: every reportable id was reported, and each command prints the card of exactly that rule
         Assert.Equal(1, exitCode);
         var syntaxMessage = problems
             .Single(problem => problem.GetProperty("rule").GetString() == "syntax")

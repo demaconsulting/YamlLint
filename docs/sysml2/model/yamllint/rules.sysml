@@ -10,6 +10,10 @@ package YamlLint_RulesSubsystem {
     public import YamlLint_EmptyLinesRule::*;
     public import YamlLint_DocumentStartRule::*;
     public import YamlLint_DocumentEndRule::*;
+    public import YamlLint_TokenSpacing::*;
+    public import YamlLint_ColonsRule::*;
+    public import YamlLint_CommasRule::*;
+    public import YamlLint_HyphensRule::*;
     private import SoftwareItemMetadata::*;
 
     part def RulesSubsystem {
@@ -33,5 +37,9 @@ package YamlLint_RulesSubsystem {
         part emptyLinesRule : EmptyLinesRule;
         part documentStartRule : DocumentStartRule;
         part documentEndRule : DocumentEndRule;
+        part tokenSpacing : TokenSpacing;
+        part colonsRule : ColonsRule;
+        part commasRule : CommasRule;
+        part hyphensRule : HyphensRule;
     }
 }

@@ -352,6 +352,8 @@ sections:
           - YamlLint-Rules-TokenView
           - YamlLint-Rules-CommentView
           - YamlLint-Rules-DocumentMarkers
+          - YamlLint-Rules-IndicatorSpacing
+          - YamlLint-Rules-SpacingLimits
           - YamlLint-OTS-YamlDotNet-Tokens-Kinds
           - YamlLint-OTS-YamlDotNet-Tokens-Offsets
           - YamlLint-OTS-YamlDotNet-Tokens-Extents
@@ -362,6 +364,8 @@ sections:
         tests:
           - YamlLint_Lint_TokenRuleViolations_ReportsProblems
           - YamlLint_Lint_TokenRulePresets_FollowTheirDefinition
+          - YamlLint_Lint_SpacingRuleViolations_ReportsProblems
+          - YamlLint_Lint_SpacingRulePresets_FollowTheirDefinition
 
       - id: YamlLint-System-TokenRulesOnInvalidYaml
         title: >-

@@ -1,0 +1,97 @@
+---
+# Software Unit Requirements for the TokenSpacing Unit
+#
+# The TokenSpacing unit measures the characters between two neighboring tokens on one line and reports too few or
+# too many with the position that yamllint uses. The colons, commas, hyphens, braces, and brackets rules share it.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        sections:
+          - title: TokenSpacing Unit Requirements
+            requirements:
+              - id: YamlLint-TokenSpacing-TooMany
+                title: >-
+                  The TokenSpacing unit shall report the message for too many characters, at the last character
+                  before the second token, when more characters than the maximum are between two tokens on one
+                  line.
+                justification: |
+                  yamllint reports excess space at the last space, so that an editor puts the cursor where the
+                  space can be removed, and every spacing rule must report the same position for the same
+                  violation.
+                tests:
+                  - TokenSpacing_Between_MoreThanMaximum_ReportsAtLastSpace
+
+              - id: YamlLint-TokenSpacing-TooFew
+                title: >-
+                  The TokenSpacing unit shall report the message for too few characters, at the second token,
+                  when fewer characters than the minimum are between two tokens on one line.
+                justification: |
+                  yamllint reports missing space at the token that should have been further away, which is where
+                  the space has to be inserted.
+                tests:
+                  - TokenSpacing_Between_FewerThanMinimum_ReportsAtSecondToken
+
+              - id: YamlLint-TokenSpacing-WithinLimits
+                title: >-
+                  The TokenSpacing unit shall report nothing when the number of characters between two tokens is
+                  equal to a limit or between the limits.
+                justification: |
+                  A limit is the largest or smallest number that is allowed, so a gap that is equal to it complies.
+                tests:
+                  - TokenSpacing_Between_GapWithinLimits_ReportsNothing
+
+              - id: YamlLint-TokenSpacing-Off
+                title: >-
+                  The TokenSpacing unit shall not check the direction of a limit that is -1.
+                justification: |
+                  yamllint switches a spacing check off with -1, and configurations written for it use that value.
+                tests:
+                  - TokenSpacing_Between_LimitsOff_ReportsNothing
+
+              - id: YamlLint-TokenSpacing-OtherLine
+                title: >-
+                  The TokenSpacing unit shall report nothing when the second token does not start on the line where
+                  the first token ends.
+                justification: |
+                  A line break is not a space, and yamllint leaves the layout of tokens on different lines to other
+                  rules.
+                tests:
+                  - TokenSpacing_Between_TokensOnDifferentLines_ReportsNothing
+
+              - id: YamlLint-TokenSpacing-BothViolated
+                title: >-
+                  The TokenSpacing unit shall report the message for too many characters when the gap is outside
+                  both limits.
+                justification: |
+                  Only one finding can be reported for one gap, and yamllint checks the maximum first.
+                tests:
+                  - TokenSpacing_Between_BothLimitsViolated_ReportsTooMany
+
+              - id: YamlLint-TokenSpacing-Arguments
+                title: >-
+                  The TokenSpacing unit shall throw an argument null exception, naming the parameter, when a token
+                  or a message given to the measurement is null.
+                justification: |
+                  A missing argument is a programming error of the caller and must show at the call.
+                tests:
+                  - TokenSpacing_Between_NullArgument_ThrowsArgumentNullException
+
+              - id: YamlLint-TokenSpacing-Neighbors
+                title: >-
+                  The TokenSpacing unit shall give the token before and the token after a token of a stream, and
+                  none before the first or after the last.
+                justification: |
+                  The spacing rules compare a token with its neighbors, and the ends of the stream have only one.
+                tests:
+                  - TokenSpacing_PreviousAndNext_GiveTheNeighbors
+
+              - id: YamlLint-TokenSpacing-NeighborArguments
+                title: >-
+                  The TokenSpacing unit shall throw an argument null exception for a null stream and an argument
+                  out of range exception for an index outside the tokens when it gives a neighbor.
+                justification: |
+                  A wrong argument is a programming error of the caller and must show at the call.
+                tests:
+                  - TokenSpacing_PreviousAndNext_InvalidArguments_Throw

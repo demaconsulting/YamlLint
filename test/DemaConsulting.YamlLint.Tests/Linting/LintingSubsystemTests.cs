@@ -44,6 +44,9 @@ public class LintingSubsystemTests
         ["new-line-at-end-of-file"] = "---\na: 1\n...",
         ["new-lines"] = "---\r\na: 1\r\n...\r\n",
         ["empty-lines"] = "---\na: 1\n\n\n\nb: 2\n...\n",
+        ["colons"] = "---\na  : 1\n...\n",
+        ["commas"] = "---\na: [b,  c]\n...\n",
+        ["hyphens"] = "---\n-   a\n...\n",
         ["document-start"] = "a: 1\n...\n",
         ["document-end"] = "---\na: 1\n"
     };
@@ -160,6 +163,32 @@ public class LintingSubsystemTests
             () => Assert.Equal([("document-start", 2)], results[3].Select(p => (p.RuleId, p.Line))));
     }
 
+    /// <summary>
+    ///     Validates that directives suppress the findings of the spacing rules by rule, by line, and by range, and
+    ///     not the findings of other rules.
+    /// </summary>
+    [Fact]
+    public void LintingSubsystem_Directives_SuppressSpacingRuleFindings()
+    {
+        // Arrange: spaces before a colon with a directive for the line, a comma with a directive for the line, a
+        // hyphen inside a disabled range and one after it, and a colon with a directive for another rule
+        var byLine = Yaml.Lines("---", "# yamllint disable-line rule:colons", "a  : 1");
+        var byLineComma = Yaml.Lines("---", "# yamllint disable-line rule:commas", "b: [x,y]");
+        var byRange = Yaml.Lines("---", "# yamllint disable rule:hyphens", "- x", "-   y", "# yamllint enable rule:hyphens", "-   z");
+        var other = Yaml.Lines("---", "# yamllint disable rule:commas", "a  : 1");
+
+        // Act: lint each with the default settings
+        var results = new[] { byLine, byLineComma, byRange, other }
+            .Select(text => YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Default).Problems)
+            .ToArray();
+
+        // Assert: the suppressed findings are gone, the one after the range and the one for another rule remain
+        Assert.Multiple(
+            () => Assert.Empty(results[0]),
+            () => Assert.Empty(results[1]),
+            () => Assert.Equal([("hyphens", 6)], results[2].Select(p => (p.RuleId, p.Line))),
+            () => Assert.Equal([("colons", 3)], results[3].Select(p => (p.RuleId, p.Line))));
+    }
     /// <summary>
     ///     Validates that directives suppress by rule, by line, and by file, and not the syntax problem.
     /// </summary>

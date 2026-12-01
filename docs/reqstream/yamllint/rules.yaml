@@ -63,6 +63,9 @@ sections:
               - YamlLint-NewLinesRule-OptionsCase
               - YamlLint-DocumentStartRule-OptionsInvalid
               - YamlLint-DocumentEndRule-OptionsInvalid
+              - YamlLint-ColonsRule-OptionsInvalid
+              - YamlLint-CommasRule-OptionsInvalid
+              - YamlLint-HyphensRule-OptionsInvalid
             tests:
               - RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName
               - RulesSubsystem_CatalogToRules_InvalidOptions_ReportedBeforeChecking
@@ -79,6 +82,9 @@ sections:
               - YamlLint-NewLineAtEndOfFileRule-Options
               - YamlLint-DocumentStartRule-OptionsUnknown
               - YamlLint-DocumentEndRule-OptionsUnknown
+              - YamlLint-ColonsRule-OptionsUnknown
+              - YamlLint-CommasRule-OptionsUnknown
+              - YamlLint-HyphensRule-OptionsUnknown
             tests:
               - RulesSubsystem_ImplementedRules_CreateFromCatalog_AcceptDefaultsAndRejectUnknownOption
               - RulesSubsystem_ImplementedRulesWithoutOptions_AnyOption_IsReported
@@ -151,6 +157,9 @@ sections:
               - YamlLint-SourceDocument-ColumnsOutOfRange
               - YamlLint-DocumentStartRule-Position
               - YamlLint-DocumentEndRule-Position
+              - YamlLint-ColonsRule-Position
+              - YamlLint-CommasRule-Position
+              - YamlLint-HyphensRule-Position
             tests:
               - RulesSubsystem_CatalogToRules_OptionsAndDocument_ProduceFindings
 
@@ -227,6 +236,9 @@ sections:
               - YamlLint-TokenStream-FailureArguments
               - YamlLint-DocumentStartRule-SyntaxError
               - YamlLint-DocumentEndRule-SyntaxError
+              - YamlLint-ColonsRule-SyntaxError
+              - YamlLint-CommasRule-SyntaxError
+              - YamlLint-HyphensRule-SyntaxError
             tests:
               - RulesSubsystem_TokenView_TextWithSyntaxError_KeepsTokensBeforeFailure
               - RulesSubsystem_TokenRules_OnTextWithSyntaxError_DoNotThrowAndStopAtFailure
@@ -261,6 +273,76 @@ sections:
               - RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings
               - RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings
 
+          - id: YamlLint-Rules-IndicatorSpacing
+            title: >-
+              The Rules subsystem shall check the spaces before and after the colons of mappings, the spaces
+              before and after the commas of flow collections, and the spaces after the hyphens of block
+              sequences, and report each violation with the message and position of yamllint.
+            justification: |
+              Indicators that are too close to or too far from their neighbors make a file hard to read, and a
+              project that moves from yamllint expects the same findings at the same places.
+            children:
+              - YamlLint-TokenSpacing-TooMany
+              - YamlLint-TokenSpacing-TooFew
+              - YamlLint-TokenSpacing-WithinLimits
+              - YamlLint-TokenSpacing-OtherLine
+              - YamlLint-TokenSpacing-BothViolated
+              - YamlLint-TokenSpacing-Arguments
+              - YamlLint-TokenSpacing-Neighbors
+              - YamlLint-TokenSpacing-NeighborArguments
+              - YamlLint-ColonsRule-Before
+              - YamlLint-ColonsRule-After
+              - YamlLint-ColonsRule-QuestionMark
+              - YamlLint-ColonsRule-OtherLine
+              - YamlLint-ColonsRule-KeyKinds
+              - YamlLint-ColonsRule-Compliant
+              - YamlLint-ColonsRule-LineEndings
+              - YamlLint-ColonsRule-Documents
+              - YamlLint-ColonsRule-NullDocument
+              - YamlLint-CommasRule-Before
+              - YamlLint-CommasRule-LineStart
+              - YamlLint-CommasRule-TooFew
+              - YamlLint-CommasRule-TooMany
+              - YamlLint-CommasRule-ClosingBracket
+              - YamlLint-CommasRule-OtherLine
+              - YamlLint-CommasRule-Nested
+              - YamlLint-CommasRule-Compliant
+              - YamlLint-CommasRule-LineEndings
+              - YamlLint-CommasRule-Documents
+              - YamlLint-CommasRule-NullDocument
+              - YamlLint-HyphensRule-After
+              - YamlLint-HyphensRule-NestedContent
+              - YamlLint-HyphensRule-OtherLine
+              - YamlLint-HyphensRule-NotAnEntry
+              - YamlLint-HyphensRule-Compliant
+              - YamlLint-HyphensRule-LineEndings
+              - YamlLint-HyphensRule-Documents
+              - YamlLint-HyphensRule-NullDocument
+            tests:
+              - RulesSubsystem_SpacingRules_OneDocument_EachRuleReportsItsFindings
+              - RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings
+
+          - id: YamlLint-Rules-SpacingLimits
+            title: >-
+              The Rules subsystem shall let each spacing limit of the colons, commas, and hyphens rules be set to
+              a whole number of at least -1, where -1 switches that check off.
+            justification: |
+              Projects that align values or entries allow more spaces, and yamllint switches a check off with -1,
+              so existing configurations use that value.
+            children:
+              - YamlLint-ColonsRule-BeforeLimit
+              - YamlLint-ColonsRule-AfterLimit
+              - YamlLint-ColonsRule-BeforeOff
+              - YamlLint-ColonsRule-AfterOff
+              - YamlLint-CommasRule-BeforeLimit
+              - YamlLint-CommasRule-MinLimit
+              - YamlLint-CommasRule-MaxLimit
+              - YamlLint-CommasRule-Off
+              - YamlLint-HyphensRule-Limit
+              - YamlLint-HyphensRule-Off
+              - YamlLint-TokenSpacing-Off
+            tests:
+              - RulesSubsystem_SpacingRules_MinusOne_SwitchesOffThatCheck
           - id: YamlLint-Rules-ImplementedRules
             title: >-
               The Rules subsystem shall check the line-based rules that this version implements, each with the
@@ -320,5 +402,8 @@ sections:
               - YamlLint-NewLinesRule-Options
               - YamlLint-DocumentStartRule-PresentOption
               - YamlLint-DocumentEndRule-PresentOption
+              - YamlLint-ColonsRule-Options
+              - YamlLint-CommasRule-Options
+              - YamlLint-HyphensRule-Options
             tests:
               - RulesSubsystem_ImplementedRules_CreateFromCatalog_AcceptDefaultsAndRejectUnknownOption

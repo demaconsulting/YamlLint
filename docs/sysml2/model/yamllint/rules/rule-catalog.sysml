@@ -31,4 +31,7 @@ package YamlLint_RuleCatalog {
     dependency RuleCatalog to YamlLint_EmptyLinesRule::EmptyLinesRule;
     dependency RuleCatalog to YamlLint_DocumentStartRule::DocumentStartRule;
     dependency RuleCatalog to YamlLint_DocumentEndRule::DocumentEndRule;
+    dependency RuleCatalog to YamlLint_ColonsRule::ColonsRule;
+    dependency RuleCatalog to YamlLint_CommasRule::CommasRule;
+    dependency RuleCatalog to YamlLint_HyphensRule::HyphensRule;
 }

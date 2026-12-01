@@ -40,14 +40,17 @@ namespace DemaConsulting.YamlLint.Rules;
 ///     <para>
 ///         <b>Implemented now:</b> the problems of these rules are reported; every other rule is accepted in
 ///         configuration, with its options, but not checked. The line-based rules read the lines of a file; the rules
-///         <c>document-start</c> and <c>document-end</c> read the tokens of the YAML text, and on a file with a
-///         syntax error they check the text before the error. This table matches this version; the authority is
+///         <c>colons</c>, <c>commas</c>, <c>hyphens</c>, <c>document-start</c>, and <c>document-end</c> read the tokens
+///         of the YAML text, and on a file with a syntax error they check the text before the error. This table matches this version; the authority is
 ///         <c>RuleCatalog.ImplementedRuleIds</c>.
 ///     </para>
 ///     <list type="table">
 ///         <listheader><term>Rule id</term><description>Options (default) and what is reported</description></listheader>
+///         <item><term><c>colons</c></term><description>Options <c>max-spaces-before</c> (whole number from -1 to 2147483647, default 0) and <c>max-spaces-after</c> (whole number from -1 to 2147483647, default 1); -1 switches that check off. Too many spaces before or after the colon of a mapping, or after the question mark of an explicit key.</description></item>
+///         <item><term><c>commas</c></term><description>Options <c>max-spaces-before</c> (whole number from -1 to 2147483647, default 0), <c>min-spaces-after</c> (whole number from -1 to 2147483647, default 1), and <c>max-spaces-after</c> (whole number from -1 to 2147483647, default 1); -1 switches that check off. Too many spaces before, or too few or too many after, a comma of a flow collection.</description></item>
 ///         <item><term><c>document-end</c></term><description>Option <c>present</c> (boolean, default true). With <c>present</c> on, a document that is followed by another document or by the end of the file without the marker <c>...</c>; with it off, every marker <c>...</c>.</description></item>
 ///         <item><term><c>document-start</c></term><description>Option <c>present</c> (boolean, default true). With <c>present</c> on, a document that does not start with the marker <c>---</c>; with it off, every marker <c>---</c>.</description></item>
+///         <item><term><c>hyphens</c></term><description>Option <c>max-spaces-after</c> (whole number from -1 to 2147483647, default 1); -1 switches the check off. Too many spaces after the hyphen of a block sequence entry.</description></item>
 ///         <item><term><c>line-length</c></term><description>Options <c>max</c> (whole number from 0 to 2147483647, default 80), <c>allow-non-breakable-words</c> (boolean, default true), and <c>allow-non-breakable-inline-mappings</c> (boolean, default false). A line longer than <c>max</c> characters.</description></item>
 ///         <item><term><c>trailing-spaces</c></term><description>No options. Spaces at the end of a line.</description></item>
 ///         <item><term><c>new-line-at-end-of-file</c></term><description>No options. A non-empty file that does not end with a line break.</description></item>
@@ -57,7 +60,7 @@ namespace DemaConsulting.YamlLint.Rules;
 ///     <para>
 ///         <b>Valid option values.</b> Every option of an implemented rule is checked when settings are loaded or when
 ///         the rule is created: a whole number must be an <c>OptionValue.Integer</c> (in a configuration file an
-///         unquoted number; a quoted number is text) inside the range above, so a negative number, a fraction, or text
+///         unquoted number; a quoted number is text) inside the range above, so a negative number (below -1 for the spacing options of <c>colons</c>, <c>commas</c>, and <c>hyphens</c>, where -1 switches a check off), a fraction, or text
 ///         is an error such as <c>option "max" must be a whole number at least 0</c>; a boolean must be an
 ///         <c>OptionValue.Boolean</c> (an unquoted <c>true</c> or <c>false</c> in a file); a choice must be one of the
 ///         listed words, compared case-sensitively (<c>option "type" must be one of: unix, dos, platform</c>); and the

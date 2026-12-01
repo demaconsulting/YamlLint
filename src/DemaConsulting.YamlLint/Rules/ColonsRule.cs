@@ -1,0 +1,134 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+namespace DemaConsulting.YamlLint.Rules;
+
+/// <summary>
+///     The <c>colons</c> rule: limits the spaces before and after the colon of a mapping and after the question
+///     mark of an explicit key.
+/// </summary>
+/// <remarks>
+///     <para>
+///         The option <c>max-spaces-before</c> (default 0) is the most characters allowed between a key and its
+///         colon, and <c>max-spaces-after</c> (default 1) the most between the colon and the value. Both are whole
+///         numbers of at least -1, and -1 switches that check off. Too many characters before a colon are reported
+///         as <c>too many spaces before colon</c> and after it as <c>too many spaces after colon</c>, each at the
+///         last space; the same limit as after a colon applies after the question mark of an explicit key, which is
+///         reported as <c>too many spaces after question mark</c>. Nothing is reported when the neighbor is on
+///         another line, such as a value on the next line or a comment-only rest of the line. Keys that are
+///         aliases, anchors, tags, quoted scalars, flow collections, or empty are treated like any other key, and
+///         the colons of flow mappings are checked like those of block mappings.
+///     </para>
+///     <para>
+///         The rule checks the tokens of the document that the YAML scanner read before a failure, and only those
+///         that are followed by two more tokens. The rule instance is immutable and safe for concurrent use; it is
+///         synchronous and cannot be canceled.
+///     </para>
+/// </remarks>
+internal sealed class ColonsRule : ILintRule
+{
+    /// <summary>
+    ///     The most characters allowed before a colon, or <see cref="TokenSpacing.Off"/>.
+    /// </summary>
+    private readonly int _maxBefore;
+
+    /// <summary>
+    ///     The most characters allowed after a colon or a question mark, or <see cref="TokenSpacing.Off"/>.
+    /// </summary>
+    private readonly int _maxAfter;
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="ColonsRule"/> class.
+    /// </summary>
+    /// <param name="maxBefore">The most characters allowed before a colon, or -1.</param>
+    /// <param name="maxAfter">The most characters allowed after a colon or a question mark, or -1.</param>
+    private ColonsRule(int maxBefore, int maxAfter)
+    {
+        _maxBefore = maxBefore;
+        _maxAfter = maxAfter;
+    }
+
+    /// <summary>
+    ///     Gets the descriptor that registers the rule with the catalog. The rule accepts the options
+    ///     <c>max-spaces-before</c> and <c>max-spaces-after</c>.
+    /// </summary>
+    public static RuleDescriptor Descriptor { get; } = new("colons", options =>
+    {
+        var reader = new OptionReader(options, "max-spaces-before", "max-spaces-after");
+        var maxBefore = reader.ReadInteger("max-spaces-before", 0, minimum: TokenSpacing.Off);
+        var maxAfter = reader.ReadInteger("max-spaces-after", 1, minimum: TokenSpacing.Off);
+        return RuleCreation.FromReader(reader, () => new ColonsRule(maxBefore, maxAfter));
+    });
+
+    /// <inheritdoc/>
+    public string Id => "colons";
+
+    /// <inheritdoc/>
+    public IEnumerable<RuleFinding> Check(SourceDocument document)
+    {
+        // Validate eagerly: an iterator method would only throw when the sequence is first enumerated
+        ArgumentNullException.ThrowIfNull(document);
+        return CheckTokens(document.Tokens);
+    }
+
+    /// <summary>
+    ///     Finds the colons and question marks that have too many spaces around them.
+    /// </summary>
+    /// <param name="stream">The token view of the document.</param>
+    /// <returns>The findings in token order.</returns>
+    private IEnumerable<RuleFinding> CheckTokens(TokenStream stream)
+    {
+        for (var i = 0; i < stream.CheckedCount; i++)
+        {
+            var token = stream.Tokens[i];
+            var previous = TokenSpacing.Previous(stream, i);
+            var next = TokenSpacing.Next(stream, i);
+
+            if (token.Kind == TokenKind.Value)
+            {
+                // The colon of a mapping: the gap to the key before it and to the value after it
+                var before = previous is null
+                    ? null
+                    : TokenSpacing.Between(previous, token, TokenSpacing.Off, _maxBefore, string.Empty, "too many spaces before colon");
+                if (before is not null)
+                {
+                    yield return before.Value;
+                }
+
+                var after = next is null
+                    ? null
+                    : TokenSpacing.Between(token, next, TokenSpacing.Off, _maxAfter, string.Empty, "too many spaces after colon");
+                if (after is not null)
+                {
+                    yield return after.Value;
+                }
+            }
+            else if (token.IsExplicitKey && next is not null)
+            {
+                // The question mark of an explicit key follows the same limit as the colon
+                var after = TokenSpacing.Between(token, next, TokenSpacing.Off, _maxAfter, string.Empty, "too many spaces after question mark");
+                if (after is not null)
+                {
+                    yield return after.Value;
+                }
+            }
+        }
+    }
+}

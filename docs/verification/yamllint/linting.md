@@ -113,3 +113,8 @@ and with `document-end` enabled too, which reports at the same position and come
 **LintingSubsystem_Directives_SuppressTokenRuleFindings**: Directives with a rule list, a disable-line, and a disable
 without a list each suppress the finding of `document-start`, and a directive for another rule does not. This
 scenario is tested by `LintingSubsystem_Directives_SuppressTokenRuleFindings`.
+
+**LintingSubsystem_Directives_SuppressSpacingRuleFindings**: A disable-line directive suppresses a finding of `colons`
+and one of `commas`, a disable and enable pair suppresses the finding of `hyphens` inside the range only, and a
+directive for another rule does not suppress a finding of `colons`. This scenario is tested by
+`LintingSubsystem_Directives_SuppressSpacingRuleFindings`.

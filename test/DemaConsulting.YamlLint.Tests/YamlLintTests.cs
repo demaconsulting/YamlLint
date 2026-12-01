@@ -700,4 +700,52 @@ public class YamlLintTests
             () => Assert.Equal([("document-start", RuleLevel.Warning)], byDefault.Select(p => (p.RuleId, p.Level))),
             () => Assert.Empty(relaxed));
     }
+
+    /// <summary>
+    ///     Test that the spacing rules report spaces around colons, commas, and hyphens with the yamllint
+    ///     message at the yamllint position, at the level of the default settings.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_SpacingRuleViolations_ReportsProblems()
+    {
+        // Arrange: a document with spaces before a colon, a flow sequence without a space after a comma, and a
+        // list entry with too many spaces after its hyphen
+        var text = Yaml.Lines("---", "a  : 1", "b: [x,y]", "c:", "  -   z");
+
+        // Act: lint with the default settings
+        var problems = YamlLinter.LintText(text, "s.yaml", YamlLintSettings.Default).Problems;
+
+        // Assert: the messages, positions, and levels of yamllint, in order
+        Assert.Equal(
+            [
+                new LintProblem("s.yaml", 2, 3, RuleLevel.Error, "colons", "too many spaces before colon"),
+                new LintProblem("s.yaml", 3, 7, RuleLevel.Error, "commas", "too few spaces after comma"),
+                new LintProblem("s.yaml", 5, 6, RuleLevel.Error, "hyphens", "too many spaces after hyphen")
+            ],
+            problems);
+    }
+
+    /// <summary>
+    ///     Test that the presets follow their definitions for the spacing rules: the default settings report
+    ///     them as errors with the default limits, and the relaxed settings as warnings with the same limits.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_SpacingRulePresets_FollowTheirDefinition()
+    {
+        // Arrange: a document that violates the colons, commas, and hyphens rules once each
+        var text = Yaml.Lines("---", "a  : 1", "b: [x,y]", "c:", "  -   z");
+
+        // Act: lint with both presets
+        var byDefault = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Default).Problems;
+        var relaxed = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Relaxed).Problems;
+
+        // Assert: the same three rules report in both, as errors and as warnings
+        Assert.Multiple(
+            () => Assert.Equal(
+                [("colons", RuleLevel.Error), ("commas", RuleLevel.Error), ("hyphens", RuleLevel.Error)],
+                byDefault.Select(p => (p.RuleId, p.Level))),
+            () => Assert.Equal(
+                [("colons", RuleLevel.Warning), ("commas", RuleLevel.Warning), ("hyphens", RuleLevel.Warning)],
+                relaxed.Select(p => (p.RuleId, p.Level))));
+    }
 }

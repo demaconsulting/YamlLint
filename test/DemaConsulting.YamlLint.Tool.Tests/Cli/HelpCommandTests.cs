@@ -86,17 +86,17 @@ public class HelpCommandTests
     }
 
     /// <summary>
-    ///     Test that the root cards are the fifteen topics of the tool, and that the catalog shows exactly them.
+    ///     Test that the root cards are the eighteen topics of the tool, and that the catalog shows exactly them.
     /// </summary>
     [Fact]
-    public void HelpCommand_RootCardIds_ShippedCatalog_AreTheFifteenTopics()
+    public void HelpCommand_RootCardIds_ShippedCatalog_AreTheEighteenTopics()
     {
         // Arrange: the topics that the tool must offer and the catalog it ships
         string[] expected =
         [
             "getting-started", "command-line", "configuration", "directives", "output-formats", "rules", "syntax",
             "self-validation", "line-length", "trailing-spaces", "new-line-at-end-of-file", "new-lines", "empty-lines",
-            "document-start", "document-end"
+            "document-start", "document-end", "colons", "commas", "hyphens"
         ];
         var catalog = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration());
 

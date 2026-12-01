@@ -257,7 +257,7 @@ public class RulesSubsystemTests
     /// </summary>
     /// <param name="ruleId">The rule name.</param>
     /// <param name="option">The option name.</param>
-    /// <param name="kind">The kind of the invalid value: <c>text</c>, <c>integer</c>, <c>negative</c>, <c>boolean</c>, or <c>list</c>.</param>
+    /// <param name="kind">The kind of the invalid value: <c>text</c>, <c>integer</c>, <c>negative</c> (-1), <c>below</c> (-2), <c>boolean</c>, or <c>list</c>.</param>
     [Theory]
     [InlineData("line-length", "max", "text")]
     [InlineData("line-length", "max", "negative")]
@@ -281,6 +281,18 @@ public class RulesSubsystemTests
     [InlineData("document-end", "present", "integer")]
     [InlineData("document-end", "present", "text")]
     [InlineData("document-end", "present", "list")]
+    [InlineData("colons", "max-spaces-before", "text")]
+    [InlineData("colons", "max-spaces-before", "below")]
+    [InlineData("colons", "max-spaces-after", "boolean")]
+    [InlineData("colons", "max-spaces-after", "below")]
+    [InlineData("commas", "max-spaces-before", "list")]
+    [InlineData("commas", "max-spaces-before", "below")]
+    [InlineData("commas", "min-spaces-after", "text")]
+    [InlineData("commas", "min-spaces-after", "below")]
+    [InlineData("commas", "max-spaces-after", "boolean")]
+    [InlineData("commas", "max-spaces-after", "below")]
+    [InlineData("hyphens", "max-spaces-after", "text")]
+    [InlineData("hyphens", "max-spaces-after", "below")]
     public void RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName(string ruleId, string option, string kind)
     {
         // Arrange: one option with a value that the rule cannot accept
@@ -289,6 +301,7 @@ public class RulesSubsystemTests
             "text" => OptionValue.Text("mac"),
             "integer" => OptionValue.Integer(7),
             "negative" => OptionValue.Integer(-1),
+            "below" => OptionValue.Integer(-2),
             "boolean" => OptionValue.Boolean(true),
             _ => OptionValue.List(["a"])
         };
@@ -353,7 +366,7 @@ public class RulesSubsystemTests
     [Fact]
     public void RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports()
     {
-        // Arrange: seven documents, each with exactly one kind of violation; every document that is not about the
+        // Arrange: ten documents, each with exactly one kind of violation; every document that is not about the
         // document markers starts with a marker and ends with an end marker
         var documents = new Dictionary<string, string>
         {
@@ -362,6 +375,9 @@ public class RulesSubsystemTests
             ["new-lines"] = Yaml.LinesCrlf("---", "a: 1", "b: 2", "..."),
             ["line-length"] = Yaml.Lines("---", "a: 1", "b: " + new string('x', 78), "..."),
             ["empty-lines"] = Yaml.Lines("---", "a: 1", string.Empty, string.Empty, string.Empty, "b: 2", "..."),
+            ["colons"] = Yaml.Lines("---", "a  : 1", "b: 2", "..."),
+            ["commas"] = Yaml.Lines("---", "a: [x,y]", "b: 2", "..."),
+            ["hyphens"] = Yaml.Lines("---", "a:", "  -   x", "b: 2", "..."),
             ["document-start"] = Yaml.Lines("a: 1", "b: 2", "..."),
             ["document-end"] = Yaml.Lines("---", "a: 1", "b: 2")
         };
@@ -377,20 +393,75 @@ public class RulesSubsystemTests
     }
 
     /// <summary>
+    ///     Validates that the spacing rules report the expected findings on one document that violates each of them.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_SpacingRules_OneDocument_EachRuleReportsItsFindings()
+    {
+        // Arrange: a document with spaces before a colon, after a colon, and after a question mark, a flow sequence
+        // with a comma that has a space before it and one without a space after it, and a list with a hyphen that has
+        // too many spaces after it
+        var text = Yaml.Lines("---", "a  : 1", "b:   2", "?   c", ": 3", "d: [x ,y]", "e:", "  -   z", "...");
+
+        // Act: check with every implemented rule created from the catalog
+        var findings = CheckWithImplementedRules(text);
+
+        // Assert: each rule reports its own findings at their positions
+        Assert.Equal(
+            [
+                new RuleFinding(2, 3, "too many spaces before colon"),
+                new RuleFinding(3, 5, "too many spaces after colon"),
+                new RuleFinding(4, 4, "too many spaces after question mark")
+            ],
+            findings["colons"]);
+        Assert.Equal(
+            [new RuleFinding(6, 6, "too many spaces before comma"), new RuleFinding(6, 8, "too few spaces after comma")],
+            findings["commas"]);
+        Assert.Equal([new RuleFinding(8, 6, "too many spaces after hyphen")], findings["hyphens"]);
+    }
+
+    /// <summary>
+    ///     Validates that a limit of -1 switches off a spacing check, for each limit of each spacing rule, and that
+    ///     the other limits of the rule still apply.
+    /// </summary>
+    [Theory]
+    [InlineData("colons", "max-spaces-before", "a  : 1\nb:  2\n", 1)]
+    [InlineData("colons", "max-spaces-after", "a  : 1\nb:  2\n", 1)]
+    [InlineData("commas", "max-spaces-before", "[a ,b,  c]\n", 2)]
+    [InlineData("commas", "min-spaces-after", "[a ,b,  c]\n", 2)]
+    [InlineData("commas", "max-spaces-after", "[a ,b,  c]\n", 2)]
+    [InlineData("hyphens", "max-spaces-after", "-  a\n", 0)]
+    public void RulesSubsystem_SpacingRules_MinusOne_SwitchesOffThatCheck(string ruleId, string option, string text, int remaining)
+    {
+        // Arrange: the rule created through the catalog with one limit set to -1
+        var options = new Dictionary<string, OptionValue> { [option] = OptionValue.Integer(-1) };
+        var rule = RuleCatalog.Create(ruleId, options).Rule!;
+
+        // Act: check a text that violates every limit of the rule once
+        var findings = rule.Check(SourceDocument.Create(text)).ToList();
+
+        // Assert: only the findings of the other limits remain
+        Assert.Equal(remaining, findings.Count);
+    }
+
+    /// <summary>
     ///     Validates that the rules that read tokens do not throw on a document with a syntax error and report
     ///     only on the tokens that were read before it.
     /// </summary>
     [Fact]
     public void RulesSubsystem_TokenRules_OnTextWithSyntaxError_DoNotThrowAndStopAtFailure()
     {
-        // Arrange: a document without start marker whose last line has a quoted scalar that is never closed
-        var text = Yaml.Lines("a: 1", "b: 'x");
+        // Arrange: a document without start marker, with spaces before a colon on its first line, and whose last
+        // line has a quoted scalar that is never closed
+        var text = Yaml.Lines("a  : 1", "b: 'x");
 
         // Act: check with every implemented rule created from the catalog
         var findings = CheckWithImplementedRules(text);
 
-        // Assert: the start marker is missing, and no end marker is reported because the stream never ended
+        // Assert: the start marker and the spaces are reported, and no end marker is reported because the stream
+        // never ended
         Assert.Equal([new RuleFinding(1, 1, "missing document start \"---\"")], findings["document-start"]);
+        Assert.Equal([new RuleFinding(1, 3, "too many spaces before colon")], findings["colons"]);
         Assert.Empty(findings["document-end"]);
     }
 
@@ -401,7 +472,13 @@ public class RulesSubsystemTests
     public void RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings()
     {
         // Arrange: the same documents with both line endings
-        string[][] documents = [["a: 1", "---", "b: 2"], ["---", "a: 1", "...", "---", "b: 2", "..."]];
+        string[][] documents =
+        [
+            ["a: 1", "---", "b: 2"],
+            ["---", "a: 1", "...", "---", "b: 2", "..."],
+            ["---", "a  : 1", "b: [x,y]", "c:", "  -   z", "..."]
+        ];
+        string[] tokenRules = ["colons", "commas", "hyphens", "document-start", "document-end"];
 
         foreach (var lines in documents)
         {
@@ -409,9 +486,8 @@ public class RulesSubsystemTests
             var lf = CheckWithImplementedRules(Yaml.Lines(lines));
             var crlf = CheckWithImplementedRules(Yaml.LinesCrlf(lines));
 
-            // Assert: the document marker rules report the same findings
-            Assert.Equal(lf["document-start"], crlf["document-start"]);
-            Assert.Equal(lf["document-end"], crlf["document-end"]);
+            // Assert: the token rules report the same findings
+            Assert.All(tokenRules, id => Assert.Equal(lf[id], crlf[id]));
         }
     }
 

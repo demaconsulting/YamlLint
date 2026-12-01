@@ -496,6 +496,62 @@ reviews:
       - "src/**/Rules/DocumentEndRule.cs"
       - "test/**/Rules/DocumentEndRuleTests.cs"
 
+  - id: YamlLint-Rules-TokenSpacing
+    title: Review that YamlLint Rules TokenSpacing Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/token-spacing.yaml"
+      - "docs/design/yamllint/rules/token-spacing.md"
+      - "docs/verification/yamllint/rules/token-spacing.md"
+      - "src/**/Rules/TokenSpacing.cs"
+      - "test/**/Rules/TokenSpacingTests.cs"
+
+  - id: YamlLint-Rules-ColonsRule
+    title: Review that YamlLint Rules ColonsRule Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/colons-rule.yaml"
+      - "docs/design/yamllint/rules/colons-rule.md"
+      - "docs/verification/yamllint/rules/colons-rule.md"
+      - "src/**/Rules/ColonsRule.cs"
+      - "test/**/Rules/ColonsRuleTests.cs"
+
+  - id: YamlLint-Rules-CommasRule
+    title: Review that YamlLint Rules CommasRule Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/commas-rule.yaml"
+      - "docs/design/yamllint/rules/commas-rule.md"
+      - "docs/verification/yamllint/rules/commas-rule.md"
+      - "src/**/Rules/CommasRule.cs"
+      - "test/**/Rules/CommasRuleTests.cs"
+
+  - id: YamlLint-Rules-HyphensRule
+    title: Review that YamlLint Rules HyphensRule Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/hyphens-rule.yaml"
+      - "docs/design/yamllint/rules/hyphens-rule.md"
+      - "docs/verification/yamllint/rules/hyphens-rule.md"
+      - "src/**/Rules/HyphensRule.cs"
+      - "test/**/Rules/HyphensRuleTests.cs"
+
   # YamlLintTool - Specials
   - id: YamlLintTool-Architecture
     title: Review that YamlLintTool Architecture Satisfies Requirements

@@ -1,0 +1,193 @@
+---
+# Software Unit Requirements for the ColonsRule Unit
+#
+# The ColonsRule unit implements the colons rule: it limits the spaces before and after the colon of a mapping and
+# after the question mark of an explicit key.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        sections:
+          - title: ColonsRule Unit Requirements
+            requirements:
+              - id: YamlLint-ColonsRule-Before
+                title: >-
+                  The ColonsRule shall report the message "too many spaces before colon" at the last space before
+                  a colon when more spaces than the limit are between the key and the colon on one line.
+                justification: |
+                  A colon that is detached from its key is the violation that the rule exists to find, and
+                  yamllint reports it at the last space.
+                tests:
+                  - ColonsRule_Check_SpacesBeforeColon_ReportsAtLastSpace
+                  - ColonsRule_Check_ValueOnNextLine_StillReportsSpacesBeforeColon
+                  - ColonsRule_Check_SpacesOnBothSides_ReportsBothInOrder
+
+              - id: YamlLint-ColonsRule-After
+                title: >-
+                  The ColonsRule shall report the message "too many spaces after colon" at the last space after a
+                  colon when more spaces than the limit are between the colon and the value on one line.
+                justification: |
+                  A value that is far from its colon is the second violation of the rule, and yamllint reports it
+                  at the last space.
+                tests:
+                  - ColonsRule_Check_SpacesAfterColon_ReportsAtLastSpace
+                  - ColonsRule_Check_ExplicitKeyAndValue_ReportsQuestionMarkAndColon
+
+              - id: YamlLint-ColonsRule-QuestionMark
+                title: >-
+                  The ColonsRule shall report the message "too many spaces after question mark" at the last space
+                  after the question mark of an explicit key when more spaces than the limit for the colon
+                  separate it from the key.
+                justification: |
+                  The question mark of an explicit key plays the role of the colon, so yamllint applies the limit
+                  after the colon to it with its own message.
+                tests:
+                  - ColonsRule_Check_SpacesAfterQuestionMark_ReportsAtLastSpace
+                  - ColonsRule_Check_ExplicitKeyAndValue_ReportsQuestionMarkAndColon
+
+              - id: YamlLint-ColonsRule-OtherLine
+                title: >-
+                  The ColonsRule shall report nothing for the side of a colon or question mark whose neighbor is
+                  on another line, such as a value on the next line or a comment after the colon.
+                justification: |
+                  A line break is not a space, and yamllint does not report a colon that ends its line.
+                tests:
+                  - ColonsRule_Check_NeighborOnAnotherLine_ReportsNothing
+
+              - id: YamlLint-ColonsRule-KeyKinds
+                title: >-
+                  The ColonsRule shall check the colons of keys and values of every kind, which are aliases,
+                  anchors, tags, quoted scalars, block scalars, and flow collections, in block and flow context.
+                justification: |
+                  yamllint measures the characters between the tokens, whatever the keys and values are, so the
+                  same text must give the same findings for each kind.
+                tests:
+                  - ColonsRule_Check_KeysAndValuesOfAnyKind_AreChecked
+
+              - id: YamlLint-ColonsRule-Compliant
+                title: >-
+                  The ColonsRule shall report nothing for text whose colons and question marks are within the
+                  limits, and for text without colons.
+                justification: |
+                  A rule that reports compliant text makes every file noisy.
+                tests:
+                  - ColonsRule_Check_Compliant_ReportsNothing
+
+              - id: YamlLint-ColonsRule-BeforeLimit
+                title: >-
+                  The ColonsRule shall accept as many spaces before a colon as the option max-spaces-before, and
+                  report more.
+                justification: |
+                  Projects that align their colons allow more spaces, and a gap equal to the limit complies.
+                tests:
+                  - ColonsRule_Check_MaxSpacesBefore_SetsTheLimit
+
+              - id: YamlLint-ColonsRule-AfterLimit
+                title: >-
+                  The ColonsRule shall accept as many spaces after a colon and after a question mark as the option
+                  max-spaces-after, and report more.
+                justification: |
+                  Projects that align their values allow more spaces, and a gap equal to the limit complies.
+                tests:
+                  - ColonsRule_Check_MaxSpacesAfter_SetsTheLimit
+                  - ColonsRule_Check_MaxSpacesAfter_AppliesToQuestionMark
+
+              - id: YamlLint-ColonsRule-BeforeOff
+                title: >-
+                  The ColonsRule shall not check the spaces before a colon when max-spaces-before is -1, and shall
+                  still check the spaces after it.
+                justification: |
+                  yamllint switches a check off with -1, and one check must not switch the other off.
+                tests:
+                  - ColonsRule_Check_MaxSpacesBeforeMinusOne_SwitchesOffOnlyThatCheck
+                  - ColonsRule_Check_BothMinusOne_ReportsNothing
+
+              - id: YamlLint-ColonsRule-AfterOff
+                title: >-
+                  The ColonsRule shall not check the spaces after a colon or a question mark when max-spaces-after
+                  is -1, and shall still check the spaces before the colon.
+                justification: |
+                  yamllint switches a check off with -1, and one check must not switch the other off.
+                tests:
+                  - ColonsRule_Check_MaxSpacesAfterMinusOne_SwitchesOffOnlyThatCheck
+                  - ColonsRule_Check_BothMinusOne_ReportsNothing
+
+              - id: YamlLint-ColonsRule-Options
+                title: >-
+                  The ColonsRule shall limit the spaces before a colon to 0 and after it to 1 when the options are
+                  not set.
+                justification: |
+                  The defaults of yamllint make the rule usable without any option.
+                tests:
+                  - ColonsRule_Create_NoOptions_CreatesRuleWithId
+                  - ColonsRule_Check_NoOptions_UsesDefaultLimits
+
+              - id: YamlLint-ColonsRule-OptionsInvalid
+                title: >-
+                  The ColonsRule shall reject a value of the option max-spaces-before or max-spaces-after that is
+                  not a whole number of at least -1, naming the option.
+                justification: |
+                  A value that the rule cannot use must be reported where it was made, not replaced by a default.
+                  A value below -1 has no meaning, because only -1 switches a check off.
+                tests:
+                  - ColonsRule_Create_LimitOfWrongKind_ReportsOptionProblem
+                  - ColonsRule_Create_LimitRange_RejectsBelowMinusOne
+
+              - id: YamlLint-ColonsRule-OptionsUnknown
+                title: >-
+                  The ColonsRule shall reject an option that it does not have, and report it together with the
+                  invalid options.
+                justification: |
+                  A misspelled option that is silently ignored makes the rule behave differently from what the
+                  user configured.
+                tests:
+                  - ColonsRule_Create_UnknownAndInvalidOptions_AreReportedTogether
+
+              - id: YamlLint-ColonsRule-LineEndings
+                title: >-
+                  The ColonsRule shall give the same findings for carriage return and line feed line endings as for
+                  line feed line endings, and for text without a final line break.
+                justification: |
+                  The findings must not depend on the line ending of the file.
+                tests:
+                  - ColonsRule_Check_CrlfAndLf_GiveSameFindings
+                  - ColonsRule_Check_NoFinalLineBreak_ReportsLikeWithOne
+
+              - id: YamlLint-ColonsRule-Position
+                title: >-
+                  The ColonsRule shall report columns that are not shifted by a character outside the Basic
+                  Multilingual Plane in the text.
+                justification: |
+                  yamllint counts positions in characters, so such a character must not move a finding.
+                tests:
+                  - ColonsRule_Check_AstralCharacterBeforeColon_ReportsCodePointColumn
+
+              - id: YamlLint-ColonsRule-Documents
+                title: >-
+                  The ColonsRule shall check every document of a text that has several documents.
+                justification: |
+                  A file with several documents is checked as a whole.
+                tests:
+                  - ColonsRule_Check_SeveralDocuments_ChecksEachOne
+
+              - id: YamlLint-ColonsRule-SyntaxError
+                title: >-
+                  The ColonsRule shall check the tokens that were read before a syntax error and report nothing
+                  for a text whose scanner failed before its first tokens were settled, without throwing.
+                justification: |
+                  A file with a syntax error is still checked up to the error, and the error must not stop the
+                  linter.
+                tests:
+                  - ColonsRule_Check_TextWithSyntaxError_ChecksTokensBeforeTheError
+                  - ColonsRule_Check_FailureBeforeContent_ReportsNothing
+
+              - id: YamlLint-ColonsRule-NullDocument
+                title: >-
+                  The ColonsRule shall throw an argument null exception when the document given to it is null,
+                  when it is called.
+                justification: |
+                  A missing document is a programming error of the caller, and it must show at the call and not
+                  when the findings are read.
+                tests:
+                  - ColonsRule_Check_NullDocument_ThrowsArgumentNullException

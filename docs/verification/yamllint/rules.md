@@ -36,6 +36,8 @@ N/A - standard test environment.
   inside a scalar or in a block scalar header.
 - A document with a syntax error keeps its tokens before the error, with the failure and the limit of the tokens that
   may be checked.
+- The spacing rules report spaces around colons, commas, and hyphens with the message and position of yamllint, and a
+  limit of -1 switches that check off.
 
 ### Test Scenarios
 
@@ -68,17 +70,28 @@ character too long and has no final terminator is checked with every implemented
 finding at its own line and column, the missing start marker at line 1 and the missing end marker at line 4. This
 scenario is tested by `RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings`.
 
-**RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports**: Seven documents, each with exactly one kind
+**RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports**: Ten documents, each with exactly one kind
 of violation, are checked with every implemented rule; only the rule that the document violates reports. This
 scenario is tested by `RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports`.
 
-**RulesSubsystem_TokenRules_OnTextWithSyntaxError_DoNotThrowAndStopAtFailure**: A document without a start marker
-and with an unclosed quote on its last line is checked with every implemented rule: the start marker is reported
-and, because the scanner never reached the end of the stream, no end marker. This scenario is tested by
+**RulesSubsystem_SpacingRules_OneDocument_EachRuleReportsItsFindings**: A document with spaces before and after colons,
+after a question mark, a flow sequence with a comma that has a space before it and none after it, and a list entry with
+too many spaces after its hyphen is checked with every implemented rule; `colons`, `commas`, and `hyphens` each report
+their own findings at their own positions. This scenario is tested by
+`RulesSubsystem_SpacingRules_OneDocument_EachRuleReportsItsFindings`.
+
+**RulesSubsystem_SpacingRules_MinusOne_SwitchesOffThatCheck**: For each limit of `colons`, `commas`, and `hyphens`,
+created through the catalog with the limit set to -1, a text that violates every limit once reports only the findings
+of the other limits. This scenario is tested by `RulesSubsystem_SpacingRules_MinusOne_SwitchesOffThatCheck`.
+
+**RulesSubsystem_TokenRules_OnTextWithSyntaxError_DoNotThrowAndStopAtFailure**: A document without a start marker,
+with spaces before a colon on its first line and an unclosed quote on its last line, is checked with every implemented
+rule: the start marker and the spaces before the colon are reported and, because the scanner never reached the end of
+the stream, no end marker. This scenario is tested by
 `RulesSubsystem_TokenRules_OnTextWithSyntaxError_DoNotThrowAndStopAtFailure`.
 
-**RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings**: Two documents with and without markers give the same
-findings of the marker rules with both line endings. This scenario is tested by
+**RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings**: Three documents, with and without markers and with spacing
+violations, give the same findings of the token rules with both line endings. This scenario is tested by
 `RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings`.
 
 **RulesSubsystem_Catalog_Lists_CannotBeChangedByCallers**: The lists of known and implemented rules are read-only when
@@ -89,10 +102,10 @@ cast to `IList<string>`, and a rule is still created from an implemented name. T
 implemented accepts options of every kind, including a negative number, without a problem and without creating a
 rule. This scenario is tested by `RulesSubsystem_UnimplementedRules_OptionsOfEveryKind_AreAcceptedWithoutRule`.
 
-**RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName**: For each option of
-`line-length`, `empty-lines`, `new-lines`, `document-start`, and `document-end`, a value of the wrong kind or out of
-range gives no rule and one problem that names the option. This scenario is tested by
-`RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName`.
+**RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName**: For each option of `line-length`,
+`empty-lines`, `new-lines`, `document-start`, `document-end`, `colons`, `commas`, and `hyphens`, a value of the wrong
+kind or out of range (for the spacing options, below -1) gives no rule and one problem that names the option. This
+scenario is tested by `RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName`.
 
 **RulesSubsystem_ImplementedRulesWithoutOptions_AnyOption_IsReported**: `trailing-spaces` and
 `new-line-at-end-of-file` report any option as unknown and create no rule. This scenario is tested by

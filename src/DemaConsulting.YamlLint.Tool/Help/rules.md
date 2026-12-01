@@ -54,14 +54,15 @@ a name; the report names the rule of each problem in parentheses, and
 `warning`, and some rules have options. The presets `default` and `relaxed`
 set them; see [[configuration]].
 
-**Checked now.** These seven rules report problems, and each has a card:
+**Checked now.** These ten rules report problems, and each has a card:
 
-- `document-start`, `document-end`, `line-length`, `trailing-spaces`,
-  `new-line-at-end-of-file`, `new-lines`, and `empty-lines`.
+- `colons`, `commas`, `hyphens`, `document-start`, `document-end`,
+  `line-length`, `trailing-spaces`, `new-line-at-end-of-file`, `new-lines`, and
+  `empty-lines`.
 - `syntax` is not one of the 23 rules. It reports YAML that cannot be
   parsed, and it is always on; see [[syntax]].
 
-**Accepted, not checked yet.** The other 16 rules are accepted in the
+**Accepted, not checked yet.** The other 13 rules are accepted in the
 configuration, with their options, so a configuration written for the Python
 yamllint loads. They report nothing until a later version checks them. More
 rules are coming; run `yamllint help rules` after an update.
@@ -71,8 +72,8 @@ rules are coming; run `yamllint help rules` after an update.
 | `anchors` | error | not yet |
 | `braces` | error | not yet |
 | `brackets` | error | not yet |
-| `colons` | error | not yet |
-| `commas` | error | not yet |
+| `colons` | error | yes: [[colons]] |
+| `commas` | error | yes: [[commas]] |
 | `comments` | warning | not yet |
 | `comments-indentation` | warning | not yet |
 | `document-end` | disabled | yes: [[document-end]] |
@@ -80,7 +81,7 @@ rules are coming; run `yamllint help rules` after an update.
 | `empty-lines` | error | yes: [[empty-lines]] |
 | `empty-values` | disabled | not yet |
 | `float-values` | disabled | not yet |
-| `hyphens` | error | not yet |
+| `hyphens` | error | yes: [[hyphens]] |
 | `indentation` | error | not yet |
 | `key-duplicates` | error | not yet |
 | `key-ordering` | disabled | not yet |
