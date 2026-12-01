@@ -164,7 +164,7 @@ is tested by `YamlLint_Lint_SharedSettings_ConcurrentUse_GivesIdenticalResults`.
 hidden folder, an ignored folder, and a text file is linted; the first two give problems and the others do not. This
 scenario is tested by `YamlLint_Lint_Directory_SelectsYamlFilesAndHonorsIgnore`.
 
-**YamlLint_Lint_LineRuleViolations_ReportsProblems**: A text that violates all five implemented rules gives a
+**YamlLint_Lint_LineRuleViolations_ReportsProblems**: A text that violates all five line rules gives a
 problem of each. This scenario is tested by `YamlLint_Lint_LineRuleViolations_ReportsProblems`.
 
 **YamlLint_Lint_InvalidYaml_ReportsSyntaxProblem**: A mapping with a wrongly indented key gives one error-level

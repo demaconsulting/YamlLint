@@ -27,7 +27,7 @@ using DemaConsulting.YamlLint.Tests.TestSupport;
 namespace DemaConsulting.YamlLint.Tests.Linting;
 
 /// <summary>
-///     Unit tests for <see cref="YamlLinter.LintText"/>, which also exercise the five implemented rules end
+///     Unit tests for <see cref="YamlLinter.LintText"/>, which also exercise the five line rules end
 ///     to end through the engine.
 /// </summary>
 public class YamlLinterTests

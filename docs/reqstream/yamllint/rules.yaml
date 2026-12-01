@@ -462,8 +462,8 @@ sections:
 
           - id: YamlLint-Rules-ImplementedRules
             title: >-
-              The Rules subsystem shall check the line-based rules that this version implements, each with the
-              yamllint message and the line and column of the violation.
+              The Rules subsystem shall check the line-based and token-based rules that this version implements,
+              each with the yamllint message and the line and column of the violation.
             justification: |
               The implemented rules are what a user gets from the linter. Each must report the same finding at
               the same position as yamllint, so that existing suppressions and fixes stay meaningful.

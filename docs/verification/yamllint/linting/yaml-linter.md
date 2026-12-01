@@ -3,7 +3,7 @@
 #### Verification Approach
 
 `YamlLinter` is verified with unit tests in two classes. `YamlLinterTests.cs` lints texts with `LintText` and
-uses the real rules, so it also proves each of the five implemented rules end to end through the engine, and
+uses the real rules, so it also proves each of the five line rules end to end through the engine, and
 the directive edge cases that are visible at the public API. `YamlLinterFilesTests.cs` lints files with
 `LintFilesAsync`: it builds directory trees and files (including files in other encodings and a file that another
 stream holds open) in a unique temporary folder and passes the working directory explicitly. The real file selection,
