@@ -76,8 +76,9 @@ temporary folder for each test. No services or special configuration are require
 - Settings built in code control which rules run and at which level.
 - Settings shared by 16 threads give every one of 200 concurrent runs the problems of a sequential run.
 - Linting a directory selects the YAML files, including those in hidden folders, and honors the ignore patterns.
-- All 15 implemented rules report through the public API (the five line rules, and the rules for document markers,
-  spacing, indentation, flow collections, and comments, each with its own system test); invalid YAML is a `syntax`
+- All 23 implemented rules report through the public API (the five line rules, and the rules for document markers,
+  spacing, indentation, flow collections, comments, the values of scalars, anchors, keys, and quoted strings, each with
+  its own system test); invalid YAML is a `syntax`
   problem with a position; directive comments suppress problems; levels and disabled rules are honored.
 - A file with a syntax error and a line-rule violation reports both problems.
 - A first-line `disable-file` directive suppresses the problems of the rules; this system test does not assert
@@ -244,6 +245,16 @@ as errors. This scenario is tested by `YamlLint_Lint_ValueRuleViolations_Reports
 **YamlLint_Lint_ValueRulePresets_FollowTheirDefinition**: The default settings report truthy words as warnings and leave
 the octal, float, and empty values rules off, and the relaxed settings leave all four off. This scenario is tested by
 `YamlLint_Lint_ValueRulePresets_FollowTheirDefinition`.
+
+**YamlLint_Lint_KeyAndStringRuleViolations_ReportsProblems**: A document with an alias that no anchor declares, a
+repeated key, a key out of order, and a plain string is linted with the default settings, which report the alias and the
+repeated key as errors, and with settings that turn on the key order and the quoted strings, which add the other two;
+each is reported with the message and position of yamllint. This scenario is tested by
+`YamlLint_Lint_KeyAndStringRuleViolations_ReportsProblems`.
+
+**YamlLint_Lint_KeyAndStringRulePresets_FollowTheirDefinition**: The default and the relaxed settings report the alias
+and the repeated key as errors and do not check the key order or the quoted strings. This scenario is tested by
+`YamlLint_Lint_KeyAndStringRulePresets_FollowTheirDefinition`.
 
 **YamlLint_Lint_TokenRulesOnInvalidYaml_ReportsSyntaxAndEarlierProblems**: A document without a start marker whose last
 line has a quoted scalar that is never closed gives the missing-marker warning before the error and the `syntax`

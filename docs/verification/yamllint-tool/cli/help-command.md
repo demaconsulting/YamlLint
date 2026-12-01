@@ -18,7 +18,7 @@ N/A - standard test environment.
 - The shipped catalog passes validation with warnings treated as errors, and every card has a purpose tag from the
   closed vocabulary.
 - Every card prints in lines of at most 120 characters.
-- The root cards are the twenty-three topics, and a rule card exists for every rule the library checks and for `syntax`.
+- The root cards are the thirty-two topics, and a rule card exists for every rule the library checks and for `syntax`.
 - The `rules` card lists all 23 rules with the right status and fixability, and every rule card states its fixability
   as the library reports it.
 - The `fixing` card and its three child cards are served, and the examples of the fixing card can be printed.
@@ -44,10 +44,10 @@ printed with its links and tokens expanded and a fixed, long prerelease version 
 build's version; each exits with code 0 and has no line longer than 120 characters. This scenario
 is tested by `HelpCommand_TryRun_EveryCard_FitsMaximumLineWidth`.
 
-**HelpCommand_RootCardIds_ShippedCatalog_AreTheTwentyThreeTopics**: The root cards of the shipped
-catalog and `RootCardIds` are compared with the expected twenty-three topics, the usage topics, the `fixing`
-topic, and the fourteen rule cards. This scenario is tested by
-`HelpCommand_RootCardIds_ShippedCatalog_AreTheTwentyThreeTopics`.
+**HelpCommand_RootCardIds_ShippedCatalog_AreTheExpectedTopics**: The root cards of the shipped
+catalog and `RootCardIds` are compared with the expected thirty-two topics, the usage topics, the `fixing`
+topic, and the twenty-three rule cards. This scenario is tested by
+`HelpCommand_RootCardIds_ShippedCatalog_AreTheExpectedTopics`.
 
 **HelpCommand_CreateOptions_EveryImplementedRule_HasRuleCard**: For each id of
 `RuleCatalog.ImplementedRuleIds` and for `syntax`, the catalog has a root card with exactly that
@@ -64,8 +64,8 @@ the output lists the command of every rule card and of `syntax`. This scenario i
 `HelpCommand_TryRun_RuleTag_ListsRuleCards`.
 
 **HelpCommand_CreateOptions_RulesCard_ListsEveryRuleWithItsStatus**: The table of the `rules` card
-has one row for each of the 23 ids of `RuleCatalog.RuleIds`, its status column says `yes` only
-for the implemented rules and `not yet` for all others, and its fixable column holds the word of the
+has one row for each of the 23 ids of `RuleCatalog.RuleIds`, its status column says `yes` for every implemented
+rule, and its fixable column holds the word of the
 fixability that `RuleCatalog.GetFixability` reports. This scenario is tested by
 `HelpCommand_CreateOptions_RulesCard_ListsEveryRuleWithItsStatus`.
 

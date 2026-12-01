@@ -60,6 +60,12 @@ This document covers the verification design for the following software items:
     - **OctalValuesRule** — the octal-values rule
     - **FloatValuesRule** — the float-values rule
     - **EmptyValuesRule** — the empty-values rule
+    - **MappingKeyReader** — the shared reading of the mappings and keys of a document
+    - **KeyDuplicatesRule** — the key-duplicates rule
+    - **KeyOrderingRule** — the key-ordering rule
+    - **AnchorsRule** — the anchors rule, with the map of anchors and aliases
+    - **ScalarQuoting** — the decision whether a string needs quotes
+    - **QuotedStringsRule** — the quoted-strings rule
 - **YamlLintTool** — system, subsystem, and unit verification:
   - **Program** — entry point and execution orchestrator
   - **Cli** subsystem

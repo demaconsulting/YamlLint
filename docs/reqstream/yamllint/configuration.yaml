@@ -202,18 +202,6 @@ sections:
             tests:
               - ConfigurationSubsystem_UnknownRuleAndInvalidOption_AreReportedWithoutSettings
 
-          - id: YamlLint-Configuration-UnimplementedOptions
-            title: >-
-              The Configuration subsystem shall accept the options of a rule that is not implemented without
-              checking them.
-            justification: |
-              Existing yamllint configurations set options of rules that this version does not check yet, and
-              they must still load.
-            children:
-              - YamlLint-SettingsLoader-UnimplementedRuleOptions
-            tests:
-              - ConfigurationSubsystem_UnimplementedRuleOptions_AreAcceptedUnchecked
-
           - id: YamlLint-Configuration-InvalidValues
             title: >-
               The Configuration subsystem shall report a key, value, level, or path of the wrong shape or type

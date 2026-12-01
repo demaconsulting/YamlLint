@@ -13,12 +13,14 @@ tool assembly. It is the only unit that references the HelpCards library.
 usage lines, the index preamble, and the `{{tool}}` token of the cards are derived from it.
 
 **RootCardIds**: `string[]` — the ids of the root cards, which are the topics that `yamllint help` lists. It is the one
-list of topics; a missing or extra root card fails the catalog. It holds twenty-three ids: the usage topics
+list of topics; a missing or extra root card fails the catalog. It holds thirty-two ids: the usage topics
 (`getting-started`, `command-line`, `configuration`, `directives`, `output-formats`, `rules`, `syntax`,
 `self-validation`), the `fixing` topic, and one card for each rule that the library checks (`line-length`,
 `trailing-spaces`,
 `new-line-at-end-of-file`, `new-lines`, `empty-lines`, `document-start`, `document-end`, `colons`, `commas`, `hyphens`,
-`braces`, `brackets`, `comments`, `comments-indentation`). The rule cards are root cards because HelpCards has no suffix
+`braces`, `brackets`, `comments`, `comments-indentation`, `indentation`, `truthy`, `octal-values`, `float-values`,
+`empty-values`, `anchors`, `key-duplicates`, `key-ordering`, `quoted-strings`). The rule cards are root cards because
+HelpCards has no suffix
 lookup: `yamllint help line-length` must resolve to the card `line-length`. The `fixing` card has the aliases `fix`
 and `autofix` and three child cards, `fixing/rules` (which rules are fixed and what is left), `fixing/long-lines`
 (how `line-length` is fixed), and `fixing/json` (the `fixable` field and the `fix` object); the children are not
@@ -65,9 +67,8 @@ cannot carry in its front matter; HelpCards saves it unchanged as `spaces.yaml`.
 cannot save a configuration under the name `.yamllint.yaml`, so they name their configuration
 files with `-c`.
 
-**Rule status**: the `rules` card lists all 23 yamllint rule ids, marks the checked ones with their
-card, and marks the others as accepted but not yet checked, with a column that says whether `--fix` fixes the
-problems of the rule (`yes`, `partial`, or `no`, from the library). A test compares this list with
+**Rule status**: the `rules` card lists all 23 yamllint rule ids with their card, and has a column that says whether
+`--fix` fixes the problems of the rule (`yes`, `partial`, or `no`, from the library). A test compares this list with
 `RuleCatalog`, so a rule that becomes checked cannot ship without its card and its entry.
 
 #### Key Methods

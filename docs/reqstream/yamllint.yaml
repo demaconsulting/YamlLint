@@ -125,7 +125,6 @@ sections:
           - YamlLint-Configuration-LoadLocale
           - YamlLint-Configuration-ExtendsFile
           - YamlLint-Configuration-ExtendsOverlay
-          - YamlLint-Configuration-UnimplementedOptions
           - YamlLint-Configuration-DiscoveryNames
           - YamlLint-Configuration-DiscoveryNone
           - YamlLint-Configuration-ResolutionRoot

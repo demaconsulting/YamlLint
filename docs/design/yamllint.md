@@ -12,11 +12,12 @@ The library is built from five subsystems:
 
 - **Rules**: the lint rule contract and catalog, the typed rule options, the line, token, and comment views of a
   document, the contract that lets a rule fix its findings with the helpers that fixes share, and one unit for each of
-  the 14 implemented rules: the line rules (`trailing-spaces`, `line-length`,
-  `new-line-at-end-of-file`, `new-lines`, and `empty-lines`) and the rules that read the tokens and comments of the YAML
+  the 23 implemented rules: the line rules (`trailing-spaces`, `line-length`,
+  `new-line-at-end-of-file`, `new-lines`, and `empty-lines`), the rules that read the tokens and comments of the YAML
   text (`document-start`, `document-end`, `colons`, `commas`, `hyphens`, `indentation`, `braces`, `brackets`,
-  `comments`, and `comments-indentation`). The other 8 rule names that yamllint defines are accepted in configuration
-  but not checked.
+  `comments`, and `comments-indentation`), the rules for the values of scalars (`truthy`, `octal-values`,
+  `float-values`, and `empty-values`), and the rules for anchors, keys, and strings (`anchors`, `key-duplicates`,
+  `key-ordering`, and `quoted-strings`). Every rule name that yamllint defines is implemented.
 - **FileSelection**: the gitignore-style pattern matcher and the selection of the files to lint from the paths that
   a user names.
 - **Configuration**: the yamllint-format configuration loader with the built-in `default` and `relaxed`

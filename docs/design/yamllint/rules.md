@@ -18,12 +18,16 @@ between two tokens that several rules share, with the edit that fixes it), `Flow
 options that the rules for braces and brackets share), `FixableRule` (the contract that lets a rule fix its findings:
 the fix, the edit, the context, the phase, the data relaxation, and the fixability), `FixEdits` (the edits that several
 fixes share and the lines of block scalar content), `ScalarResolver` (the YAML 1.1 value of a plain scalar),
-`LineWrapper` (the wrapping policy of the fix of long lines), and one unit for each implemented rule:
-`TrailingSpacesRule`, `NewLineAtEndOfFileRule`, `NewLinesRule`, `LineLengthRule`, `EmptyLinesRule`, `DocumentStartRule`,
-`DocumentEndRule`, `ColonsRule`, `CommasRule`, `HyphensRule`, `BracesRule`, `BracketsRule`, `CommentsRule`, and
-`CommentsIndentationRule`. Each rule is a class that implements the rule contract plus one entry in the catalog, so
-adding a rule is a local change. The first five rules read lines, and the last nine read the tokens and comments of the
-document.
+`LineWrapper` (the wrapping policy of the fix of long lines), `PlainScalarScanner` (the plain scalars of a document,
+with the context that the rules for truthy, octal, and float values share), `MappingKeyReader` (the mappings of a
+document and the keys of their entries, which the rules for repeated and unordered keys share), `ScalarQuoting` (the
+decision whether a string needs quotes to keep its value), and one unit for each implemented rule: `TrailingSpacesRule`,
+`NewLineAtEndOfFileRule`, `NewLinesRule`, `LineLengthRule`, `EmptyLinesRule`, `DocumentStartRule`, `DocumentEndRule`,
+`ColonsRule`, `CommasRule`, `HyphensRule`, `IndentationRule`, `BracesRule`, `BracketsRule`, `CommentsRule`,
+`CommentsIndentationRule`, `TruthyRule`, `OctalValuesRule`, `FloatValuesRule`, `EmptyValuesRule`, `AnchorsRule`,
+`KeyDuplicatesRule`, `KeyOrderingRule`, and `QuotedStringsRule`. Each rule is a class that implements the rule contract
+plus one entry in the catalog, so adding a rule is a local change. The first five rules read lines, and the last
+eighteen read the tokens and comments of the document.
 
 ### Interfaces
 
@@ -111,6 +115,14 @@ flowchart TD
     RuleCatalog --> CommasRule
     RuleCatalog --> HyphensRule
     RuleCatalog --> IndentationRule
+    RuleCatalog --> TruthyRule
+    RuleCatalog --> OctalValuesRule
+    RuleCatalog --> FloatValuesRule
+    RuleCatalog --> EmptyValuesRule
+    RuleCatalog --> AnchorsRule
+    RuleCatalog --> KeyDuplicatesRule
+    RuleCatalog --> KeyOrderingRule
+    RuleCatalog --> QuotedStringsRule
     SourceDocument --> TokenStream
     TokenStream --> SourceDocument
     TokenStream --> YamlDotNet
@@ -175,6 +187,37 @@ flowchart TD
     LineWrapper --> ScalarResolver
     LineWrapper --> TokenStream
     LineWrapper --> YamlDotNet
+    PlainScalarScanner --> SourceDocument
+    PlainScalarScanner --> TokenStream
+    TruthyRule --> RuleOptions
+    TruthyRule --> SourceDocument
+    TruthyRule --> PlainScalarScanner
+    OctalValuesRule --> RuleOptions
+    OctalValuesRule --> SourceDocument
+    OctalValuesRule --> PlainScalarScanner
+    FloatValuesRule --> RuleOptions
+    FloatValuesRule --> SourceDocument
+    FloatValuesRule --> PlainScalarScanner
+    EmptyValuesRule --> RuleOptions
+    EmptyValuesRule --> SourceDocument
+    EmptyValuesRule --> TokenStream
+    MappingKeyReader --> TokenStream
+    AnchorsRule --> RuleOptions
+    AnchorsRule --> SourceDocument
+    AnchorsRule --> TokenStream
+    KeyDuplicatesRule --> RuleOptions
+    KeyDuplicatesRule --> SourceDocument
+    KeyDuplicatesRule --> TokenStream
+    KeyDuplicatesRule --> MappingKeyReader
+    KeyOrderingRule --> RuleOptions
+    KeyOrderingRule --> SourceDocument
+    KeyOrderingRule --> TokenStream
+    KeyOrderingRule --> MappingKeyReader
+    QuotedStringsRule --> RuleOptions
+    QuotedStringsRule --> SourceDocument
+    QuotedStringsRule --> TokenStream
+    QuotedStringsRule --> ScalarQuoting
+    ScalarQuoting --> YamlDotNet
 ```
 
 `RuleCatalog` is the only unit that other subsystems use to obtain rules. It depends on `RuleOptions` (the creation
@@ -188,6 +231,19 @@ commas, and hyphens, and `FlowCollectionRule`, measure the space between tokens 
 indentation that it expects for every line to the library, for a fix. `BracesRule` and `BracketsRule` derive from
 `FlowCollectionRule`, which holds their algorithm and options. The comment rules read the comment view of `TokenStream`
 and the tokens around each comment; `CommentsIndentationRule` also reads the lines of `SourceDocument`.
+`TruthyRule`, `OctalValuesRule`, and `FloatValuesRule` read the plain scalars through `PlainScalarScanner`, which reads
+the text and the tokens, and `EmptyValuesRule` reads the kinds of neighboring tokens from `TokenStream`. The four
+value rules also expose, through an internal `Analyze` method, the exact span of the text of each finding and the
+canonical replacement text that a fix writes there (`ValueEdit`, `ValueFinding`); the rule contract itself is
+unchanged. `KeyDuplicatesRule` and `KeyOrderingRule` read the mappings and keys of the token view through
+`MappingKeyReader`, `AnchorsRule` reads the anchors and aliases itself, and `QuotedStringsRule` decides with
+`ScalarQuoting` whether a string needs quotes; `ScalarQuoting` scans a candidate text with the YAML scanner, so it uses
+YamlDotNet too. These rules, and `MappingKeyReader` and the anchor map, also give a later fix the data that it needs:
+the entries of a mapping with the token indexes of their keys, values, and ends, the declarations of anchors and the
+aliases that refer to them, and the strings whose quoting is wrong, with the quotes that are allowed. None of the nine
+rules `indentation`, `truthy`, `octal-values`, `float-values`, `empty-values`, `anchors`, `key-duplicates`,
+`key-ordering`, and `quoted-strings` implements `IFixableRule` yet, so the descriptors of these rules state no
+fixability and `--fix` leaves their problems.
 
 A rule becomes fixable by implementing `IFixableRule`, which extends `ILintRule`: its one analysis yields every finding
 together with the edits that remove it, and its `Check` returns the findings of that analysis, so the report and the fix
@@ -252,3 +308,19 @@ differences that are known, and accepted, are these, each with its cause.
   with these exceptions that a fix must guard: a number with an exponent that YAML 1.1 reads as text (`1e3`, or `1.5e3`
   without a sign in the exponent) is written out as a decimal, and `0o10`, which YAML 1.1 reads as text, is quoted so
   that it stays text.
+- **Order of keys.** `key-ordering` compares keys by Unicode code point, as yamllint documents. Python on Windows
+  compares characters outside the Basic Multilingual Plane by UTF-16 unit, so it can order such keys differently. The
+  option `locale` of yamllint is not supported.
+- **Regular expressions.** The patterns of `ignored-keys`, `extra-required`, and `extra-allowed` are .NET regular
+  expressions, searched anywhere in the text, with a time limit of two seconds. A pattern with syntax that only Python
+  knows, such as `(?P<name>...)`, is a configuration error, where yamllint accepts it; yamllint stops with an exception
+  for an invalid pattern, where this library reports the option.
+- **Scanner differences that the anchor, key, and quoting rules see.** The YAML scanner of YamlDotNet accepts more
+  characters in the name of an anchor or alias than PyYAML (for example `:` and `.`), accepts a tab after the colon
+  of a flow mapping, rejects a lone `!` tag and a stray `]` that PyYAML scans, and treats a raw U+0085 inside a quoted
+  scalar as a character where PyYAML folds it as a line break. The rules for anchors, keys, and quoted strings read
+  the tokens of the scanner, so in such text their findings can differ from those of yamllint.
+- **Unused anchors after a scanner failure.** An anchor is reported as unused when its document ends in the text that
+  the scanner read, as in yamllint; after a failure of the scanner the last document is not complete, so its anchors are
+  not reported. yamllint reads past a parser error that is not a scanner error, where this library stops at the first
+  failure of its scanner.

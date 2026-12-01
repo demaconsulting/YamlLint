@@ -17,13 +17,14 @@ YamlLint is being developed as a .NET equivalent of Python's yamllint and yamlfi
 yamllint-compatible `.yamllint.yaml` configuration, so a project can lint its YAML without installing Python, and
 `yamllint --fix` fixes what it can without changing what the YAML loads to.
 
-**Status**: under active development. This version lints with 18 of yamllint's 23 rules: the line rules
+**Status**: under active development. This version lints with all 23 of yamllint's rules: the line rules
 (`line-length`, `trailing-spaces`, `new-line-at-end-of-file`, `new-lines`, and `empty-lines`), the rules for
-document markers, spacing, flow collections, and comments (`document-start`, `document-end`, `colons`, `commas`,
-`hyphens`, `braces`, `brackets`, `comments`, and `comments-indentation`). It also reports YAML that does not parse.
-All 23 rule names are accepted in the configuration, with their options; the other 9 rules do not report anything
-yet. All 14 checked rules have a fix (`--fix`), some partly; the 9 rules that are not checked yet have no fix. More
-rules are coming.
+document markers, spacing, indentation, flow collections, and comments (`document-start`, `document-end`, `colons`,
+`commas`, `hyphens`, `indentation`, `braces`, `brackets`, `comments`, and `comments-indentation`), and the rules for
+anchors, keys, and values (`anchors`, `key-duplicates`, `key-ordering`, `quoted-strings`, `truthy`, `octal-values`,
+`float-values`, and `empty-values`). It also reports YAML that does not parse. The 14 line, spacing, and comment
+rules that were checked first have a fix (`--fix`), some partly; the 9 rules for indentation, anchors, keys, and
+values are not yet fixable, and `--fix` leaves their problems. More fixes are coming.
 
 The diagram below shows the workflow: prepare the YAML files and an optional `.yamllint.yaml`, run `yamllint`
 locally, in CI, or from an AI agent, read the problems in one of four formats together with the exit code, and use
@@ -37,8 +38,9 @@ agents read the rule help][workflow]
 
 The project currently provides:
 
-- **YAML Linting**: Lints files and folders with 15 yamllint rules (lines, document markers, spacing around
-  colons, commas, and hyphens, indentation, flow collections, and comments), yamllint-compatible configuration (presets,
+- **YAML Linting**: Lints files and folders with all 23 yamllint rules (lines, document markers, spacing around
+  colons, commas, and hyphens, indentation, flow collections, comments, anchors, keys, and values),
+  yamllint-compatible configuration (presets,
   `extends`, `ignore`, `yaml-files`, per-rule levels and options), and `# yamllint` directive comments
 - **Four Report Formats**: `standard`, `parsable`, `github` (workflow annotations), and `json`, with exit codes
   for CI (`--strict`, `--no-warnings`)
@@ -199,7 +201,7 @@ for a line, `# yamllint disable` and `# yamllint enable` (optionally with `rule:
 
 ## Supported Rules
 
-These 15 rules report problems in this version, and each has a help topic (`yamllint help <rule>`):
+These 23 rules report problems in this version, and each has a help topic (`yamllint help <rule>`):
 
 | Rule | Checks | Level in `default` |
 | --- | --- | --- |
@@ -222,13 +224,16 @@ These 15 rules report problems in this version, and each has a help topic (`yaml
 | `octal-values` | Plain numbers such as `010` and `0o10` that a loader may read as octal | disabled |
 | `float-values` | Floats such as `.5`, `10e-6`, `.nan`, and `.inf`, when an option forbids them | disabled |
 | `empty-values` | Mapping values and list entries with no content | disabled |
+| `anchors` | Aliases of undeclared anchors, repeated anchors, and (with an option) unused anchors | error |
+| `key-duplicates` | A key that a mapping has more than once | error |
+| `key-ordering` | Mapping keys that are not in alphabetical order | disabled |
+| `quoted-strings` | Strings that are not quoted (or not quoted as the options require) | disabled |
 
 In addition, the always-on `syntax` problem reports YAML that cannot be parsed.
 
-The other 9 yamllint rules are accepted in the configuration, with their options, so a configuration written for
-Python's yamllint loads; they do not report anything yet, and so have no fix yet: `anchors`, `empty-values`,
-`float-values`, `indentation`, `key-duplicates`, `key-ordering`, `octal-values`, `quoted-strings`, and `truthy`.
-More rules are coming; `yamllint help rules` always shows what the installed version checks.
+The 9 rules `indentation`, `anchors`, `key-duplicates`, `key-ordering`, `quoted-strings`, `truthy`, `octal-values`,
+`float-values`, and `empty-values` are not yet fixable: `yamllint --fix` leaves their problems and reports them.
+`yamllint help rules` always shows what the installed version checks and fixes.
 
 The rules read the same YAML tokens as yamllint, with a few known differences, such as files that do not parse,
 which are checked only up to the error; see the user guide.
@@ -253,6 +258,10 @@ disabled, ignored for the file, or switched off by a `# yamllint` directive does
 | `braces`, `brackets` | partial | Spaces inside are fixed; `forbid` findings are left |
 | `comments`, `comments-indentation` | yes | Missing spaces are added; comments are re-indented |
 | `line-length` | partial | Wraps comments, scalars, and flow collections; see the details below |
+| `indentation` | no | Not yet fixable; the problems are reported and left |
+| `anchors`, `key-duplicates`, `key-ordering` | no | Not yet fixable; the problems are reported and left |
+| `quoted-strings`, `truthy` | no | Not yet fixable; the problems are reported and left |
+| `octal-values`, `float-values`, `empty-values` | no | Not yet fixable; the problems are reported and left |
 
 For `line-length`, comments are re-wrapped, scalars are wrapped at spaces, flow collections are split after commas,
 and a value that cannot be wrapped is rewritten as a double-quoted scalar; long keys, aliases, and comments that are

@@ -15,11 +15,11 @@ YamlLint is a YAML linter and fixer for .NET, delivered as the `DemaConsulting.Y
 library. It is a .NET equivalent of Python's yamllint and yamlfix, reading yamllint-compatible `.yamllint.yaml`
 configuration, so a project can lint and fix its YAML without installing Python.
 
-This version lints with 14 of yamllint's 23 rules (the line rules and the rules for document markers, spacing,
-flow collections, and comments) and reports YAML that cannot be parsed. All 23 rule names are accepted in the
-configuration, with their options; the other 9 rules do not report anything yet. `yamllint --fix` fixes the problems
-of the 14 checked rules that have a fix, without changing what the YAML loads to; the 9 rules that are not checked
-yet have no fix yet. More rules are coming.
+This version lints with all 23 of yamllint's rules (the line rules and the rules for document markers, spacing,
+indentation, flow collections, comments, anchors, keys, and the values of scalars) and reports YAML that cannot be
+parsed. `yamllint --fix` fixes the problems of the 14 line, spacing, and comment rules that have a fix, without changing
+what the YAML loads to; the 9 rules for indentation, anchors, keys, and values are not yet fixable, and `--fix` leaves
+their problems. More fixes are coming.
 
 ## Scope
 
@@ -29,7 +29,7 @@ This user guide covers:
 - Linting files and folders, and reading the report
 - Fixing files with `--fix`, and previewing the changes with `--dry-run`
 - Configuration: discovery, presets, `extends`, `ignore`, and `yaml-files`
-- The rules that are checked now, and the rules that are accepted but not yet checked
+- The rules, their options, and which of them `--fix` fixes
 - Directive comments that suppress problems
 - Output formats and exit codes, including use in CI
 - Using the library, and using the tool from AI agents
@@ -216,14 +216,15 @@ yamllint help getting-started
 yamllint help line-length
 ```
 
-There are 23 topics: `getting-started`, `command-line`, `configuration`, `directives`, `output-formats`, `rules`,
-`syntax`, `fixing`, `self-validation`, and one for each rule that is checked (`line-length`, `trailing-spaces`,
+There are 32 topics: `getting-started`, `command-line`, `configuration`, `directives`, `output-formats`, `rules`,
+`syntax`, `fixing`, `self-validation`, and one for each rule (`line-length`, `trailing-spaces`,
 `new-line-at-end-of-file`, `new-lines`, `empty-lines`, `document-start`, `document-end`, `colons`, `commas`, `hyphens`,
-`braces`, `brackets`, `comments`, `comments-indentation`, and `indentation`). Every rule that appears in a report has a
-topic with the rule's name: it says what the rule checks, lists its options with their defaults, shows a failing and a
-corrected example, and explains how to fix the problem. The `rules` topic lists all 23 yamllint rules and which of them
-are checked, and `syntax` explains the problem that is reported for YAML that cannot be parsed. `--tag rule` lists the
-rule topics.
+`braces`, `brackets`, `comments`, `comments-indentation`, `indentation`, `truthy`, `octal-values`, `float-values`,
+`empty-values`, `anchors`, `key-duplicates`, `key-ordering`, and `quoted-strings`). Every rule that appears in a report
+has a topic with the rule's name: it says what the rule checks, lists its options with their defaults, shows a failing
+and a corrected example, and explains how to fix the problem. The `rules` topic lists all 23 yamllint rules and
+whether `--fix` fixes them, and `syntax` explains the problem that is reported for YAML that cannot be parsed. `--tag
+rule` lists the rule topics.
 
 Add `--search <words>` to find a topic, `--example <name>` to print one example of a topic, and
 `--json` to get any help answer as JSON. `help` is a command, not an option: it must be the first
@@ -258,8 +259,7 @@ warnings and larger limits. A configuration without `extends` starts with no rul
 `extends: default`. `extends` also accepts the path of another configuration file; the rules of your file change
 the base option by option.
 
-This table gives the level of each rule that is checked now in each preset (a rule that is off reports nothing). The
-eight rules that are not checked yet are accepted and listed by `yamllint help rules`.
+This table gives the level of each rule in each preset (a rule that is off reports nothing).
 
 | Rule | `default` | `relaxed` |
 | :--- | :--- | :--- |
@@ -277,10 +277,13 @@ eight rules that are not checked yet are accepted and listed by `yamllint help r
 | `float-values` | off | off |
 | `hyphens` | error | warning |
 | `indentation` | error | warning (`indent-sequences: consistent`) |
+| `key-duplicates` | error | error |
+| `key-ordering` | off | off |
 | `line-length` | error | warning (`allow-non-breakable-inline-mappings: true`) |
 | `new-line-at-end-of-file` | error | error |
 | `new-lines` | error | error |
 | `octal-values` | off | off |
+| `quoted-strings` | off | off |
 | `trailing-spaces` | error | error |
 | `truthy` | warning | off |
 
@@ -332,7 +335,7 @@ suggestion), an unknown key, a wrong option value, and a bad `level`.
 
 Every rule has a name, a level, and optionally options. `yamllint help <rule>` explains a rule that is checked.
 
-## Rules Checked Now
+## The Rules
 
 | Rule | Checks | Level in `default` |
 | --- | --- | --- |
@@ -355,6 +358,10 @@ Every rule has a name, a level, and optionally options. `yamllint help <rule>` e
 | `octal-values` | A plain number such as `010` or `0o10` that a loader may read as octal | disabled |
 | `float-values` | A float such as `.5`, `10e-6`, `.nan`, or `.inf` that an option forbids | disabled |
 | `empty-values` | A mapping value or a hyphen with no content, which loads as null | disabled |
+| `anchors` | An alias of an undeclared anchor; with options, a repeated or an unused anchor | error |
+| `key-duplicates` | A key that a mapping has more than once; with an option, a repeated merge key `<<` | error |
+| `key-ordering` | A key that sorts before the key before it, by Unicode code point | disabled |
+| `quoted-strings` | A string that is not quoted, is quoted with the wrong quotes, or is redundantly quoted | disabled |
 
 The options of `line-length` are `max`, `allow-non-breakable-words` (default `true`), and
 `allow-non-breakable-inline-mappings` (default `false`). The other options are:
@@ -375,11 +382,22 @@ The options of `line-length` are `max`, `allow-non-breakable-words` (default `tr
 - `float-values`: `require-numeral-before-decimal`, `forbid-scientific-notation`, `forbid-nan`, and `forbid-inf` (all
   `false`).
 - `empty-values`: `forbid-in-block-mappings`, `forbid-in-flow-mappings`, and `forbid-in-block-sequences` (all `true`).
+- `anchors`: `forbid-undeclared-aliases` (`true`), `forbid-duplicated-anchors` (`false`), and
+  `forbid-unused-anchors` (`false`).
+- `key-duplicates`: `forbid-duplicated-merge-keys` (`false`).
+- `key-ordering`: `ignored-keys` (an empty list of regular expressions; a key that one of them matches anywhere is left
+  out of the check).
+- `quoted-strings`: `quote-type` (`any`; `single`, `double`, or `consistent`), `required` (`true`; `false` or
+  `only-when-needed`), `extra-required` and `extra-allowed` (empty lists of regular expressions; `extra-required`
+  is not allowed with `required: true`, and `extra-allowed` only with `only-when-needed`), `allow-quoted-quotes`
+  (`false`), and `check-keys` (`false`). A string needs quotes when it would load as another type (`"true"`, `"8080"`,
+  `"2001-01-01"`, `""`) or would not read back as the same plain text.
 
 Every option that counts spaces is an unquoted whole number from -1 up, and -1 switches that check off. For the
 empty-collection options of `braces` and `brackets`, -1 means that the option for a collection that is not empty
-applies. The `forbid` option takes `true`, `false`, or the word `non-empty`; `present`, `require-starting-space`, and
-`ignore-shebangs` take `true` or `false`. A value below -1, a fraction, a quoted number, or a word where a number is
+applies. The `forbid` option takes `true`, `false`, or the word `non-empty`; `present`, `require-starting-space`,
+`ignore-shebangs`, the options of `anchors` and `key-duplicates`, `allow-quoted-quotes`, and `check-keys` take
+`true` or `false`. A value below -1, a fraction, a quoted number, or a word where a number is
 expected is a configuration error that names the option. `spaces` of `indentation` is a whole number from 1 or the word
 `consistent`, and `indent-sequences` takes `true`, `false`, `whatever`, or `consistent`. The `default` preset makes
 `document-start`, `comments`, and `comments-indentation` warnings and leaves `document-end` off; the `relaxed` preset
@@ -388,22 +406,14 @@ turns `comments`, `comments-indentation`, and `document-start` off and allows on
 The always-on `syntax` problem reports YAML that cannot be parsed. Its column is approximate for some errors, and
 only `# yamllint disable-file` suppresses it.
 
-## Rules Accepted But Not Yet Checked
+## Rules and Fixes
 
-The following 8 rules are accepted in the configuration, with their options, so that a configuration written for
-Python's yamllint loads and an unknown name is still caught. They are enabled and do nothing until a later
-version checks them; until then they have no fix either:
-
-| Rule | Level in `default` |
-| --- | --- |
-| `empty-values` | disabled |
-| `float-values` | disabled |
-| `key-duplicates` | error |
-| `key-ordering` | disabled |
-| `quoted-strings` | disabled |
-
-More rules are coming, and the fixes of the new rules with them. `yamllint help rules` always shows what the
-installed version checks.
+All 23 rules of yamllint are checked, and each is listed in the table above with the preset levels in the section
+*Presets and Extends*. `yamllint --fix` fixes the problems of the line, spacing, document marker, flow collection, and
+comment rules (see *Fixing Files*). The 9 rules `indentation`, `anchors`, `key-duplicates`, `key-ordering`,
+`quoted-strings`, `truthy`, `octal-values`, `float-values`, and `empty-values` are not yet fixable: `--fix` leaves their
+problems in the file and reports them, and the fixes of these rules are coming. `yamllint help rules` shows which rules
+the installed version fixes.
 
 ## Known Differences from yamllint
 
@@ -422,6 +432,21 @@ The rules report the message and position of Python's yamllint 1.38. The differe
   every line. The same holds for a `spaces` of `indentation` below 1.
 - With `check-multi-line-strings`, a blank line with a carriage return inside a multi-line scalar is not a continuation
   line for `indentation`, where yamllint reports it as not indented in a file with carriage return line feed endings.
+- An unquoted list for `truthy: allowed-values` (`[true, false]`) is accepted, where yamllint reads booleans and
+  rejects the configuration.
+- The scanner of the YAML parser reads `{key:}` and `[key:]` as a plain key that ends with a colon; the rules for
+  truthy, octal, and float values check the key without the colon, and `empty-values` treats `{key:}` as an empty value,
+  as yamllint does.
+- `key-ordering` compares keys by Unicode code point, as yamllint documents. Python on Windows compares characters
+  outside the Basic Multilingual Plane by their UTF-16 units, so it can order such keys differently. The `locale`
+  option of yamllint, which sorts by locale, is not supported.
+- The patterns of `ignored-keys`, `extra-required`, and `extra-allowed` are .NET regular expressions, searched anywhere
+  in the text. They agree with Python's for common patterns, but a pattern with Python-only syntax, such as
+  `(?P<name>...)`, is a configuration error. A pattern that cannot finish in two seconds does not match.
+- `quoted-strings` decides that a string needs quotes with the scanner of this tool, so a string with an unusual
+  character, such as a raw U+0085, can be decided differently. `anchors` accepts more characters in an anchor name than
+  yamllint, and the rules after a character that only one of the scanners rejects are checked differently.
+- `required: only-when-needed` treats a string that holds a tab as needing quotes, as yamllint does; `0o7` is a number.
 
 # Directives
 

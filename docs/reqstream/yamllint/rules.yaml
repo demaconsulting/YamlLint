@@ -50,8 +50,6 @@ sections:
               - YamlLint-RuleOptions-ValueImmutable
               - YamlLint-RuleCatalog-ValidateOptions
               - YamlLint-RuleCatalog-NotImplementedOptions
-            tests:
-              - RulesSubsystem_UnimplementedRules_OptionsOfEveryKind_AreAcceptedWithoutRule
 
           - id: YamlLint-Rules-InvalidOptions
             title: >-

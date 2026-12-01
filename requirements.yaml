@@ -62,6 +62,11 @@ includes:
   - docs/reqstream/yamllint/fixing/text-editor.yaml
   - docs/reqstream/yamllint/fixing/data-snapshot.yaml
   - docs/reqstream/yamllint/fixing/unified-diff.yaml
+  - docs/reqstream/yamllint/rules/plain-scalar-scanner.yaml
+  - docs/reqstream/yamllint/rules/truthy-rule.yaml
+  - docs/reqstream/yamllint/rules/octal-values-rule.yaml
+  - docs/reqstream/yamllint/rules/float-values-rule.yaml
+  - docs/reqstream/yamllint/rules/empty-values-rule.yaml
   - docs/reqstream/yamllint-tool.yaml
   - docs/reqstream/yamllint-tool/program.yaml
   - docs/reqstream/yamllint-tool/cli.yaml

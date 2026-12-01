@@ -26,7 +26,7 @@ sections:
             children:
               - YamlLint-DocumentLinter-RunsEnabledRules
               - YamlLint-DocumentLinter-CatalogOrder
-              - YamlLint-DocumentLinter-NotImplementedRules
+              - YamlLint-DocumentLinter-NoRulesEnabled
               - YamlLint-DocumentLinter-NullArguments
             tests:
               - LintingSubsystem_ImplementedRules_EachReportsThroughEngine

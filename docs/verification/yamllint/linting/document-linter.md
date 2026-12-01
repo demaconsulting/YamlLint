@@ -37,9 +37,6 @@ scenario is tested by `DocumentLinter_Configure_NoRulesEnabled_ReturnsNoRules`.
 catalog order with their level and ignore set. This scenario is tested by
 `DocumentLinter_Configure_EnabledRules_ReturnsRulesInCatalogOrderWithLevelAndIgnore`.
 
-**DocumentLinter_Configure_EnabledRuleNotImplemented_IsSkipped**: An enabled rule that is not implemented is skipped
-without an error. This scenario is tested by `DocumentLinter_Configure_EnabledRuleNotImplemented_IsSkipped`.
-
 **DocumentLinter_Configure_InvalidOptions_ThrowsListingEveryProblem**: Invalid options of two rules are both named in
 the message of one `ArgumentException`. This scenario is tested by
 `DocumentLinter_Configure_InvalidOptions_ThrowsListingEveryProblem`.

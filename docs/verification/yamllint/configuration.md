@@ -99,10 +99,6 @@ with every rule enabled. This scenario is tested by `ConfigurationSubsystem_AllR
 rule name and an invalid option of an implemented rule gives one error per problem, at its line, and no settings.
 This scenario is tested by `ConfigurationSubsystem_UnknownRuleAndInvalidOption_AreReportedWithoutSettings`.
 
-**ConfigurationSubsystem_UnimplementedRuleOptions_AreAcceptedUnchecked**: Options of a rule that is not implemented
-are accepted with values that no real rule would accept. This scenario is tested by
-`ConfigurationSubsystem_UnimplementedRuleOptions_AreAcceptedUnchecked`.
-
 **ConfigurationSubsystem_InvalidValues_AreReportedTogether**: A configuration with an unknown key, a number for the
 locale, a boolean file pattern, both ignore forms, a bad rule value, and a bad level reports all six together, in
 line order, and gives no settings. This scenario is tested by

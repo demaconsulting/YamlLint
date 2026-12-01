@@ -50,6 +50,7 @@ reviews:
       - "docs/user_guide/**/*.md"
 
   # Decomposition Review (only one per repository)
+
   - id: Decomposition
     title: Review that YamlLint Decomposition Addresses the Stated Purpose
     context:
@@ -62,6 +63,7 @@ reviews:
       - "docs/sysml2/**/*.sysml"
 
   # YamlLint (library) - Specials
+
   - id: YamlLint-Architecture
     title: Review that YamlLint Architecture Satisfies Requirements
     context:
@@ -96,6 +98,7 @@ reviews:
       - "docs/reqstream/yamllint/**/*.yaml"
 
   # YamlLint - Configuration
+
   - id: YamlLint-Configuration
     title: Review that YamlLint Configuration Satisfies Subsystem Requirements
     context:
@@ -179,6 +182,7 @@ reviews:
       - "test/**/Configuration/SettingsResolverTests.cs"
 
   # YamlLint - FileSelection
+
   - id: YamlLint-FileSelection
     title: Review that YamlLint FileSelection Satisfies Subsystem Requirements
     context:
@@ -228,6 +232,7 @@ reviews:
       - "test/**/FileSelection/FileSelectorTests.cs"
 
   # YamlLint - Linting
+
   - id: YamlLint-Linting
     title: Review that YamlLint Linting Satisfies Subsystem Requirements
     context:
@@ -321,6 +326,7 @@ reviews:
       - "test/**/Linting/SourceReaderTests.cs"
 
   # YamlLint - Rules
+
   - id: YamlLint-Rules
     title: Review that YamlLint Rules Satisfies Subsystem Requirements
     context:
@@ -561,8 +567,6 @@ reviews:
       - "src/**/Rules/HyphensRule.cs"
       - "test/**/Rules/HyphensRuleTests.cs"
 
-  - id: YamlLint-Rules-IndentationRule
-    title: Review that YamlLint Rules IndentationRule Implementation is Correct
   - id: YamlLint-Rules-MappingKeyReader
     title: Review that YamlLint Rules MappingKeyReader Implementation is Correct
     context:
@@ -571,11 +575,6 @@ reviews:
       - docs/design/yamllint/rules.md
       - docs/reqstream/yamllint/rules.yaml
     paths:
-      - "docs/reqstream/yamllint/rules/indentation-rule.yaml"
-      - "docs/design/yamllint/rules/indentation-rule.md"
-      - "docs/verification/yamllint/rules/indentation-rule.md"
-      - "src/**/Rules/IndentationRule.cs"
-      - "test/**/Rules/IndentationRuleTests.cs"
       - "docs/reqstream/yamllint/rules/mapping-key-reader.yaml"
       - "docs/design/yamllint/rules/mapping-key-reader.md"
       - "docs/verification/yamllint/rules/mapping-key-reader.md"
@@ -661,6 +660,20 @@ reviews:
       - "src/**/Rules/QuotingIssue.cs"
       - "test/**/Rules/QuotedStringsRuleTests.cs"
 
+  - id: YamlLint-Rules-IndentationRule
+    title: Review that YamlLint Rules IndentationRule Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/indentation-rule.yaml"
+      - "docs/design/yamllint/rules/indentation-rule.md"
+      - "docs/verification/yamllint/rules/indentation-rule.md"
+      - "src/**/Rules/IndentationRule.cs"
+      - "test/**/Rules/IndentationRuleTests.cs"
+
   - id: YamlLint-Rules-FlowCollectionRule
     title: Review that YamlLint Rules FlowCollectionRule Implementation is Correct
     context:
@@ -732,10 +745,83 @@ reviews:
       - "src/**/Rules/CommentsIndentationRule.cs"
       - "test/**/Rules/CommentsIndentationRuleTests.cs"
 
-  - id: YamlLint-Rules-FixableRule
-    title: Review that YamlLint Rules FixableRule Implementation is Correct
   - id: YamlLint-Rules-PlainScalarScanner
     title: Review that YamlLint Rules PlainScalarScanner Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/plain-scalar-scanner.yaml"
+      - "docs/design/yamllint/rules/plain-scalar-scanner.md"
+      - "docs/verification/yamllint/rules/plain-scalar-scanner.md"
+      - "src/**/Rules/PlainScalarScanner.cs"
+      - "src/**/Rules/PlainScalar.cs"
+      - "src/**/Rules/ValueEdit.cs"
+      - "src/**/Rules/ValueFinding.cs"
+      - "test/**/Rules/PlainScalarScannerTests.cs"
+
+  - id: YamlLint-Rules-TruthyRule
+    title: Review that YamlLint Rules TruthyRule Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/truthy-rule.yaml"
+      - "docs/design/yamllint/rules/truthy-rule.md"
+      - "docs/verification/yamllint/rules/truthy-rule.md"
+      - "src/**/Rules/TruthyRule.cs"
+      - "test/**/Rules/TruthyRuleTests.cs"
+
+  - id: YamlLint-Rules-OctalValuesRule
+    title: Review that YamlLint Rules OctalValuesRule Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/octal-values-rule.yaml"
+      - "docs/design/yamllint/rules/octal-values-rule.md"
+      - "docs/verification/yamllint/rules/octal-values-rule.md"
+      - "src/**/Rules/OctalValuesRule.cs"
+      - "test/**/Rules/OctalValuesRuleTests.cs"
+
+  - id: YamlLint-Rules-FloatValuesRule
+    title: Review that YamlLint Rules FloatValuesRule Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/float-values-rule.yaml"
+      - "docs/design/yamllint/rules/float-values-rule.md"
+      - "docs/verification/yamllint/rules/float-values-rule.md"
+      - "src/**/Rules/FloatValuesRule.cs"
+      - "test/**/Rules/FloatValuesRuleTests.cs"
+
+  - id: YamlLint-Rules-EmptyValuesRule
+    title: Review that YamlLint Rules EmptyValuesRule Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/empty-values-rule.yaml"
+      - "docs/design/yamllint/rules/empty-values-rule.md"
+      - "docs/verification/yamllint/rules/empty-values-rule.md"
+      - "src/**/Rules/EmptyValuesRule.cs"
+      - "test/**/Rules/EmptyValuesRuleTests.cs"
+
+  # YamlLintTool - Specials
+
+  - id: YamlLint-Rules-FixableRule
+    title: Review that YamlLint Rules FixableRule Implementation is Correct
     context:
       - docs/design/yamllint.md
       - docs/reqstream/yamllint.yaml
@@ -759,17 +845,6 @@ reviews:
 
   - id: YamlLint-Rules-FixEdits
     title: Review that YamlLint Rules FixEdits Implementation is Correct
-      - "docs/reqstream/yamllint/rules/plain-scalar-scanner.yaml"
-      - "docs/design/yamllint/rules/plain-scalar-scanner.md"
-      - "docs/verification/yamllint/rules/plain-scalar-scanner.md"
-      - "src/**/Rules/PlainScalarScanner.cs"
-      - "src/**/Rules/PlainScalar.cs"
-      - "src/**/Rules/ValueEdit.cs"
-      - "src/**/Rules/ValueFinding.cs"
-      - "test/**/Rules/PlainScalarScannerTests.cs"
-
-  - id: YamlLint-Rules-TruthyRule
-    title: Review that YamlLint Rules TruthyRule Implementation is Correct
     context:
       - docs/design/yamllint.md
       - docs/reqstream/yamllint.yaml
@@ -786,14 +861,6 @@ reviews:
 
   - id: YamlLint-Rules-ScalarResolver
     title: Review that YamlLint Rules ScalarResolver Implementation is Correct
-      - "docs/reqstream/yamllint/rules/truthy-rule.yaml"
-      - "docs/design/yamllint/rules/truthy-rule.md"
-      - "docs/verification/yamllint/rules/truthy-rule.md"
-      - "src/**/Rules/TruthyRule.cs"
-      - "test/**/Rules/TruthyRuleTests.cs"
-
-  - id: YamlLint-Rules-OctalValuesRule
-    title: Review that YamlLint Rules OctalValuesRule Implementation is Correct
     context:
       - docs/design/yamllint.md
       - docs/reqstream/yamllint.yaml
@@ -808,14 +875,6 @@ reviews:
 
   - id: YamlLint-Rules-LineWrapper
     title: Review that YamlLint Rules LineWrapper Implementation is Correct
-      - "docs/reqstream/yamllint/rules/octal-values-rule.yaml"
-      - "docs/design/yamllint/rules/octal-values-rule.md"
-      - "docs/verification/yamllint/rules/octal-values-rule.md"
-      - "src/**/Rules/OctalValuesRule.cs"
-      - "test/**/Rules/OctalValuesRuleTests.cs"
-
-  - id: YamlLint-Rules-FloatValuesRule
-    title: Review that YamlLint Rules FloatValuesRule Implementation is Correct
     context:
       - docs/design/yamllint.md
       - docs/reqstream/yamllint.yaml
@@ -834,6 +893,7 @@ reviews:
       - "test/**/Rules/QuotedScalarWriterTests.cs"
 
   # YamlLint - Fixing
+
   - id: YamlLint-Fixing
     title: Review that YamlLint Fixing Satisfies Subsystem Requirements
     context:
@@ -933,27 +993,9 @@ reviews:
       - "docs/verification/yamllint/fixing/unified-diff.md"
       - "src/**/Fixing/UnifiedDiff.cs"
       - "test/**/Fixing/UnifiedDiffTests.cs"
-      - "docs/reqstream/yamllint/rules/float-values-rule.yaml"
-      - "docs/design/yamllint/rules/float-values-rule.md"
-      - "docs/verification/yamllint/rules/float-values-rule.md"
-      - "src/**/Rules/FloatValuesRule.cs"
-      - "test/**/Rules/FloatValuesRuleTests.cs"
-
-  - id: YamlLint-Rules-EmptyValuesRule
-    title: Review that YamlLint Rules EmptyValuesRule Implementation is Correct
-    context:
-      - docs/design/yamllint.md
-      - docs/reqstream/yamllint.yaml
-      - docs/design/yamllint/rules.md
-      - docs/reqstream/yamllint/rules.yaml
-    paths:
-      - "docs/reqstream/yamllint/rules/empty-values-rule.yaml"
-      - "docs/design/yamllint/rules/empty-values-rule.md"
-      - "docs/verification/yamllint/rules/empty-values-rule.md"
-      - "src/**/Rules/EmptyValuesRule.cs"
-      - "test/**/Rules/EmptyValuesRuleTests.cs"
 
   # YamlLintTool - Specials
+
   - id: YamlLintTool-Architecture
     title: Review that YamlLintTool Architecture Satisfies Requirements
     context:
@@ -991,6 +1033,7 @@ reviews:
       - "docs/reqstream/yamllint-tool/**/*.yaml"
 
   # YamlLintTool - Program
+
   - id: YamlLintTool-Program
     title: Review that YamlLintTool Program Implementation is Correct
     context:
@@ -1004,6 +1047,7 @@ reviews:
       - "test/**/ProgramTests.cs"
 
   # YamlLintTool - Cli
+
   - id: YamlLintTool-Cli
     title: Review that YamlLintTool Cli Satisfies Subsystem Requirements
     context:
@@ -1095,6 +1139,7 @@ reviews:
       - "test/**/TestSupport/LintSandbox.cs"
 
   # YamlLintTool - SelfTest
+
   - id: YamlLintTool-SelfTest
     title: Review that YamlLintTool SelfTest Satisfies Subsystem Requirements
     context:
@@ -1123,6 +1168,7 @@ reviews:
       - "test/**/TestSupport/ResultsFileAssert.cs"
 
   # YamlLintTool - Utilities
+
   - id: YamlLintTool-Utilities
     title: Review that YamlLintTool Utilities Satisfies Subsystem Requirements
     context:
@@ -1149,6 +1195,7 @@ reviews:
       - "test/**/Utilities/PathHelpersTests.cs"
 
   # OTS Items
+
   - id: OTS-ApiMark
     title: Review that ApiMark Provides Required Functionality
     paths:

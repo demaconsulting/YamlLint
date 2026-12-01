@@ -66,6 +66,25 @@ of choices, compared case-sensitively. It returns the list that is set (the empt
 the option is not set. A value that is not a list, or a list with an item that is not a choice, adds a problem that says
 `option "name" must be a list of values from:` and the choices, and gives the default.
 
+**OptionReader.ReadFlagOrKeyword(name, defaultFlag, keyword)**: Reads an option that is a boolean or one keyword, such
+as `true`, `false`, or `only-when-needed`. It returns the flag and `false` for a boolean, `false` and `true` for the
+keyword (compared case-sensitively), and the default flag and `false` when the option is not set. Any other value (a
+number, other text, a quoted `true`, the keyword in another case, or a list) adds a problem that says
+`option "name" must be true, false, or keyword` and gives the default flag.
+
+**OptionReader.ReadPatterns(name)**: Reads a list of text values with `ReadList` and compiles each entry as a regular
+expression (.NET syntax, culture invariant, with the time limit of `PatternSet`). It returns the `PatternSet` of the
+valid entries in the order written, which is empty when the option is not set or is empty. An entry that cannot be
+compiled adds a problem that says `option "name" contains an invalid regular expression: "entry"`; a value that is not a
+list adds the problem of `ReadList`.
+
+**OptionReader.AddProblem(name, message)**: Adds a problem for an option that the individual readers cannot see, after
+the problems found so far. A `null` name or message throws `ArgumentNullException`.
+
+**PatternSet.IsMatch(text)**: `true` when any pattern matches anywhere in the text. A pattern that runs over its time
+limit is treated as not matching and the next pattern is tried, so that a pattern that backtracks without end cannot
+stop the linter. The empty set never matches. A `null` text throws `ArgumentNullException`.
+
 #### Error Handling
 
 Bad option values are reported as `RuleOptionProblem` entries, never thrown, so that a configuration with several

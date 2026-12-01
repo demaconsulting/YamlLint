@@ -33,15 +33,13 @@ sections:
                 tests:
                   - DocumentLinter_Configure_EnabledRules_ReturnsRulesInCatalogOrderWithLevelAndIgnore
 
-              - id: YamlLint-DocumentLinter-NotImplementedRules
+              - id: YamlLint-DocumentLinter-NoRulesEnabled
                 title: >-
-                  The DocumentLinter shall accept an enabled rule that this version does not implement and
-                  shall not check it.
+                  The DocumentLinter shall configure no rule when no rule is enabled.
                 justification: |
-                  Configurations that name rules that are not checked yet must still be accepted.
+                  A run with no enabled rule has nothing to check and must not fail.
                 tests:
                   - DocumentLinter_Configure_NoRulesEnabled_ReturnsNoRules
-                  - DocumentLinter_Configure_EnabledRuleNotImplemented_IsSkipped
 
               - id: YamlLint-DocumentLinter-NullArguments
                 title: >-
