@@ -954,4 +954,103 @@ public class CliSubsystemTests
         Assert.Contains("missing.yaml", sandbox.Error);
         Assert.Contains("(trailing-spaces)", sandbox.Output);
     }
+
+    /// <summary>
+    ///     Test that the fix option repairs a file that the lint run reports, and that the file then lints clean.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_FixFlow_FileWithProblem_FixesFileAndLintsCleanAfterwards()
+    {
+        // Arrange: a file with a problem that a fix repairs
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        var path = sandbox.Write("a.yaml", LintSandbox.TrailingSpacesYaml);
+        var before = LintSandbox.Run("a.yaml");
+        var lintOutput = sandbox.Output;
+
+        // Act: fix the file, then lint it again
+        var fixExitCode = LintSandbox.Run("--fix", "a.yaml");
+        var fixOutput = sandbox.Output[lintOutput.Length..];
+        var after = LintSandbox.Run("a.yaml");
+
+        // Assert: the problem was reported, the fix succeeded and rewrote the file, and the lint is now clean
+        Assert.Equal(1, before);
+        Assert.Contains("(trailing-spaces)", lintOutput);
+        Assert.Equal(0, fixExitCode);
+        Assert.Contains("a.yaml: fixed 1 problem (trailing-spaces 1)", fixOutput);
+        Assert.Equal(LintSandbox.CleanYaml, File.ReadAllText(path));
+        Assert.Equal(0, after);
+        Assert.Equal(lintOutput.Length + fixOutput.Length, sandbox.Output.Length);
+    }
+
+    /// <summary>
+    ///     Test that a dry run shows the change, writes nothing, and fails the run.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_FixFlow_DryRun_ShowsDiffLeavesFileAndExitsOne()
+    {
+        // Arrange: a file with a problem that a fix repairs
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        var path = sandbox.Write("a.yaml", LintSandbox.TrailingSpacesYaml);
+
+        // Act: run the fix as a dry run
+        var exitCode = LintSandbox.Run("--fix", "--dry-run", "a.yaml");
+
+        // Assert: the diff is printed, the file is as it was, and the exit code says that a change is pending
+        Assert.Equal(1, exitCode);
+        Assert.Contains("a.yaml: would fix 1 problem (trailing-spaces 1)", sandbox.Output);
+        Assert.Contains("+++ b/a.yaml", sandbox.Output);
+        Assert.Equal(LintSandbox.TrailingSpacesYaml, File.ReadAllText(path));
+    }
+
+    /// <summary>
+    ///     Test that the JSON report of a fix run states the fix and keeps the shape of a lint report.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_FixFlow_JsonFormat_ReportsFixAndProblemsInOneObject()
+    {
+        // Arrange: a file with a fixable problem and one that no fix repairs
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        sandbox.Write("a.yaml", "---\nkey: value\u0020\n" + new string('a', 96) + ": 1\n");
+
+        // Act: fix the file and report as JSON
+        var exitCode = LintSandbox.Run("--fix", "-f", "json", "a.yaml");
+
+        // Assert: one JSON object with the summary, the fix, and the remaining problem
+        Assert.Equal(1, exitCode);
+        using var document = JsonDocument.Parse(sandbox.Output);
+        var root = document.RootElement;
+        Assert.Equal(1, root.GetProperty("summary").GetProperty("errors").GetInt32());
+        Assert.Equal(1, root.GetProperty("fix").GetProperty("applied").GetInt32());
+        var problem = Assert.Single(root.GetProperty("problems").EnumerateArray());
+        Assert.Equal("line-length", problem.GetProperty("rule").GetString());
+        Assert.False(problem.GetProperty("fixable").GetBoolean());
+    }
+
+    /// <summary>
+    ///     Test that a usage error of the fix options is reported with exit code 1 before any file is read.
+    /// </summary>
+    /// <param name="first">The first argument.</param>
+    /// <param name="second">The second argument.</param>
+    /// <param name="message">The part of the message that names the problem.</param>
+    [Theory]
+    [InlineData("--dry-run", "a.yaml", "--dry-run can only be used together with --fix")]
+    [InlineData("--fix", "--list-files", "--fix and --list-files cannot be used together")]
+    public void CliSubsystem_InvalidArgs_FixOptionMisuse_ReportsErrorAndExitsOne(string first, string second, string message)
+    {
+        // Arrange: a file that a fix would change if the command line were accepted
+        using var sandbox = new LintSandbox();
+        var path = sandbox.Write("a.yaml", LintSandbox.TrailingSpacesYaml);
+
+        // Act: run the tool with the misused options
+        var exitCode = Program.Main([first, second]);
+
+        // Assert: the usage error is on stderr, nothing was printed or written
+        Assert.Equal(1, exitCode);
+        Assert.Contains($"Error: {message}", sandbox.Error);
+        Assert.Equal(string.Empty, sandbox.Output);
+        Assert.Equal(LintSandbox.TrailingSpacesYaml, File.ReadAllText(path));
+    }
 }
