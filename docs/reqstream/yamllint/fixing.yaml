@@ -1,0 +1,377 @@
+---
+# Fixing Subsystem Requirements
+#
+# PURPOSE:
+# - Define requirements for the YamlLint library Fixing subsystem
+# - The Fixing subsystem repairs YAML text and files without changing the data that the YAML loads to: it checks a
+#   document with the enabled rules, applies the fixes of the problems that have one, verifies after every pass
+#   that the loaded data is unchanged, refuses a fix that would change it, and repeats until nothing more can be
+#   fixed; it keeps the encoding, the byte order mark, and the line endings of a file, and writes it only when it
+#   changed and only through a temporary file
+# - Each requirement states one observable behavior; these subsystem requirements are linked from the
+#   system-level requirements in docs/reqstream/yamllint.yaml
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Fixing Subsystem Requirements
+        requirements:
+          - id: YamlLint-Fixing-FixText
+            title: >-
+              The Fixing subsystem shall fix the problems of a text that the caller holds with a set of settings,
+              and return the fixed text.
+            justification: |
+              Editors, services, and tests fix text that is not in a file, with the settings of the project.
+            children:
+              - YamlLint-YamlFixer-TextFix
+              - YamlLint-YamlFixer-TextUnchanged
+              - YamlLint-YamlFixer-TextByteOrderMark
+              - YamlLint-YamlFixer-TextDisplayPath
+              - YamlLint-YamlFixer-TextNullArguments
+              - YamlLint-YamlFixer-TextDeterministic
+              - YamlLint-DocumentFixer-NothingToFix
+              - YamlLint-DocumentFixer-OnePass
+              - YamlLint-DocumentFixer-NoOpFixes
+              - YamlLint-DocumentFixer-NullArguments
+            tests:
+              - FixingSubsystem_MessyDocument_IsFixedToCleanDocumentWithSameData
+
+          - id: YamlLint-Fixing-FixFiles
+            title: >-
+              The Fixing subsystem shall select, read, and fix the files of a request with the settings, in
+              selection order, and write each file that changed.
+            justification: |
+              Applications and the tool fix a tree of files in one call.
+            children:
+              - YamlLint-YamlFixer-FilesFix
+              - YamlLint-YamlFixer-FilesSelection
+              - YamlLint-YamlFixer-FilesDisplayPaths
+              - YamlLint-YamlFixer-FilesNullArguments
+            tests:
+              - FixingSubsystem_Files_AreWrittenOnlyWhenChangedAndKeepEncodingAndLineEndings
+
+          - id: YamlLint-Fixing-KeepsData
+            title: >-
+              The Fixing subsystem shall leave the data that the YAML of a file loads to unchanged, under the rules
+              of YAML 1.1 that yamllint loads with.
+            justification: |
+              A fix repairs how YAML is written, never what it says; a configuration that means something else
+              after the fix is worse than one with a long line.
+            children:
+              - YamlLint-DataSnapshot-Read
+              - YamlLint-DataSnapshot-IgnoresPresentation
+              - YamlLint-DataSnapshot-ChangedData
+              - YamlLint-DataSnapshot-ScalarTypes
+              - YamlLint-DataSnapshot-Tags
+              - YamlLint-DataSnapshot-Anchors
+              - YamlLint-DataSnapshot-MergeKey
+              - YamlLint-DataSnapshot-NullArguments
+            tests:
+              - FixingSubsystem_MessyDocument_IsFixedToCleanDocumentWithSameData
+
+          - id: YamlLint-Fixing-RefusesDataChange
+            title: >-
+              The Fixing subsystem shall not apply a fix whose result would load to other data or would not parse,
+              and shall apply the other fixes.
+            justification: |
+              Some fixes are safe in one place and not in another, for example blank lines inside a scalar. The
+              engine decides by the data and never trusts a rule to be right.
+            children:
+              - YamlLint-DocumentFixer-Refusal
+              - YamlLint-DocumentFixer-RefusalIsolated
+              - YamlLint-DocumentFixer-RefuseSyntaxBreak
+              - YamlLint-YamlFixer-TextRefusedOthers
+            tests:
+              - FixingSubsystem_FixThatChangesData_IsRefusedAndOthersAreApplied
+
+          - id: YamlLint-Fixing-ReportsRefusals
+            title: >-
+              The Fixing subsystem shall report each refused fix with the rule, position, and message of its
+              problem and a reason, and keep the problem among the remaining problems.
+            justification: |
+              The user has to know which problems were left alone and why.
+            children:
+              - YamlLint-YamlFixer-TextRefused
+            tests:
+              - FixingSubsystem_FixThatChangesData_IsRefusedAndOthersAreApplied
+
+          - id: YamlLint-Fixing-DeliberateRewrites
+            title: >-
+              The Fixing subsystem shall accept a fix that changes the order of the keys of a mapping or removes an
+              earlier duplicate key only when its rule declares that difference, and shall still refuse any other
+              change of the data.
+            justification: |
+              Rules that sort keys or remove duplicate keys rewrite the data in a way that a loader does not notice;
+              the engine must allow exactly that difference for exactly those rules.
+            children:
+              - YamlLint-DocumentFixer-Relaxations
+              - YamlLint-DataSnapshot-KeyOrder
+              - YamlLint-DataSnapshot-DuplicateKeys
+            tests:
+              - FixingSubsystem_RuleRelaxations_AllowOnlyWhatTheRuleDeclares
+
+          - id: YamlLint-Fixing-AppliedFixes
+            title: >-
+              The Fixing subsystem shall report each applied fix with the rule, position, and message of its
+              problem and the pass that applied it.
+            justification: |
+              The user needs to know what was changed and why.
+            children:
+              - YamlLint-DocumentFixer-AppliedFixes
+              - YamlLint-YamlFixer-AppliedAndRefused
+            tests:
+              - FixingSubsystem_MessyDocument_EveryAppliedFixIsOfAReportedRule
+
+          - id: YamlLint-Fixing-Phases
+            title: >-
+              The Fixing subsystem shall fix the content of a document first, its layout second, and the length of
+              its lines last, and check the document again between the stages.
+            justification: |
+              Wrapping a line is only right on text that the other fixes have already cleaned up, so that lines
+              that those fixes make short enough are not wrapped.
+            children:
+              - YamlLint-DocumentFixer-Phases
+            tests:
+              - FixingSubsystem_PassLimit_IsHonored
+
+          - id: YamlLint-Fixing-CombinedFixes
+            title: >-
+              The Fixing subsystem shall apply the fixes of all rules of a document together, and shall delay a fix
+              that conflicts with another fix to a later pass instead of losing it.
+            justification: |
+              A document that breaks many rules must be fixed in one run, whatever order the rules find their
+              problems in.
+            children:
+              - YamlLint-DocumentFixer-OverlappingFixes
+              - YamlLint-TextEditor-Apply
+              - YamlLint-TextEditor-ApplyKinds
+              - YamlLint-TextEditor-ApplyNeighbors
+              - YamlLint-TextEditor-ApplyRejects
+              - YamlLint-TextEditor-CollectDisjoint
+              - YamlLint-TextEditor-CollectConflicts
+              - YamlLint-TextEditor-CollectAtomic
+              - YamlLint-TextEditor-NoOp
+              - YamlLint-TextEditor-NullArguments
+            tests:
+              - FixingSubsystem_MessyDocument_IsFixedToCleanDocumentWithSameData
+
+          - id: YamlLint-Fixing-Stable
+            title: >-
+              The Fixing subsystem shall change nothing when it fixes text or files that it fixed before, and shall
+              stop when passes would repeat a text.
+            justification: |
+              A fix must be safe to run in every build, and rules that undo each other must not make a run endless.
+            children:
+              - YamlLint-YamlFixer-FilesStable
+              - YamlLint-DocumentFixer-CycleStop
+            tests:
+              - FixingSubsystem_FixTwice_SecondRunIsNoOp
+
+          - id: YamlLint-Fixing-PassLimit
+            title: >-
+              The Fixing subsystem shall stop after the number of passes that the options allow, ten by default
+              and between 1 and 1000, and report that the limit was reached.
+            justification: |
+              A bound on the work guarantees that fixing ends.
+            children:
+              - YamlLint-DocumentFixer-PassLimit
+              - YamlLint-YamlFixer-TextPassLimit
+              - YamlLint-YamlFixer-OptionsDefault
+              - YamlLint-YamlFixer-OptionsRange
+            tests:
+              - FixingSubsystem_PassLimit_IsHonored
+
+          - id: YamlLint-Fixing-SyntaxErrors
+            title: >-
+              The Fixing subsystem shall not change a text or file that does not parse, and shall report its syntax
+              problem.
+            justification: |
+              Without the data of a document no fix can be checked, and a file with a syntax error needs a person.
+            children:
+              - YamlLint-DocumentFixer-SyntaxErrors
+              - YamlLint-YamlFixer-TextSyntaxError
+              - YamlLint-YamlFixer-FilesSyntaxError
+            tests:
+              - FixingSubsystem_SyntaxErrorText_IsNotModified
+              - FixingSubsystem_SyntaxErrorFile_IsNotModified
+
+          - id: YamlLint-Fixing-Directives
+            title: >-
+              The Fixing subsystem shall not fix a problem that a `# yamllint` directive disables, and shall leave a
+              file alone whose first line is `# yamllint disable-file`.
+            justification: |
+              A project that silences a rule on purpose does not want the lines changed.
+            children:
+              - YamlLint-DocumentFixer-Directives
+              - YamlLint-YamlFixer-TextDirectives
+              - YamlLint-YamlFixer-TextDisableFile
+            tests:
+              - FixingSubsystem_Directives_DisableTheFixOfTheDisabledRule
+              - FixingSubsystem_DisableFileDirective_LeavesFileAlone
+
+          - id: YamlLint-Fixing-RuleSettings
+            title: >-
+              The Fixing subsystem shall fix only the problems of the rules that the settings enable, with their
+              options, whatever their level, and not for files that the ignore patterns of a rule match.
+            justification: |
+              A rule that is off, or does not apply to a path, must not change it.
+            children:
+              - YamlLint-YamlFixer-TextEnabledRules
+              - YamlLint-YamlFixer-TextRuleIgnore
+              - YamlLint-DocumentFixer-RuleIgnore
+            tests:
+              - FixingSubsystem_RuleSettingsAndIgnorePatterns_SelectWhatIsFixed
+
+          - id: YamlLint-Fixing-InvalidOptions
+            title: >-
+              The Fixing subsystem shall reject settings that contain invalid rule options with an exception that
+              lists every invalid option, before it fixes any text or file.
+            justification: |
+              A mistake in an option must stop the run with the full list of what to correct.
+            children:
+              - YamlLint-YamlFixer-TextInvalidOptions
+              - YamlLint-YamlFixer-FilesInvalidOptions
+            tests:
+              - FixingSubsystem_InvalidRuleOptions_AreReportedBeforeAnyFileIsChanged
+
+          - id: YamlLint-Fixing-WriteOnlyWhenChanged
+            title: >-
+              The Fixing subsystem shall write only the files whose text changed, each through a temporary file in
+              its folder that replaces the original in one step, and keep the permissions of the file.
+            justification: |
+              Files that need nothing keep their time stamp, and a failed write never leaves half a file.
+            children:
+              - YamlLint-YamlFixer-FilesWriteOnlyWhenChanged
+              - YamlLint-YamlFixer-FilesAtomicWrite
+              - YamlLint-YamlFixer-FilesPermissions
+            tests:
+              - FixingSubsystem_Files_AreWrittenOnlyWhenChangedAndKeepEncodingAndLineEndings
+
+          - id: YamlLint-Fixing-KeepsEncoding
+            title: >-
+              The Fixing subsystem shall write a file in the encoding and with the byte order mark that it was read
+              with.
+            justification: |
+              A fix must not change the encoding of a file, which other tools may depend on.
+            children:
+              - YamlLint-YamlFixer-FilesEncoding
+            tests:
+              - FixingSubsystem_Files_AreWrittenOnlyWhenChangedAndKeepEncodingAndLineEndings
+
+          - id: YamlLint-Fixing-KeepsLineEndings
+            title: >-
+              The Fixing subsystem shall keep the line ending style of a file and write it into the lines that a fix
+              adds.
+            justification: |
+              A fix must not mix the line endings of a file.
+            children:
+              - YamlLint-YamlFixer-FilesLineEndings
+              - YamlLint-YamlFixer-TextLineEndings
+            tests:
+              - FixingSubsystem_Files_AreWrittenOnlyWhenChangedAndKeepEncodingAndLineEndings
+
+          - id: YamlLint-Fixing-DryRun
+            title: >-
+              The Fixing subsystem shall, when asked not to write, leave every file as it is and still report the
+              fixed text of each file.
+            justification: |
+              A dry run shows what a fix would do, so that it can be reviewed before it is applied.
+            children:
+              - YamlLint-YamlFixer-FilesDryRun
+            tests:
+              - FixingSubsystem_DryRun_WritesNothingAndReportsFixedTextAndDiff
+
+          - id: YamlLint-Fixing-Diff
+            title: >-
+              The Fixing subsystem shall describe the change of a fixed file as a unified diff with its display
+              path.
+            justification: |
+              The result of a dry run is read by people and tools in the format of `diff -u`.
+            children:
+              - YamlLint-YamlFixer-ResultDiff
+              - YamlLint-UnifiedDiff-Equal
+              - YamlLint-UnifiedDiff-Header
+              - YamlLint-UnifiedDiff-Context
+              - YamlLint-UnifiedDiff-Hunks
+              - YamlLint-UnifiedDiff-ChangeKinds
+              - YamlLint-UnifiedDiff-NoNewline
+              - YamlLint-UnifiedDiff-LineEndings
+              - YamlLint-UnifiedDiff-Deterministic
+              - YamlLint-UnifiedDiff-LargeChanges
+              - YamlLint-UnifiedDiff-NullArguments
+            tests:
+              - FixingSubsystem_DryRun_WritesNothingAndReportsFixedTextAndDiff
+
+          - id: YamlLint-Fixing-Failures
+            title: >-
+              The Fixing subsystem shall report a path that does not exist, a file that cannot be read, and a file
+              that cannot be written as failures, and still fix the other files.
+            justification: |
+              A run that could not fix everything must say so, and one bad path must not hide the results for the
+              others.
+            children:
+              - YamlLint-YamlFixer-FilesFailures
+              - YamlLint-YamlFixer-FilesWriteFailure
+            tests:
+              - FixingSubsystem_MissingPath_IsFailureAndOtherFilesAreFixed
+
+          - id: YamlLint-Fixing-Cancellation
+            title: >-
+              The Fixing subsystem shall stop fixing files when the cancellation token of the caller is canceled.
+            justification: |
+              A run over a large tree takes time, and a caller who interrupts it expects it to stop.
+            children:
+              - YamlLint-YamlFixer-FilesCancellation
+              - YamlLint-DocumentFixer-Cancellation
+            tests:
+              - FixingSubsystem_CanceledToken_ThrowsOperationCanceledException
+
+          - id: YamlLint-Fixing-FixableProblems
+            title: >-
+              The Fixing subsystem shall fix every problem that a lint run reports as fixable, except those that it
+              refuses, and leave every other problem reported.
+            justification: |
+              The flag of a problem is a promise to the user that a fix run will repair it, so the two must agree.
+            tests:
+              - FixingSubsystem_FixableFlag_IsTrueExactlyForProblemsThatAreFixed
+              - FixingSubsystem_FixableFlag_DistinguishesFixableFromUnfixableProblems
+
+          - id: YamlLint-Fixing-RemainingProblems
+            title: >-
+              The Fixing subsystem shall report as the remaining problems of a fixed file exactly the problems that
+              a lint of the fixed text reports.
+            justification: |
+              The user needs the list of what is still wrong after the fix, and it must be the list that a lint run
+              gives.
+            children:
+              - YamlLint-YamlFixer-TextRemaining
+              - YamlLint-DocumentFixer-Unfixable
+            tests:
+              - FixingSubsystem_RemainingProblems_AreWhatALintOfTheWrittenFileReports
+
+          - id: YamlLint-Fixing-ResultModel
+            title: >-
+              The Fixing subsystem shall describe the outcome of a run for each file with its original and fixed
+              text, its passes, and its applied, refused, and remaining fixes and problems, and count the files and
+              fixes of the run.
+            justification: |
+              Consumers report and decide the exit status of a run from these facts.
+            children:
+              - YamlLint-YamlFixer-ResultFixedFile
+              - YamlLint-YamlFixer-ResultCounts
+              - YamlLint-YamlFixer-ResultValidation
+              - YamlLint-YamlFixer-RequestDefaults
+            tests:
+              - FixingSubsystem_Files_AreWrittenOnlyWhenChangedAndKeepEncodingAndLineEndings
+
+          - id: YamlLint-Fixing-Immutable
+            title: >-
+              The Fixing subsystem shall provide results and requests whose lists neither the caller that created
+              them nor a consumer can change afterwards.
+            justification: |
+              Results and requests are shared between threads and passed between components, so they must not
+              change after they are created.
+            children:
+              - YamlLint-YamlFixer-ResultImmutable
+            tests:
+              - FixingSubsystem_Result_ListsCannotBeChanged

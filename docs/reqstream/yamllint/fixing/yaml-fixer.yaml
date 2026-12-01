@@ -1,0 +1,436 @@
+---
+# Software Unit Requirements for the YamlFixer Unit
+#
+# The YamlFixer unit is the public entry point of fixing: it fixes a text that the caller holds, and it selects,
+# reads, fixes, and writes the files of a request. The unit also holds the public types of the result and of the
+# request: the fixed file, the result of a run, the options, and the applied and refused fixes. Each requirement
+# states one observable behavior.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Fixing Subsystem Requirements
+        sections:
+          - title: YamlFixer Unit Requirements
+            requirements:
+              - id: YamlLint-YamlFixer-TextFix
+                title: >-
+                  The YamlFixer shall fix the problems of a text that have a fix, with the rules, options, and levels
+                  of the settings, and return the fixed text.
+                justification: |
+                  Editors, services, and tests fix text that is not in a file, with the settings of the project.
+                tests:
+                  - YamlFixer_FixText_FixableRuleWithDefaultOptions_FixesItsProblem
+                  - YamlFixer_FixText_LongComment_IsWrappedWithinTheDefaultLimit
+
+              - id: YamlLint-YamlFixer-TextUnchanged
+                title: >-
+                  The YamlFixer shall return a text that has nothing to fix, and the empty text, unchanged.
+                justification: |
+                  A clean text must never be touched, so that fixing a whole tree changes only what needs it.
+                tests:
+                  - YamlFixer_FixText_CleanText_IsUnchanged
+                  - YamlFixer_FixText_EmptyText_IsUnchanged
+
+              - id: YamlLint-YamlFixer-TextByteOrderMark
+                title: >-
+                  The YamlFixer shall ignore a byte order mark character at the start of a text and not include it
+                  in the original or the fixed text.
+                justification: |
+                  A text that was decoded without removing the mark would shift the columns of its first line, as
+                  it would for the linter.
+                tests:
+                  - YamlFixer_FixText_LeadingByteOrderMark_IsIgnored
+                  - YamlFixer_FixText_OnlyByteOrderMark_IsEmptyText
+
+              - id: YamlLint-YamlFixer-TextDisplayPath
+                title: >-
+                  The YamlFixer shall report the display path that the caller gave, unchanged, in the fixed file and
+                  in its problems.
+                justification: |
+                  The caller decides how a text is named in its output.
+                tests:
+                  - YamlFixer_FixText_DisplayPath_IsKeptAsGivenAndShownInProblems
+
+              - id: YamlLint-YamlFixer-TextEnabledRules
+                title: >-
+                  The YamlFixer shall fix only the problems of the rules that the settings enable, whatever their
+                  level.
+                justification: |
+                  A rule that is off must not change the file, and a rule at warning level still states how the
+                  project wants its files to look.
+                tests:
+                  - YamlFixer_FixText_OnlyEnabledRulesFix
+                  - YamlFixer_FixText_NoEnabledRule_ChangesNothing
+                  - YamlFixer_FixText_RuleAtWarningLevel_FixesToo
+
+              - id: YamlLint-YamlFixer-TextRuleIgnore
+                title: >-
+                  The YamlFixer shall not fix the problems of a rule for a text whose display path matches the ignore
+                  patterns of that rule, and shall still fix the problems of the other rules.
+                justification: |
+                  A rule that does not apply to generated or vendored files must not change them, while the other
+                  rules still do.
+                tests:
+                  - YamlFixer_FixText_RuleIgnorePattern_SkipsMatchingDisplayPaths
+                  - YamlFixer_FixText_RuleIgnorePattern_OtherRulesStillFix
+
+              - id: YamlLint-YamlFixer-TextDirectives
+                title: >-
+                  The YamlFixer shall not fix a problem of a rule on a line where a `# yamllint` directive disables
+                  that rule.
+                justification: |
+                  A project that silences a rule for a line on purpose does not want that line changed.
+                tests:
+                  - YamlFixer_FixText_Directives_DisableTheFixOfTheDisabledRule
+
+              - id: YamlLint-YamlFixer-TextDisableFile
+                title: >-
+                  The YamlFixer shall leave a text unchanged whose first line is `# yamllint disable-file`.
+                justification: |
+                  A file that is excluded from the rules is not touched by a fix.
+                tests:
+                  - YamlFixer_FixText_DisableFileDirective_LeavesFileAlone
+
+              - id: YamlLint-YamlFixer-TextLineEndings
+                title: >-
+                  The YamlFixer shall write the line ending that a text already uses into the lines that a fix adds.
+                justification: |
+                  A fix must not mix the line endings of a file.
+                tests:
+                  - YamlFixer_FixText_CrlfFile_KeepsCrlfWhenInsertingLines
+                  - YamlFixer_FixText_CrlfFile_WrappedCommentUsesCrlf
+
+              - id: YamlLint-YamlFixer-TextSyntaxError
+                title: >-
+                  The YamlFixer shall return a text that does not parse unchanged, with its syntax problem among the
+                  remaining problems.
+                justification: |
+                  Without the data of the text there is no way to check that a fix keeps it, so a text that does not
+                  parse is never changed.
+                tests:
+                  - YamlFixer_FixText_SyntaxError_IsReturnedUnchangedWithSyntaxProblem
+
+              - id: YamlLint-YamlFixer-TextRefused
+                title: >-
+                  The YamlFixer shall list each fix that would change the data of the text as a refused fix with the
+                  rule, the position, the message, and a reason, and shall not apply it.
+                justification: |
+                  A fix must never change what the YAML means, and the user has to know which problems were left
+                  and why.
+                tests:
+                  - YamlFixer_FixText_FixThatChangesData_IsRefusedWithReason
+                  - YamlFixer_FixText_BlankLinesInsideBlockScalar_AreRefused
+
+              - id: YamlLint-YamlFixer-TextRefusedOthers
+                title: >-
+                  The YamlFixer shall apply the other fixes of a text when it refuses a fix.
+                justification: |
+                  One fix that cannot be made safely must not stop the fixes that can.
+                tests:
+                  - YamlFixer_FixText_RefusedFixAmongOtherFixes_OtherFixesAreApplied
+
+              - id: YamlLint-YamlFixer-TextRemaining
+                title: >-
+                  The YamlFixer shall report as the remaining problems of a fixed text exactly the problems that a
+                  lint of the fixed text reports, at the levels of the settings.
+                justification: |
+                  The user needs the list of what is still wrong after the fix, and it must be the list that a lint
+                  run gives.
+                tests:
+                  - YamlFixer_FixText_RemainingProblems_AreWhatLintTextReportsForFixedText
+                  - YamlFixer_FixText_UnfixableProblem_KeepsLevelOfRule
+
+              - id: YamlLint-YamlFixer-TextPassLimit
+                title: >-
+                  The YamlFixer shall stop after the number of passes that the options allow, and report that the
+                  limit was reached when fixable problems were left.
+                justification: |
+                  A bound on the work guarantees that fixing ends, and the caller must learn that more passes might
+                  fix more.
+                tests:
+                  - YamlFixer_FixText_MaxPassesOne_StopsAfterOnePassAndReportsLimit
+                  - YamlFixer_FixText_MaxPassesTwo_FinishesAndAppliedFixesCarryTheirPass
+                  - YamlFixer_FixText_MaxPassesLargest_IsAccepted
+
+              - id: YamlLint-YamlFixer-TextInvalidOptions
+                title: >-
+                  The YamlFixer shall reject settings with invalid rule options with an argument exception whose
+                  message lists every problem.
+                justification: |
+                  The caller needs the full list of what to correct, before anything is fixed.
+                tests:
+                  - YamlFixer_FixText_InvalidRuleOptions_ThrowsArgumentExceptionListingEveryProblem
+
+              - id: YamlLint-YamlFixer-TextNullArguments
+                title: >-
+                  The YamlFixer shall reject a null text, display path, or settings with an argument null exception
+                  and shall treat null options as the default options.
+                justification: |
+                  A missing value is a caller error that must be reported at the call.
+                tests:
+                  - YamlFixer_FixText_NullArguments_ThrowArgumentNullException
+                  - YamlFixer_FixText_NullOptions_MeansDefaultOptions
+
+              - id: YamlLint-YamlFixer-TextDeterministic
+                title: >-
+                  The YamlFixer shall give the same result when it fixes the same text with the same settings again,
+                  also from many threads.
+                justification: |
+                  Editors, services, and build tasks fix from several threads with the settings of one project, so
+                  hidden state would corrupt results.
+                tests:
+                  - YamlFixer_FixText_SameInputTwice_GivesSameResult
+                  - YamlFixer_FixText_ParallelCallsWithSameSettings_GiveEqualResults
+
+              - id: YamlLint-YamlFixer-FilesFix
+                title: >-
+                  The YamlFixer shall select, read, and fix the files of a request with its settings, in selection
+                  order, and write each file that changed.
+                justification: |
+                  Applications and the tool fix a tree of files in one call.
+                tests:
+                  - YamlFixer_FixFilesAsync_ChangedFile_IsWritten
+                  - YamlFixer_FixFilesAsync_SeveralFiles_ResultCountsAreComputed
+                  - YamlFixer_FixFilesAsync_AbsolutePath_IsFixed
+
+              - id: YamlLint-YamlFixer-FilesSelection
+                title: >-
+                  The YamlFixer shall select the files of a request like the linter does: from the YAML file patterns
+                  and the ignore patterns of the settings, the working directory when no path is given, and the root
+                  of the settings as the base of the ignore patterns.
+                justification: |
+                  A fix run must change exactly the files that a lint run checks.
+                tests:
+                  - YamlFixer_FixFilesAsync_Directory_UsesYamlFilesAndIgnorePatternsOfSettings
+                  - YamlFixer_FixFilesAsync_NoPaths_MeansWorkingDirectory
+                  - YamlFixer_FixFilesAsync_SettingsRoot_IsBaseOfIgnorePatterns
+
+              - id: YamlLint-YamlFixer-FilesDisplayPaths
+                title: >-
+                  The YamlFixer shall show the path of a file relative to the working directory with `/` as separator.
+                justification: |
+                  Output that is the same on every platform can be compared and tested.
+                tests:
+                  - YamlFixer_FixFilesAsync_RelativePath_IsRelativeToWorkingDirectoryAndDisplayedWithSlash
+
+              - id: YamlLint-YamlFixer-FilesWriteOnlyWhenChanged
+                title: >-
+                  The YamlFixer shall write a file only when its text changed.
+                justification: |
+                  A file that needs nothing must keep its time stamp and not make a build or an editor reload it.
+                tests:
+                  - YamlFixer_FixFilesAsync_UnchangedFile_IsNotWritten
+                  - YamlFixer_FixFilesAsync_EmptyFile_IsNotWritten
+
+              - id: YamlLint-YamlFixer-FilesAtomicWrite
+                title: >-
+                  The YamlFixer shall replace a changed file in one step, through a temporary file in the same
+                  folder, and leave no temporary file behind.
+                justification: |
+                  A failed write must not leave a half-written file, and a run must not litter the tree.
+                tests:
+                  - YamlFixer_FixFilesAsync_ChangedFile_LeavesNoTemporaryFile
+
+              - id: YamlLint-YamlFixer-FilesPermissions
+                title: >-
+                  The YamlFixer shall keep the permissions of a changed file on systems that have them.
+                justification: |
+                  Fixing an executable file must not make it unusable.
+                tests:
+                  - YamlFixer_FixFilesAsync_ChangedFile_KeepsUnixPermissions
+
+              - id: YamlLint-YamlFixer-FilesEncoding
+                title: >-
+                  The YamlFixer shall write a changed file in the encoding it was read in, with the same byte order
+                  mark.
+                justification: |
+                  A fix must not change the encoding of a file, which other tools may depend on.
+                tests:
+                  - YamlFixer_FixFilesAsync_Encoding_IsPreservedByteForByte
+
+              - id: YamlLint-YamlFixer-FilesLineEndings
+                title: >-
+                  The YamlFixer shall keep the line ending style of a file that it fixes.
+                justification: |
+                  A fix must not turn a file with Windows line endings into one with mixed endings.
+                tests:
+                  - YamlFixer_FixFilesAsync_CrlfFile_KeepsCrlf
+
+              - id: YamlLint-YamlFixer-FilesDryRun
+                title: >-
+                  The YamlFixer shall write nothing when the request does not ask for changes to be written, and
+                  shall still report the fixed text of each file.
+                justification: |
+                  A dry run shows what a fix would do, so that it can be reviewed before it is applied.
+                tests:
+                  - YamlFixer_FixFilesAsync_WriteChangesFalse_WritesNothingAndReportsFixedText
+
+              - id: YamlLint-YamlFixer-FilesSyntaxError
+                title: >-
+                  The YamlFixer shall not write a file that does not parse, and shall report its syntax problem.
+                justification: |
+                  A file whose data cannot be checked is never changed.
+                tests:
+                  - YamlFixer_FixFilesAsync_SyntaxErrorFile_IsNotWrittenAndReportsSyntaxProblem
+
+              - id: YamlLint-YamlFixer-FilesFailures
+                title: >-
+                  The YamlFixer shall report a path that does not exist and a file that cannot be read as failures
+                  and still fix the other files.
+                justification: |
+                  One bad path must not hide the results for the others, and a run that could not check everything
+                  must say so.
+                tests:
+                  - YamlFixer_FixFilesAsync_UnreadableFile_IsFailureAndOthersAreFixedInOrder
+                  - YamlFixer_FixFilesAsync_MissingPath_IsFailureAndRunContinues
+
+              - id: YamlLint-YamlFixer-FilesWriteFailure
+                title: >-
+                  The YamlFixer shall report a file that cannot be written as a failure, and still report its fixed
+                  text.
+                justification: |
+                  A failed write is data, not an exception, so that the other files are fixed and the user sees what
+                  could not be written.
+                tests:
+                  - YamlFixer_FixFilesAsync_ReadOnlyFile_IsWriteFailureWithFixedTextInResult
+
+              - id: YamlLint-YamlFixer-FilesStable
+                title: >-
+                  The YamlFixer shall change nothing when it fixes files that it fixed before.
+                justification: |
+                  A second run of a fix must be a no-op, so that it can be part of a build.
+                tests:
+                  - YamlFixer_FixFilesAsync_SecondRun_ChangesNothing
+
+              - id: YamlLint-YamlFixer-FilesCancellation
+                title: >-
+                  The YamlFixer shall stop fixing files when the cancellation token of the caller is canceled.
+                justification: |
+                  A run over a large tree takes time, and a caller who interrupts it expects it to stop.
+                tests:
+                  - YamlFixer_FixFilesAsync_CanceledToken_ThrowsOperationCanceledException
+
+              - id: YamlLint-YamlFixer-FilesInvalidOptions
+                title: >-
+                  The YamlFixer shall reject settings with invalid rule options with an argument exception from the
+                  call itself, before it reads any file.
+                justification: |
+                  A mistake in an option must stop the run with the full list of what to correct.
+                tests:
+                  - YamlFixer_FixFilesAsync_InvalidRuleOptions_ThrowsArgumentExceptionFromCall
+
+              - id: YamlLint-YamlFixer-FilesNullArguments
+                title: >-
+                  The YamlFixer shall reject a null request and null settings with an argument null exception.
+                justification: |
+                  A missing value is a caller error that must be reported at the call.
+                tests:
+                  - YamlFixer_FixFilesAsync_NullArguments_ThrowArgumentNullException
+
+              - id: YamlLint-YamlFixer-ResultFixedFile
+                title: >-
+                  The YamlFixer shall describe the outcome for a file with its display path, its original and fixed
+                  text, whether it changed and was written, the number of passes, whether the pass limit was reached,
+                  and its applied fixes, refused fixes, and remaining problems.
+                justification: |
+                  Consumers report and decide from these facts.
+                tests:
+                  - FixedFile_Constructor_ValidArguments_StoresEveryValue
+                  - FixedFile_Constructor_WasWrittenOmitted_IsFalse
+                  - FixedFile_Constructor_EmptyValues_AreAccepted
+                  - FixedFile_IsChanged_EqualTexts_IsFalse
+                  - FixedFile_IsChanged_DifferentTexts_IsTrue
+
+              - id: YamlLint-YamlFixer-ResultDiff
+                title: >-
+                  The YamlFixer shall create the unified diff of the change of a fixed file with its display path, and
+                  the empty string for a file that did not change.
+                justification: |
+                  A dry run shows its changes as a diff that people and tools know how to read.
+                tests:
+                  - FixedFile_ToUnifiedDiff_ChangedFile_ReturnsDiffWithDisplayPath
+                  - FixedFile_ToUnifiedDiff_UnchangedFile_ReturnsEmptyString
+
+              - id: YamlLint-YamlFixer-ResultCounts
+                title: >-
+                  The YamlFixer shall count in a result the files checked, the files changed, the fixes applied, and
+                  the remaining problems by level, and not count the failures as files.
+                justification: |
+                  A caller reports how many files were fixed and decides its exit status from what is left.
+                tests:
+                  - FixResult_Constructor_NoFilesAndNoFailures_HasZeroCounts
+                  - FixResult_Constructor_Files_ComputesCounts
+                  - FixResult_RemainingProblems_AreFlattenedInFileOrder
+                  - FixResult_Constructor_Failures_AreKeptAndNotCounted
+                  - FixResult_Constructor_CleanUnchangedFile_IsOnlyChecked
+
+              - id: YamlLint-YamlFixer-ResultImmutable
+                title: >-
+                  The YamlFixer shall provide results and requests whose lists neither the caller that created them
+                  nor a consumer can change afterwards.
+                justification: |
+                  Results and requests are shared between threads and passed between components, so they must not
+                  change after they are created.
+                tests:
+                  - FixedFile_Lists_AreCopiesOfTheSource
+                  - FixedFile_Lists_AreReadOnly
+                  - FixResult_Lists_AreReadOnlyCopies
+                  - FixFilesRequest_Paths_AreCopiedAndReadOnly
+
+              - id: YamlLint-YamlFixer-ResultValidation
+                title: >-
+                  The YamlFixer shall reject null values and a negative pass count when a fixed file or a result is
+                  created.
+                justification: |
+                  An invalid result must be found where it is made, not where it is used.
+                tests:
+                  - FixedFile_Constructor_NullArguments_ThrowArgumentNullException
+                  - FixedFile_Constructor_NullListElements_ThrowArgumentNullException
+                  - FixedFile_Constructor_NegativePassCount_ThrowsArgumentOutOfRangeException
+                  - FixResult_Constructor_NullArguments_ThrowArgumentNullException
+                  - FixResult_Constructor_NullElements_ThrowArgumentNullException
+
+              - id: YamlLint-YamlFixer-AppliedAndRefused
+                title: >-
+                  The YamlFixer shall describe an applied fix with its rule, position, message, and pass, and a refused
+                  fix with its rule, position, message, and reason, as values that are equal when their fields are.
+                justification: |
+                  Consumers print and compare these facts.
+                tests:
+                  - AppliedFix_Constructor_StoresEveryValue
+                  - AppliedFix_Equality_IsByValueAndWithChangesCopy
+                  - RefusedFix_Constructor_StoresEveryValue
+                  - RefusedFix_Equality_IsByValueAndWithChangesCopy
+
+              - id: YamlLint-YamlFixer-RequestDefaults
+                title: >-
+                  The YamlFixer shall take for a request without paths the working directory, without options the
+                  default options, and as the default to write the changed files.
+                justification: |
+                  A request with only settings does the usual thing.
+                tests:
+                  - FixFilesRequest_Defaults_AreWriteWithDefaultOptionsAndNoPaths
+                  - FixFilesRequest_Properties_AreStored
+                  - FixFilesRequest_Paths_NullListOrNullElement_ThrowsArgumentNullException
+
+              - id: YamlLint-YamlFixer-OptionsDefault
+                title: >-
+                  The YamlFixer shall allow ten passes when the options do not say otherwise.
+                justification: |
+                  The default is far more than ordinary files need and still bounds the work.
+                tests:
+                  - FixOptions_MaxPasses_Default_IsTen
+                  - FixOptions_Default_HasDefaultValuesAndIsShared
+
+              - id: YamlLint-YamlFixer-OptionsRange
+                title: >-
+                  The YamlFixer shall accept a number of passes from 1 to 1000 and reject any other with an argument
+                  out of range exception.
+                justification: |
+                  A run needs at least one pass, and a bound keeps a mistake from making a run endless.
+                tests:
+                  - FixOptions_LargestMaxPasses_IsOneThousand
+                  - FixOptions_MaxPasses_ValidValue_IsStored
+                  - FixOptions_MaxPasses_InvalidValue_ThrowsArgumentOutOfRangeException
+                  - FixOptions_With_ChangesCopyAndValidates

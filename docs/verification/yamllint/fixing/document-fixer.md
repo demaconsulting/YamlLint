@@ -1,0 +1,77 @@
+### DocumentFixer
+
+#### Verification Approach
+
+`DocumentFixer` is verified with unit tests in `DocumentFixerTests.cs`. Two kinds of rules are used. The real rules,
+created from settings, prove the loop with the behavior of real fixes: several problems in one pass, the order of the
+phases, the directives, and the ignore patterns. A fake rule (`FakeFixableRule`), driven by a delegate in the test,
+makes the engine meet combinations that no real rule produces: fixes that overlap, fixes that change the data, rules
+that undo each other, a rule that needs more passes than allowed, and the data relaxations. The unit performs no I/O, so
+nothing else is replaced. Each test runs `DocumentFixer.Fix` and asserts on the `FixOutcome` (the text, the passes, the
+applied and refused fixes, and the remaining problems).
+
+#### Test Environment
+
+N/A - standard test environment.
+
+#### Acceptance Criteria
+
+- All unit tests pass with zero failures.
+- A document without a problem, and the empty document, are returned unchanged with no pass.
+- All non-overlapping fixes of a phase are applied in one pass; fixes of different phases are applied in the order of
+  the phases; an overlapping fix waits and is applied in a later pass.
+- A fix that changes the data or the syntax is refused and listed, the other fixes are applied, and the refused fix is
+  named exactly; a data relaxation allows only the difference that it names.
+- The loop ends at the cycle, at the pass limit, and on a syntax error, and a canceled token stops it with an exception.
+- The directives and the ignore patterns are honored, and the remaining problems equal a lint of the fixed text.
+
+#### Test Scenarios
+
+**Nothing to fix**: A clean document, the empty document, and a problem without a fix give an unchanged text with no
+pass, and the problem is remaining. Tested by `DocumentFixer_Fix_NoProblem_ReturnsTextUnchangedWithoutPasses`,
+`DocumentFixer_Fix_EmptyText_ReturnsEmptyText`, and `DocumentFixer_Fix_ProblemWithoutFix_IsRemainingAndUnfixable`.
+
+**One pass**: Several fixable problems of one phase are fixed in one pass, and each applied fix carries its rule,
+position, message, and pass. Tested by `DocumentFixer_Fix_SeveralFixableProblems_AreFixedInOnePass`,
+`DocumentFixer_Fix_FixesOfOnePhase_AreAppliedInOnePass`, and
+`DocumentFixer_Fix_AppliedFix_CarriesRulePositionMessageAndPass`.
+
+**Fixes that change nothing**: A fix whose edits are all no-ops is dropped without a pass, and a fix with a no-op edit
+and a real edit is applied. Tested by `DocumentFixer_Fix_FixWithOnlyNoOpEdits_IsDroppedWithoutPass` and
+`DocumentFixer_Fix_FixWithNoOpAndRealEdit_IsApplied`.
+
+**Phases and overlap**: Fixes of different phases are applied in the order of the phases, an overlapping fix waits for
+the next pass, and a fix that waited behind a refused fix is applied in the same pass. Tested by
+`DocumentFixer_Fix_FixesOfDifferentPhases_AreAppliedInPhaseOrder`, `DocumentFixer_Fix_OverlappingFix_WaitsForNextPass`,
+and `DocumentFixer_Fix_FixWaitingBehindRefusedFix_IsAppliedInSamePass`.
+
+**Refusal**: A fix that changes the data is refused and the text stays, several refused fixes are all listed, a refused
+fix among good fixes leaves the others applied, a refusal in an earlier phase does not stop a later phase, and a fix
+that breaks the syntax is refused. Tested by `DocumentFixer_Fix_FixChangesData_IsRefusedAndTextUnchanged`,
+`DocumentFixer_Fix_SeveralRefusedFixes_AreAllListed`, `DocumentFixer_Fix_RefusedFixAmongGoodFixes_OthersAreApplied`,
+`DocumentFixer_Fix_RefusedFixInEarlierPhase_LaterPhaseIsStillFixed`, and `DocumentFixer_Fix_FixBreaksSyntax_IsRefused`.
+
+**Data relaxations**: Reordering keys needs the key order relaxation, removing an earlier duplicate key needs the
+duplicate keys relaxation, and removing the last one is refused even with it. Tested by
+`DocumentFixer_Fix_KeyReordering_NeedsKeyOrderRelaxation`,
+`DocumentFixer_Fix_DuplicateKeyRemoval_NeedsDuplicateKeysRelaxation`, and
+`DocumentFixer_Fix_DuplicateKeyRemovalKeepingFirstValue_IsRefusedEvenWithRelaxation`.
+
+**End of the loop**: Rules that undo each other, and a rule that toggles the text, stop at the cycle; a rule that needs
+four passes honors the limit; a document with a syntax error is never changed; a canceled token, also between passes,
+throws. Tested by `DocumentFixer_Fix_RulesThatUndoEachOther_StopAtTheCycle`,
+`DocumentFixer_Fix_RuleThatTogglesText_StopsAtTheCycle`, `DocumentFixer_Fix_RuleThatNeedsFourPasses_HonorsPassLimit`,
+`DocumentFixer_Fix_SyntaxError_IsNeverChanged`, `DocumentFixer_Fix_CanceledToken_ThrowsOperationCanceledException`, and
+`DocumentFixer_Fix_CanceledBetweenPasses_ThrowsOperationCanceledException`.
+
+**Directives and ignore patterns**: A disable-line directive, a disable and enable range for one rule and for all rules,
+a disabled finding of a fake rule, a disable-file directive, an ignore pattern, and an ignore pattern for one rule only
+decide what is fixed. Tested by `DocumentFixer_Fix_DisableLineDirective_SkipsThatLine`,
+`DocumentFixer_Fix_DisableBlockForRule_SkipsOnlyThatRule`, `DocumentFixer_Fix_DisableBlockForAllRules_SkipsEveryRule`,
+`DocumentFixer_Fix_DisabledFindingOfFakeRule_GivesNoProblemAndNoFix`,
+`DocumentFixer_Fix_DisableFileDirective_LeavesFileAlone`, `DocumentFixer_Fix_RuleIgnorePattern_SkipsMatchingPaths`, and
+`DocumentFixer_Fix_OneRuleIgnored_OtherRulesStillFix`.
+
+**Remaining problems and arguments**: The remaining problems equal a lint of the fixed text, and null arguments are
+rejected. Tested by `DocumentFixer_Fix_Remaining_EqualsLintOfFixedText` and
+`DocumentFixer_Fix_NullArguments_ThrowArgumentNullException`.

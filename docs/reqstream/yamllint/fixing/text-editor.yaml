@@ -1,0 +1,121 @@
+---
+# Software Unit Requirements for the TextEditor Unit
+#
+# The TextEditor unit applies a set of text edits to a text at once, and collects the edits of a pass without
+# conflicts. Each requirement states one observable behavior.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Fixing Subsystem Requirements
+        sections:
+          - title: TextEditor Unit Requirements
+            requirements:
+              - id: YamlLint-TextEditor-Apply
+                title: >-
+                  The TextEditor shall apply edits that refer to the original text, given in any order, and give the
+                  same text for any order.
+                justification: |
+                  The fixes of a pass are collected independently, so applying them must not depend on the order in
+                  which they were found.
+                tests:
+                  - TextEditor_Apply_EditsInAnyOrder_GiveTheSameText
+                  - TextEditor_Apply_NoEdits_ReturnsTheText
+                  - TextEditor_Apply_EditsCollectedByEditor_AreApplied
+
+              - id: YamlLint-TextEditor-ApplyKinds
+                title: >-
+                  The TextEditor shall apply insertions, deletions, and replacements, at the start, in the middle, and
+                  at the end of a text, and in an empty text.
+                justification: |
+                  Fixes insert markers, delete whitespace, and replace gaps anywhere in a text.
+                tests:
+                  - TextEditor_Apply_InsertionAtStart_PrependsText
+                  - TextEditor_Apply_InsertionAtEnd_AppendsText
+                  - TextEditor_Apply_InsertionIntoEmptyText_GivesTheInsertedText
+                  - TextEditor_Apply_Deletion_RemovesCharacters
+                  - TextEditor_Apply_ReplacementOfWholeText_GivesReplacement
+
+              - id: YamlLint-TextEditor-ApplyNeighbors
+                title: >-
+                  The TextEditor shall apply edits that touch each other, an insertion at the edge of a replacement and
+                  two replacements that are adjacent.
+                justification: |
+                  Fixes of neighboring problems touch each other without conflicting.
+                tests:
+                  - TextEditor_Apply_InsertionTouchingReplacement_KeepsInsertionOutsideOfReplacement
+                  - TextEditor_Apply_AdjacentReplacements_AreBothApplied
+
+              - id: YamlLint-TextEditor-ApplyRejects
+                title: >-
+                  The TextEditor shall reject with an argument exception an edit that lies outside the text and edits
+                  that overlap or insert at the same offset.
+                justification: |
+                  Edits that conflict have no defined result, and applying them would silently corrupt the text.
+                tests:
+                  - TextEditor_Apply_EditOutsideTheText_ThrowsArgumentException
+                  - TextEditor_Apply_OverlappingEdits_ThrowsArgumentException
+                  - TextEditor_Apply_InsertionsAtSameOffset_ThrowsArgumentException
+                  - TextEditor_Apply_InsertionInsideReplacement_ThrowsArgumentException
+
+              - id: YamlLint-TextEditor-CollectDisjoint
+                title: >-
+                  The TextEditor shall accept the edits of a fix that do not conflict with an accepted edit, and
+                  keep the accepted edits in text order.
+                justification: |
+                  Fixes that touch different parts of the text are applied together.
+                tests:
+                  - TextEditor_TryAdd_DisjointEdits_AcceptsAllInTextOrder
+                  - TextEditor_TryAdd_NoEdits_AcceptsAndAddsNothing
+                  - TextEditor_TryAdd_AdjacentReplacements_AcceptsBoth
+                  - TextEditor_TryAdd_InsertionsAtDifferentOffsets_AcceptsBoth
+                  - TextEditor_TryAdd_InsertionTouchingReplacement_AcceptsBoth
+                  - TextEditor_TryAdd_ManyAcceptedEdits_FindsConflictWithAnyOfThem
+
+              - id: YamlLint-TextEditor-CollectConflicts
+                title: >-
+                  The TextEditor shall reject the edits of a fix when one of them overlaps an accepted edit, lies
+                  inside or around one, or inserts at the offset of an accepted insertion.
+                justification: |
+                  A fix that conflicts with an earlier fix of the pass has to wait for a later pass.
+                tests:
+                  - TextEditor_TryAdd_OverlappingReplacements_RejectsTheLaterFix
+                  - TextEditor_TryAdd_ReplacementInsideReplacement_Rejects
+                  - TextEditor_TryAdd_ReplacementSurroundingAcceptedEdit_Rejects
+                  - TextEditor_TryAdd_IdenticalReplacements_Rejects
+                  - TextEditor_TryAdd_InsertionsAtSameOffset_Rejects
+                  - TextEditor_TryAdd_InsertionInsideReplacement_Rejects
+                  - TextEditor_TryAdd_ReplacementAroundInsertion_Rejects
+
+              - id: YamlLint-TextEditor-CollectAtomic
+                title: >-
+                  The TextEditor shall accept all edits of a fix or none of them, and shall reject a fix whose edits
+                  conflict with each other.
+                justification: |
+                  A fix is a unit: a part of its edits would corrupt the text.
+                tests:
+                  - TextEditor_TryAdd_EditsOfOneFixConflict_RejectsWholeFixAndAddsNothing
+                  - TextEditor_TryAdd_LastEditConflictsWithAccepted_AddsNoneOfTheFix
+
+              - id: YamlLint-TextEditor-NoOp
+                title: >-
+                  The TextEditor shall tell that an edit does not change the text it applies to when the replaced
+                  characters already are the replacement.
+                justification: |
+                  The engine drops such fixes so that they do not count as progress.
+                tests:
+                  - TextEditor_IsNoOp_ReplacementEqualToText_ReturnsTrue
+                  - TextEditor_IsNoOp_EmptyInsertion_ReturnsTrue
+                  - TextEditor_IsNoOp_ChangingEdits_ReturnFalse
+                  - TextEditor_IsNoOp_ReplacementOfOtherLength_ReturnsFalse
+                  - TextEditor_IsNoOp_EditOutsideTheText_ReturnsFalse
+
+              - id: YamlLint-TextEditor-NullArguments
+                title: >-
+                  The TextEditor shall reject null arguments with an argument null exception.
+                justification: |
+                  A missing value is a caller error that must be reported at the call.
+                tests:
+                  - TextEditor_TryAdd_NullEdits_ThrowsArgumentNullException
+                  - TextEditor_Apply_NullArguments_ThrowArgumentNullException
+                  - TextEditor_IsNoOp_NullText_ThrowsArgumentNullException
