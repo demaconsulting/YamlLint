@@ -94,6 +94,9 @@ colon is not checked on either side, because an alias name may contain a colon
 and the space is the only way to end it. Columns
 count characters (Unicode code points).
 
+**Fixable:** yes. `yamllint --fix` sets the spaces before and after the colon,
+and after the question mark of an explicit key. See [[fixing]].
+
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `max-spaces-before` | `0` | Most spaces between a key and its colon. `-1` switches the check off. |
@@ -131,7 +134,8 @@ items:
 
 **How to fix.**
 
-1. Remove the spaces before the colon, and reduce the spaces after it to one.
+1. Run `yamllint --fix`, or remove the spaces before the colon and reduce the
+   spaces after it to one by hand.
 2. If your files align values in a column, allow it for the whole project
    (the configuration of `config-aligned`), or allow a larger number:
 

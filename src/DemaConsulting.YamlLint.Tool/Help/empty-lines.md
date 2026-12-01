@@ -91,6 +91,10 @@ preset and a warning in the `relaxed` preset.
 **Reported as** `too many blank lines (3 > 2)` once for each run, at the last
 blank line of the run, column 1.
 
+**Fixable:** partial. `yamllint --fix` deletes the surplus blank lines. Blank
+lines inside a multi-line scalar are not deleted, because they are part of its
+text; they are reported as not fixed. See [[fixing]].
+
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `max` | `2` | Most blank lines in a row inside the file. |
@@ -129,7 +133,8 @@ items:
 
 **How to fix.**
 
-1. Delete blank lines until the run is at most `max` long. Delete every blank
+1. Run `yamllint --fix`, or delete blank lines until the run is at most `max`
+   long. Delete every blank
    line at the start of the file, and every one at its end after the final line
    break (a file ends with exactly one line break).
 2. If blank lines are part of your style, raise the limit in `.yamllint.yaml`:

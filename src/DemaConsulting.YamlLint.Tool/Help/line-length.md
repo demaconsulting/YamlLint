@@ -99,6 +99,12 @@ characters passes. It is an error in the `default` preset and a warning in the
 **Reported as** `line too long (98 > 80 characters)` at the line and at column
 `max` + 1, which is the first character over the limit.
 
+**Fixable:** partial. `yamllint --fix` wraps the line without changing the
+value: comments are re-wrapped, plain, quoted, and folded text breaks at single
+spaces, flow collections break after commas, and as a last resort a value
+becomes a double-quoted scalar. Long keys, aliases, anchors, tags, list items,
+URLs, directives, and commented-out code are left. See [[fixing]].
+
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `max` | `80` | Longest allowed line, a whole number from 0 to 2147483647. |
@@ -136,7 +142,8 @@ description: >-
 
 **How to fix.**
 
-1. Prefer breaking the value: use `>-` for text, or a block list for long
+1. Run `yamllint --fix` to wrap the line. To break it by hand, prefer breaking
+   the value: use `>-` for text, or a block list for long
    lists. Do not break a double-quoted string unless you know YAML folding.
 2. If the line is one long word, such as a list item or comment that holds a
    URL, leave it; the default already allows it. A `key: value` line is only

@@ -118,6 +118,8 @@ other: <a long line, still reported>
   directives after the point where the parser fails.
 - Prefer fixing the file. Use a directive for a line that must stay as it is,
   and add a comment saying why.
+- `yamllint --fix` honors directives: a rule that a directive switches off for
+  a line or a range is not fixed there. See [[fixing]].
 
 See [[configuration]] for the rule settings that apply to a whole project,
 and [[syntax]] for the syntax problem.

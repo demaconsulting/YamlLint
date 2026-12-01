@@ -147,6 +147,11 @@ name is an error. A whole number must be unquoted and in range (for example
 are their options, but only the rules that [[rules]] marks as checked report
 problems now. The others are enabled and do nothing until a later version.
 
+**Fixing.** `yamllint --fix` uses the configuration in the same way: it fixes
+only the rules that are enabled, honors the options of each rule and the
+`ignore` patterns, and fixes the configuration file too, unless you ignore it.
+See [[fixing]].
+
 **Errors.** Every problem of a configuration is listed as
 `file(line,column): error: message`, with a 1-based position, on the error
 output, and nothing is linted (exit 1; see `check-broken`). Typical messages:

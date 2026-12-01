@@ -17,6 +17,7 @@ see-also:
   - command-line
   - configuration
   - rules
+  - fixing
   - output-formats
   - self-validation
 examples:
@@ -101,7 +102,8 @@ examples:
 ---
 {{tool}} {{version}} is a .NET tool (the NuGet package
 `DemaConsulting.YamlLint.Tool`). It lints YAML files and reports
-problems; it changes no file. Apart from the files it lints, it uses only
+problems; it changes a file only when you run it with `--fix`. Apart from the
+files it lints, it uses only
 a temporary folder, for `--validate`.
 
 1. **Install it.** The tool needs the .NET 10 SDK or later. The package is
@@ -133,12 +135,15 @@ a temporary folder, for `--validate`.
 
    Read it as `line:column  level  message  (rule)`. The exit code is 1
    because the level is `error`.
-3. **Fix it.** Run `yamllint help <rule>` with the rule from the
+3. **Fix it.** Run `yamllint --fix` to repair every problem that has a fix; add
+   `--dry-run` first to see the change without writing it (`yamllint help
+   fixing` explains both). To fix a problem by hand, or one that no fix
+   repairs, run `yamllint help <rule>` with the rule from the
    parentheses, such as
    [[#rule-help]].
-   The card says what the rule checks, shows a failing and a corrected
-   example, and lists the options. Change the file and lint again until
-   the exit code is 0.
+   The card says what the rule checks, whether `--fix` fixes it, shows a
+   failing and a corrected example, and lists the options. Change the file and
+   lint again until the exit code is 0.
 4. **Choose the settings.** Without a configuration the preset `default`
    applies. To change a rule, save a `.yamllint.yaml` in your project
    folder:

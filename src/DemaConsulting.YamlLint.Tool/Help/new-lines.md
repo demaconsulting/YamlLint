@@ -69,6 +69,9 @@ first line with a wrong line break, at the column after its last character.
 It reports one problem for a file, not one for each line. A file with no line
 break at all passes.
 
+**Fixable:** yes. `yamllint --fix` replaces every wrong line break with the
+wanted one. See [[fixing]].
+
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `type` | `unix` | `unix` wants `\n`, `dos` wants `\r\n`, `platform` the one of the OS. |
@@ -96,7 +99,8 @@ items:
 
 **How to fix.**
 
-1. Convert the file to the wanted line break: `dos2unix file.yaml`, or
+1. Run `yamllint --fix`, which converts the file to the wanted line break.
+   Other tools do it too: `dos2unix file.yaml`, or
    `sed -i 's/\r$//' file.yaml` for LF; `unix2dos file.yaml` for CRLF.
 2. Keep Git from changing them on checkout: put `*.yaml text eol=lf` in
    `.gitattributes`, or set `core.autocrlf` to `input` on Windows.

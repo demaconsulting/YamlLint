@@ -100,6 +100,10 @@ off in the `relaxed` preset.
 Both can be reported for one comment. Columns count characters (Unicode code
 points).
 
+**Fixable:** yes. `yamllint --fix` adds the missing space after the number
+signs and the missing spaces before a comment that follows content. See
+[[fixing]].
+
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `require-starting-space` | `true` | `true` requires a space, or the end of the line, after the number signs. |
@@ -139,7 +143,8 @@ items:
 
 **How to fix.**
 
-1. Add a space after the number sign of the comment, and move a comment that
+1. Run `yamllint --fix`, or add a space after the number sign of the comment
+   by hand, and move a comment that
    follows content to at least two spaces from it.
 2. If your files comment out settings with a number sign right before them, or
    use one space before comments, change the options for the whole project

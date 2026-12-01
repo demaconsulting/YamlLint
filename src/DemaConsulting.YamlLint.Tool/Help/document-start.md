@@ -92,6 +92,11 @@ count), or `found forbidden document start "---"` at the position of the
 marker. After a document end marker `...`, the next document needs its own
 start marker, so the first line after it is reported.
 
+**Fixable:** partial. `yamllint --fix` adds the `---` line before the content,
+and removes a forbidden marker. A marker that separates two documents is not
+removed, because the file would then load differently; it is reported as not
+fixed. See [[fixing]].
+
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `present` | `true` | `true` requires the marker at the start of every document; `false` forbids it. |
@@ -126,7 +131,8 @@ items:
 
 **How to fix.**
 
-1. Add a line with `---` before the first line of content of the document. For
+1. Run `yamllint --fix`, or add a line with `---` before the first line of
+   content of the document. For
    a file with several documents, put one before each of them.
 2. If your files never use the marker, forbid it for the whole project instead
    (the configuration of `config-forbid`), or switch the rule off:

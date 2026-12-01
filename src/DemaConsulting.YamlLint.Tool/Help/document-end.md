@@ -97,6 +97,11 @@ the file (the line of its last line break; a file without any line break is
 reported on line 1), or `found forbidden document end "..."` at the position
 of the marker.
 
+**Fixable:** partial. `yamllint --fix` adds the `...` line before the next `---`
+or at the end of the file, and removes a forbidden marker. A marker that cannot
+be removed without changing the data stays, and is reported as not fixed. See
+[[fixing]].
+
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `present` | `true` | `true` requires the marker at the end of every document; `false` forbids it. |
@@ -134,8 +139,8 @@ items:
 
 **How to fix.**
 
-1. Add a line with `...` at the end of each document, before the next `---`
-   and at the end of the file.
+1. Run `yamllint --fix`, or add a line with `...` at the end of each document,
+   before the next `---` and at the end of the file.
 2. If your files never use the marker, leave the rule off, which is the
    default, or forbid it with `present: false` (the configuration of
    `config-forbid`).

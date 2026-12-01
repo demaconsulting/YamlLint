@@ -63,6 +63,8 @@ an error in the `default` and `relaxed` presets.
 one column after its last character: `name: demo` on the second line, after the
 line `---`, is `2:11`.
 
+**Fixable:** yes. `yamllint --fix` adds the final line break. See [[fixing]].
+
 **Options.** None. A configuration that gives this rule an option is an error.
 
 **Failing YAML.** The text below is a file whose last line has no line break
@@ -80,7 +82,8 @@ ends in a line break (from `good`, whose saved file always ends that way).
 
 **How to fix.**
 
-1. Add one line break at the end of the file. In most editors, enable
+1. Run `yamllint --fix`, or add one line break at the end of the file. In most
+   editors, enable
    "insert final newline". In a script, write the text with a final `\n`.
 2. In a repository, a `.editorconfig` line `insert_final_newline = true`
    keeps editors consistent.

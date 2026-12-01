@@ -85,6 +85,9 @@ comma` at the last space, which is the character just before the comma or the
 next entry, and `too few spaces after comma` at the first character of the
 next entry. Columns count characters (Unicode code points).
 
+**Fixable:** yes. `yamllint --fix` sets the spaces around each comma, and moves
+a comma that starts a line to the end of the entry before it. See [[fixing]].
+
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `max-spaces-before` | `0` | Most spaces allowed between an entry and its comma. `-1` switches the check off. |
@@ -119,7 +122,8 @@ ports: [80, 443, 8080]
 
 **How to fix.**
 
-1. Remove the space before the comma, and put exactly one space after it.
+1. Run `yamllint --fix`, or remove the space before the comma and put exactly
+   one space after it by hand.
 2. If your files align entries in columns, allow a larger number for the whole
    project (the configuration of `config-aligned`), or switch the upper limit
    off:

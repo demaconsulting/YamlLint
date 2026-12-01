@@ -80,6 +80,11 @@ position is where the parser noticed the problem, which can be after the real
 mistake. For a tab used as indentation the position is the start of the line
 (column 1).
 
+**Fixable:** no. Syntax errors are never fixed: `yamllint --fix` does not
+change a file that has one, because it cannot tell what you meant. Fix the
+syntax by hand first; the other problems of the file can be fixed afterwards.
+See [[fixing]].
+
 **Line rules still run.** Rules that read lines (`trailing-spaces`,
 `line-length`, `new-line-at-end-of-file`, `new-lines`, `empty-lines`) still
 report on a file with a syntax problem. The rules that read the YAML tokens

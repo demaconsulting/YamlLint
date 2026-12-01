@@ -102,6 +102,10 @@ is then not checked for spaces. Nothing is reported when the bracket and its
 neighbor are on different lines. Columns count characters (Unicode code
 points).
 
+**Fixable:** partial. `yamllint --fix` fixes the spaces inside the brackets. A
+sequence that `forbid` rejects is not fixed; rewrite it as a block sequence. See
+[[fixing]].
+
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `forbid` | `false` | `true` forbids every flow sequence, `non-empty` all but `[]`, `false` none. |
@@ -140,7 +144,8 @@ empty: []
 
 **How to fix.**
 
-1. Remove the spaces after the opening bracket and before the closing bracket.
+1. Run `yamllint --fix`, or remove the spaces after the opening bracket and
+   before the closing bracket by hand.
 2. If your files put one space inside the brackets, require it for the whole
    project (the configuration of `config-one`), or allow up to one:
 

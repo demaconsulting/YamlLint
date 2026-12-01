@@ -11,6 +11,7 @@ see-also:
   - configuration
   - directives
   - syntax
+  - fixing
 examples:
   - name: list
     kind: command
@@ -73,31 +74,36 @@ configuration, with their options, so a configuration written for the Python
 yamllint loads. They report nothing until a later version checks them. More
 rules are coming; run `yamllint help rules` after an update.
 
-| Rule | Level in `default` | Level in `relaxed` | Checked now |
-| --- | --- | --- | --- |
-| `anchors` | error | error | not yet |
-| `braces` | error | warning | yes: [[braces]] |
-| `brackets` | error | warning | yes: [[brackets]] |
-| `colons` | error | warning | yes: [[colons]] |
-| `commas` | error | warning | yes: [[commas]] |
-| `comments` | warning | disabled | yes: [[comments]] |
-| `comments-indentation` | warning | disabled | yes: [[comments-indentation]] |
-| `document-end` | disabled | disabled | yes: [[document-end]] |
-| `document-start` | warning | disabled | yes: [[document-start]] |
-| `empty-lines` | error | warning | yes: [[empty-lines]] |
-| `empty-values` | disabled | disabled | not yet |
-| `float-values` | disabled | disabled | not yet |
-| `hyphens` | error | warning | yes: [[hyphens]] |
-| `indentation` | error | warning | not yet |
-| `key-duplicates` | error | error | not yet |
-| `key-ordering` | disabled | disabled | not yet |
-| `line-length` | error | warning | yes: [[line-length]] |
-| `new-line-at-end-of-file` | error | error | yes: [[new-line-at-end-of-file]] |
-| `new-lines` | error | error | yes: [[new-lines]] |
-| `octal-values` | disabled | disabled | not yet |
-| `quoted-strings` | disabled | disabled | not yet |
-| `trailing-spaces` | error | error | yes: [[trailing-spaces]] |
-| `truthy` | warning | disabled | not yet |
+| Rule | Level in `default` | Level in `relaxed` | Checked now | Fixable |
+| --- | --- | --- | --- | --- |
+| `anchors` | error | error | not yet | no |
+| `braces` | error | warning | yes: [[braces]] | partial |
+| `brackets` | error | warning | yes: [[brackets]] | partial |
+| `colons` | error | warning | yes: [[colons]] | yes |
+| `commas` | error | warning | yes: [[commas]] | yes |
+| `comments` | warning | disabled | yes: [[comments]] | yes |
+| `comments-indentation` | warning | disabled | yes: [[comments-indentation]] | yes |
+| `document-end` | disabled | disabled | yes: [[document-end]] | partial |
+| `document-start` | warning | disabled | yes: [[document-start]] | partial |
+| `empty-lines` | error | warning | yes: [[empty-lines]] | partial |
+| `empty-values` | disabled | disabled | not yet | no |
+| `float-values` | disabled | disabled | not yet | no |
+| `hyphens` | error | warning | yes: [[hyphens]] | yes |
+| `indentation` | error | warning | not yet | no |
+| `key-duplicates` | error | error | not yet | no |
+| `key-ordering` | disabled | disabled | not yet | no |
+| `line-length` | error | warning | yes: [[line-length]] | partial |
+| `new-line-at-end-of-file` | error | error | yes: [[new-line-at-end-of-file]] | yes |
+| `new-lines` | error | error | yes: [[new-lines]] | yes |
+| `octal-values` | disabled | disabled | not yet | no |
+| `quoted-strings` | disabled | disabled | not yet | no |
+| `trailing-spaces` | error | error | yes: [[trailing-spaces]] | partial |
+| `truthy` | warning | disabled | not yet | no |
+
+**Fixable.** `yamllint --fix` repairs the problems of a rule when the column
+says `yes`, and repairs most of them when it says `partial`; each rule card
+says what is left. A rule that is not checked yet has nothing to fix. See
+[[fixing]].
 
 **How to change a rule.**
 

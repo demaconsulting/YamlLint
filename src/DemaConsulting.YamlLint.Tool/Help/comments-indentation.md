@@ -76,6 +76,9 @@ off in the `relaxed` preset.
 **Reported as** `comment not indented like content` at the number sign of the
 comment. Columns count characters (Unicode code points).
 
+**Fixable:** yes. `yamllint --fix` indents the comment like the nearer of the
+lines around it. See [[fixing]].
+
 **Options.** None. A configuration that gives this rule an option is an error,
 and nothing is linted.
 
@@ -106,7 +109,8 @@ items:
 
 **How to fix.**
 
-1. Change the indentation of the comment to that of the line before it or of
+1. Run `yamllint --fix`, or change the indentation of the comment to that of
+   the line before it or of
    the line after it. A comment about the next entry is usually indented like
    that entry.
 2. If you indent comments in your own way, switch the rule off for the whole
