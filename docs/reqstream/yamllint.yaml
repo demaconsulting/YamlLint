@@ -64,6 +64,7 @@ sections:
           - YamlLint-Configuration-KnownRules
           - YamlLint-Configuration-ReportErrors
           - YamlLint-Configuration-Discovery
+          - YamlLint-Configuration-Resolution
         tests:
           - YamlLint_Configuration_YamllintFile_LoadsSettings
           - YamlLint_Configuration_InvalidFile_ReportsPositionedErrors

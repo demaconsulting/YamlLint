@@ -12,11 +12,12 @@ settings describe a lint run completely: the settings of each of the 23 rules th
 rule runs, its level, its explicitly set options, and the paths it ignores), the paths that no rule checks, the
 patterns that decide which files in a directory are YAML files, and the locale.
 
-The subsystem contains three units: `SettingsModel` (the immutable model, the built-in `default` and `relaxed`
+The subsystem contains four units: `SettingsModel` (the immutable model, the built-in `default` and `relaxed`
 configurations, and the overlay that applies a configuration on top of the one it extends), `SettingsLoader` (the
-reading of the configuration with YamlDotNet, its validation, and its error reporting), and `SettingsLocator` (the
-search for the configuration file). The subsystem knows nothing about linting a document: it does not run rules,
-it only checks that a configuration is valid by asking the rule catalog to validate the options of the rules.
+reading of the configuration with YamlDotNet, its validation, and its error reporting), `SettingsLocator` (the search
+for the configuration file), and `SettingsResolver` (the choice of the configuration that applies to a run, with the
+directory that its ignore patterns are relative to). The subsystem knows nothing about linting a document: it does not
+run rules, it only checks that a configuration is valid by asking the rule catalog to validate the options of the rules.
 
 ### Interfaces
 
@@ -54,16 +55,34 @@ it only checks that a configuration is valid by asking the rule catalog to valid
   `null`.
 - *Constraints*: Stateless and safe for concurrent use. Synchronous; only checks that files exist.
 
+**SettingsResolver.ResolveAsync**: The public choice of the configuration that applies to a run.
+
+- *Type*: In-process .NET public static class (`SettingsResolver`) with the public result type
+  `SettingsResolveResult`.
+- *Role*: Provider.
+- *Contract*: `ResolveAsync(workingDirectory, configFile, configData, cancellationToken)` uses the explicit file,
+  else the explicit data, else the nearest configuration file found from the working directory, else the default
+  settings. The `SettingsResolveResult` holds either the settings or every `SettingsDiagnostic`, and always the
+  `SettingsRoot`: the full path of the directory that the ignore patterns are relative to (the directory of the
+  configuration file, else the working directory), which is the `SettingsRoot` of a lint request.
+- *Constraints*: Stateless and safe for concurrent use. Reads files only through the loader and the locator.
+  Argument errors are thrown by the call; cancellation is thrown by the returned task; configuration errors are
+  never thrown.
+
 ### Design
 
 ```mermaid
 flowchart TD
+    SettingsResolver --> SettingsLoader
+    SettingsResolver --> SettingsLocator
     SettingsLoader --> SettingsModel
 ```
 
 `SettingsLoader` uses `SettingsModel` for the presets and the overlay and for the settings that it returns.
 `SettingsModel` and `SettingsLocator` depend on no other unit of the subsystem; the locator is independent of
 the loader because the caller decides which file to load (an explicit file, a discovered file, or none).
+`SettingsResolver` is that caller for the common case: it applies the precedence of the tool on top of the loader
+and the locator, and adds the settings root.
 
 The subsystem uses the `Rules` and `FileSelection` subsystems: the loader creates rules through the rule catalog to
 validate the options of the implemented rules, and stores the option values as the `OptionValue` of the `Rules`
@@ -80,5 +99,6 @@ file, loaded the same way), and the overlay applies the file's layer on top. A c
 starts from settings with no rule enabled, as in yamllint.
 
 The subsystem uses .NET base class library types and YamlDotNet. Its public types are `SettingsLoader`,
-`SettingsLoadResult`, `SettingsDiagnostic`, `SettingsLocator`, `YamlLintSettings`, `RuleSettings`, and
+`SettingsLoadResult`, `SettingsDiagnostic`, `SettingsLocator`, `SettingsResolver`, `SettingsResolveResult`,
+`YamlLintSettings`, `RuleSettings`, and
 `RuleLevel`; everything else is internal.

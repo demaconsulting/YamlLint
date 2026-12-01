@@ -87,8 +87,13 @@ internal static class LintCommand
     {
         var workingDirectory = Directory.GetCurrentDirectory();
 
-        var configuration = await LoadConfigurationAsync(context, workingDirectory, cancellationToken)
-            .ConfigureAwait(false);
+        // The library decides which configuration applies: --config, else --config-data, else the nearest
+        // configuration file of the working directory or its parents, else the default settings
+        var configuration = await SettingsResolver.ResolveAsync(
+            workingDirectory,
+            context.ConfigFile,
+            context.ConfigData,
+            cancellationToken).ConfigureAwait(false);
         if (configuration.Settings is null)
         {
             ReportConfigurationFailure(context, configuration.Diagnostics);
@@ -97,7 +102,7 @@ internal static class LintCommand
 
         if (context.ListFiles)
         {
-            ListFiles(context, configuration.Settings, workingDirectory, configuration.Root, cancellationToken);
+            ListFiles(context, configuration.Settings, workingDirectory, configuration.SettingsRoot, cancellationToken);
             return;
         }
 
@@ -107,65 +112,12 @@ internal static class LintCommand
                 Settings = configuration.Settings,
                 Paths = context.Paths,
                 WorkingDirectory = workingDirectory,
-                SettingsRoot = configuration.Root
+                SettingsRoot = configuration.SettingsRoot
             },
             cancellationToken).ConfigureAwait(false);
 
         ReportResult(context, result);
     }
-
-    /// <summary>
-    ///     Loads the configuration the user asked for: <c>--config</c>, else <c>--config-data</c>, else the
-    ///     nearest configuration file of the working directory or its parents, else the default settings.
-    /// </summary>
-    /// <param name="context">The context with the options.</param>
-    /// <param name="workingDirectory">The working directory.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The settings and the directory that ignore patterns are relative to, or the diagnostics.</returns>
-    private static async Task<Configuration> LoadConfigurationAsync(
-        Context context,
-        string workingDirectory,
-        CancellationToken cancellationToken)
-    {
-        // An explicit file wins
-        if (context.ConfigFile != null)
-        {
-            return await LoadFileAsync(context.ConfigFile, cancellationToken).ConfigureAwait(false);
-        }
-
-        // Inline data is relative to the working directory
-        if (context.ConfigData != null)
-        {
-            return FromResult(SettingsLoader.ParseConfigData(context.ConfigData, workingDirectory), workingDirectory);
-        }
-
-        // Otherwise look for a configuration file, and fall back to the built-in defaults
-        var found = SettingsLocator.Find(workingDirectory);
-        return found != null
-            ? await LoadFileAsync(found, cancellationToken).ConfigureAwait(false)
-            : new Configuration(YamlLintSettings.Default, workingDirectory, []);
-    }
-
-    /// <summary>
-    ///     Loads a configuration file; its directory becomes the root of the ignore patterns.
-    /// </summary>
-    /// <param name="path">The path of the file.</param>
-    /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The configuration.</returns>
-    private static async Task<Configuration> LoadFileAsync(string path, CancellationToken cancellationToken)
-    {
-        var result = await SettingsLoader.LoadFileAsync(path, cancellationToken).ConfigureAwait(false);
-        return FromResult(result, Path.GetDirectoryName(Path.GetFullPath(path)) ?? Directory.GetCurrentDirectory());
-    }
-
-    /// <summary>
-    ///     Wraps the result of the settings loader.
-    /// </summary>
-    /// <param name="result">The loader result.</param>
-    /// <param name="root">The root of the ignore patterns.</param>
-    /// <returns>The configuration.</returns>
-    private static Configuration FromResult(SettingsLoadResult result, string root) =>
-        new(result.Settings, root, result.Diagnostics);
 
     /// <summary>
     ///     Reports configuration errors: each one on stderr, with a pointer to the help, and in the JSON report.
@@ -275,15 +227,4 @@ internal static class LintCommand
 
         return strict && warnings > 0 ? WarningsExitCode : 0;
     }
-
-    /// <summary>
-    ///     The outcome of loading the configuration.
-    /// </summary>
-    /// <param name="Settings">The settings, or <see langword="null"/> when the configuration has errors.</param>
-    /// <param name="Root">The directory that the ignore patterns are relative to.</param>
-    /// <param name="Diagnostics">The errors of the configuration; empty when there are none.</param>
-    private sealed record Configuration(
-        YamlLintSettings? Settings,
-        string Root,
-        IReadOnlyList<SettingsDiagnostic> Diagnostics);
 }

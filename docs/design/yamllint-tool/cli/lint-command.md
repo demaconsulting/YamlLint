@@ -16,11 +16,9 @@ discovery, ignore patterns, rules, directives, and problem ordering are all done
 
 **WarningsExitCode**: `int` constant — 2, the exit code for warnings only with `--strict`.
 
-**Configuration**: private record — the settings (or `null`), the root directory that ignore
-patterns are relative to, and the diagnostics of the configuration. It exists only while a run
-resolves the settings.
-
-The unit has no state; everything is passed through the `Context`.
+The unit has no state; everything is passed through the `Context`. The configuration is resolved by the
+library (`SettingsResolver`), whose `SettingsResolveResult` holds the settings (or `null`), the root directory
+that ignore patterns are relative to, and the diagnostics.
 
 #### Key Methods
 
@@ -39,11 +37,12 @@ that is never canceled.
 
 Algorithm:
 
-1. Resolve the settings. Precedence: `--config <file>` (loaded with `SettingsLoader.LoadFileAsync`;
-   the directory of the file is the root of the ignore patterns), else `--config-data` (parsed with
-   `SettingsLoader.ParseConfigData`; the root is the working directory), else the nearest file that
-   `SettingsLocator.Find` finds from the working directory up (loaded like `--config`), else
-   `YamlLintSettings.Default` with the working directory as root.
+1. Resolve the settings with `SettingsResolver.ResolveAsync(workingDirectory, --config, --config-data)`.
+   The library applies the precedence: the file of `--config` (the directory of the file is the root of
+   the ignore patterns), else `--config-data` (the root is the working directory), else the nearest file
+   that `SettingsLocator.Find` finds from the working directory up (loaded like `--config`), else
+   `YamlLintSettings.Default` with the working directory as root. The result carries the settings, the
+   root, and the diagnostics.
 2. If the settings have diagnostics, write each one with `context.WriteError` (the library formats
    them as `file(line,col): error: message`), then a pointer to `yamllint help configuration`,
    write the JSON report with the diagnostics as `configuration` failures (the text formats print
@@ -77,7 +76,7 @@ library would propagate to `Program.Main`, which reports it as an expected error
 
 #### Dependencies
 
-- **DemaConsulting.YamlLint** (library) — `SettingsLocator`, `SettingsLoader`,
+- **DemaConsulting.YamlLint** (library) — `SettingsResolver`, `SettingsResolveResult`, `SettingsDiagnostic`,
   `YamlLintSettings`, `FileSelector`, `YamlLinter`, `LintFilesRequest`, and `LintResult`.
 - **Context** — options, `WriteError`, `WriteNote`, and `RequestExitCode`.
 - **ProblemFormatter** — writes the report and the file list.

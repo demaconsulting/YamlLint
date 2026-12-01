@@ -191,6 +191,40 @@ public class ConfigurationSubsystemTests
     }
 
     /// <summary>
+    ///     Validates that a configuration resolved from a nested working directory gives the root that its ignore
+    ///     patterns are relative to, so that the file selection with that root ignores the expected files.
+    /// </summary>
+    [Fact]
+    public async Task ConfigurationSubsystem_ResolvedConfiguration_ProvidesRootForIgnorePatterns()
+    {
+        // Arrange: a configuration at the top of a tree that ignores a folder, and a nested working directory
+        using var directory = new TempDirectory();
+        directory.WriteFile(".yamllint.yaml", "extends: default\nignore: |\n  /generated/\n");
+        var kept = directory.WriteFile("a.yaml");
+        directory.WriteFile("generated/d.yaml");
+        var working = directory.CreateDirectory("sub");
+
+        // Act: resolve from the nested directory, then select the files named relative to it, with the root
+        var resolved = await SettingsResolver.ResolveAsync(working, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.True(resolved.Succeeded);
+        var settings = resolved.Settings!;
+        var selection = FileSelector.Select(
+            new FileSelectionRequest
+            {
+                Paths = ["../a.yaml", "../generated/d.yaml"],
+                WorkingDirectory = working,
+                Root = resolved.SettingsRoot,
+                YamlFiles = settings.YamlFiles,
+                Ignore = settings.Ignore ?? IgnorePatternSet.Empty
+            },
+            TestContext.Current.CancellationToken);
+
+        // Assert: the root is the directory of the configuration, and the ignored folder is not selected
+        Assert.Equal(directory.Path, resolved.SettingsRoot);
+        Assert.Equal([kept], selection.Files.Select(file => file.FullPath));
+    }
+
+    /// <summary>
     ///     Validates that every rule of the loaded settings can be created through the rule catalog with its
     ///     explicit options, so that a configuration that loads is a configuration that runs.
     /// </summary>

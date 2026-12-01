@@ -126,7 +126,7 @@ construct safe temporary file paths.
 ## Dependencies
 
 - **DemaConsulting.YamlLint** (library, same repository): the tool depends on this project for
-  all linting and fixing functionality. `LintCommand` calls `SettingsLocator`, `SettingsLoader`,
+  all linting and fixing functionality. `LintCommand` calls `SettingsResolver`,
   `FileSelector`, and `YamlLinter`, and `ProblemFormatter` reads the `LintResult` and `LintProblem`
   types; see the *YamlLint* design.
 - **DemaConsulting.TestResults**: provides `TestResults`, `TestResult`, and `TestOutcome` for

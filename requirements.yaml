@@ -17,6 +17,7 @@ includes:
   - docs/reqstream/yamllint/configuration/settings-model.yaml
   - docs/reqstream/yamllint/configuration/settings-loader.yaml
   - docs/reqstream/yamllint/configuration/settings-locator.yaml
+  - docs/reqstream/yamllint/configuration/settings-resolver.yaml
   - docs/reqstream/yamllint/linting.yaml
   - docs/reqstream/yamllint/linting/yaml-linter.yaml
   - docs/reqstream/yamllint/linting/document-linter.yaml

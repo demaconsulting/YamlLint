@@ -158,6 +158,21 @@ reviews:
       - "src/**/Configuration/SettingsLocator.cs"
       - "test/**/Configuration/SettingsLocatorTests.cs"
 
+  - id: YamlLint-Configuration-SettingsResolver
+    title: Review that YamlLint Configuration SettingsResolver Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/configuration.md
+      - docs/reqstream/yamllint/configuration.yaml
+    paths:
+      - "docs/reqstream/yamllint/configuration/settings-resolver.yaml"
+      - "docs/design/yamllint/configuration/settings-resolver.md"
+      - "docs/verification/yamllint/configuration/settings-resolver.md"
+      - "src/**/Configuration/SettingsResolver.cs"
+      - "src/**/Configuration/SettingsResolveResult.cs"
+      - "test/**/Configuration/SettingsResolverTests.cs"
+
   # YamlLint - FileSelection
   - id: YamlLint-FileSelection
     title: Review that YamlLint FileSelection Satisfies Subsystem Requirements

@@ -23,6 +23,7 @@ This document covers the verification design for the following software items:
     - **SettingsModel** — immutable settings, built-in configurations, and the extends overlay
     - **SettingsLoader** — loading of yamllint-format configuration with positioned errors
     - **SettingsLocator** — search for the configuration file
+    - **SettingsResolver** — choice of the configuration that applies to a run, with its settings root
   - **FileSelection** subsystem
     - **IgnorePatternSet** — gitignore-style pattern matcher
     - **FileSelector** — selection of the files to lint

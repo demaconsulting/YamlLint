@@ -1,0 +1,59 @@
+---
+# Software Unit Requirements for the SettingsResolver Unit
+#
+# The SettingsResolver unit decides which configuration applies to a lint run, the way the yamllint tool does
+# (an explicit file, else explicit data, else the nearest configuration file, else the default settings), loads it
+# with the SettingsLoader, and reports the directory that the ignore patterns are relative to.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Configuration Subsystem Requirements
+        sections:
+          - title: SettingsResolver Unit Requirements
+            requirements:
+              - id: YamlLint-SettingsResolver-Precedence
+                title: >-
+                  The SettingsResolver shall use the explicit configuration file when one is given, else the
+                  explicit configuration data, else the nearest configuration file of the working directory or its
+                  parents, else the default settings.
+                justification: |
+                  Programs that embed the library need the one predictable rule that the command-line tool uses,
+                  without copying it, so that a project is linted with the same configuration by the tool and by
+                  the program.
+                tests:
+                  - SettingsResolver_ResolveAsync_ExplicitFile_WinsAndRootIsItsDirectory
+                  - SettingsResolver_ResolveAsync_ConfigData_WinsOverDiscoveredFile
+                  - SettingsResolver_ResolveAsync_NoExplicitConfiguration_UsesNearestFileAndItsDirectory
+                  - SettingsResolver_ResolveAsync_NothingFound_UsesDefaultsAndWorkingDirectoryRoot
+
+              - id: YamlLint-SettingsResolver-SettingsRoot
+                title: >-
+                  The SettingsResolver shall report the full path of the directory that the ignore patterns of the
+                  settings are relative to: the directory of the configuration file that was loaded, or the full
+                  path of the working directory when the settings came from inline data or from the defaults.
+                justification: |
+                  The ignore patterns of a configuration are relative to the directory of the file. A program that
+                  lints with the settings must pass that directory to the linter, and the settings alone do not
+                  carry it, so the resolver must report it with them.
+                tests:
+                  - SettingsResolver_ResolveAsync_ExplicitFile_WinsAndRootIsItsDirectory
+                  - SettingsResolver_ResolveAsync_ConfigData_WinsOverDiscoveredFile
+                  - SettingsResolver_ResolveAsync_NoExplicitConfiguration_UsesNearestFileAndItsDirectory
+                  - SettingsResolver_ResolveAsync_NothingFound_UsesDefaultsAndWorkingDirectoryRoot
+
+              - id: YamlLint-SettingsResolver-Errors
+                title: >-
+                  The SettingsResolver shall return the errors of a configuration, including a configuration file
+                  that is missing or cannot be read, as diagnostics that name their source and not as exceptions,
+                  and shall throw only for invalid arguments and for cancellation.
+                justification: |
+                  A caller must handle every configuration failure the same way and must see all of the errors at
+                  once, as it does with the loader. An argument error or a cancellation is the caller's own
+                  doing and is reported as an exception.
+                tests:
+                  - SettingsResolver_ResolveAsync_InvalidConfigData_ReturnsDiagnosticsWithoutSettings
+                  - SettingsResolver_ResolveAsync_ErrorsInDiscoveredFile_NameTheFullPath
+                  - SettingsResolver_ResolveAsync_UnreadableExplicitFile_ReturnsDiagnostic
+                  - SettingsResolver_ResolveAsync_InvalidArguments_ThrowFromTheCall
+                  - SettingsResolver_ResolveAsync_CanceledToken_ThrowsOperationCanceledException

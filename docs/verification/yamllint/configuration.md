@@ -27,6 +27,8 @@ explicitly, so the tests do not depend on the current directory.
 - A configuration with mistakes in several files reports all of them together, each with its file, line, and column,
   in the editor-friendly format, and produces no settings.
 - The ignore patterns and file patterns of loaded settings select the expected files with the file selector.
+- A configuration resolved from a nested folder gives the root that makes its ignore patterns apply to the files
+  that are named relative to that folder.
 - The options of loaded settings are accepted by the rules that the catalog creates, and settings built in code
   describe the same rules as the same settings loaded from text.
 
@@ -60,3 +62,8 @@ is tested by `ConfigurationSubsystem_InCodeSettings_MatchLoadedSettings`.
 **ConfigurationSubsystem_DiscoveredConfigurationExtendsSibling_Loads**: A discovered configuration extends a file
 next to it and both files take effect. This scenario is tested by
 `ConfigurationSubsystem_DiscoveredConfigurationExtendsSibling_Loads`.
+
+**ConfigurationSubsystem_ResolvedConfiguration_ProvidesRootForIgnorePatterns**: The resolver finds the configuration
+of a tree from a nested working directory; the file selector, given the files by paths relative to the working
+directory and the settings root of the result, ignores the folder that the configuration lists. This scenario is
+tested by `ConfigurationSubsystem_ResolvedConfiguration_ProvidesRootForIgnorePatterns`.

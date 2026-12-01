@@ -74,7 +74,10 @@ of its own.
   `RuleLevel` form the immutable settings model, which is changed with `with` expressions, `WithRule`, and
   `WithRules`. `SettingsLoader` (`Parse`, `ParseConfigData`, `LoadFileAsync`) loads a yamllint-format configuration
   into a `SettingsLoadResult` that holds the settings or every `SettingsDiagnostic` with file, line, and column.
-  `SettingsLocator` finds the configuration file that applies to a directory.
+  `SettingsLocator` finds the configuration file that applies to a directory. `SettingsResolver.ResolveAsync`
+  applies the precedence of the tool (an explicit file, else explicit data, else the nearest file, else the default
+  settings) and returns a `SettingsResolveResult` with the settings, the root directory of their ignore patterns,
+  and the diagnostics.
 - *Constraints*: Immutable and safe for concurrent use; configuration errors are returned, never thrown.
 
 **File Selection API**: The programmatic interface for choosing files.

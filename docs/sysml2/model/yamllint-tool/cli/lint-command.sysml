@@ -13,10 +13,8 @@ package YamlLintTool_LintCommand {
         }
     }
 
-    // The configuration file is found with the settings locator
-    dependency LintCommand to YamlLint_SettingsLocator::SettingsLocator;
-    // The configuration is loaded and validated by the settings loader
-    dependency LintCommand to YamlLint_SettingsLoader::SettingsLoader;
+    // The configuration is resolved (explicit file, explicit data, nearest file, or defaults) by the settings resolver
+    dependency LintCommand to YamlLint_SettingsResolver::SettingsResolver;
     // The files that --list-files prints are selected by the file selector
     dependency LintCommand to YamlLint_FileSelector::FileSelector;
     // The files are linted by the library

@@ -95,6 +95,22 @@ sections:
             tests:
               - ConfigurationSubsystem_FileToSettings_LoadsDemaStyleConfig
 
+          - id: YamlLint-Configuration-Resolution
+            title: >-
+              The Configuration subsystem shall resolve the configuration that applies to a lint run, from an
+              explicit file, explicit data, the nearest configuration file, or the defaults, and shall report the
+              directory that the ignore patterns of the resulting settings are relative to.
+            justification: |
+              Programs that embed the library must be able to apply a project's configuration exactly as the
+              command-line tool does, and to hand the settings and the directory of their ignore patterns to
+              the linter, without re-implementing the lookup.
+            children:
+              - YamlLint-SettingsResolver-Precedence
+              - YamlLint-SettingsResolver-SettingsRoot
+              - YamlLint-SettingsResolver-Errors
+            tests:
+              - ConfigurationSubsystem_ResolvedConfiguration_ProvidesRootForIgnorePatterns
+
           - id: YamlLint-Configuration-InCodeSettings
             title: >-
               The Configuration subsystem shall offer settings as an immutable model that applications can build

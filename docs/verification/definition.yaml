@@ -22,6 +22,7 @@ input-files:
   - docs/verification/yamllint/configuration/settings-model.md
   - docs/verification/yamllint/configuration/settings-loader.md
   - docs/verification/yamllint/configuration/settings-locator.md
+  - docs/verification/yamllint/configuration/settings-resolver.md
   - docs/verification/yamllint/file-selection.md
   - docs/verification/yamllint/file-selection/ignore-pattern-set.md
   - docs/verification/yamllint/file-selection/file-selector.md
