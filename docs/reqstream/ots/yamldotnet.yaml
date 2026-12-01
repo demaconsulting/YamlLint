@@ -49,12 +49,14 @@ sections:
             justification: |
               YamlLint finds `# yamllint` directive comments through the scanner. A hash inside a scalar must
               never act as a directive, and the directives that precede a scanner failure must still apply
-              to the lines before it.
+              to the lines before it. On some invalid input the scanner reports error tokens forever
+              instead of throwing, so the behavior is recorded to keep the directive reader from looping.
             tags: [ots]
             tests:
               - YamlDotNet_Scanner_Comments_ReportTextInlineAndPosition
               - YamlDotNet_Scanner_HashInsideScalars_NotComment
               - YamlDotNet_Scanner_FailureAfterComment_KeepsEarlierTokens
+              - YamlDotNet_Scanner_InvalidMultilinePlainScalar_KeepsReportingErrorTokens
 
           - id: YamlLint-OTS-YamlDotNet-NodeModel
             title: >-

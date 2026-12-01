@@ -27,6 +27,9 @@ namespace DemaConsulting.YamlLint.FileSelection;
 ///     A failure concerns one path and never stops the run: the other paths are still processed. The
 ///     record is immutable and safe for concurrent use.
 /// </remarks>
-/// <param name="Path">The path as the caller gave it, or the full path of a file or directory found while walking.</param>
+/// <param name="Path">
+///     The path as the caller gave it, the full path of a file or directory found while walking, or the
+///     display path of a selected file that could not be read.
+/// </param>
 /// <param name="Message">The reason, in a form that can be shown to a user.</param>
 public sealed record FileFailure(string Path, string Message);

@@ -92,6 +92,14 @@ the positions 1:1 and 2:6.
 
 **Expected**: The scanner fails, and the comment before the failure was delivered first.
 
+#### Error tokens are reported without end on an invalid multi-line plain scalar
+
+**Scenario**: A comment, a plain scalar on one line, and a mapping key on the next line are read with the scanner,
+which is asked for at most 100 tokens.
+
+**Expected**: The comment is delivered, error tokens follow, the limit of 100 tokens is reached, and no stream end
+token appears, so a caller must stop at the first error token.
+
 #### The node model maps block and flow collections with positions
 
 **Scenario**: A block mapping that holds a flow mapping and a flow sequence is loaded.

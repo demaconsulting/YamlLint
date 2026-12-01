@@ -6,9 +6,9 @@
 # - The Rules subsystem holds the lint rule contract and catalog, the typed rule options, and the
 #   line and terminator view of a document that the line-based rules check
 # - Requirements for the individual rules and for the subsystem-level behavior of the implemented
-#   rules are added as each rule lands
-# - These subsystem requirements are linked from a system-level requirement when the linting
-#   engine that uses the rules is added
+#   rules are linked below; a rule that is added later adds its own requirements
+# - These subsystem requirements are linked from the system-level requirements in
+#   docs/reqstream/yamllint.yaml
 
 sections:
   - title: YamlLint Requirements

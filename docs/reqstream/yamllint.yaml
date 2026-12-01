@@ -3,15 +3,16 @@
 #
 # PURPOSE:
 # - Define system-level requirements describing what consumers of the DemaConsulting.YamlLint
-#   library package need from it
+#   library need from it: the package and layering properties every release must retain, and the
+#   linting functions that applications embed
 # - The library owns ALL linting and fixing logic (configuration loading, file discovery, rules,
 #   fixing, and results); the tool is a thin front-end that depends on it, never the reverse
-# - The library does not yet expose a functional API; these requirements cover the package-level
-#   properties and layering every release must retain. Functional requirements are added,
-#   top-down, as the library gains subsystems and units
+# - The functional requirements decompose into the Configuration, FileSelection, Linting, and Rules
+#   subsystem requirements, which in turn decompose into unit requirements
 # - Package requirements are validated by FileAssert checks of the produced NuGet package
 #   (.fileassert.yaml, run by build.yaml) and by the system-level tests in YamlLintTests.cs,
-#   which inspect the compiled library assembly
+#   which inspect the compiled library assembly; the functional requirements are validated by
+#   system-level tests in the same file that use only the public API
 
 sections:
   - title: YamlLint Requirements
@@ -45,3 +46,158 @@ sections:
           with it.
         tests:
           - YamlLint_Assembly_Loaded_DoesNotReferenceTool
+
+      - id: YamlLint-System-LoadConfiguration
+        title: >-
+          The library shall load a yamllint-format configuration from a file, from text, or from inline
+          configuration data, and shall report every error of an invalid configuration with its file, line,
+          and column.
+        tags: [system]
+        justification: |
+          YamlLint is a yamllint-compatible linter, so the configuration files that projects already have
+          must load, and a mistake in a configuration must be reported where it was made, with everything
+          else that is wrong, so that it can be corrected in one pass. Applications that embed the library
+          depend on this to apply a project's configuration without the tool.
+        children:
+          - YamlLint-Configuration-LoadFile
+          - YamlLint-Configuration-Extends
+          - YamlLint-Configuration-KnownRules
+          - YamlLint-Configuration-ReportErrors
+          - YamlLint-Configuration-Discovery
+        tests:
+          - YamlLint_Configuration_YamllintFile_LoadsSettings
+          - YamlLint_Configuration_InvalidFile_ReportsPositionedErrors
+
+      - id: YamlLint-System-InCodeSettings
+        title: >-
+          The library shall let an application build and change the settings of a lint run in code, lint a
+          text that the application already holds, and share the settings between threads.
+        tags: [system]
+        justification: |
+          Applications that embed the library, such as editors, build tasks, and services, lint text that is
+          not in a file and describe the run in code instead of a configuration file. They lint from several
+          threads with the same settings, so the settings and the linting of a text must be safe for
+          concurrent use.
+        children:
+          - YamlLint-Configuration-InCodeSettings
+          - YamlLint-Linting-LintText
+        tests:
+          - YamlLint_Settings_BuiltInCode_ControlLinting
+
+      - id: YamlLint-System-SelectFiles
+        title: >-
+          The library shall select the YAML files to lint from the files and directories that an application
+          names, honoring the YAML file patterns and the ignore patterns of the settings, in a deterministic
+          order.
+        tags: [system]
+        justification: |
+          A linter is run on a project folder. Which files that means is described by the configuration, in
+          the notation that yamllint users know, and reports are only comparable between runs and machines
+          when the files come in the same order.
+        children:
+          - YamlLint-FileSelection-SelectFiles
+          - YamlLint-FileSelection-IgnorePatterns
+          - YamlLint-FileSelection-Order
+        tests:
+          - YamlLint_Lint_Directory_SelectsYamlFilesAndHonorsIgnore
+
+      - id: YamlLint-System-FileFailures
+        title: >-
+          The library shall report a path that does not exist and a file that cannot be read or is not valid
+          text as a failure, and shall still lint the other files.
+        tags: [system]
+        justification: |
+          One mistyped argument or one unreadable file must not hide the findings for the rest of the files,
+          and the failure must be reported, not silently dropped, so that a run that did not check
+          everything cannot be mistaken for a clean one.
+        children:
+          - YamlLint-FileSelection-MissingPaths
+          - YamlLint-Linting-LintFiles
+        tests:
+          - YamlLint_LintFiles_MissingAndInvalidFiles_ReportFailures
+
+      - id: YamlLint-System-CheckRules
+        title: >-
+          The library shall check the lint rules that it implements and report each violation with the
+          message of yamllint and the line and column where it is.
+        tags: [system]
+        justification: |
+          The rules are what a user gets from the linter. Reporting the same message at the same position as
+          yamllint makes the results familiar, lets editors and CI systems link to the problem, and keeps a
+          project's existing suppressions and fixes meaningful.
+        children:
+          - YamlLint-Linting-RunRules
+          - YamlLint-Rules-ImplementedRules
+          - YamlLint-Rules-LineModel
+          - YamlLint-Rules-RuleOptions
+        tests:
+          - YamlLint_Lint_LineRuleViolations_ReportsProblems
+
+      - id: YamlLint-System-SyntaxErrors
+        title: >-
+          The library shall report YAML that does not parse as a problem with the position of the error,
+          and shall still check the line-based rules of that file.
+        tags: [system]
+        justification: |
+          A file that is not valid YAML cannot be linted by the rules that need its structure, but the user
+          must be told why, where, and also about the problems that can still be found, so that one run
+          shows everything that is wrong.
+        children:
+          - YamlLint-Linting-SyntaxProblems
+        tests:
+          - YamlLint_Lint_InvalidYaml_ReportsSyntaxProblem
+
+      - id: YamlLint-System-Directives
+        title: >-
+          The library shall honor yamllint directive comments that disable and enable rules for a range of
+          lines, for one line, or for a whole file.
+        tags: [system]
+        justification: |
+          Existing yamllint users silence individual findings with comments in the YAML itself. Those
+          comments must keep working so that a project can adopt the library without editing its files.
+        children:
+          - YamlLint-Linting-Directives
+        tests:
+          - YamlLint_Lint_DirectiveComments_SuppressProblems
+
+      - id: YamlLint-System-Levels
+        title: >-
+          The library shall report the problems of a rule at the level of its settings, shall skip rules
+          that the settings disable, and shall skip the files that a rule's ignore patterns name.
+        tags: [system]
+        justification: |
+          Projects adopt rules gradually: some findings are errors that must be fixed, some are warnings,
+          and some rules are off or do not apply to parts of the tree. The configuration states which, and
+          the results must follow it.
+        children:
+          - YamlLint-Linting-Levels
+        tests:
+          - YamlLint_Lint_RuleLevelsAndDisable_AreHonored
+
+      - id: YamlLint-System-ProblemModel
+        title: >-
+          The library shall describe each problem with its file, line, column, level, rule, and message, and
+          shall return the problems in a deterministic order.
+        tags: [system]
+        justification: |
+          Tools and applications turn problems into console lines, annotations, and reports. They need every
+          field, and results that are the same on every machine and in every run, so that outputs can be
+          compared and tested.
+        children:
+          - YamlLint-Linting-ProblemModel
+        tests:
+          - YamlLint_Lint_Problem_CarriesLocationLevelRuleAndMessage
+
+      - id: YamlLint-System-Cancellation
+        title: >-
+          The library shall stop selecting and linting files when the cancellation token of the caller is
+          canceled.
+        tags: [system]
+        justification: |
+          Linting a large tree takes time, and an application whose user interrupts a run, or that shuts
+          down, expects the library to stop and to give control back.
+        children:
+          - YamlLint-Linting-Cancellation
+          - YamlLint-FileSelection-Cancellation
+        tests:
+          - YamlLint_LintFiles_CanceledToken_ThrowsOperationCanceled

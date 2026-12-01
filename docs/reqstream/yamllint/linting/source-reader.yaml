@@ -1,0 +1,48 @@
+---
+# Software Unit Requirements for the SourceReader Unit
+#
+# The SourceReader unit turns the bytes of a file into the text that is linted: it detects the encoding from a
+# byte order mark, requires valid UTF-8 otherwise, and removes the byte order mark.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Linting Subsystem Requirements
+        sections:
+          - title: SourceReader Unit Requirements
+            requirements:
+              - id: YamlLint-SourceReader-Utf8
+                title: >-
+                  The SourceReader shall decode bytes without a byte order mark as UTF-8 and keep the text
+                  exactly as it is, line endings included, with the empty file giving the empty text.
+                justification: |
+                  UTF-8 is the encoding of YAML files in practice. The rules that check line endings, line
+                  lengths, and trailing spaces need the exact characters of the file, so nothing may be
+                  normalized or replaced.
+                tests:
+                  - SourceReader_TryDecode_Utf8WithoutMark_DecodesText
+                  - SourceReader_TryDecode_EmptyBytes_ReturnsEmptyText
+                  - SourceReader_TryDecode_NullBytes_ThrowsArgumentNullException
+
+              - id: YamlLint-SourceReader-ByteOrderMark
+                title: >-
+                  The SourceReader shall use a byte order mark to select UTF-8, UTF-16 (either byte order), or
+                  UTF-32 (either byte order) and shall remove the mark from the text.
+                justification: |
+                  Files written by some editors and platforms carry a mark. The mark must select the encoding
+                  and must not appear in the text, or it would shift the columns of the first line and
+                  confuse the YAML parser.
+                tests:
+                  - SourceReader_TryDecode_ByteOrderMark_SelectsEncodingAndRemovesMark
+                  - SourceReader_TryDecode_DoubledUtf8Mark_RemovesBoth
+
+              - id: YamlLint-SourceReader-InvalidEncoding
+                title: >-
+                  The SourceReader shall report bytes that are not valid in the detected encoding with a
+                  message that names the encoding, instead of replacing them.
+                justification: |
+                  Replacement characters would make line lengths and columns wrong without telling the user.
+                  A file that is not text must be reported as a failure so that the run cannot look clean.
+                tests:
+                  - SourceReader_TryDecode_InvalidUtf8_ReportsError
+                  - SourceReader_TryDecode_TruncatedUtf16_ReportsError

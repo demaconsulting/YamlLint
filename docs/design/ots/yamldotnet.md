@@ -33,6 +33,9 @@ in `test/OtsSoftwareTests` and linked to a requirement unless stated otherwise):
   tokens read so far. Callers treat any exception from the scanner or parser as a failure and use the end of the
   last successfully read token for the position.
 - Tab-indentation errors carry a coarse position (the start of the enclosing collection).
+- On some invalid input (for example a plain scalar followed on the next line by a mapping key) the scanner does
+  not throw but reports `Error` tokens without end and without advancing. The directive reader therefore stops
+  at the first error token and keeps the comments read before it.
 - The event parser does not reject duplicate keys or undefined aliases (pinned without a requirement, because
   YamlLint's own scope does not include these checks in the parser); the node model rejects duplicate keys with
   the position of the second key, which the configuration loader relies on.

@@ -1,0 +1,116 @@
+---
+# Software Unit Requirements for the YamlLinter Unit
+#
+# The YamlLinter unit is the public entry point of the library's linting: it lints a text and lints the files that
+# a request selects, combining file selection, settings, and rules, and returns the problems and failures as a
+# result.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Linting Subsystem Requirements
+        sections:
+          - title: YamlLinter Unit Requirements
+            requirements:
+              - id: YamlLint-YamlLinter-LintText
+                title: >-
+                  The YamlLinter shall lint a text with a set of settings, running every enabled rule that this
+                  version implements and reporting the problems of the rules, a syntax error, the levels, and
+                  the directives under the display path that the caller gives, ignoring a leading byte order
+                  mark character and matching the ignore patterns of the rules against the display path, and
+                  shall reject invalid rule options and null arguments.
+                justification: |
+                  Editors, services, and tests lint text that is not in a file. The result must be the same as
+                  for the same content in a file, and misuse must be reported at the call.
+                tests:
+                  - YamlLinter_LintText_CleanDocument_HasNoProblems
+                  - YamlLinter_LintText_TrailingSpaces_ReportsProblem
+                  - YamlLinter_LintText_LineTooLong_ReportsProblem
+                  - YamlLinter_LintText_NoFinalNewline_ReportsProblem
+                  - YamlLinter_LintText_CrlfLineEndings_ReportsProblemOnce
+                  - YamlLinter_LintText_TooManyBlankLines_ReportsProblem
+                  - YamlLinter_LintText_ProblemsOfSeveralRules_AreInLineOrder
+                  - YamlLinter_LintText_RelaxedPreset_ReportsLineLengthAsWarning
+                  - YamlLinter_LintText_RuleDisabledInSettings_ReportsNothing
+                  - YamlLinter_LintText_RuleOptionsInSettings_ChangeResult
+                  - YamlLinter_LintText_InvalidYaml_ReportsSyntaxAndLineRuleProblems
+                  - YamlLinter_LintText_LeadingByteOrderMark_IsIgnored
+                  - YamlLinter_LintText_RuleIgnore_UsesDisplayPath
+                  - YamlLinter_LintText_TrailingDisableLine_SuppressesItsLine
+                  - YamlLinter_LintText_OwnLineDisableLine_SuppressesNextLineOnly
+                  - YamlLinter_LintText_DisableEnableRange_SuppressesLinesInBetween
+                  - YamlLinter_LintText_DisableAll_SuppressesEveryRuleUntilEnable
+                  - YamlLinter_LintText_DisableFile_SuppressesEverything
+                  - YamlLinter_LintText_DirectiveTextInBlockScalar_DoesNotSuppress
+                  - YamlLinter_LintText_DisableAllThenSyntaxError_SyntaxStillReported
+                  - YamlLinter_LintText_InvalidRuleOptions_ThrowsArgumentException
+                  - YamlLinter_LintText_NullArguments_ThrowArgumentNullException
+
+              - id: YamlLint-YamlLinter-ConcurrentUse
+                title: >-
+                  The YamlLinter shall give identical results when the same text is linted from many threads
+                  with the same settings.
+                justification: |
+                  Services and build tasks lint from several threads with the settings of one project. Settings
+                  and rules are shared, so any hidden state would corrupt results.
+                tests:
+                  - YamlLinter_LintText_SameSettingsFromManyThreads_GiveIdenticalResults
+
+              - id: YamlLint-YamlLinter-ProblemFields
+                title: >-
+                  The YamlLinter shall describe each problem with the file as shown to users, the 1-based line
+                  and column, the level, the rule identifier, and the message, and shall give a result that
+                  copies its lists and counts the errors and warnings.
+                justification: |
+                  Consumers turn problems into console lines, annotations, and reports, and decide exit status
+                  from the counts. A result that could change after it was returned would make that unsafe.
+                tests:
+                  - YamlLinter_LintText_DisplayPath_IsReportedAsGiven
+                  - LintResult_Constructor_CopiesListsAndCountsLevels
+                  - LintResult_Constructor_InvalidArguments_Throw
+
+              - id: YamlLint-YamlLinter-LintFiles
+                title: >-
+                  The YamlLinter shall select the files of a request with the YAML file patterns and ignore
+                  patterns of the settings relative to the settings root, read and decode each file, lint it in
+                  selection order with display paths relative to the working directory, honor the ignore
+                  patterns of each rule relative to the settings root and never for a file outside it, lint a
+                  named file whatever its name, give the same order in every run, and reject invalid rule
+                  options and null arguments in the call.
+                justification: |
+                  This is the operation that the tool and applications use: configuration in, files in, results
+                  out, the same on every run.
+                tests:
+                  - YamlLinter_LintFilesAsync_Directory_LintsYamlFilesWithDisplayPaths
+                  - YamlLinter_LintFilesAsync_IgnoreAndYamlFiles_SelectFiles
+                  - YamlLinter_LintFilesAsync_SettingsRoot_IsBaseOfIgnorePatterns
+                  - YamlLinter_LintFilesAsync_RuleIgnore_RelativeToRootAndNeverOutsideIt
+                  - YamlLinter_LintFilesAsync_Utf16FileWithMark_IsLinted
+                  - YamlLinter_LintFilesAsync_Utf8FileWithMark_ColumnsAreNotShifted
+                  - YamlLinter_LintFilesAsync_TwoRuns_GiveSameOrderedProblems
+                  - YamlLinter_LintFilesAsync_ExplicitFile_IsLintedWhateverItsName
+                  - YamlLinter_LintFilesAsync_CleanFile_IsCountedAsChecked
+                  - YamlLinter_LintFilesAsync_InvalidYamlFile_ReportsSyntaxAndLineRuleProblems
+                  - YamlLinter_LintFilesAsync_InvalidRuleOptions_ThrowsArgumentExceptionFromCall
+                  - YamlLinter_LintFilesAsync_NullArguments_ThrowArgumentNullException
+
+              - id: YamlLint-YamlLinter-FileFailures
+                title: >-
+                  The YamlLinter shall report a path that does not exist, a file that cannot be read, and a file
+                  that cannot be decoded as failures, selection failures first, name the file as shown to
+                  users, and still lint the other files.
+                justification: |
+                  One bad path or file must not hide the results for the others, and a run that could not
+                  check everything must say so.
+                tests:
+                  - YamlLinter_LintFilesAsync_MissingPathAndInvalidEncoding_AreFailuresAndRunContinues
+                  - YamlLinter_LintFilesAsync_LockedFile_IsFailure
+
+              - id: YamlLint-YamlLinter-Cancellation
+                title: >-
+                  The YamlLinter shall stop linting files and throw an operation canceled exception when the
+                  cancellation token is canceled.
+                justification: |
+                  A run over a large tree takes time, and a caller who interrupts it expects it to stop.
+                tests:
+                  - YamlLinter_LintFilesAsync_CanceledToken_ThrowsOperationCanceledException

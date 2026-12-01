@@ -17,6 +17,12 @@ includes:
   - docs/reqstream/yamllint/configuration/settings-model.yaml
   - docs/reqstream/yamllint/configuration/settings-loader.yaml
   - docs/reqstream/yamllint/configuration/settings-locator.yaml
+  - docs/reqstream/yamllint/linting.yaml
+  - docs/reqstream/yamllint/linting/yaml-linter.yaml
+  - docs/reqstream/yamllint/linting/document-linter.yaml
+  - docs/reqstream/yamllint/linting/syntax-checker.yaml
+  - docs/reqstream/yamllint/linting/directive-map.yaml
+  - docs/reqstream/yamllint/linting/source-reader.yaml
   - docs/reqstream/yamllint/rules.yaml
   - docs/reqstream/yamllint/rules/rule-catalog.yaml
   - docs/reqstream/yamllint/rules/rule-options.yaml

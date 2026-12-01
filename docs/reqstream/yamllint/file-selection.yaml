@@ -5,8 +5,8 @@
 # - Define requirements for the YamlLint library FileSelection subsystem
 # - The FileSelection subsystem decides which files are linted: it matches gitignore-style patterns and
 #   selects files from the paths a user gives, honoring the YAML file patterns and the ignore patterns
-# - These subsystem requirements are linked from a system-level requirement when the linting
-#   engine that uses file selection is added
+# - These subsystem requirements are linked from the system-level requirements in
+#   docs/reqstream/yamllint.yaml
 
 sections:
   - title: YamlLint Requirements

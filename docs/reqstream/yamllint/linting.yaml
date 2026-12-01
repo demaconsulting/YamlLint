@@ -1,0 +1,137 @@
+---
+# Linting Subsystem Requirements
+#
+# PURPOSE:
+# - Define requirements for the YamlLint library Linting subsystem
+# - The Linting subsystem is the engine: it reads files into text, checks that the text is well-formed YAML,
+#   runs the configured rules on it, honors the `# yamllint` directive comments, the levels, and the per-rule
+#   ignore patterns, and returns the problems in a deterministic order; it combines file selection, settings,
+#   and rules into the library's entry points, linting a text and linting files
+# - These subsystem requirements are linked from the system-level requirements in
+#   docs/reqstream/yamllint.yaml
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Linting Subsystem Requirements
+        requirements:
+          - id: YamlLint-Linting-RunRules
+            title: >-
+              The Linting subsystem shall create the rules that the settings enable once, reporting every
+              invalid option together before any file is checked, and shall run them on each document.
+            justification: |
+              The enabled rules and their options are the description of what a run checks. A mistake in an
+              option must stop the run with the full list of what to correct, not show up as a problem in the
+              middle of the output or be ignored.
+            children:
+              - YamlLint-DocumentLinter-RunsEnabledRules
+              - YamlLint-DocumentLinter-InvalidOptions
+              - YamlLint-DocumentLinter-LineRulesDespiteSyntaxErrors
+            tests:
+              - LintingSubsystem_ImplementedRules_EachReportsThroughEngine
+
+          - id: YamlLint-Linting-SyntaxProblems
+            title: >-
+              The Linting subsystem shall report YAML that does not parse as a `syntax` problem at error
+              level with the position of the error, regardless of the rule settings, and shall still run the
+              line-based rules on that document.
+            justification: |
+              A syntax error is always worth reporting and cannot be configured away by rule settings or
+              directives (only a whole file can be disabled). The line-based rules do not need valid YAML,
+              so their findings are reported as well, which shows everything that is wrong in one run.
+            children:
+              - YamlLint-SyntaxChecker-ReportsSyntaxError
+              - YamlLint-SyntaxChecker-AcceptsValidYaml
+              - YamlLint-DocumentLinter-SyntaxAlwaysOn
+            tests:
+              - LintingSubsystem_InvalidYaml_ReportsSyntaxProblemAndLineRulesStillRun
+
+          - id: YamlLint-Linting-Directives
+            title: >-
+              The Linting subsystem shall honor `# yamllint` directive comments that disable and enable rules
+              from a line on, disable rules for one line, and disable a whole file, optionally for listed
+              rules, and shall recognize them only in real comments.
+            justification: |
+              Projects silence individual findings with directive comments in the YAML. They must work as they
+              do in yamllint, including that text in a quoted or block scalar is never a directive.
+            children:
+              - YamlLint-DirectiveMap-DisableEnable
+              - YamlLint-DirectiveMap-DisableLine
+              - YamlLint-DirectiveMap-DisableFile
+              - YamlLint-DirectiveMap-RuleLists
+              - YamlLint-DirectiveMap-CommentsOnly
+            tests:
+              - LintingSubsystem_Directives_SuppressByRuleLineAndFile
+
+          - id: YamlLint-Linting-Levels
+            title: >-
+              The Linting subsystem shall report the problems of a rule at the level of its settings, shall
+              not run rules that the settings disable, and shall not run a rule on the files that its ignore
+              patterns match.
+            justification: |
+              Projects adopt rules gradually; the configuration states which rules are errors, which are
+              warnings, which are off, and which do not apply to some files, and the results must follow it.
+            children:
+              - YamlLint-DocumentLinter-Levels
+              - YamlLint-DocumentLinter-DisabledRules
+              - YamlLint-DocumentLinter-RuleIgnore
+            tests:
+              - LintingSubsystem_LevelsDisabledRulesAndRuleIgnore_AreHonored
+
+          - id: YamlLint-Linting-ProblemModel
+            title: >-
+              The Linting subsystem shall describe each problem with its file, line, column, level, rule, and
+              message, count the problems by level, and order them by line, column, and rule.
+            justification: |
+              Consumers format and filter problems by these fields and by level counts. A deterministic order
+              makes reports reproducible and comparable.
+            children:
+              - YamlLint-YamlLinter-ProblemFields
+              - YamlLint-DocumentLinter-Ordering
+            tests:
+              - LintingSubsystem_Problems_AreOrderedAndCounted
+
+          - id: YamlLint-Linting-LintFiles
+            title: >-
+              The Linting subsystem shall select, read, and lint the files of a request with the settings, in
+              selection order, decoding each file from UTF-8, UTF-16, or UTF-32 and removing a byte order
+              mark, and shall report a file that cannot be read or decoded as a failure without stopping the
+              run.
+            justification: |
+              Applications and the tool lint a tree of files in one call. The files come in many encodings,
+              some may be unreadable, and a problem with one file must not hide the results of the others.
+            children:
+              - YamlLint-YamlLinter-LintFiles
+              - YamlLint-YamlLinter-FileFailures
+              - YamlLint-SourceReader-Utf8
+              - YamlLint-SourceReader-ByteOrderMark
+              - YamlLint-SourceReader-InvalidEncoding
+            tests:
+              - LintingSubsystem_ConfigurationFile_LintsSelectedFiles
+              - LintingSubsystem_MissingAndInvalidFiles_DoNotStopRun
+
+          - id: YamlLint-Linting-LintText
+            title: >-
+              The Linting subsystem shall lint a text that the caller holds with a set of settings, report
+              invalid rule options as an exception that lists all of them, and be safe for concurrent use
+              with shared settings.
+            justification: |
+              Editors, services, and tests lint text that is not in a file, from several threads, with the
+              settings of the project.
+            children:
+              - YamlLint-YamlLinter-LintText
+              - YamlLint-YamlLinter-ConcurrentUse
+            tests:
+              - LintingSubsystem_ImplementedRules_EachReportsThroughEngine
+              - LintingSubsystem_Problems_AreOrderedAndCounted
+
+          - id: YamlLint-Linting-Cancellation
+            title: >-
+              The Linting subsystem shall stop linting files when the cancellation token of the caller is
+              canceled.
+            justification: |
+              A run over a large tree takes time, and a caller who interrupts it expects it to stop.
+            children:
+              - YamlLint-YamlLinter-Cancellation
+            tests:
+              - LintingSubsystem_CanceledToken_ThrowsOperationCanceledException

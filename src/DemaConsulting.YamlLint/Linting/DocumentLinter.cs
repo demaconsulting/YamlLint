@@ -1,0 +1,190 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+using DemaConsulting.YamlLint.Configuration;
+using DemaConsulting.YamlLint.FileSelection;
+using DemaConsulting.YamlLint.Rules;
+
+namespace DemaConsulting.YamlLint.Linting;
+
+/// <summary>
+///     Checks one document with a set of configured rules and turns the findings into problems.
+/// </summary>
+/// <remarks>
+///     <para>
+///         The unit is the only consumer of the rule catalog. <see cref="Configure"/> creates the rules of
+///         the enabled settings once, so that invalid options are reported before any file is read.
+///         <see cref="Lint"/> then checks one document: it reports a YAML syntax error as the problem
+///         <c>syntax</c> (always, at level error, and not suppressed by rule directives or ignore patterns,
+///         only by a <c>disable-file</c> directive), runs every configured rule on the lines of the document
+///         even when the document has a syntax error, drops the findings that the ignore patterns of a rule
+///         or the directive comments suppress, and returns the problems ordered by line, column, and rule
+///         identifier.
+///     </para>
+///     <para>
+///         The unit is stateless and safe for concurrent use; the rules are immutable. It performs no I/O and
+///         cannot be canceled.
+///     </para>
+/// </remarks>
+internal static class DocumentLinter
+{
+    /// <summary>
+    ///     The identifier of the pseudo-rule that reports YAML syntax errors.
+    /// </summary>
+    public const string SyntaxRuleId = "syntax";
+
+    /// <summary>
+    ///     Creates the rules that the settings enable.
+    /// </summary>
+    /// <param name="settings">The settings. Must not be <see langword="null"/>.</param>
+    /// <returns>
+    ///     One configured rule for each enabled rule that this version implements, in the order of
+    ///     <see cref="RuleCatalog.RuleIds"/>. A rule that is enabled but not implemented is accepted and
+    ///     skipped.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="settings"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when the options of an enabled rule are invalid; the message lists every problem of every
+    ///     rule.
+    /// </exception>
+    public static IReadOnlyList<ConfiguredRule> Configure(YamlLintSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        var rules = new List<ConfiguredRule>();
+        var problems = new List<string>();
+        foreach (var id in RuleCatalog.RuleIds)
+        {
+            var ruleSettings = settings.GetRule(id);
+            if (!ruleSettings.Enabled)
+            {
+                continue;
+            }
+
+            // Creation reports every invalid option of the rule at once
+            var creation = RuleCatalog.Create(id, ruleSettings.Options);
+            problems.AddRange(creation.Problems.Select(problem => Describe(id, problem)));
+            if (creation.Rule is not null)
+            {
+                rules.Add(new ConfiguredRule(creation.Rule, ruleSettings.Level, ruleSettings.Ignore));
+            }
+        }
+
+        if (problems.Count > 0)
+        {
+            throw new ArgumentException(
+                "The settings contain invalid rule options: " + string.Join("; ", problems),
+                nameof(settings));
+        }
+
+        return rules;
+    }
+
+    /// <summary>
+    ///     Checks a document.
+    /// </summary>
+    /// <param name="document">The document to check. Must not be <see langword="null"/>.</param>
+    /// <param name="displayPath">The path to report in the problems. Must not be <see langword="null"/>.</param>
+    /// <param name="ignorePath">
+    ///     The path of the file relative to the root of the settings, with <c>/</c> as separator, which the
+    ///     ignore patterns of the rules are matched against; <see langword="null"/> when the file is outside
+    ///     the root, so that no rule ignores it.
+    /// </param>
+    /// <param name="rules">The rules to run. Must not be <see langword="null"/>.</param>
+    /// <returns>The problems ordered by line, then column, then rule identifier with ordinal comparison.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when an argument other than <paramref name="ignorePath"/> is <see langword="null"/>.</exception>
+    public static IReadOnlyList<LintProblem> Lint(
+        SourceDocument document,
+        string displayPath,
+        string? ignorePath,
+        IReadOnlyList<ConfiguredRule> rules)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(displayPath);
+        ArgumentNullException.ThrowIfNull(rules);
+
+        // A disable-file directive switches the whole file off, the syntax check included
+        var directives = DirectiveMap.Create(document);
+        if (directives.FileDisabled)
+        {
+            return [];
+        }
+
+        var problems = new List<LintProblem>();
+
+        // The syntax problem is not a rule: no directive or ignore pattern applies to it
+        if (SyntaxChecker.Check(document.Text) is { } syntax)
+        {
+            problems.Add(new LintProblem(displayPath, syntax.Line, syntax.Column, RuleLevel.Error, SyntaxRuleId, syntax.Message));
+        }
+
+        // The line-based rules run on every line, whether or not the text is well-formed YAML
+        foreach (var configured in rules)
+        {
+            if (ignorePath is not null && configured.Ignore is { } ignore && ignore.IsIgnored(ignorePath))
+            {
+                continue;
+            }
+
+            var id = configured.Rule.Id;
+            problems.AddRange(configured.Rule.Check(document)
+                .Where(finding => !directives.IsDisabled(id, finding.Line))
+                .Select(finding => new LintProblem(displayPath, finding.Line, finding.Column, configured.Level, id, finding.Message)));
+        }
+
+        problems.Sort(Compare);
+        return problems;
+    }
+
+    /// <summary>
+    ///     Orders problems by line, column, rule identifier, and message.
+    /// </summary>
+    /// <param name="left">The first problem.</param>
+    /// <param name="right">The second problem.</param>
+    /// <returns>A negative number, zero, or a positive number, as <see cref="Comparison{T}"/> requires.</returns>
+    private static int Compare(LintProblem left, LintProblem right)
+    {
+        var result = left.Line.CompareTo(right.Line);
+        if (result != 0)
+        {
+            return result;
+        }
+
+        result = left.Column.CompareTo(right.Column);
+        if (result != 0)
+        {
+            return result;
+        }
+
+        result = string.CompareOrdinal(left.RuleId, right.RuleId);
+        return result != 0 ? result : string.CompareOrdinal(left.Message, right.Message);
+    }
+
+    /// <summary>
+    ///     Describes an option problem of a rule for the exception message.
+    /// </summary>
+    /// <param name="ruleId">The rule name.</param>
+    /// <param name="problem">The problem.</param>
+    /// <returns>The description, naming the rule and, when there is one, the option.</returns>
+    private static string Describe(string ruleId, RuleOptionProblem problem) =>
+        problem.OptionName.Length == 0
+            ? $"rule \"{ruleId}\": {problem.Message}"
+            : $"rule \"{ruleId}\", option \"{problem.OptionName}\": {problem.Message}";
+}

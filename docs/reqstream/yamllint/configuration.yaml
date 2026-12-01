@@ -6,8 +6,8 @@
 # - The Configuration subsystem turns a yamllint-format configuration into settings: it finds the
 #   configuration file, loads it (including `extends`), reports every error with its file, line, and
 #   column, and offers the settings as an immutable model that can also be built in code
-# - These subsystem requirements are linked from a system-level requirement when the linting
-#   engine that uses the settings is added
+# - These subsystem requirements are linked from the system-level requirements in
+#   docs/reqstream/yamllint.yaml
 
 sections:
   - title: YamlLint Requirements

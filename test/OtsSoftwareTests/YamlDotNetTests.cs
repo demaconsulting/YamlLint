@@ -299,6 +299,33 @@ public class YamlDotNetTests
     }
 
     /// <summary>
+    ///     Pins that the scanner reports error tokens, without ever reaching the end of the stream, on a
+    ///     multi-line plain scalar that is followed by a mapping key, so a caller must stop at the first
+    ///     error token.
+    /// </summary>
+    [Fact]
+    public void YamlDotNet_Scanner_InvalidMultilinePlainScalar_KeepsReportingErrorTokens()
+    {
+        // Arrange: a plain scalar on one line followed by a mapping key on the next
+        const string yaml = "# first\nword\nkey: value\n";
+        var scanner = new Scanner(new StringReader(yaml), skipComments: false);
+        var tokens = new List<Token>();
+
+        // Act: read a bounded number of tokens, far more than the text can hold
+        while (tokens.Count < 100 && scanner.MoveNext())
+        {
+            tokens.Add(scanner.Current!);
+        }
+
+        // Assert: the comment came first, error tokens follow, and the scanner never finished
+        Assert.Multiple(
+            () => Assert.Contains(tokens, t => t is Comment),
+            () => Assert.Contains(tokens, t => t is YamlDotNet.Core.Tokens.Error),
+            () => Assert.Equal(100, tokens.Count),
+            () => Assert.DoesNotContain(tokens, t => t is YamlDotNet.Core.Tokens.StreamEnd));
+    }
+
+    /// <summary>
     ///     Validates that the node model maps block and flow collections with positions.
     /// </summary>
     [Fact]
