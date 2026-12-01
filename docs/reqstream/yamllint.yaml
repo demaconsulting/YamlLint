@@ -310,11 +310,13 @@ sections:
 
       - id: YamlLint-System-SyntaxErrors
         title: >-
-          The library shall report YAML that does not parse as a problem with the position of the error.
+          The library shall report YAML that does not parse as a problem with the position of the error,
+          except in a file that begins with the disable-file directive, which the library skips entirely.
         tags: [system]
         justification: |
           A file that is not valid YAML cannot be linted by the rules that need its structure, but the user
-          must be told why and where.
+          must be told why and where. A file that begins with the yamllint disable-file directive is
+          skipped entirely, as yamllint does, so its syntax is not checked either.
         children:
           - YamlLint-OTS-YamlDotNet-Positions-LineEndings
           - YamlLint-OTS-YamlDotNet-SyntaxErrors-Position
@@ -322,6 +324,7 @@ sections:
           - YamlLint-Linting-SyntaxProblems
         tests:
           - YamlLint_Lint_InvalidYaml_ReportsSyntaxProblem
+          - YamlLint_Lint_DisableFileDirective_SkipsSyntaxCheck
 
       - id: YamlLint-System-SyntaxAndLineRules
         title: >-
@@ -357,7 +360,8 @@ sections:
 
       - id: YamlLint-System-DisableFile
         title: >-
-          The library shall honor the yamllint directive comment that disables rules for a whole file.
+          The library shall honor the yamllint directive comment that disables rules for a whole file,
+          including the syntax check.
         tags: [system]
         justification: |
           Existing yamllint users exclude a whole file from the rules with a first-line comment. That comment
@@ -366,6 +370,7 @@ sections:
           - YamlLint-Linting-DisableFile
         tests:
           - YamlLint_Lint_DisableFileDirective_SuppressesRuleProblems
+          - YamlLint_Lint_DisableFileDirective_SkipsSyntaxCheck
 
       - id: YamlLint-System-Levels
         title: >-

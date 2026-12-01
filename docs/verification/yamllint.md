@@ -187,6 +187,10 @@ disable-line comment suppress their trailing spaces and the uncovered line is re
 problems; the same text with `# yamllint disable-file` as its first line reports none. This scenario is tested by
 `YamlLint_Lint_DisableFileDirective_SuppressesRuleProblems`.
 
+**YamlLint_Lint_DisableFileDirective_SkipsSyntaxCheck**: A text with a wrongly indented key reports one `syntax`
+problem; the same text with `# yamllint disable-file` as its first line reports nothing, so the syntax check is skipped
+too. This scenario is tested by `YamlLint_Lint_DisableFileDirective_SkipsSyntaxCheck`.
+
 **YamlLint_Lint_RuleIgnorePatterns_SkipNamedFilesForThatRule**: Two files with a trailing space are linted with
 `trailing-spaces` ignoring one of them; both files are checked and only the other reports. This scenario is tested by
 `YamlLint_Lint_RuleIgnorePatterns_SkipNamedFilesForThatRule`.

@@ -492,6 +492,26 @@ public class YamlLintTests
     }
 
     /// <summary>
+    ///     Test that a file whose first line is the disable-file directive is skipped entirely, syntax included.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_DisableFileDirective_SkipsSyntaxCheck()
+    {
+        // Arrange: invalid YAML (a wrongly indented key) after a first-line disable-file directive
+        var invalid = Yaml.Lines("# yamllint disable-file", "a:", "  b: 1", " c: 2");
+        var withoutDirective = Yaml.Lines("a:", "  b: 1", " c: 2");
+
+        // Act: lint both with the default settings
+        var skipped = YamlLinter.LintText(invalid, "a.yaml", YamlLintSettings.Default).Problems;
+        var reported = YamlLinter.LintText(withoutDirective, "a.yaml", YamlLintSettings.Default).Problems;
+
+        // Assert: the syntax problem is reported without the directive and nothing is reported with it
+        Assert.Multiple(
+            () => Assert.Equal("syntax", Assert.Single(reported).RuleId),
+            () => Assert.Empty(skipped));
+    }
+
+    /// <summary>
     ///     Test that the ignore patterns of a rule skip the files they name for that rule only.
     /// </summary>
     [Fact]
