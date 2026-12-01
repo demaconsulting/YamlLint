@@ -259,4 +259,129 @@ public class SourceReaderTests
         // Act and assert: a null array is rejected
         Assert.Throws<ArgumentNullException>(() => SourceReader.TryDecode(null!, out _, out _));
     }
+
+    /// <summary>
+    ///     Validates that a text is encoded as UTF-8 without a byte order mark when the original had none.
+    /// </summary>
+    [Fact]
+    public void SourceReader_Encode_OriginalUtf8WithoutMark_EncodesUtf8WithoutMark()
+    {
+        // Arrange: original bytes in UTF-8 without a mark, and a new text with non-ASCII characters
+        var original = new UTF8Encoding(false).GetBytes("a: 1\n");
+        const string text = "name: caf\u00E9 \U0001F600\n";
+
+        // Act: encode, and decode the result again
+        var bytes = SourceReader.Encode(text, original);
+        var succeeded = SourceReader.TryDecode(bytes, out var decoded, out _);
+
+        // Assert: the bytes are plain UTF-8 and round trip
+        Assert.Multiple(
+            () => Assert.Equal(new UTF8Encoding(false).GetBytes(text), bytes),
+            () => Assert.True(succeeded),
+            () => Assert.Equal(text, decoded));
+    }
+
+    /// <summary>
+    ///     Validates that a text is encoded in the encoding of the original, with the same byte order mark, for every encoding that has one.
+    /// </summary>
+    /// <param name="encoding">The encoding of the original bytes.</param>
+    [Theory]
+    [MemberData(nameof(MarkedEncodings))]
+    public void SourceReader_Encode_OriginalWithByteOrderMark_KeepsEncodingAndMark(Encoding encoding)
+    {
+        // Arrange: original bytes behind the mark of the encoding, and a different text with CRLF and a character outside the basic plane
+        var original = WithMark(encoding, "a: 1\n");
+        const string text = "b: \u00E9 \U0001F600\r\n";
+
+        // Act: encode, and decode the result again
+        var bytes = SourceReader.Encode(text, original);
+        var succeeded = SourceReader.TryDecode(bytes, out var decoded, out _);
+
+        // Assert: the result is the mark and the text in the encoding, and it round trips
+        Assert.Multiple(
+            () => Assert.Equal(WithMark(encoding, text), bytes),
+            () => Assert.True(succeeded),
+            () => Assert.Equal(text, decoded));
+    }
+
+    /// <summary>
+    ///     Validates that an original without any bytes means UTF-8 without a mark.
+    /// </summary>
+    [Fact]
+    public void SourceReader_Encode_EmptyOriginal_EncodesUtf8WithoutMark()
+    {
+        // Arrange: no original bytes
+
+        // Act: encode a text
+        var bytes = SourceReader.Encode("a: 1\n", []);
+
+        // Assert: plain UTF-8
+        Assert.Equal(new UTF8Encoding(false).GetBytes("a: 1\n"), bytes);
+    }
+
+    /// <summary>
+    ///     Validates that an empty text keeps the byte order mark of the original and nothing else.
+    /// </summary>
+    [Fact]
+    public void SourceReader_Encode_EmptyText_KeepsOnlyTheMark()
+    {
+        // Arrange: original bytes with a UTF-16 mark
+        var encoding = new UnicodeEncoding(false, true);
+        var original = WithMark(encoding, "a: 1\n");
+
+        // Act: encode an empty text, and an empty text for an original without mark
+        var withMark = SourceReader.Encode(string.Empty, original);
+        var withoutMark = SourceReader.Encode(string.Empty, [0x61]);
+
+        // Assert: only the mark is left in the first case and nothing in the second
+        Assert.Multiple(
+            () => Assert.Equal(encoding.GetPreamble(), withMark),
+            () => Assert.Empty(withoutMark));
+    }
+
+    /// <summary>
+    ///     Validates that the content of an original that has no mark is not looked at: invalid bytes still mean UTF-8.
+    /// </summary>
+    [Fact]
+    public void SourceReader_Encode_OriginalWithInvalidBytesAndNoMark_EncodesUtf8()
+    {
+        // Arrange: original bytes that are not valid text and have no mark
+        byte[] original = [0x80, 0x81, 0x0A];
+
+        // Act: encode
+        var bytes = SourceReader.Encode("a: \u00E9\n", original);
+
+        // Assert: UTF-8 without a mark
+        Assert.Equal(new UTF8Encoding(false).GetBytes("a: \u00E9\n"), bytes);
+    }
+
+    /// <summary>
+    ///     Validates that a doubled byte order mark in the original, which decoding removes, comes back as a single mark.
+    /// </summary>
+    [Fact]
+    public void SourceReader_Encode_OriginalWithDoubledMark_WritesOneMark()
+    {
+        // Arrange: original bytes with two UTF-8 marks
+        var original = new UTF8Encoding(true).GetPreamble().Concat(WithMark(new UTF8Encoding(true), "a: 1\n")).ToArray();
+
+        // Act: encode
+        var bytes = SourceReader.Encode("a: 1\n", original);
+
+        // Assert: one mark and the text
+        Assert.Equal(WithMark(new UTF8Encoding(true), "a: 1\n"), bytes);
+    }
+
+    /// <summary>
+    ///     Validates that null arguments are rejected.
+    /// </summary>
+    [Fact]
+    public void SourceReader_Encode_NullArguments_ThrowArgumentNullException()
+    {
+        // Arrange: no setup required
+
+        // Act and assert: a null text and null original bytes are rejected
+        Assert.Multiple(
+            () => Assert.Throws<ArgumentNullException>(() => SourceReader.Encode(null!, [])),
+            () => Assert.Throws<ArgumentNullException>(() => SourceReader.Encode("a", null!)));
+    }
 }

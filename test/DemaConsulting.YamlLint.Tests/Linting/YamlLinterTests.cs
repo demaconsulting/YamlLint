@@ -82,7 +82,7 @@ public class YamlLinterTests
         var problems = LintDefault(text);
 
         // Assert: the problem is reported after the last character of line 2
-        Assert.Equal([new LintProblem("a.yaml", 2, 5, RuleLevel.Error, "trailing-spaces", "trailing spaces")], problems);
+        Assert.Equal([new LintProblem("a.yaml", 2, 5, RuleLevel.Error, "trailing-spaces", "trailing spaces", Fixable: true)], problems);
     }
 
     /// <summary>
@@ -99,7 +99,7 @@ public class YamlLinterTests
 
         // Assert: the problem is reported at the first character over the limit
         Assert.Equal(
-            [new LintProblem("a.yaml", 1, 81, RuleLevel.Error, "line-length", "line too long (81 > 80 characters)")],
+            [new LintProblem("a.yaml", 1, 81, RuleLevel.Error, "line-length", "line too long (81 > 80 characters)", Fixable: true)],
             problems);
     }
 
@@ -117,7 +117,7 @@ public class YamlLinterTests
 
         // Assert: the problem is reported after the last character
         Assert.Equal(
-            [new LintProblem("a.yaml", 2, 5, RuleLevel.Error, "new-line-at-end-of-file", "no new line character at the end of file")],
+            [new LintProblem("a.yaml", 2, 5, RuleLevel.Error, "new-line-at-end-of-file", "no new line character at the end of file", Fixable: true)],
             problems);
     }
 
@@ -135,7 +135,7 @@ public class YamlLinterTests
 
         // Assert: one problem on the first line
         Assert.Equal(
-            [new LintProblem("a.yaml", 1, 5, RuleLevel.Error, "new-lines", "wrong new line character: expected \\n")],
+            [new LintProblem("a.yaml", 1, 5, RuleLevel.Error, "new-lines", "wrong new line character: expected \\n", Fixable: true)],
             problems);
     }
 
@@ -153,7 +153,7 @@ public class YamlLinterTests
 
         // Assert: the problem is reported on the last blank line of the run
         Assert.Equal(
-            [new LintProblem("a.yaml", 4, 1, RuleLevel.Error, "empty-lines", "too many blank lines (3 > 2)")],
+            [new LintProblem("a.yaml", 4, 1, RuleLevel.Error, "empty-lines", "too many blank lines (3 > 2)", Fixable: true)],
             problems);
     }
 
@@ -211,7 +211,7 @@ public class YamlLinterTests
 
         // Assert: exactly one problem, of the rule that the text violates, with the level of the settings
         Assert.Equal(
-            [new LintProblem("a.yaml", line, column, Enum.Parse<RuleLevel>(level), ruleId, message)],
+            [new LintProblem("a.yaml", line, column, Enum.Parse<RuleLevel>(level), ruleId, message, Fixable: true)],
             problems);
     }
 
@@ -608,5 +608,75 @@ public class YamlLinterTests
             () => Assert.Throws<ArgumentNullException>(() => new LintResult([null!], [], 0)),
             () => Assert.Throws<ArgumentNullException>(() => new LintResult([], [null!], 0)),
             () => Assert.Throws<ArgumentOutOfRangeException>(() => new LintResult([], [], -1)));
+    }
+
+    /// <summary>
+    ///     Validates that a problem that has a fix is marked as fixable and one that has none is not.
+    /// </summary>
+    [Fact]
+    public void YamlLinter_LintText_FixableFlag_IsTrueOnlyForProblemsWithFix()
+    {
+        // Arrange: a trailing space, which the fixer fixes, and a flow mapping that a rule forbids, which it cannot fix
+        var settings = new YamlLintSettings()
+            .WithRule("trailing-spaces", RuleSettings.Enable())
+            .WithRule("braces", RuleSettings.Enable(RuleLevel.Error, ("forbid", OptionValue.Boolean(true))));
+
+        // Act: lint
+        var problems = YamlLinter.LintText(Yaml.Lines("a: {b: 1}" + Yaml.Spaces(1)), "a.yaml", settings).Problems;
+
+        // Assert: only the trailing-spaces problem is fixable
+        Assert.Equal([("braces", false), ("trailing-spaces", true)], problems.Select(p => (p.RuleId, p.Fixable)));
+    }
+
+    /// <summary>
+    ///     Validates that a finding of a fixable rule that has no fix is not marked as fixable.
+    /// </summary>
+    [Fact]
+    public void YamlLinter_LintText_TrailingSpacesInBlockScalar_IsNotFixable()
+    {
+        // Arrange: trailing spaces inside a block scalar, which are data and have no fix
+        var text = Yaml.Lines("a: |", "  keep" + Yaml.Spaces(1));
+
+        // Act: lint
+        var problem = Assert.Single(YamlLinter.LintText(text, "a.yaml", new YamlLintSettings().WithRule("trailing-spaces", RuleSettings.Enable())).Problems);
+
+        // Assert: the problem is not fixable
+        Assert.False(problem.Fixable);
+    }
+
+    /// <summary>
+    ///     Validates that a syntax problem is never fixable, and neither is any other problem of a document that does not parse.
+    /// </summary>
+    [Fact]
+    public void YamlLinter_LintText_SyntaxProblem_IsNotFixable()
+    {
+        // Arrange: a document with an unclosed flow sequence and a trailing space
+        var text = Yaml.Lines("a: [1, 2" + Yaml.Spaces(1));
+
+        // Act: lint with the trailing-spaces rule
+        var problems = YamlLinter.LintText(text, "a.yaml", new YamlLintSettings().WithRule("trailing-spaces", RuleSettings.Enable())).Problems;
+
+        // Assert: the syntax problem and the trailing-spaces problem are both reported, and neither is fixable
+        Assert.Multiple(
+            () => Assert.Contains(problems, p => p.RuleId == "syntax"),
+            () => Assert.Contains(problems, p => p.RuleId == "trailing-spaces"),
+            () => Assert.All(problems, p => Assert.False(p.Fixable)));
+    }
+
+    /// <summary>
+    ///     Validates that a problem of a valid document at the default settings is fixable when the fixer can fix it.
+    /// </summary>
+    [Fact]
+    public void YamlLinter_LintText_MissingDocumentStart_IsFixable()
+    {
+        // Arrange: a document without the start marker that the default settings require
+        // Act: lint
+        var problems = YamlLinter.LintText("a: 1\n", "a.yaml", YamlLintSettings.Default).Problems;
+
+        // Assert: the problem is reported and is fixable
+        var problem = Assert.Single(problems);
+        Assert.Multiple(
+            () => Assert.Equal("document-start", problem.RuleId),
+            () => Assert.True(problem.Fixable));
     }
 }
