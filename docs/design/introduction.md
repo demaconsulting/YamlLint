@@ -99,7 +99,12 @@ into problems that the tool reports and turns into an exit code](architecture.sv
     - **SelfTest/** - self-validation subsystem
     - **Utilities/** - shared utilities subsystem
 - **test/** - test projects
+  - **DemaConsulting.YamlLint.Tests/** - tests of the library: system-level tests in `YamlLintTests.cs` and
+    one folder per subsystem (`Configuration/`, `FileSelection/`, `Linting/`, `Rules/`)
+  - **DemaConsulting.YamlLint.Tool.Tests/** - tests of the tool: `IntegrationTests.cs` and one folder per
+    subsystem (`Cli/`, `SelfTest/`, `Utilities/`)
   - **OtsSoftwareTests/** - integration tests of the runtime OTS items, one test file per item
+  - Each library and tool test project has a `TestSupport/` folder with its shared test helpers
 
 ## Document Conventions
 
