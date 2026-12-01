@@ -34,7 +34,8 @@ The `SelfTest` subsystem contains only the `Validation` unit. When `Program.Run`
 `--validate` flag, it calls `Validation.Run(context)`. The flow within `Validation.Run` is:
 
 1. `PrintValidationHeader` writes a Markdown heading and a table containing tool version,
-   machine name, OS description, .NET runtime description, and timestamp.
+   machine name, OS description, .NET runtime description, and timestamp. The table columns
+   are sized to the longest printed value (`FormatInformationTable`), so all rows have the same width.
 2. A `DemaConsulting.TestResults.TestResults` object is constructed to accumulate results.
 3. Each test runner (`RunVersionTest`, `RunHelpTest`) creates a `TemporaryDirectory`, constructs
    a log file path via `PathHelpers.SafePathCombine`, invokes `Program.Run` with controlled

@@ -114,15 +114,64 @@ internal static class Validation
         var heading = new string('#', context.HeadingDepth);
         context.WriteLine($"{heading} DEMA Consulting YamlLint Tool");
         context.WriteLine("");
-        context.WriteLine("| Information         | Value                                              |");
-        context.WriteLine("| :------------------ | :------------------------------------------------- |");
-        context.WriteLine($"| Tool Version        | {Program.Version,-50} |");
-        context.WriteLine($"| Machine Name        | {Environment.MachineName,-50} |");
-        context.WriteLine($"| OS Version          | {RuntimeInformation.OSDescription,-50} |");
-        context.WriteLine($"| DotNet Runtime      | {RuntimeInformation.FrameworkDescription,-50} |");
-        context.WriteLine($"| Time Stamp          | {DateTime.UtcNow:yyyy-MM-dd HH:mm:ss} UTC{"",-27} |");
+        foreach (var line in FormatInformationTable(
+                     [
+                         ("Tool Version", Program.Version),
+                         ("Machine Name", Environment.MachineName),
+                         ("OS Version", RuntimeInformation.OSDescription),
+                         ("DotNet Runtime", RuntimeInformation.FrameworkDescription),
+                         ("Time Stamp", $"{DateTime.UtcNow:yyyy-MM-dd HH:mm:ss} UTC")
+                     ]))
+        {
+            context.WriteLine(line);
+        }
+
         context.WriteLine("");
     }
+
+    /// <summary>
+    ///     Formats name/value pairs as a Markdown table whose columns are sized to the longest
+    ///     name and value, so every row has the same width regardless of the value lengths.
+    /// </summary>
+    /// <param name="rows">The name/value pairs to format.</param>
+    /// <returns>The header row, the separator row, and one line per pair.</returns>
+    /// <remarks>
+    ///     Pipe characters and line breaks in values are escaped or replaced so that each pair
+    ///     always occupies exactly one table row.
+    /// </remarks>
+    internal static IReadOnlyList<string> FormatInformationTable(IReadOnlyList<(string Name, string Value)> rows)
+    {
+        // Sanitize the cells so they cannot break the table structure
+        var cells = rows
+            .Select(r => (Name: SanitizeCell(r.Name), Value: SanitizeCell(r.Value)))
+            .ToList();
+
+        // Size the columns to the widest cell, including the column headings
+        const string nameHeading = "Information";
+        const string valueHeading = "Value";
+        var nameWidth = cells.Select(c => c.Name.Length).Append(nameHeading.Length).Max();
+        var valueWidth = cells.Select(c => c.Value.Length).Append(valueHeading.Length).Max();
+
+        // Build the heading, separator, and data rows
+        var lines = new List<string>
+        {
+            $"| {nameHeading.PadRight(nameWidth)} | {valueHeading.PadRight(valueWidth)} |",
+            $"| :{new string('-', nameWidth - 1)} | :{new string('-', valueWidth - 1)} |"
+        };
+        lines.AddRange(cells.Select(c => $"| {c.Name.PadRight(nameWidth)} | {c.Value.PadRight(valueWidth)} |"));
+        return lines;
+    }
+
+    /// <summary>
+    ///     Makes text safe for use in a single Markdown table cell.
+    /// </summary>
+    /// <param name="text">The cell text.</param>
+    /// <returns>The text with pipes escaped and line breaks replaced by spaces.</returns>
+    private static string SanitizeCell(string? text) =>
+        (text ?? string.Empty)
+            .Replace("|", "\\|", StringComparison.Ordinal)
+            .Replace("\r", " ", StringComparison.Ordinal)
+            .Replace("\n", " ", StringComparison.Ordinal);
 
     /// <summary>
     ///     Runs a test for version display functionality.

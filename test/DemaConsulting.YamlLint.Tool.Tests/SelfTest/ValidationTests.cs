@@ -78,6 +78,31 @@ public class ValidationTests
     }
 
     /// <summary>
+    ///     Test that the header table is sized to its longest value so every row has the same width.
+    /// </summary>
+    [Fact]
+    public void Validation_FormatInformationTable_LongValues_AllRowsSameWidth()
+    {
+        // Arrange: values both shorter and much longer than the previous fixed column width
+        var longValue = new string('x', 120);
+
+        // Act: format the table
+        var lines = Validation.FormatInformationTable(
+        [
+            ("Tool Version", "1.0.0"),
+            ("OS Version", longValue),
+            ("Machine Name", "a|b\r\nc")
+        ]);
+
+        // Assert: heading, separator and three data rows all have the same width and contain the full long value
+        Assert.Equal(5, lines.Count);
+        Assert.Single(lines.Select(line => line.Length).Distinct());
+        Assert.Contains(lines, line => line.Contains(longValue, StringComparison.Ordinal));
+        Assert.Contains(lines, line => line.StartsWith("| Machine Name | a\\|b  c ", StringComparison.Ordinal));
+        Assert.StartsWith("| :-", lines[1], StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that Run exits with code zero when all self-validation tests pass.
     /// </summary>
     [Fact]
