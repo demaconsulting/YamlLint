@@ -1,13 +1,14 @@
 # Introduction
 
-This document provides the detailed design for the YamlLint Tool, a .NET command-line
-application that will lint and fix YAML files using yamllint-compatible configuration. It covers local
+This document provides the detailed design for YamlLint, which is delivered as the
+`DemaConsulting.YamlLint` .NET library and the `DemaConsulting.YamlLint.Tool` .NET command-line
+tool, and will lint and fix YAML files using yamllint-compatible configuration. It covers local
 software items (systems, subsystems, and units) and the OTS software items they consume.
 
 ## Purpose
 
 The purpose of this document is to describe the internal design of each software unit that
-comprises the YamlLint Tool. It captures data models, algorithms, key methods, and
+comprises YamlLint. It captures data models, algorithms, key methods, and
 inter-unit interactions at a level of detail sufficient for formal code review, compliance
 verification, and future maintenance. A reviewer should be able to understand how each item
 satisfies its requirements without reading source code. The document does not restate
@@ -17,7 +18,10 @@ requirements; it explains how they are realized.
 
 Local items:
 
-- **YamlLintTool**: system, subsystem, and unit design for all local components.
+- **YamlLint**: system design for the `DemaConsulting.YamlLint` library. The library is
+  currently a package skeleton with no subsystems or units.
+- **YamlLintTool**: system, subsystem, and unit design for all local components of the
+  command-line tool.
 
 OTS items:
 
@@ -51,6 +55,22 @@ other OTS items listed in Scope above are OTS tools that never ship; they are pa
 
 ![Software Structure](SoftwareStructureView.svg)
 
+### Layering
+
+The two systems form a strict two-layer architecture, and every later change must preserve it:
+
+- **YamlLint (library)** owns **all linting and fixing logic**: configuration loading, file
+  discovery, YAML parsing, the lint rules, the fixes, and results. It is usable by any .NET
+  application and never depends on the tool.
+- **YamlLintTool (command-line tool)** is a **thin front-end only**: argument parsing,
+  console and log output, exit codes, self-validation, and calling the library. It contains no
+  linting or fixing logic. The tool depends on the library, as shown by the dependency in the
+  SysML2 model; the dependency never runs in the other direction.
+
+New linting or fixing capability is therefore added to the library as subsystems and units with
+their own requirements, design, and verification, and the tool only gains the command-line options
+and output needed to invoke it.
+
 The diagram below is a placeholder that complements the structure view by showing how data flows
 at run time: replace its TODO boxes to show how your tool's entry point, Cli, subsystems, inputs,
 and outputs fit together.
@@ -61,6 +81,7 @@ subsystems, support units, dependencies, inputs, and outputs with the real ones]
 ## Folder Layout
 
 - **src/** - source files and projects
+  - **DemaConsulting.YamlLint/** - library source (package skeleton; no subsystems yet)
   - **DemaConsulting.YamlLint.Tool/** - main application source
     - **Cli/** - command-line interface subsystem, including `HelpCommand.cs` for the built-in help
     - **Help/** - built-in help cards (Markdown with front matter), embedded in the assembly

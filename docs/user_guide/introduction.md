@@ -8,9 +8,11 @@ its outputs, and use them](workflow.svg)
 
 ## Purpose
 
-YamlLint is a YAML linter and fixer for .NET, currently delivered as the `yamllint` command-line tool. It is\nbeing
-developed as a .NET equivalent of Python's yamllint and yamlfix, reading yamllint-compatible\n`.yamllint.yaml`
-configuration. The linting and fixing capabilities are not yet implemented; the current tool\nprovides the command-line
+YamlLint is a YAML linter and fixer for .NET, delivered as the `DemaConsulting.YamlLint` .NET library and the
+`DemaConsulting.YamlLint.Tool` .NET tool (command `yamllint`), which is a thin command-line front-end over the
+library. It is being developed as a .NET equivalent of Python's yamllint and yamlfix, reading
+yamllint-compatible `.yamllint.yaml` configuration. The linting and fixing capabilities are not yet
+implemented; the library currently contains only the package skeleton, and the tool provides the command-line
 scaffolding documented in this guide.
 
 ## Scope
@@ -50,6 +52,14 @@ dotnet tool install -g DemaConsulting.YamlLint.Tool
 > `PATH` runs. To avoid ambiguity, install this tool in a local tool manifest
 > (`dotnet new tool-manifest`, then `dotnet tool install DemaConsulting.YamlLint.Tool`) and run it with
 > `dotnet yamllint`, or install it with `--tool-path <dir>` and run it by full path.
+
+The reusable library is published separately as the `DemaConsulting.YamlLint` NuGet package, for applications
+that want to embed YamlLint rather than run the command-line tool. The library currently contains only the
+package skeleton; its API will grow as the linting and fixing capabilities are added.
+
+```bash
+dotnet add package DemaConsulting.YamlLint
+```
 
 # Usage
 

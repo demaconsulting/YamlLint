@@ -4,7 +4,14 @@
 
 ## Architecture
 
-The YamlLint Tool is a command-line application built on .NET. It is structured as one
+The YamlLint Tool is a command-line application built on .NET. It is a **thin front-end** over
+the `DemaConsulting.YamlLint` library (see the *YamlLint* design): it parses arguments, writes
+console and log output, sets exit codes, runs self-validation, and calls the library. **All
+linting and fixing logic** - configuration loading, file discovery, YAML parsing, the lint rules,
+the fixes, and results - belongs in the library, and the tool must not contain any of it. The tool
+depends on the library; the library never depends on the tool.
+
+It is structured as one
 system containing one top-level unit (`Program`) and three subsystems (`Cli`, `SelfTest`,
 `Utilities`):
 
@@ -96,6 +103,9 @@ and uses `PathHelpers` to construct safe temporary file paths.
 
 ## Dependencies
 
+- **DemaConsulting.YamlLint** (library, same repository): the tool depends on this project for
+  all linting and fixing functionality. The tool does not call any library API yet, so the
+  reference currently carries no behavioral coupling; see the *YamlLint* design.
 - **DemaConsulting.TestResults**: provides `TestResults`, `TestResult`, and `TestOutcome` for
   accumulating self-validation results.
 - **DemaConsulting.TestResults.IO**: provides `TrxSerializer` and `JUnitSerializer` for writing
@@ -129,7 +139,7 @@ N/A - not a safety-classified software item.
 
 ## Design Constraints
 
-- Platform: multi-targets net10.0 and net11.0 framework compatibility specifications on Windows, Linux, and macOS.
+- Platform: targets net10.0 only; the platform requirements apply on Windows, Linux, and macOS.
 - Threading: single-threaded console application; no shared mutable state between invocations.
 - Immutability: `Context` properties are set once at construction via `init` accessors and are
   read-only thereafter.
@@ -137,3 +147,6 @@ N/A - not a safety-classified software item.
   close any open log file handle.
 - Path safety: all caller-supplied path components are validated by `PathHelpers.SafePathCombine`
   before file-system use.
+- Layering: the tool is a thin command-line front-end. No linting or fixing logic (configuration
+  loading, file discovery, YAML parsing, rules, fixes, results) may be added to the tool; it
+  belongs in the `DemaConsulting.YamlLint` library, which the tool calls.

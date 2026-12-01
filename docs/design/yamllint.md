@@ -1,0 +1,74 @@
+# YamlLint
+
+![YamlLint Structure](YamlLintView.svg)
+
+## Architecture
+
+YamlLint is the `DemaConsulting.YamlLint` .NET class library. It is the reusable core of the
+YamlLint product: the `yamllint` command-line tool (see the *YamlLintTool* design) consumes it,
+and any other .NET application may reference it directly.
+
+The library is currently a package skeleton. It contains no subsystems or units and exposes no
+public types; its purpose at this stage is to establish the package identity, the build and
+packaging configuration, and the compatibility constraints that every later addition must keep.
+
+**Layering.** The library owns **all linting and fixing logic**: loading of the yamllint-compatible
+`.yamllint.yaml` configuration, file discovery, YAML parsing, the lint rules, the fixes, and the
+results. Each of these is added in later changes as a subsystem of this system with its own
+requirements, design, and verification documents. The library is self-contained: it never depends
+on the tool, so any .NET application can lint and fix YAML without it. The command-line tool is
+only a thin front-end over this library and is not permitted to carry linting or fixing logic of
+its own.
+
+## External Interfaces
+
+**NuGet Package**: The distribution interface for consumers.
+
+- *Type*: NuGet package.
+- *Role*: Provider.
+- *Contract*: The package is named `DemaConsulting.YamlLint`, carries the README, icon, MIT license
+  expression, and source-link metadata, and ships `net10.0` and `net11.0` assemblies with XML
+  documentation and a symbols package.
+- *Constraints*: The package contains no native assets and has no runtime package dependencies.
+
+**Public API**: The programmatic interface for consuming applications.
+
+- *Type*: .NET assembly.
+- *Role*: Provider.
+- *Contract*: None yet - the library exposes no public types in this release.
+- *Constraints*: Every public type added later must be trim and AOT safe, so that applications
+  can be published with trimming or Native AOT.
+
+## Dependencies
+
+- **Runtime**: none. The library has no OTS runtime dependencies.
+- **Build time**: SourceLink and the SBOM targets package (both private to the build), and the
+  .NET and Sonar analyzers. None of these flow to consumers of the package.
+- **Consumers**: the `DemaConsulting.YamlLint.Tool` project depends on this library, never the
+  reverse. The tool currently uses none of its types; the reference establishes the dependency
+  direction that later changes build on.
+
+## Risk Control Measures
+
+N/A - not a safety-classified software item.
+
+## Data Flow
+
+N/A - the library exposes no operations yet, so there is no input-to-output data flow to describe.
+
+## Design Constraints
+
+- Platform: multi-targets net10.0 and net11.0; the platform requirements apply on Windows, Linux,
+  and macOS.
+- Trimming and Native AOT: the library must stay trim and AOT safe. It enables the trim, AOT, and
+  single-file analyzers (`IsAotCompatible`) with warnings treated as errors, so reflection-dependent
+  or otherwise AOT-unsafe code cannot be added without failing the build. The assembly is marked
+  trimmable. This is a design constraint rather than a requirement: no Native AOT consumer is
+  published or run in this release.
+- Packaging: the library and the tool are packed and published as separate NuGet packages from the
+  same repository and version.
+- Dependencies: runtime dependencies must be kept minimal, so that the library stays small and
+  trim and AOT safe for its consumers.
+- Layering: all linting and fixing logic belongs in this library. The library must not reference
+  the tool, and must not depend on console output, command-line parsing, or process exit codes,
+  which are the tool's concerns.

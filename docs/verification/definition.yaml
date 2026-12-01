@@ -12,6 +12,7 @@ resource-path:
 input-files:
   - docs/verification/title.txt
   - docs/verification/introduction.md
+  - docs/verification/yamllint.md
   - docs/verification/yamllint-tool.md
   - docs/verification/yamllint-tool/program.md
   - docs/verification/yamllint-tool/cli.md

@@ -4,11 +4,19 @@
 - **organization**: DEMA Consulting
 - **project-tagline**: YAML linting and fixing for .NET projects
 - **description**: YamlLint is a .NET library and dotnet tool that lints and fixes YAML files using
-  yamllint-compatible configuration, delivered as the `DemaConsulting.YamlLint.Tool` .NET tool (command
-  `yamllint`), with a companion `DemaConsulting.YamlLint` .NET library planned. It is being developed as a
+  yamllint-compatible configuration, delivered as the `DemaConsulting.YamlLint` .NET library and the
+  `DemaConsulting.YamlLint.Tool` .NET tool (command `yamllint`) built on it. It is being developed as a
   .NET equivalent of Python's yamllint and yamlfix, reading yamllint-compatible `.yamllint.yaml` configuration.
 - **languages**: C#
 - **technologies**: .NET
+
+# Architecture Layering (ALL Agents)
+
+ALL linting and fixing logic - configuration loading, file discovery, YAML parsing, lint rules,
+fixes, and results - belongs in the `DemaConsulting.YamlLint` library.
+`DemaConsulting.YamlLint.Tool` is a thin CLI front-end only (argument parsing, console/log
+output, exit codes, self-validation, and calling the library). The tool depends on the library;
+the library never depends on the tool. Never add linting or fixing logic to the tool.
 
 # Project Structure
 
@@ -27,8 +35,10 @@
 │   └── verification/
 ├── scripts/
 ├── src/
+│   ├── DemaConsulting.YamlLint/
 │   └── DemaConsulting.YamlLint.Tool/
 └── test/
+    ├── DemaConsulting.YamlLint.Tests/
     └── DemaConsulting.YamlLint.Tool.Tests/
 ```
 

@@ -8,6 +8,8 @@
 root-tags: [system, quality]
 includes:
   - docs/reqstream/quality.yaml
+  - docs/reqstream/yamllint.yaml
+  - docs/reqstream/yamllint/platform-requirements.yaml
   - docs/reqstream/yamllint-tool.yaml
   - docs/reqstream/yamllint-tool/program.yaml
   - docs/reqstream/yamllint-tool/cli.yaml
