@@ -36,6 +36,8 @@ N/A - standard test environment.
   inside a scalar or in a block scalar header.
 - A document with a syntax error keeps its tokens before the error, with the failure and the limit of the tokens that
   may be checked.
+- The rules for braces and brackets forbid flow collections, by option, and limit the spaces inside them, with the
+  message and position of yamllint; for an empty collection a limit of -1 means the limit for the others.
 - The spacing rules report spaces around colons, commas, and hyphens with the message and position of yamllint, and a
   limit of -1 switches that check off.
 
@@ -70,7 +72,7 @@ character too long and has no final terminator is checked with every implemented
 finding at its own line and column, the missing start marker at line 1 and the missing end marker at line 4. This
 scenario is tested by `RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings`.
 
-**RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports**: Ten documents, each with exactly one kind
+**RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports**: Twelve documents, each with exactly one kind
 of violation, are checked with every implemented rule; only the rule that the document violates reports. This
 scenario is tested by `RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports`.
 
@@ -84,13 +86,23 @@ their own findings at their own positions. This scenario is tested by
 created through the catalog with the limit set to -1, a text that violates every limit once reports only the findings
 of the other limits. This scenario is tested by `RulesSubsystem_SpacingRules_MinusOne_SwitchesOffThatCheck`.
 
+**RulesSubsystem_FlowCollectionRules_OneDocument_EachRuleReportsItsFindings**: A document with a flow mapping and a
+flow sequence with spaces inside, and an empty one of each with a space, is checked with every implemented rule;
+`braces` and `brackets` each report their own collections with their own words. This scenario is tested by
+`RulesSubsystem_FlowCollectionRules_OneDocument_EachRuleReportsItsFindings`.
+
+**RulesSubsystem_FlowCollectionRules_MinusOne_SwitchOffOrInheritTheCheck**: For each limit inside and each limit for
+an empty collection of `braces` and `brackets`, created through the catalog with the limit set to -1, a limit inside
+is switched off, and an empty collection is held to the limit inside instead. This scenario is tested by
+`RulesSubsystem_FlowCollectionRules_MinusOne_SwitchOffOrInheritTheCheck`.
+
 **RulesSubsystem_TokenRules_OnTextWithSyntaxError_DoNotThrowAndStopAtFailure**: A document without a start marker,
 with spaces before a colon on its first line and an unclosed quote on its last line, is checked with every implemented
 rule: the start marker and the spaces before the colon are reported and, because the scanner never reached the end of
 the stream, no end marker. This scenario is tested by
 `RulesSubsystem_TokenRules_OnTextWithSyntaxError_DoNotThrowAndStopAtFailure`.
 
-**RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings**: Three documents, with and without markers and with spacing
+**RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings**: Four documents, with and without markers and with spacing
 violations, give the same findings of the token rules with both line endings. This scenario is tested by
 `RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings`.
 
@@ -103,9 +115,9 @@ implemented accepts options of every kind, including a negative number, without 
 rule. This scenario is tested by `RulesSubsystem_UnimplementedRules_OptionsOfEveryKind_AreAcceptedWithoutRule`.
 
 **RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName**: For each option of `line-length`,
-`empty-lines`, `new-lines`, `document-start`, `document-end`, `colons`, `commas`, and `hyphens`, a value of the wrong
-kind or out of range (for the spacing options, below -1) gives no rule and one problem that names the option. This
-scenario is tested by `RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName`.
+`empty-lines`, `new-lines`, `document-start`, `document-end`, `colons`, `commas`, `hyphens`, `braces`, and `brackets`, a
+value of the wrong kind or out of range (for the spacing options, below -1) gives no rule and one problem that names the
+option. This scenario is tested by `RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName`.
 
 **RulesSubsystem_ImplementedRulesWithoutOptions_AnyOption_IsReported**: `trailing-spaces` and
 `new-line-at-end-of-file` report any option as unknown and create no rule. This scenario is tested by

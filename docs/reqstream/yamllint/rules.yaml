@@ -66,6 +66,9 @@ sections:
               - YamlLint-ColonsRule-OptionsInvalid
               - YamlLint-CommasRule-OptionsInvalid
               - YamlLint-HyphensRule-OptionsInvalid
+              - YamlLint-FlowCollectionRule-ForbidInvalid
+              - YamlLint-FlowCollectionRule-LimitsInvalid
+              - YamlLint-RuleOptions-ForbidChoice
             tests:
               - RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName
               - RulesSubsystem_CatalogToRules_InvalidOptions_ReportedBeforeChecking
@@ -85,6 +88,7 @@ sections:
               - YamlLint-ColonsRule-OptionsUnknown
               - YamlLint-CommasRule-OptionsUnknown
               - YamlLint-HyphensRule-OptionsUnknown
+              - YamlLint-FlowCollectionRule-OptionsUnknown
             tests:
               - RulesSubsystem_ImplementedRules_CreateFromCatalog_AcceptDefaultsAndRejectUnknownOption
               - RulesSubsystem_ImplementedRulesWithoutOptions_AnyOption_IsReported
@@ -160,6 +164,7 @@ sections:
               - YamlLint-ColonsRule-Position
               - YamlLint-CommasRule-Position
               - YamlLint-HyphensRule-Position
+              - YamlLint-FlowCollectionRule-Position
             tests:
               - RulesSubsystem_CatalogToRules_OptionsAndDocument_ProduceFindings
 
@@ -239,6 +244,7 @@ sections:
               - YamlLint-ColonsRule-SyntaxError
               - YamlLint-CommasRule-SyntaxError
               - YamlLint-HyphensRule-SyntaxError
+              - YamlLint-FlowCollectionRule-SyntaxError
             tests:
               - RulesSubsystem_TokenView_TextWithSyntaxError_KeepsTokensBeforeFailure
               - RulesSubsystem_TokenRules_OnTextWithSyntaxError_DoNotThrowAndStopAtFailure
@@ -324,8 +330,8 @@ sections:
 
           - id: YamlLint-Rules-SpacingLimits
             title: >-
-              The Rules subsystem shall let each spacing limit of the colons, commas, and hyphens rules be set to
-              a whole number of at least -1, where -1 switches that check off.
+              The Rules subsystem shall let each spacing limit of the colons, commas, hyphens, braces, and brackets
+              rules be set to a whole number of at least -1, where -1 switches that check off.
             justification: |
               Projects that align values or entries allow more spaces, and yamllint switches a check off with -1,
               so existing configurations use that value.
@@ -341,8 +347,56 @@ sections:
               - YamlLint-HyphensRule-Limit
               - YamlLint-HyphensRule-Off
               - YamlLint-TokenSpacing-Off
+              - YamlLint-FlowCollectionRule-MaxLimit
+              - YamlLint-FlowCollectionRule-MinLimit
+              - YamlLint-FlowCollectionRule-Off
             tests:
               - RulesSubsystem_SpacingRules_MinusOne_SwitchesOffThatCheck
+              - RulesSubsystem_FlowCollectionRules_MinusOne_SwitchOffOrInheritTheCheck
+
+          - id: YamlLint-Rules-EmptyCollectionLimits
+            title: >-
+              The Rules subsystem shall hold an empty flow collection to the limits for the flow collections that have
+              something inside, unless the limits for an empty collection are set to a value other than -1.
+            justification: |
+              yamllint uses -1 for the limits of an empty collection to say that they follow the limits for the other
+              collections, so existing configurations rely on it.
+            children:
+              - YamlLint-FlowCollectionRule-EmptyInherit
+              - YamlLint-FlowCollectionRule-EmptyLimits
+            tests:
+              - RulesSubsystem_FlowCollectionRules_MinusOne_SwitchOffOrInheritTheCheck
+          - id: YamlLint-Rules-FlowCollections
+            title: >-
+              The Rules subsystem shall forbid flow mappings and flow sequences, by option, and limit the spaces
+              inside their braces and brackets, and report each violation with the message and position of
+              yamllint.
+            justification: |
+              A project that writes lists and mappings in block style forbids the flow style, and one that allows
+              it keeps the spaces inside the braces and brackets uniform. A project that moves from yamllint
+              expects the same findings at the same places.
+            children:
+              - YamlLint-FlowCollectionRule-TooMany
+              - YamlLint-FlowCollectionRule-TooFew
+              - YamlLint-FlowCollectionRule-Empty
+              - YamlLint-FlowCollectionRule-SameKind
+              - YamlLint-FlowCollectionRule-OtherKind
+              - YamlLint-FlowCollectionRule-Compliant
+              - YamlLint-FlowCollectionRule-OtherLine
+              - YamlLint-FlowCollectionRule-ForbidAll
+              - YamlLint-FlowCollectionRule-ForbidClosing
+              - YamlLint-FlowCollectionRule-ForbidNonEmpty
+              - YamlLint-FlowCollectionRule-ForbidFalse
+              - YamlLint-FlowCollectionRule-LineEndings
+              - YamlLint-FlowCollectionRule-Documents
+              - YamlLint-FlowCollectionRule-NullDocument
+              - YamlLint-BracesRule-Messages
+              - YamlLint-BracesRule-OtherCollections
+              - YamlLint-BracketsRule-Messages
+              - YamlLint-BracketsRule-OtherCollections
+            tests:
+              - RulesSubsystem_FlowCollectionRules_OneDocument_EachRuleReportsItsFindings
+              - RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings
           - id: YamlLint-Rules-ImplementedRules
             title: >-
               The Rules subsystem shall check the line-based rules that this version implements, each with the
@@ -405,5 +459,9 @@ sections:
               - YamlLint-ColonsRule-Options
               - YamlLint-CommasRule-Options
               - YamlLint-HyphensRule-Options
+              - YamlLint-FlowCollectionRule-Options
+              - YamlLint-FlowCollectionRule-ForbidValues
+              - YamlLint-BracesRule-Id
+              - YamlLint-BracketsRule-Id
             tests:
               - RulesSubsystem_ImplementedRules_CreateFromCatalog_AcceptDefaultsAndRejectUnknownOption

@@ -163,6 +163,8 @@ public class DocumentLinterTests
         ("empty-lines", "a: 1\n\n\n\nb: 2\n", 4, 1, "too many blank lines (3 > 2)"),
         ("new-line-at-end-of-file", "a: 1", 1, 5, "no new line character at the end of file"),
         ("new-lines", "a: 1\r\n", 1, 5, "wrong new line character: expected \\n"),
+        ("braces", "{ a: 1}\n", 1, 2, "too many spaces inside braces"),
+        ("brackets", "[ a]\n", 1, 2, "too many spaces inside brackets"),
         ("colons", "a  : 1\n", 1, 3, "too many spaces before colon"),
         ("commas", "[a,  b]\n", 1, 5, "too many spaces after comma"),
         ("hyphens", "-   a\n", 1, 4, "too many spaces after hyphen"),
@@ -228,13 +230,13 @@ public class DocumentLinterTests
     public void DocumentLinter_Lint_AllImplementedRulesEnabled_EachReportsItsOwnProblem()
     {
         // Arrange: a text that breaks every implemented rule once
-        var text = "a  : 1 \r\n" + "b: " + new string('x', 40) + " " + new string('y', 40) + "\r\n\r\n\r\n\r\nc: [x,  y]\r\nd:\r\n  -   z";
+        var text = "a  : 1 \r\n" + "b: " + new string('x', 40) + " " + new string('y', 40) + "\r\n\r\n\r\n\r\nc: [x,  y]\r\nd:\r\n  -   z\r\ne: { x: 1}\r\nf: [ y]";
         var settings = Enabling([.. RuleCatalog.ImplementedRuleIds]);
 
         // Act: lint
         var problems = Lint(text, settings);
 
-        // Assert: the problems of all ten rules are present
+        // Assert: the problems of all twelve rules are present
         Assert.Equal(
             [.. RuleCatalog.ImplementedRuleIds.Order(StringComparer.Ordinal)],
             problems.Select(p => p.RuleId).Distinct().Order(StringComparer.Ordinal));

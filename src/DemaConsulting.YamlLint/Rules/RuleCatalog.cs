@@ -69,6 +69,8 @@ public static class RuleCatalog
     /// </summary>
     private static readonly RuleDescriptor[] ImplementedDescriptors =
     [
+        BracesRule.Descriptor,
+        BracketsRule.Descriptor,
         ColonsRule.Descriptor,
         CommasRule.Descriptor,
         DocumentEndRule.Descriptor,

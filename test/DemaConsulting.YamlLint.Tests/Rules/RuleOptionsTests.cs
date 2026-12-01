@@ -327,6 +327,67 @@ public class RuleOptionsTests
     }
 
     /// <summary>
+    ///     Validates that the option that says which flow collections are forbidden accepts true, false, and the word
+    ///     non-empty, and gives the default when it is not set.
+    /// </summary>
+    [Theory]
+    [InlineData("true", "All")]
+    [InlineData("false", "No")]
+    [InlineData("non-empty", "NonEmpty")]
+    [InlineData("", "No")]
+    public void OptionReader_ReadFlowForbid_AcceptedValues_ReturnTheMode(string value, string expected)
+    {
+        // Arrange: a reader over the option set to a boolean or the word, or over no option for the empty row
+        OptionValue? option = value switch
+        {
+            "true" => OptionValue.Boolean(true),
+            "false" => OptionValue.Boolean(false),
+            "non-empty" => OptionValue.Text(value),
+            _ => null
+        };
+        var reader = new OptionReader(option is null ? Options() : Options(("forbid", option)), "forbid");
+
+        // Act: read the option
+        var mode = reader.ReadFlowForbid("forbid");
+
+        // Assert: the mode is returned and nothing is reported
+        Assert.Equal(expected, mode.ToString());
+        Assert.Empty(reader.Problems);
+    }
+
+    /// <summary>
+    ///     Validates that any other value of the option that says which flow collections are forbidden is reported with
+    ///     the option name and what is accepted, and gives the default.
+    /// </summary>
+    [Theory]
+    [InlineData("integer")]
+    [InlineData("text")]
+    [InlineData("case")]
+    [InlineData("quoted")]
+    [InlineData("list")]
+    public void OptionReader_ReadFlowForbid_OtherValues_ReportsProblem(string kind)
+    {
+        // Arrange: a value that is neither a boolean nor the word non-empty
+        OptionValue value = kind switch
+        {
+            "integer" => OptionValue.Integer(1),
+            "text" => OptionValue.Text("empty"),
+            "case" => OptionValue.Text("Non-Empty"),
+            "quoted" => OptionValue.Text("true"),
+            _ => OptionValue.List(["non-empty"])
+        };
+        var reader = new OptionReader(Options(("forbid", value)), "forbid");
+
+        // Act: read the option
+        var mode = reader.ReadFlowForbid("forbid");
+
+        // Assert: the default is returned and the problem names the option and the accepted values
+        Assert.Equal(ForbidMode.No, mode);
+        var problem = Assert.Single(reader.Problems);
+        Assert.Equal("forbid", problem.OptionName);
+        Assert.Equal("option \"forbid\" must be true, false, or non-empty", problem.Message);
+    }
+    /// <summary>
     ///     Validates that the list of a list value cannot be used to change the value.
     /// </summary>
     [Fact]

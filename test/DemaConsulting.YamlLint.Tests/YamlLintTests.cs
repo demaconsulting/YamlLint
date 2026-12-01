@@ -748,4 +748,65 @@ public class YamlLintTests
                 [("colons", RuleLevel.Warning), ("commas", RuleLevel.Warning), ("hyphens", RuleLevel.Warning)],
                 relaxed.Select(p => (p.RuleId, p.Level))));
     }
+
+    /// <summary>
+    ///     Test that the flow collection rules report spaces inside braces and brackets and forbidden collections
+    ///     with the yamllint message at the yamllint position.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_FlowCollectionViolations_ReportsProblems()
+    {
+        // Arrange: a flow mapping and a flow sequence with spaces inside, and settings that forbid flow sequences
+        var text = Yaml.Lines("---", "a: { b: 1}", "c: [ d]");
+        var forbidden = YamlLintSettings.Default.WithRule(
+            "brackets",
+            RuleSettings.Enable(RuleLevel.Warning, ("forbid", OptionValue.Boolean(true))));
+
+        // Act: lint with the default settings and with the settings that forbid flow sequences
+        var problems = YamlLinter.LintText(text, "f.yaml", YamlLintSettings.Default).Problems;
+        var forbiddenProblems = YamlLinter.LintText(text, "f.yaml", forbidden).Problems;
+
+        // Assert: the messages, positions, and levels of yamllint
+        Assert.Multiple(
+            () => Assert.Equal(
+                [
+                    new LintProblem("f.yaml", 2, 5, RuleLevel.Error, "braces", "too many spaces inside braces"),
+                    new LintProblem("f.yaml", 3, 5, RuleLevel.Error, "brackets", "too many spaces inside brackets")
+                ],
+                problems),
+            () => Assert.Equal(
+                [
+                    new LintProblem("f.yaml", 2, 5, RuleLevel.Error, "braces", "too many spaces inside braces"),
+                    new LintProblem("f.yaml", 3, 5, RuleLevel.Warning, "brackets", "forbidden flow sequence")
+                ],
+                forbiddenProblems));
+    }
+
+    /// <summary>
+    ///     Test that the presets follow their definitions for the flow collection rules: the default settings allow
+    ///     no space inside, and the relaxed settings allow one and report the violation as a warning.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_FlowCollectionPresets_FollowTheirDefinition()
+    {
+        // Arrange: a document with one space and a document with two spaces inside a flow mapping and a flow sequence
+        var one = Yaml.Lines("---", "a: { b: 1 }", "c: [ d ]");
+        var two = Yaml.Lines("---", "a: {  b: 1}", "c: [d  ]");
+
+        // Act: lint both with both presets
+        var oneDefault = YamlLinter.LintText(one, "a.yaml", YamlLintSettings.Default).Problems;
+        var oneRelaxed = YamlLinter.LintText(one, "a.yaml", YamlLintSettings.Relaxed).Problems;
+        var twoRelaxed = YamlLinter.LintText(two, "a.yaml", YamlLintSettings.Relaxed).Problems;
+
+        // Assert: the default settings report one space as errors, the relaxed settings accept it, and report two
+        // spaces as warnings
+        Assert.Multiple(
+            () => Assert.Equal(
+                [("braces", RuleLevel.Error), ("braces", RuleLevel.Error), ("brackets", RuleLevel.Error), ("brackets", RuleLevel.Error)],
+                oneDefault.Select(p => (p.RuleId, p.Level))),
+            () => Assert.Empty(oneRelaxed),
+            () => Assert.Equal(
+                [("braces", RuleLevel.Warning), ("brackets", RuleLevel.Warning)],
+                twoRelaxed.Select(p => (p.RuleId, p.Level))));
+    }
 }

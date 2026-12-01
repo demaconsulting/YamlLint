@@ -1,0 +1,40 @@
+---
+# Software Unit Requirements for the BracketsRule Unit
+#
+# The BracketsRule unit implements the brackets rule: it forbids flow sequences, or limits the spaces inside their
+# brackets. It specializes the FlowCollectionRule unit, which holds the algorithm and the options, for flow sequences.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        sections:
+          - title: BracketsRule Unit Requirements
+            requirements:
+              - id: YamlLint-BracketsRule-Id
+                title: >-
+                  The BracketsRule shall be created through its descriptor with the identifier brackets, with
+                  the default options when none is set.
+                justification: |
+                  The identifier is the name that configuration files and problem reports use for the rule.
+                tests:
+                  - BracketsRule_Create_NoOptions_CreatesRuleWithId
+
+              - id: YamlLint-BracketsRule-Messages
+                title: >-
+                  The BracketsRule shall report the messages "forbidden flow sequence", "too many spaces inside
+                  brackets", "too few spaces inside brackets", "too many spaces inside empty brackets", and "too
+                  few spaces inside empty brackets".
+                justification: |
+                  yamllint names the collection in the message of the forbidden flow sequence and the word brackets in
+                  the messages about spaces, and projects match on them.
+                tests:
+                  - BracketsRule_Check_Messages_NameTheBrackets
+
+              - id: YamlLint-BracketsRule-OtherCollections
+                title: >-
+                  The BracketsRule shall neither check nor forbid flow mappings.
+                justification: |
+                  Each of the two rules for flow collections can be configured on its own.
+                tests:
+                  - BracketsRule_Check_OtherCollections_AreNotChecked

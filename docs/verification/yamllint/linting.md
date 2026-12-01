@@ -118,3 +118,8 @@ scenario is tested by `LintingSubsystem_Directives_SuppressTokenRuleFindings`.
 and one of `commas`, a disable and enable pair suppresses the finding of `hyphens` inside the range only, and a
 directive for another rule does not suppress a finding of `colons`. This scenario is tested by
 `LintingSubsystem_Directives_SuppressSpacingRuleFindings`.
+
+**LintingSubsystem_Directives_SuppressFlowCollectionRuleFindings**: A disable-line directive suppresses a finding of
+`braces`, a disable and enable pair suppresses a finding of `brackets` inside the range only, and a directive for
+another rule does not suppress a finding of `braces`. This scenario is tested by
+`LintingSubsystem_Directives_SuppressFlowCollectionRuleFindings`.

@@ -293,6 +293,20 @@ public class RulesSubsystemTests
     [InlineData("commas", "max-spaces-after", "below")]
     [InlineData("hyphens", "max-spaces-after", "text")]
     [InlineData("hyphens", "max-spaces-after", "below")]
+    [InlineData("braces", "forbid", "integer")]
+    [InlineData("braces", "forbid", "text")]
+    [InlineData("braces", "forbid", "list")]
+    [InlineData("braces", "min-spaces-inside", "boolean")]
+    [InlineData("braces", "max-spaces-inside", "below")]
+    [InlineData("braces", "min-spaces-inside-empty", "text")]
+    [InlineData("braces", "max-spaces-inside-empty", "below")]
+    [InlineData("brackets", "forbid", "integer")]
+    [InlineData("brackets", "forbid", "text")]
+    [InlineData("brackets", "forbid", "list")]
+    [InlineData("brackets", "min-spaces-inside", "boolean")]
+    [InlineData("brackets", "max-spaces-inside", "below")]
+    [InlineData("brackets", "min-spaces-inside-empty", "text")]
+    [InlineData("brackets", "max-spaces-inside-empty", "below")]
     public void RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName(string ruleId, string option, string kind)
     {
         // Arrange: one option with a value that the rule cannot accept
@@ -366,7 +380,7 @@ public class RulesSubsystemTests
     [Fact]
     public void RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports()
     {
-        // Arrange: ten documents, each with exactly one kind of violation; every document that is not about the
+        // Arrange: twelve documents, each with exactly one kind of violation; every document that is not about the
         // document markers starts with a marker and ends with an end marker
         var documents = new Dictionary<string, string>
         {
@@ -375,6 +389,8 @@ public class RulesSubsystemTests
             ["new-lines"] = Yaml.LinesCrlf("---", "a: 1", "b: 2", "..."),
             ["line-length"] = Yaml.Lines("---", "a: 1", "b: " + new string('x', 78), "..."),
             ["empty-lines"] = Yaml.Lines("---", "a: 1", string.Empty, string.Empty, string.Empty, "b: 2", "..."),
+            ["braces"] = Yaml.Lines("---", "a: { b: 1}", "c: 2", "..."),
+            ["brackets"] = Yaml.Lines("---", "a: [ b]", "c: 2", "..."),
             ["colons"] = Yaml.Lines("---", "a  : 1", "b: 2", "..."),
             ["commas"] = Yaml.Lines("---", "a: [x,y]", "b: 2", "..."),
             ["hyphens"] = Yaml.Lines("---", "a:", "  -   x", "b: 2", "..."),
@@ -445,6 +461,64 @@ public class RulesSubsystemTests
     }
 
     /// <summary>
+    ///     Validates that the rules for flow collections report the expected findings on one document that violates
+    ///     each of them.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_FlowCollectionRules_OneDocument_EachRuleReportsItsFindings()
+    {
+        // Arrange: a flow mapping with spaces inside, an empty one with a space, a flow sequence with spaces
+        // inside, and an empty one with a space
+        var text = Yaml.Lines("---", "a: { b: 1 }", "c: { }", "d: [ e ]", "f: [ ]", "...");
+
+        // Act: check with every implemented rule created from the catalog
+        var findings = CheckWithImplementedRules(text);
+
+        // Assert: each rule reports its own collections, with its own words
+        Assert.Equal(
+            [
+                new RuleFinding(2, 5, "too many spaces inside braces"),
+                new RuleFinding(2, 10, "too many spaces inside braces"),
+                new RuleFinding(3, 5, "too many spaces inside empty braces")
+            ],
+            findings["braces"]);
+        Assert.Equal(
+            [
+                new RuleFinding(4, 5, "too many spaces inside brackets"),
+                new RuleFinding(4, 7, "too many spaces inside brackets"),
+                new RuleFinding(5, 5, "too many spaces inside empty brackets")
+            ],
+            findings["brackets"]);
+    }
+
+    /// <summary>
+    ///     Validates that a limit of -1 switches off a check of the rules for flow collections, and that for the
+    ///     empty collection it means that the limit for the other collections applies.
+    /// </summary>
+    [Theory]
+    [InlineData("braces", "max-spaces-inside", "{ a }\n", 0)]
+    [InlineData("braces", "min-spaces-inside", "{ a }\n", 2)]
+    [InlineData("braces", "max-spaces-inside-empty", "{ }\n", 1)]
+    [InlineData("braces", "min-spaces-inside-empty", "{}\n", 0)]
+    [InlineData("brackets", "max-spaces-inside", "[ a ]\n", 0)]
+    [InlineData("brackets", "min-spaces-inside", "[ a ]\n", 2)]
+    [InlineData("brackets", "max-spaces-inside-empty", "[ ]\n", 1)]
+    [InlineData("brackets", "min-spaces-inside-empty", "[]\n", 0)]
+    public void RulesSubsystem_FlowCollectionRules_MinusOne_SwitchOffOrInheritTheCheck(string ruleId, string option, string text, int remaining)
+    {
+        // Arrange: the rule created through the catalog with one limit set to -1
+        var options = new Dictionary<string, OptionValue> { [option] = OptionValue.Integer(-1) };
+        var rule = RuleCatalog.Create(ruleId, options).Rule!;
+
+        // Act: check a text that violates the limit once or twice
+        var findings = rule.Check(SourceDocument.Create(text)).ToList();
+
+        // Assert: the check is off for a limit inside, an empty collection is held to the limit inside instead, and
+        // what remains is the upper limit
+        Assert.Equal(remaining, findings.Count);
+        Assert.All(findings, f => Assert.StartsWith("too many spaces inside", f.Message, StringComparison.Ordinal));
+    }
+    /// <summary>
     ///     Validates that the rules that read tokens do not throw on a document with a syntax error and report
     ///     only on the tokens that were read before it.
     /// </summary>
@@ -476,9 +550,10 @@ public class RulesSubsystemTests
         [
             ["a: 1", "---", "b: 2"],
             ["---", "a: 1", "...", "---", "b: 2", "..."],
-            ["---", "a  : 1", "b: [x,y]", "c:", "  -   z", "..."]
+            ["---", "a  : 1", "b: [x,y]", "c:", "  -   z", "..."],
+            ["---", "a: { b }", "c: [ d ]", "e: { }", "..."]
         ];
-        string[] tokenRules = ["colons", "commas", "hyphens", "document-start", "document-end"];
+        string[] tokenRules = ["braces", "brackets", "colons", "commas", "hyphens", "document-start", "document-end"];
 
         foreach (var lines in documents)
         {

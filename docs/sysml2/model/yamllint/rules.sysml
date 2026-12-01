@@ -11,6 +11,9 @@ package YamlLint_RulesSubsystem {
     public import YamlLint_DocumentStartRule::*;
     public import YamlLint_DocumentEndRule::*;
     public import YamlLint_TokenSpacing::*;
+    public import YamlLint_FlowCollectionRule::*;
+    public import YamlLint_BracesRule::*;
+    public import YamlLint_BracketsRule::*;
     public import YamlLint_ColonsRule::*;
     public import YamlLint_CommasRule::*;
     public import YamlLint_HyphensRule::*;
@@ -38,6 +41,9 @@ package YamlLint_RulesSubsystem {
         part documentStartRule : DocumentStartRule;
         part documentEndRule : DocumentEndRule;
         part tokenSpacing : TokenSpacing;
+        part flowCollectionRule : FlowCollectionRule;
+        part bracesRule : BracesRule;
+        part bracketsRule : BracketsRule;
         part colonsRule : ColonsRule;
         part commasRule : CommasRule;
         part hyphensRule : HyphensRule;

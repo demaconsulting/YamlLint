@@ -47,14 +47,14 @@ sections:
 
               - id: YamlLintTool-HelpCommand-RuleTopics
                 title: >-
-                  The HelpCommand class shall offer the eighteen topics of the tool, from getting started to
+                  The HelpCommand class shall offer the twenty topics of the tool, from getting started to
                   the card of each checked rule, as root cards.
                 justification: |
                   A root card is the only way to reach a rule with `yamllint help line-length`, and the
                   index lists the root cards. A fixed, closed set makes a missing or extra topic a test
                   failure instead of a gap that users find.
                 tests:
-                  - HelpCommand_RootCardIds_ShippedCatalog_AreTheEighteenTopics
+                  - HelpCommand_RootCardIds_ShippedCatalog_AreTheTwentyTopics
                   - HelpCommand_TryRun_RuleTag_ListsRuleCards
 
               - id: YamlLintTool-HelpCommand-RuleCards

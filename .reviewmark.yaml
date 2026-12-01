@@ -360,6 +360,7 @@ reviews:
       - "src/**/Rules/OptionValue.cs"
       - "src/**/Rules/OptionReader.cs"
       - "src/**/Rules/RuleOptionProblem.cs"
+      - "src/**/Rules/ForbidMode.cs"
       - "test/**/Rules/RuleOptionsTests.cs"
 
   - id: YamlLint-Rules-SourceDocument
@@ -551,6 +552,49 @@ reviews:
       - "docs/verification/yamllint/rules/hyphens-rule.md"
       - "src/**/Rules/HyphensRule.cs"
       - "test/**/Rules/HyphensRuleTests.cs"
+
+  - id: YamlLint-Rules-FlowCollectionRule
+    title: Review that YamlLint Rules FlowCollectionRule Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/flow-collection-rule.yaml"
+      - "docs/design/yamllint/rules/flow-collection-rule.md"
+      - "docs/verification/yamllint/rules/flow-collection-rule.md"
+      - "src/**/Rules/FlowCollectionRule.cs"
+      - "src/**/Rules/FlowCollectionOptions.cs"
+      - "test/**/Rules/FlowCollectionRuleTests.cs"
+
+  - id: YamlLint-Rules-BracesRule
+    title: Review that YamlLint Rules BracesRule Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/braces-rule.yaml"
+      - "docs/design/yamllint/rules/braces-rule.md"
+      - "docs/verification/yamllint/rules/braces-rule.md"
+      - "src/**/Rules/BracesRule.cs"
+      - "test/**/Rules/BracesRuleTests.cs"
+
+  - id: YamlLint-Rules-BracketsRule
+    title: Review that YamlLint Rules BracketsRule Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/brackets-rule.yaml"
+      - "docs/design/yamllint/rules/brackets-rule.md"
+      - "docs/verification/yamllint/rules/brackets-rule.md"
+      - "src/**/Rules/BracketsRule.cs"
+      - "test/**/Rules/BracketsRuleTests.cs"
 
   # YamlLintTool - Specials
   - id: YamlLintTool-Architecture

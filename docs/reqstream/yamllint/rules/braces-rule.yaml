@@ -1,0 +1,40 @@
+---
+# Software Unit Requirements for the BracesRule Unit
+#
+# The BracesRule unit implements the braces rule: it forbids flow mappings, or limits the spaces inside their braces.
+# It specializes the FlowCollectionRule unit, which holds the algorithm and the options, for flow mappings.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        sections:
+          - title: BracesRule Unit Requirements
+            requirements:
+              - id: YamlLint-BracesRule-Id
+                title: >-
+                  The BracesRule shall be created through its descriptor with the identifier braces, with the default
+                  options when none is set.
+                justification: |
+                  The identifier is the name that configuration files and problem reports use for the rule.
+                tests:
+                  - BracesRule_Create_NoOptions_CreatesRuleWithId
+
+              - id: YamlLint-BracesRule-Messages
+                title: >-
+                  The BracesRule shall report the messages "forbidden flow mapping", "too many spaces inside
+                  braces", "too few spaces inside braces", "too many spaces inside empty braces", and "too few
+                  spaces inside empty braces".
+                justification: |
+                  yamllint names the collection in the message of the forbidden flow mapping and the word braces in
+                  the messages about spaces, and projects match on them.
+                tests:
+                  - BracesRule_Check_Messages_NameTheBraces
+
+              - id: YamlLint-BracesRule-OtherCollections
+                title: >-
+                  The BracesRule shall neither check nor forbid flow sequences.
+                justification: |
+                  Each of the two rules for flow collections can be configured on its own.
+                tests:
+                  - BracesRule_Check_OtherCollections_AreNotChecked

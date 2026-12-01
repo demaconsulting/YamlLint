@@ -14,11 +14,12 @@ and the rule identifier.
 The subsystem contains the units `RuleCatalog` (the catalog, the rule contract, and the creation of rules from options),
 `RuleOptions` (the option values and the option reader), `SourceDocument` (the line view of a text, and the conversion
 of an offset into a position), `TokenStream` (the token view of a text), `TokenSpacing` (the measurement of the space
-between two tokens that several rules share), and one unit for each implemented rule: `TrailingSpacesRule`,
-`NewLineAtEndOfFileRule`, `NewLinesRule`, `LineLengthRule`, `EmptyLinesRule`, `DocumentStartRule`, `DocumentEndRule`,
-`ColonsRule`, `CommasRule`, and `HyphensRule`. Each rule is a class that implements the rule contract plus one entry in
-the catalog, so adding a rule is a local change. The first five rules read lines, and the last five read the tokens of
-the document.
+between two tokens that several rules share), `FlowCollectionRule` (the algorithm and the options that the rules for
+braces and brackets share), and one unit for each implemented rule: `TrailingSpacesRule`, `NewLineAtEndOfFileRule`,
+`NewLinesRule`, `LineLengthRule`, `EmptyLinesRule`, `DocumentStartRule`, `DocumentEndRule`, `ColonsRule`, `CommasRule`,
+`HyphensRule`, `BracesRule`, and `BracketsRule`. Each rule is a class that implements the rule contract plus one entry
+in the catalog, so adding a rule is a local change. The first five rules read lines, and the last seven read the tokens
+of the document.
 
 ### Interfaces
 
@@ -79,6 +80,8 @@ flowchart TD
     RuleCatalog --> EmptyLinesRule
     RuleCatalog --> DocumentStartRule
     RuleCatalog --> DocumentEndRule
+    RuleCatalog --> BracesRule
+    RuleCatalog --> BracketsRule
     RuleCatalog --> ColonsRule
     RuleCatalog --> CommasRule
     RuleCatalog --> HyphensRule
@@ -114,6 +117,14 @@ flowchart TD
     HyphensRule --> TokenStream
     HyphensRule --> TokenSpacing
     TokenSpacing --> TokenStream
+    BracesRule --> FlowCollectionRule
+    BracesRule --> TokenStream
+    BracketsRule --> FlowCollectionRule
+    BracketsRule --> TokenStream
+    FlowCollectionRule --> RuleOptions
+    FlowCollectionRule --> SourceDocument
+    FlowCollectionRule --> TokenStream
+    FlowCollectionRule --> TokenSpacing
 ```
 
 `RuleCatalog` is the only unit that other subsystems use to obtain rules. It depends on `RuleOptions` (the
@@ -122,8 +133,9 @@ rule contract takes a document), and on the descriptor of each implemented rule.
 other unit of the subsystem. `SourceDocument` and `TokenStream` depend on each other: the document owns its token
 view and creates it on first use, and the token view uses the text and the position conversion of the document. Each
 rule unit implements the contract of `RuleCatalog`, reads its options through `RuleOptions`, and checks a
-`SourceDocument`; the rules for colons, commas, and hyphens measure the space between tokens with `TokenSpacing`,
-which depends on `TokenStream` for the tokens.
+`SourceDocument`; the rules for colons, commas, and hyphens, and `FlowCollectionRule`, measure the space between tokens
+with `TokenSpacing`, which depends on `TokenStream` for the tokens. `BracesRule` and `BracketsRule` derive from
+`FlowCollectionRule`, which holds their algorithm and options.
 
 A rule is created once for a set of options and then checks many documents, so rule instances are immutable. All
 units of the subsystem are stateless or immutable and safe for concurrent use. The rules are synchronous, CPU

@@ -44,6 +44,8 @@ public class LintingSubsystemTests
         ["new-line-at-end-of-file"] = "---\na: 1\n...",
         ["new-lines"] = "---\r\na: 1\r\n...\r\n",
         ["empty-lines"] = "---\na: 1\n\n\n\nb: 2\n...\n",
+        ["braces"] = "---\na: { b: 1}\n...\n",
+        ["brackets"] = "---\na: [ b]\n...\n",
         ["colons"] = "---\na  : 1\n...\n",
         ["commas"] = "---\na: [b,  c]\n...\n",
         ["hyphens"] = "---\n-   a\n...\n",
@@ -188,6 +190,30 @@ public class LintingSubsystemTests
             () => Assert.Empty(results[1]),
             () => Assert.Equal([("hyphens", 6)], results[2].Select(p => (p.RuleId, p.Line))),
             () => Assert.Equal([("colons", 3)], results[3].Select(p => (p.RuleId, p.Line))));
+    }
+    /// <summary>
+    ///     Validates that directives suppress the findings of the flow collection rules by line and by range, and not
+    ///     the findings of other rules.
+    /// </summary>
+    [Fact]
+    public void LintingSubsystem_Directives_SuppressFlowCollectionRuleFindings()
+    {
+        // Arrange: a flow mapping with a directive for the line, a flow sequence with a directive for the rule
+        // before it, and a flow mapping with a directive for another rule
+        var byLine = Yaml.Lines("---", "# yamllint disable-line rule:braces", "a: { b}");
+        var byRange = Yaml.Lines("---", "# yamllint disable rule:brackets", "a: [ b]", "# yamllint enable rule:brackets", "c: [ d]");
+        var other = Yaml.Lines("---", "# yamllint disable rule:brackets", "a: { b}");
+
+        // Act: lint each with the default settings
+        var results = new[] { byLine, byRange, other }
+            .Select(text => YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Default).Problems)
+            .ToArray();
+
+        // Assert: the suppressed findings are gone, and the others remain
+        Assert.Multiple(
+            () => Assert.Empty(results[0]),
+            () => Assert.Equal([("brackets", 5)], results[1].Select(p => (p.RuleId, p.Line))),
+            () => Assert.Equal([("braces", 3)], results[2].Select(p => (p.RuleId, p.Line))));
     }
     /// <summary>
     ///     Validates that directives suppress by rule, by line, and by file, and not the syntax problem.

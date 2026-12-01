@@ -50,3 +50,14 @@ sections:
                   - OptionReader_Constructor_RuleWithoutOptions_ReportsAnyOption
                   - OptionReader_Constructor_DifferentCase_IsUnknown
                   - OptionReader_Constructor_NullArguments_ThrowsArgumentNullException
+
+              - id: YamlLint-RuleOptions-ForbidChoice
+                title: >-
+                  The RuleOptions unit shall read the option that says which flow collections are forbidden as true,
+                  false, or the word non-empty, and report any other value, naming the option and what is accepted.
+                justification: |
+                  The rules for braces and brackets accept a boolean or a word for one option, which none of the
+                  other option readers accepts, and a misspelled word must not silently forbid nothing.
+                tests:
+                  - OptionReader_ReadFlowForbid_AcceptedValues_ReturnTheMode
+                  - OptionReader_ReadFlowForbid_OtherValues_ReportsProblem
