@@ -85,6 +85,17 @@ temporary folder for each test. No services or special configuration are require
   gives the same problems.
 - A missing path and a file that is not text are failures and the other files are still linted.
 - A canceled token stops linting.
+- A text with problems of several rules is fixed into a text that lints clean with the same settings; values that YAML
+  1.1 reads as a boolean or an octal number, quoted values, anchors and aliases, and block scalar content stay as they
+  are.
+- A fix that would change the data is refused and reported with a reason while the other fixes are applied; a file that
+  does not parse is not modified and reports its syntax problem.
+- Fixed files keep their encoding, byte order mark, and line endings, only the files that changed are written, and a dry
+  run writes nothing and reports the fixed text and its unified diff.
+- The rule settings, the directive comments, and the ignore patterns of a rule decide what is fixed.
+- A lint run says for each problem whether it is fixable, and the problems that remain after a fix are those that a lint
+  of the fixed text reports.
+- A missing path is a failure of a fix run while the other files are fixed, and a canceled token stops fixing.
 
 ## Test Scenarios
 
@@ -249,3 +260,50 @@ failures with messages, and the third file is linted and counted. This scenario 
 
 **YamlLint_LintFiles_CanceledToken_ThrowsOperationCanceled**: A token that is already canceled stops the run. This
 scenario is tested by `YamlLint_LintFiles_CanceledToken_ThrowsOperationCanceled`.
+
+**YamlLint_Fix_ProblemsOfSeveralRules_AreFixedAndLintClean**: A text with trailing spaces, spacing problems, blank
+lines, a long comment, a missing start marker, and a missing final line feed is fixed with the default settings; the
+result lints clean, nothing is refused, and nothing remains. This scenario is tested by
+`YamlLint_Fix_ProblemsOfSeveralRules_AreFixedAndLintClean`.
+
+**YamlLint_Fix_ValuesAndStructure_AreKeptAsTheyAre**: A document with `yes`, `010`, a quoted `'010'`, an anchor and its
+alias, and a block scalar with a trailing space is fixed; only the spacing changes, and the space inside the block
+scalar remains as a problem that is not fixable. This scenario is tested by
+`YamlLint_Fix_ValuesAndStructure_AreKeptAsTheyAre`.
+
+**YamlLint_Fix_ChangeOfData_IsRefusedAndReported**: With settings that forbid the marker that separates two documents,
+the trailing space is fixed, the marker stays, and the refusal is reported with its reason. This scenario is tested by
+`YamlLint_Fix_ChangeOfData_IsRefusedAndReported`.
+
+**YamlLint_Fix_FileThatDoesNotParse_IsNotModifiedAndReported**: A file with an unclosed flow sequence is as it was after
+the run and reports its syntax problem. This scenario is tested by
+`YamlLint_Fix_FileThatDoesNotParse_IsNotModifiedAndReported`.
+
+**YamlLint_Fix_Files_KeepEncodingByteOrderMarkAndLineEndings**: A UTF-16 file with a byte order mark and carriage return
+and line feed endings is fixed and written with the same encoding, mark, and endings. This scenario is tested by
+`YamlLint_Fix_Files_KeepEncodingByteOrderMarkAndLineEndings`.
+
+**YamlLint_Fix_Files_AreWrittenOnlyWhenChanged**: A clean file keeps its time stamp, the other file is written, and the
+result counts both. This scenario is tested by `YamlLint_Fix_Files_AreWrittenOnlyWhenChanged`.
+
+**YamlLint_Fix_RuleSettingsDirectivesAndIgnorePatterns_AreHonored**: A rule that is not enabled, a line that a directive
+names, and a path that the ignore patterns of a rule match are not fixed. This scenario is tested by
+`YamlLint_Fix_RuleSettingsDirectivesAndIgnorePatterns_AreHonored`.
+
+**YamlLint_Lint_Problems_ReportWhetherTheyAreFixable**: A trailing space is fixable; a forbidden flow mapping and
+trailing spaces inside a block scalar are not; no problem of a text that does not parse is. This scenario is tested by
+`YamlLint_Lint_Problems_ReportWhetherTheyAreFixable`.
+
+**YamlLint_Fix_RemainingProblems_AreThoseOfTheFixedText**: The remaining problems of a fix equal the problems of a lint
+of the fixed text, with their levels, and the result counts them by level. This scenario is tested by
+`YamlLint_Fix_RemainingProblems_AreThoseOfTheFixedText`.
+
+**YamlLint_Fix_DryRun_WritesNothingAndReportsTheFix**: A request that does not write leaves the file as it is and
+reports the fixed text and its unified diff. This scenario is tested by
+`YamlLint_Fix_DryRun_WritesNothingAndReportsTheFix`.
+
+**YamlLint_FixFiles_MissingPath_IsFailureAndOthersAreFixed**: A missing path is a failure and the file after it is
+fixed. This scenario is tested by `YamlLint_FixFiles_MissingPath_IsFailureAndOthersAreFixed`.
+
+**YamlLint_FixFiles_CanceledToken_ThrowsOperationCanceled**: A token that is already canceled stops fixing. This
+scenario is tested by `YamlLint_FixFiles_CanceledToken_ThrowsOperationCanceled`.

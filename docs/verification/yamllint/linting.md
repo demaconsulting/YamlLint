@@ -16,6 +16,8 @@ working directory explicitly, so the tests do not depend on the current director
 ### Acceptance Criteria
 
 - All subsystem tests pass with zero failures.
+- A problem is marked fixable exactly when its rule has a fix for it, never for a text with a syntax error, and a text
+  that was decoded from a file is encoded back to the bytes of the file.
 - Every implemented rule has a sample text that makes it report through the engine, and the sample reports exactly
   that rule; a rule that is added to the catalog fails the test until its sample is added.
 - A syntax error is reported as an error-level `syntax` problem, together with the problems of the line-based rules
@@ -138,3 +140,11 @@ another rule does not suppress a finding of `braces`. This scenario is tested by
 `comments`, a disable and enable pair suppresses a finding of `comments-indentation` inside the range only, and a
 directive for the other comment rule does not suppress a finding of `comments`. This scenario is tested by
 `LintingSubsystem_Directives_SuppressCommentRuleFindings`.
+
+**LintingSubsystem_Problems_AreMarkedFixableOnlyWhenARuleCanFixThem**: A trailing space is marked fixable, a forbidden
+flow mapping and trailing spaces inside a block scalar are not, and no problem of a text with a syntax error is. This
+scenario is tested by `LintingSubsystem_Problems_AreMarkedFixableOnlyWhenARuleCanFixThem`.
+
+**LintingSubsystem_EncodedFile_EncodesBackToTheSameEncodingAndMark**: A file in each encoding with a byte order mark is
+decoded and its text encoded again, which gives the bytes of the file. This scenario is tested by
+`LintingSubsystem_EncodedFile_EncodesBackToTheSameEncodingAndMark`.

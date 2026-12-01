@@ -45,6 +45,16 @@ includes:
   - docs/reqstream/yamllint/rules/new-lines-rule.yaml
   - docs/reqstream/yamllint/rules/line-length-rule.yaml
   - docs/reqstream/yamllint/rules/empty-lines-rule.yaml
+  - docs/reqstream/yamllint/rules/fixable-rule.yaml
+  - docs/reqstream/yamllint/rules/fix-edits.yaml
+  - docs/reqstream/yamllint/rules/scalar-resolver.yaml
+  - docs/reqstream/yamllint/rules/line-wrapper.yaml
+  - docs/reqstream/yamllint/fixing.yaml
+  - docs/reqstream/yamllint/fixing/yaml-fixer.yaml
+  - docs/reqstream/yamllint/fixing/document-fixer.yaml
+  - docs/reqstream/yamllint/fixing/text-editor.yaml
+  - docs/reqstream/yamllint/fixing/data-snapshot.yaml
+  - docs/reqstream/yamllint/fixing/unified-diff.yaml
   - docs/reqstream/yamllint-tool.yaml
   - docs/reqstream/yamllint-tool/program.yaml
   - docs/reqstream/yamllint-tool/cli.yaml

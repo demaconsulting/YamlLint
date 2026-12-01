@@ -31,9 +31,23 @@ holds for every supported encoding. Invalid bytes include a lone surrogate or an
 a value above the last code point or an incomplete value in UTF-32. The name in the message is the web name of the
 encoding in upper case: `UTF-8`, `UTF-16`, `UTF-16BE`, `UTF-32`, or `UTF-32BE`.
 
+**Encode(text, original)**: Encodes a text for writing a file back.
+
+- *Parameters*: the text to encode, and the bytes that the text was decoded from.
+- *Returns*: the bytes of the text in the encoding of the original, behind the same byte order mark.
+- *Preconditions*: neither argument is `null`.
+- *Postconditions*: decoding the result gives the text again; the result starts with the byte order mark of the original
+  when it had one.
+
+Algorithm: detect the encoding of the original bytes with the same table as `TryDecode`; the result is the bytes of the
+mark that was found (none for an original without a mark, which is UTF-8, and for an empty original) followed by the
+text encoded with that encoding. A doubled mark in the original is written once, because decoding removed both. An
+original with invalid bytes and no mark is encoded as UTF-8.
+
 #### Error Handling
 
-A `null` array throws `ArgumentNullException`. Invalid bytes are reported as `false` with the message
+A `null` array throws `ArgumentNullException`, also for `Encode`, which has no other failure mode. Invalid bytes are
+reported as `false` with the message
 `the file is not valid <encoding> text`. Nothing else is thrown.
 
 #### Dependencies
@@ -43,3 +57,4 @@ A `null` array throws `ArgumentNullException`. Invalid bytes are reported as `fa
 #### Callers
 
 - **YamlLinter** — decodes each file that `LintFilesAsync` reads.
+- **YamlFixer** (fixing subsystem) — decodes each file that it fixes and encodes the fixed text with `Encode`.

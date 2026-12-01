@@ -269,6 +269,8 @@ reviews:
       - "docs/verification/yamllint/linting/document-linter.md"
       - "src/**/Linting/DocumentLinter.cs"
       - "src/**/Linting/ConfiguredRule.cs"
+      - "src/**/Linting/DocumentAnalysis.cs"
+      - "src/**/Linting/PlannedFix.cs"
       - "test/**/Linting/DocumentLinterTests.cs"
 
   - id: YamlLint-Linting-SyntaxChecker
@@ -623,6 +625,179 @@ reviews:
       - "docs/verification/yamllint/rules/comments-indentation-rule.md"
       - "src/**/Rules/CommentsIndentationRule.cs"
       - "test/**/Rules/CommentsIndentationRuleTests.cs"
+
+  - id: YamlLint-Rules-FixableRule
+    title: Review that YamlLint Rules FixableRule Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/fixable-rule.yaml"
+      - "docs/design/yamllint/rules/fixable-rule.md"
+      - "docs/verification/yamllint/rules/fixable-rule.md"
+      - "src/**/Rules/IFixableRule.cs"
+      - "src/**/Rules/RuleFix.cs"
+      - "src/**/Rules/TextEdit.cs"
+      - "src/**/Rules/FixContext.cs"
+      - "src/**/Rules/FixPhase.cs"
+      - "src/**/Rules/DataRelaxation.cs"
+      - "src/**/Rules/RuleFixability.cs"
+      - "test/**/Rules/RuleFixTests.cs"
+      - "test/**/Rules/TextEditTests.cs"
+      - "test/**/Rules/FixContextTests.cs"
+      - "test/**/TestSupport/RuleFixing.cs"
+
+  - id: YamlLint-Rules-FixEdits
+    title: Review that YamlLint Rules FixEdits Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/fix-edits.yaml"
+      - "docs/design/yamllint/rules/fix-edits.md"
+      - "docs/verification/yamllint/rules/fix-edits.md"
+      - "src/**/Rules/FixEdits.cs"
+      - "src/**/Rules/BlockScalarContent.cs"
+      - "test/**/Rules/FixEditsTests.cs"
+      - "test/**/Rules/BlockScalarContentTests.cs"
+
+  - id: YamlLint-Rules-ScalarResolver
+    title: Review that YamlLint Rules ScalarResolver Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/scalar-resolver.yaml"
+      - "docs/design/yamllint/rules/scalar-resolver.md"
+      - "docs/verification/yamllint/rules/scalar-resolver.md"
+      - "src/**/Rules/ScalarResolver.cs"
+      - "test/**/Rules/ScalarResolverTests.cs"
+
+  - id: YamlLint-Rules-LineWrapper
+    title: Review that YamlLint Rules LineWrapper Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/line-wrapper.yaml"
+      - "docs/design/yamllint/rules/line-wrapper.md"
+      - "docs/verification/yamllint/rules/line-wrapper.md"
+      - "src/**/Rules/LineWrapPlanner.cs"
+      - "src/**/Rules/GreedyBreaker.cs"
+      - "src/**/Rules/CommentWrapper.cs"
+      - "src/**/Rules/QuotedScalarWriter.cs"
+      - "test/**/Rules/GreedyBreakerTests.cs"
+      - "test/**/Rules/CommentWrapperTests.cs"
+      - "test/**/Rules/QuotedScalarWriterTests.cs"
+
+  # YamlLint - Fixing
+  - id: YamlLint-Fixing
+    title: Review that YamlLint Fixing Satisfies Subsystem Requirements
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+    paths:
+      - "docs/reqstream/yamllint/fixing.yaml"
+      - "docs/design/yamllint/fixing.md"
+      - "docs/verification/yamllint/fixing.md"
+      - "src/DemaConsulting.YamlLint/Fixing/NamespaceDoc.cs"
+      - "test/**/Fixing/FixingSubsystemTests.cs"
+      - "test/**/Fixing/FixInvariantTests.cs"
+      - "test/**/TestSupport/FixSupport.cs"
+      - "test/**/TestSupport/TempDirectory.cs"
+      - "test/**/TestSupport/Yaml.cs"
+
+  - id: YamlLint-Fixing-YamlFixer
+    title: Review that YamlLint Fixing YamlFixer Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/fixing.md
+      - docs/reqstream/yamllint/fixing.yaml
+    paths:
+      - "docs/reqstream/yamllint/fixing/yaml-fixer.yaml"
+      - "docs/design/yamllint/fixing/yaml-fixer.md"
+      - "docs/verification/yamllint/fixing/yaml-fixer.md"
+      - "src/**/Fixing/YamlFixer.cs"
+      - "src/**/Fixing/FixedFile.cs"
+      - "src/**/Fixing/FixResult.cs"
+      - "src/**/Fixing/FixFilesRequest.cs"
+      - "src/**/Fixing/FixOptions.cs"
+      - "src/**/Fixing/AppliedFix.cs"
+      - "src/**/Fixing/RefusedFix.cs"
+      - "test/**/Fixing/YamlFixerTests.cs"
+      - "test/**/Fixing/YamlFixerFilesTests.cs"
+      - "test/**/Fixing/FixedFileTests.cs"
+      - "test/**/Fixing/FixResultTests.cs"
+      - "test/**/Fixing/FixFilesRequestTests.cs"
+      - "test/**/Fixing/FixOptionsTests.cs"
+      - "test/**/Fixing/AppliedFixTests.cs"
+
+  - id: YamlLint-Fixing-DocumentFixer
+    title: Review that YamlLint Fixing DocumentFixer Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/fixing.md
+      - docs/reqstream/yamllint/fixing.yaml
+    paths:
+      - "docs/reqstream/yamllint/fixing/document-fixer.yaml"
+      - "docs/design/yamllint/fixing/document-fixer.md"
+      - "docs/verification/yamllint/fixing/document-fixer.md"
+      - "src/**/Fixing/DocumentFixer.cs"
+      - "src/**/Fixing/FixOutcome.cs"
+      - "test/**/Fixing/DocumentFixerTests.cs"
+      - "test/**/TestSupport/FakeFixableRule.cs"
+
+  - id: YamlLint-Fixing-TextEditor
+    title: Review that YamlLint Fixing TextEditor Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/fixing.md
+      - docs/reqstream/yamllint/fixing.yaml
+    paths:
+      - "docs/reqstream/yamllint/fixing/text-editor.yaml"
+      - "docs/design/yamllint/fixing/text-editor.md"
+      - "docs/verification/yamllint/fixing/text-editor.md"
+      - "src/**/Fixing/TextEditor.cs"
+      - "test/**/Fixing/TextEditorTests.cs"
+
+  - id: YamlLint-Fixing-DataSnapshot
+    title: Review that YamlLint Fixing DataSnapshot Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/fixing.md
+      - docs/reqstream/yamllint/fixing.yaml
+    paths:
+      - "docs/reqstream/yamllint/fixing/data-snapshot.yaml"
+      - "docs/design/yamllint/fixing/data-snapshot.md"
+      - "docs/verification/yamllint/fixing/data-snapshot.md"
+      - "src/**/Fixing/DataSnapshot.cs"
+      - "test/**/Fixing/DataSnapshotTests.cs"
+
+  - id: YamlLint-Fixing-UnifiedDiff
+    title: Review that YamlLint Fixing UnifiedDiff Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/fixing.md
+      - docs/reqstream/yamllint/fixing.yaml
+    paths:
+      - "docs/reqstream/yamllint/fixing/unified-diff.yaml"
+      - "docs/design/yamllint/fixing/unified-diff.md"
+      - "docs/verification/yamllint/fixing/unified-diff.md"
+      - "src/**/Fixing/UnifiedDiff.cs"
+      - "test/**/Fixing/UnifiedDiffTests.cs"
 
   # YamlLintTool - Specials
   - id: YamlLintTool-Architecture

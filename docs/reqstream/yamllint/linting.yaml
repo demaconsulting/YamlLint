@@ -408,3 +408,36 @@ sections:
               - YamlLint-YamlLinter-Cancellation
             tests:
               - LintingSubsystem_CanceledToken_ThrowsOperationCanceledException
+
+          - id: YamlLint-Linting-FixableFlag
+            title: >-
+              The Linting subsystem shall mark each problem as fixable when its rule has a fix for it, and not when
+              it has none, and never for the problem of a syntax error, and shall give the fixing engine the fixes of
+              the reported problems only.
+            justification: |
+              The flag tells the user which problems a fix run repairs, and a fix exists only for a problem that is
+              reported, with the directives, levels, and ignore patterns applied.
+            children:
+              - YamlLint-DocumentLinter-AnalyzeProblems
+              - YamlLint-DocumentLinter-AnalyzeFixable
+              - YamlLint-DocumentLinter-AnalyzeSyntaxErrors
+              - YamlLint-DocumentLinter-AnalyzeSuppression
+              - YamlLint-DocumentLinter-AnalyzeNullArguments
+              - YamlLint-YamlLinter-ProblemFixable
+            tests:
+              - LintingSubsystem_Problems_AreMarkedFixableOnlyWhenARuleCanFixThem
+
+          - id: YamlLint-Linting-Encode
+            title: >-
+              The Linting subsystem shall encode a text in the encoding and with the byte order mark of the file that it
+              was decoded from.
+            justification: |
+              A file that is fixed is written back in the encoding that it had, so that the tools that read it still
+              can.
+            children:
+              - YamlLint-SourceReader-Encode
+              - YamlLint-SourceReader-EncodeEmpty
+              - YamlLint-SourceReader-EncodeDoubledMark
+              - YamlLint-SourceReader-EncodeNullArguments
+            tests:
+              - LintingSubsystem_EncodedFile_EncodesBackToTheSameEncodingAndMark

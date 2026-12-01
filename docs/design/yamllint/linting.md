@@ -13,9 +13,12 @@ files that could not be checked. The subsystem owns no rule logic and no configu
 `Rules` subsystem, settings from the `Configuration` subsystem, and file selection from the `FileSelection`
 subsystem.
 
-The subsystem contains five units: `YamlLinter` (the public entry points and the result and problem types),
-`DocumentLinter` (the checking of one document with the configured rules), `SyntaxChecker` (the YAML syntax check),
-`DirectiveMap` (the directive comments), and `SourceReader` (the decoding of file bytes).
+The subsystem contains five units: `YamlLinter` (the public entry points and the result and problem types, with the flag
+that tells whether a problem can be fixed), `DocumentLinter` (the checking of one document with the configured rules,
+also for the fixing engine), `SyntaxChecker` (the YAML syntax check), `DirectiveMap` (the directive comments), and
+`SourceReader` (the decoding of file bytes and the encoding of fixed text). The fixing engine of the `Fixing` subsystem
+uses `DocumentLinter` to find the problems that have a fix, `SourceReader` to read and write files in their encoding,
+and the reading helpers of `YamlLinter`.
 
 ### Interfaces
 
@@ -47,7 +50,9 @@ The subsystem contains five units: `YamlLinter` (the public entry points and the
 - *Type*: Public immutable sealed types (a record for the problem and the request, a class for the result).
 - *Role*: Provider.
 - *Contract*: A problem has the file, the 1-based line and column, the level, the rule identifier (one of the
-  implemented rule names, or `syntax`), and the message. A result holds the problems, the failures, the number of
+  implemented rule names, or `syntax`), the message, and `Fixable`: whether the fixing engine has a fix for the problem,
+  which is false for a rule without a fix, for a kind of finding that its rule cannot fix, and for the problem `syntax`.
+  A result holds the problems, the failures, the number of
   files checked, and the counts of errors and warnings; its constructor is public so that consumers can create
   results in tests.
 - *Constraints*: Immutable; the result copies its lists and exposes them read-only, and the request copies its

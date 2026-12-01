@@ -58,3 +58,19 @@ scenario is tested by `SourceReader_TryDecode_DoubledUtf8Mark_RemovesBoth`.
 
 **SourceReader_TryDecode_NullBytes_ThrowsArgumentNullException**: A `null` array is rejected. This scenario is tested
 by `SourceReader_TryDecode_NullBytes_ThrowsArgumentNullException`.
+
+**SourceReader_Encode_OriginalUtf8WithoutMark_EncodesUtf8WithoutMark**: A text is encoded as UTF-8 without a mark when
+the original had none, also when the original held invalid bytes, and in the encoding with the mark of the original when
+it had one. This scenario is tested by `SourceReader_Encode_OriginalUtf8WithoutMark_EncodesUtf8WithoutMark`,
+`SourceReader_Encode_OriginalWithByteOrderMark_KeepsEncodingAndMark`, and
+`SourceReader_Encode_OriginalWithInvalidBytesAndNoMark_EncodesUtf8`.
+
+**SourceReader_Encode_EmptyOriginal_EncodesUtf8WithoutMark**: The empty original gives UTF-8 without a mark, and the
+empty text keeps only the mark of the original. This scenario is tested by
+`SourceReader_Encode_EmptyOriginal_EncodesUtf8WithoutMark` and `SourceReader_Encode_EmptyText_KeepsOnlyTheMark`.
+
+**SourceReader_Encode_OriginalWithDoubledMark_WritesOneMark**: An original with a doubled mark gets one mark. This
+scenario is tested by `SourceReader_Encode_OriginalWithDoubledMark_WritesOneMark`.
+
+**SourceReader_Encode_NullArguments_ThrowArgumentNullException**: Null arguments are rejected. This scenario is tested
+by `SourceReader_Encode_NullArguments_ThrowArgumentNullException`.

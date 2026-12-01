@@ -7,6 +7,7 @@ resource-path:
   - docs/design/yamllint/file-selection
   - docs/design/yamllint/linting
   - docs/design/yamllint/rules
+  - docs/design/yamllint/fixing
   - docs/design/yamllint-tool
   - docs/design/yamllint-tool/cli
   - docs/design/yamllint-tool/self-test
@@ -44,6 +45,16 @@ input-files:
   - docs/design/yamllint/rules/new-lines-rule.md
   - docs/design/yamllint/rules/line-length-rule.md
   - docs/design/yamllint/rules/empty-lines-rule.md
+  - docs/design/yamllint/rules/fixable-rule.md
+  - docs/design/yamllint/rules/fix-edits.md
+  - docs/design/yamllint/rules/scalar-resolver.md
+  - docs/design/yamllint/rules/line-wrapper.md
+  - docs/design/yamllint/fixing.md
+  - docs/design/yamllint/fixing/yaml-fixer.md
+  - docs/design/yamllint/fixing/document-fixer.md
+  - docs/design/yamllint/fixing/text-editor.md
+  - docs/design/yamllint/fixing/data-snapshot.md
+  - docs/design/yamllint/fixing/unified-diff.md
   - docs/design/yamllint-tool.md
   - docs/design/yamllint-tool/program.md
   - docs/design/yamllint-tool/cli.md

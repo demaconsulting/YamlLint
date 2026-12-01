@@ -2,7 +2,7 @@
 
 This document provides the detailed design for YamlLint, which is delivered as the
 `DemaConsulting.YamlLint` .NET library and the `DemaConsulting.YamlLint.Tool` .NET command-line
-tool, and lints YAML files using yamllint-compatible configuration (fixing is added later). It covers local
+tool, and lints and fixes YAML files using yamllint-compatible configuration. It covers local
 software items (systems, subsystems, and units) and the OTS software items they consume.
 
 ## Purpose
@@ -19,7 +19,7 @@ requirements; it explains how they are realized.
 Local items:
 
 - **YamlLint**: system, subsystem, and unit design for the `DemaConsulting.YamlLint` library. The
-  library has the `Configuration`, `FileSelection`, `Linting`, and `Rules` subsystems; fixing is added later.
+  library has the `Configuration`, `FileSelection`, `Linting`, `Rules`, and `Fixing` subsystems.
 - **YamlLintTool**: system, subsystem, and unit design for all local components of the
   command-line tool.
 
@@ -75,13 +75,14 @@ and output needed to invoke it.
 
 The diagram below complements the structure view by showing how data flows at run time. The
 `yamllint` entry point hands the paths and options to the thin `Cli` front-end, which calls the
-library; inside the library the `Linting` engine reads the YAML files, parses them with YamlDotNet,
+library; inside the library the `Fixing` engine repairs the problems that have a fix, using the problems and the fixes
+that the `Linting` engine finds, and `Linting` reads the YAML files, parses them with YamlDotNet,
 and runs the rules, using the settings that `Configuration` loads from `.yamllint.yaml` and the
 files that `FileSelection` picks with `yaml-files` and the ignore patterns. The problems return to
 the tool, whose problem formatter writes them in the chosen format and sets the exit code.
 
-![Run-time data flow: the yamllint entry point and Cli call the library, where Linting uses
-Configuration, FileSelection, Rules, and YamlDotNet to turn YAML files and .yamllint.yaml settings
+![Run-time data flow: the yamllint entry point and Cli call the library, where Fixing repairs what Linting finds,
+and Linting uses Configuration, FileSelection, Rules, and YamlDotNet to turn YAML files and .yamllint.yaml settings
 into problems that the tool reports and turns into an exit code](architecture.svg)
 
 ## Folder Layout
@@ -91,7 +92,10 @@ into problems that the tool reports and turns into an exit code](architecture.sv
     - **Configuration/** - settings model, configuration loader, and configuration file search
     - **FileSelection/** - gitignore-style pattern matcher and the selection of the files to lint
     - **Linting/** - the linting engine: entry points, document checking, syntax check, directives, and decoding
-    - **Rules/** - lint rule contract and catalog, rule options, and the line and token views of a document
+    - **Rules/** - lint rule contract and catalog, rule options, the line and token views of a document, and the
+      contract and helpers for the fixes of the rules
+    - **Fixing/** - the fixing engine: entry points, the fixing loop, the application of edits, the check that the data
+      is unchanged, and the diff of a dry run
   - **DemaConsulting.YamlLint.Tool/** - main application source
     - **Cli/** - command-line interface subsystem, including `HelpCommand.cs` for the built-in help,
       `LintCommand.cs` for the lint command, and `ProblemFormatter.cs` for the output formats
@@ -100,7 +104,7 @@ into problems that the tool reports and turns into an exit code](architecture.sv
     - **Utilities/** - shared utilities subsystem
 - **test/** - test projects
   - **DemaConsulting.YamlLint.Tests/** - tests of the library: system-level tests in `YamlLintTests.cs` and
-    one folder per subsystem (`Configuration/`, `FileSelection/`, `Linting/`, `Rules/`)
+    one folder per subsystem (`Configuration/`, `FileSelection/`, `Linting/`, `Rules/`, `Fixing/`)
   - **DemaConsulting.YamlLint.Tool.Tests/** - tests of the tool: `IntegrationTests.cs` and one folder per
     subsystem (`Cli/`, `SelfTest/`, `Utilities/`)
   - **OtsSoftwareTests/** - integration tests of the runtime OTS items, one test file per item

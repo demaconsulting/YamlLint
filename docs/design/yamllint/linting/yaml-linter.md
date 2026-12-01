@@ -10,8 +10,8 @@ It is the glue between file selection, settings, decoding, and the checking of o
 
 #### Data Model
 
-- `LintProblem` (public sealed record): `FilePath`, `Line`, `Column`, `Level` (`RuleLevel`), `RuleId`, and
-  `Message`.
+- `LintProblem` (public sealed record): `FilePath`, `Line`, `Column`, `Level` (`RuleLevel`), `RuleId`, `Message`, and
+  `Fixable` (default false), which tells whether a fix run has a fix for the problem.
 - `LintResult` (public sealed class): `Problems` and `Failures` (read-only copies of the lists passed to the public
   constructor, so neither the caller nor a consumer that casts the property can change them), `FilesChecked` (the
   number of files that were read, decoded, and checked, whether or not they have problems; a selection failure, a
@@ -36,6 +36,16 @@ Algorithm: (1) create the rules with `DocumentLinter.Configure` (which throws fo
 leading byte order mark character; (3) create the line view; (4) derive the ignore path from the display path:
 backslashes become `/`, a leading `./` is dropped, and an absolute path or one that starts with `..` has no ignore
 path, so no rule ignores it; (5) lint the document with `DocumentLinter.Lint`.
+
+The problems of a rule that can fix its findings carry `Fixable`, which `DocumentLinter` sets from the fix of the
+finding: true when the fix has edits, false for a finding that the rule cannot fix, for a rule without a fix, and for
+every problem of a document that has a syntax error (the fixing engine does not change such a document).
+
+**Reading helpers (internal)**: The fixing unit `YamlFixer` selects and reads the files exactly as `LintFilesAsync`
+does, so the reading of a file with its bytes (`TryReadBytesAsync`, which returns the bytes together with the decoded
+text and records a failure when the file cannot be read or decoded), the text-only reading (`TryReadAsync`), and the
+derivation of the ignore path of a file and of a display path are internal members that both units share. They keep the
+paths and the failures of a fix run the same as those of a lint run.
 
 **LintFilesAsync(request, cancellationToken)**: Selects and lints files.
 
@@ -75,4 +85,5 @@ condition) is not caught.
 #### Callers
 
 - **LintCommand** (tool) — lints the paths of the command line.
+- **YamlFixer** (fixing subsystem) — the reading helpers, and the problems of a document with their fixability.
 - Applications that embed the library.

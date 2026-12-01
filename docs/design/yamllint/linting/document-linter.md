@@ -12,6 +12,10 @@ problem, and the ordering of problems come together.
 
 - `ConfiguredRule` (internal sealed record): the `ILintRule`, the `RuleLevel` of its settings, and the optional
   `IgnorePatternSet` of its settings.
+- `DocumentAnalysis` (internal sealed record): the problems of a document, the fixes of the problems that have one, and
+  whether the document has a syntax error.
+- `PlannedFix` (internal sealed record): a fixable rule, the `RuleFix` (the finding with its edits), and the problem
+  that the fix removes.
 - The pseudo-rule identifier `syntax` is a constant of the unit; it is not in the rule catalog.
 
 The unit has no state.
@@ -53,6 +57,23 @@ The line-based rules run whether or not the document parsed, because they look a
 The token-based rules run too, on the tokens that the scanner read before the syntax error; they check the text before
 the error.
 
+**Analyze(document, displayPath, ignorePath, rules)**: Checks a document for the fixing engine.
+
+- *Returns*: a `DocumentAnalysis`: the problems that `Lint` returns, the planned fixes, and the syntax-error flag.
+- *Preconditions*: as for `Lint`.
+- *Postconditions*: `Lint` is `Analyze(...).Problems`, so a fix run acts on exactly the problems that a lint run
+  reports.
+
+Algorithm: as for `Lint`, with these differences. A rule that implements `IFixableRule` is run through
+`Analyze(document, context)` with the `FixContext` of the document (the terminator that it uses) instead of `Check`; a
+fix is dropped together with its problem when a directive disables the rule at the line of the finding, and a rule that
+the ignore patterns skip is not run at all, so a fix exists only for a reported problem. The problem of a finding whose
+fix has edits has `Fixable` set to true, and the fix is added to the planned fixes in the order of the rules and then of
+the document. The problems of the other rules are as before, with `Fixable` false. A document with a `disable-file`
+directive gives an empty analysis. When the document has a syntax error, the planned fixes are dropped and every problem
+has `Fixable` false: the fixing engine does not change a document that does not parse, because the data comparison needs
+the data. `Lint` is the same code, returning only the problems.
+
 #### Error Handling
 
 Invalid options throw `ArgumentException` from `Configure`, so a bad configuration is found before any file is
@@ -62,6 +83,7 @@ data. The unit is synchronous and not cancelable.
 #### Dependencies
 
 - **RuleCatalog**, **ILintRule**, **RuleFinding** (rules subsystem) — creation and running of the rules.
+- **FixableRule** (rules subsystem) — `IFixableRule`, `RuleFix`, and `FixContext` for the rules that have a fix.
 - **SyntaxChecker** — the syntax problem.
 - **DirectiveMap** — the suppressions.
 - **IgnorePatternSet** (file selection subsystem) — the per-rule ignore patterns.
@@ -71,3 +93,4 @@ data. The unit is synchronous and not cancelable.
 #### Callers
 
 - **YamlLinter** — configures the rules once per call and lints each document.
+- **DocumentFixer** and **YamlFixer** (fixing subsystem) — analyze each document and configure the rules.

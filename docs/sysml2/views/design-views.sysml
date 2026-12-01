@@ -4,7 +4,7 @@
 // rendered diagram content.
 //
 // The repository holds two systems: the YamlLint library and the YamlLintTool command-line tool.
-// The YamlLint library has four subsystems (Configuration, FileSelection, Linting, and Rules), each with
+// The YamlLint library has five subsystems (Configuration, FileSelection, Linting, Rules, and Fixing), each with
 // its own view, and the tool has its own subsystem views.
 package YamlLintDesignViews {
     private import StandardViewDefinitions::*;
@@ -51,6 +51,10 @@ package YamlLintDesignViews {
 
     view RulesView {
         expose RulesSubsystem;
+    }
+
+    view FixingView {
+        expose FixingSubsystem;
     }
 
     view ToolchainView : InterconnectionView {

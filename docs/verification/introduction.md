@@ -2,7 +2,7 @@
 
 This document provides the verification design for YamlLint, which is delivered as the
 `DemaConsulting.YamlLint` .NET library and the `DemaConsulting.YamlLint.Tool` .NET command-line
-tool, and lints YAML files using yamllint-compatible configuration (fixing is added later).
+tool, and lints and fixes YAML files using yamllint-compatible configuration.
 
 ## Purpose
 
