@@ -5,7 +5,10 @@ package YamlLintTool_Context {
         doc /* Command-line argument parser and I/O owner for one tool invocation. */
 
         metadata info : SoftwareInfo {
-            sourceFiles = ("src/DemaConsulting.YamlLint.Tool/Cli/Context.cs");
+            sourceFiles = (
+                "src/DemaConsulting.YamlLint.Tool/Cli/Context.cs",
+                "src/DemaConsulting.YamlLint.Tool/Cli/OutputFormat.cs"
+            );
             testFiles = ("test/DemaConsulting.YamlLint.Tool.Tests/Cli/ContextTests.cs");
             designFiles = ("docs/design/yamllint-tool/cli/context.md");
             verificationFiles = ("docs/verification/yamllint-tool/cli/context.md");

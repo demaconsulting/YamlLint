@@ -46,6 +46,8 @@ This document covers the verification design for the following software items:
   - **Cli** subsystem
     - **Context** — argument parser and I/O owner
     - **HelpCommand** — built-in help command
+    - **LintCommand** — lint command glue (configuration, library calls, exit codes)
+    - **ProblemFormatter** — standard, parsable, GitHub, and JSON output formats
   - **SelfTest** subsystem
     - **Validation** — self-validation test runner
   - **Utilities** subsystem

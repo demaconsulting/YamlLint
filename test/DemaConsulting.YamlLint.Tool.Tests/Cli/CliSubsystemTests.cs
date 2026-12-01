@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 using DemaConsulting.YamlLint.Tool.Cli;
+using DemaConsulting.YamlLint.Tool.Tests.TestSupport;
 
 namespace DemaConsulting.YamlLint.Tool.Tests.Cli;
 
@@ -464,5 +465,170 @@ public class CliSubsystemTests
         Assert.True(answered);
         Assert.Equal(0, exitCode);
         Assert.Contains("# Command-line options", output.ToString());
+    }
+
+    /// <summary>
+    ///     Test that Context, Program, and LintCommand lint exactly the given paths.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_LintFlow_PathsGiven_ReportsProblemsOfThosePathsOnly()
+    {
+        // Arrange: two bad files, of which only one is given
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        sandbox.Write("one/a.yaml", LintSandbox.TrailingSpacesYaml);
+        sandbox.Write("two/b.yaml", LintSandbox.TrailingSpacesYaml);
+
+        // Act: lint one directory
+        var exitCode = LintSandbox.Run("one");
+
+        // Assert: only the given path is reported
+        Assert.Equal(1, exitCode);
+        Assert.Contains("one/a.yaml", sandbox.Output);
+        Assert.DoesNotContain("two/b.yaml", sandbox.Output);
+    }
+
+    /// <summary>
+    ///     Test that the inline configuration option takes precedence over the discovered file.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_ConfigFlow_ConfigDataOption_OverridesDiscoveredFile()
+    {
+        // Arrange: a discovered configuration that reports the problem
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        sandbox.Write("a.yaml", LintSandbox.TrailingSpacesYaml);
+
+        // Act: lint with and without the inline configuration
+        var discovered = LintSandbox.Run("a.yaml");
+        var inline = LintSandbox.Run("-d", "{extends: default, rules: {trailing-spaces: disable}}", "a.yaml");
+
+        // Assert: the discovered file reports, the inline data does not
+        Assert.Equal(1, discovered);
+        Assert.Equal(0, inline);
+    }
+
+    /// <summary>
+    ///     Test that an invalid configuration is reported on stderr with its position.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_ConfigFlow_InvalidConfiguration_ReportsPositionedErrorAndExitsOne()
+    {
+        // Arrange: a configuration with an unknown rule
+        using var sandbox = new LintSandbox();
+        sandbox.Write("bad.yamllint", "extends: default\nrules:\n  no-such-rule: enable\n");
+        sandbox.Write("a.yaml", LintSandbox.CleanYaml);
+
+        // Act: lint with that configuration
+        var exitCode = LintSandbox.Run("-c", "bad.yamllint", "a.yaml");
+
+        // Assert: the error has file, line, and column
+        Assert.Equal(1, exitCode);
+        Assert.Contains("bad.yamllint(3,3): error: unknown rule", sandbox.Error);
+    }
+
+    /// <summary>
+    ///     Test that every format reports the same problem.
+    /// </summary>
+    /// <param name="format">The format name.</param>
+    /// <param name="expected">A fragment that the format shows for the problem.</param>
+    [Theory]
+    [InlineData("standard", "1:11  error    trailing spaces  (trailing-spaces)")]
+    [InlineData("parsable", "a.yaml:1:11: [error] trailing spaces (trailing-spaces)")]
+    [InlineData("github", "::error file=a.yaml,line=1,col=11,title=trailing-spaces::")]
+    [InlineData("json", "\"rule\": \"trailing-spaces\"")]
+    public void CliSubsystem_FormatFlow_EachFormat_ReportsSameProblem(string format, string expected)
+    {
+        // Arrange: a file with trailing spaces
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        sandbox.Write("a.yaml", LintSandbox.TrailingSpacesYaml);
+
+        // Act: lint with the format
+        var exitCode = LintSandbox.Run("-f", format, "a.yaml");
+
+        // Assert: the format shows the problem in its own way
+        Assert.Equal(1, exitCode);
+        Assert.Contains(expected, sandbox.Output);
+    }
+
+    /// <summary>
+    ///     Test that strict mode turns warnings alone into exit code 2, and no-warnings hides them.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_ExitCodeFlow_StrictWarnings_ExitsTwoUnlessHidden()
+    {
+        // Arrange: a configuration that makes long lines warnings, and a long line
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\nrules:\n  line-length:\n    level: warning\n");
+        sandbox.Write("a.yaml", LintSandbox.LongLineYaml);
+
+        // Act: lint without strict, with strict, and with strict and no-warnings
+        var lenient = LintSandbox.Run("a.yaml");
+        var strict = LintSandbox.Run("-s", "a.yaml");
+        var hidden = LintSandbox.Run("-s", "--no-warnings", "a.yaml");
+
+        // Assert: 0, 2, and 0
+        Assert.Equal(0, lenient);
+        Assert.Equal(2, strict);
+        Assert.Equal(0, hidden);
+    }
+
+    /// <summary>
+    ///     Test that the list option lists the files that would be linted.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_ListFilesFlow_ListsSelectedFilesWithoutLinting()
+    {
+        // Arrange: a bad file
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        sandbox.Write("a.yaml", LintSandbox.TrailingSpacesYaml);
+
+        // Act: list the files
+        var exitCode = LintSandbox.Run("--list-files");
+
+        // Assert: the file is listed and its problem is not reported
+        Assert.Equal(0, exitCode);
+        Assert.Equal(".yamllint.yaml\na.yaml\n", sandbox.Output.ReplaceLineEndings("\n"));
+    }
+
+    /// <summary>
+    ///     Test that the standard report points at the help of each reported rule.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_HintFlow_StandardReport_PointsToRuleHelp()
+    {
+        // Arrange: a file with a long line
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        sandbox.Write("a.yaml", LintSandbox.LongLineYaml);
+
+        // Act: lint the file
+        var exitCode = LintSandbox.Run("a.yaml");
+
+        // Assert: the report names the help command of the rule
+        Assert.Equal(1, exitCode);
+        Assert.Contains("Rule help: yamllint help line-length", sandbox.Output);
+    }
+
+    /// <summary>
+    ///     Test that a missing path is a failure on stderr while the other paths are still linted.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_FailureFlow_MissingPath_ReportsFailureAndLintsOtherPaths()
+    {
+        // Arrange: a bad file and a path that does not exist
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        sandbox.Write("a.yaml", LintSandbox.TrailingSpacesYaml);
+
+        // Act: lint both paths
+        var exitCode = LintSandbox.Run("missing.yaml", "a.yaml");
+
+        // Assert: the failure is on stderr, the problem on stdout, and the exit code is 1
+        Assert.Equal(1, exitCode);
+        Assert.Contains("missing.yaml", sandbox.Error);
+        Assert.Contains("(trailing-spaces)", sandbox.Output);
     }
 }

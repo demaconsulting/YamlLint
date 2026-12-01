@@ -37,6 +37,8 @@ includes:
   - docs/reqstream/yamllint-tool/cli.yaml
   - docs/reqstream/yamllint-tool/cli/context.yaml
   - docs/reqstream/yamllint-tool/cli/help-command.yaml
+  - docs/reqstream/yamllint-tool/cli/lint-command.yaml
+  - docs/reqstream/yamllint-tool/cli/problem-formatter.yaml
   - docs/reqstream/yamllint-tool/self-test.yaml
   - docs/reqstream/yamllint-tool/self-test/validation.yaml
   - docs/reqstream/yamllint-tool/utilities.yaml

@@ -177,17 +177,116 @@ sections:
           - YamlLintTool_ValidateWithBadExtension_ExtensionInvalid_ReturnsNonZero
 
       - id: YamlLintTool-System-DefaultBehavior
-        title: The tool shall display a banner then run the default tool logic when invoked without any action flags.
+        title: >-
+          The tool shall lint the files given as arguments, or the current directory, without printing a banner,
+          when invoked without action flags.
         tags: [system]
         justification: |
-          When a user invokes the tool without any recognized action flag, the tool shall
-          display a banner identifying itself and run its primary logic so that the
-          invocation is never silently empty.
+          Linting is the primary function of the tool. When a user invokes the tool without any
+          recognized action flag, it lints, and it prints nothing but the report, so that the output of
+          the parsable and JSON formats can be parsed and a clean run is silent. The banner stays with
+          `--help` and `--validate`.
         children:
           - YamlLintTool-Cli-ArgumentParsing
           - YamlLintTool-Cli-OutputChannels
+          - YamlLintTool-Program-Lint
         tests:
-          - YamlLintTool_NoArguments_Invoked_DisplaysBanner
+          - YamlLintTool_NoArguments_Invoked_LintsWithoutBanner
+
+      - id: YamlLintTool-System-Lint
+        title: >-
+          The tool shall lint the given files and directories, or the current directory, and report the problems
+          found.
+        tags: [system]
+        justification: |
+          Finding problems in YAML files is the purpose of the tool; the report tells the user the
+          file, position, level, rule, and message of every problem, and paths that cannot be checked
+          are reported as failures without hiding the problems of the other files.
+        children:
+          - YamlLintTool-Cli-LintPaths
+          - YamlLintTool-Cli-LintFailures
+          - YamlLintTool-Program-Lint
+        tests:
+          - YamlLintTool_LintFile_WithProblem_ReportsAndExitsOne
+          - YamlLintTool_LintFile_Clean_ExitsZero
+          - YamlLintTool_LintDirectory_NoArguments_UsesCurrentDirectoryAndDiscoveredConfig
+
+      - id: YamlLintTool-System-Configuration
+        title: >-
+          The tool shall use the configuration of `--config`, `--config-data`, or the discovered file, else
+          the defaults, and report configuration errors with their position.
+        tags: [system]
+        justification: |
+          Projects configure the rules in a yamllint-compatible file. The tool must find it without
+          options, accept an explicit one, and tell the user exactly where a configuration is wrong
+          instead of ignoring it.
+        children:
+          - YamlLintTool-Cli-ConfigPrecedence
+          - YamlLintTool-Cli-ConfigErrors
+        tests:
+          - YamlLintTool_ConfigData_Provided_OverridesDiscoveredConfig
+          - YamlLintTool_ConfigError_ReportsFileLineColumnAndExitsOne
+
+      - id: YamlLintTool-System-OutputFormats
+        title: >-
+          The tool shall report problems in the format that `--format` selects (standard, parsable, github, or
+          json).
+        tags: [system]
+        justification: |
+          The same problems are consumed by people, editors, GitHub Actions, and AI agents. Each
+          consumer needs a stable shape that it can parse.
+        children:
+          - YamlLintTool-Cli-Formats
+        tests:
+          - YamlLintTool_Format_Parsable_EmitsExpectedShape
+          - YamlLintTool_Format_GitHub_EmitsExpectedShape
+          - YamlLintTool_Format_Json_EmitsExpectedShape
+
+      - id: YamlLintTool-System-ExitCodes
+        title: >-
+          The tool shall exit with code 0 without errors, 1 with errors or failures, and 2 with only warnings
+          when `--strict` is set.
+        tags: [system]
+        justification: |
+          Build pipelines decide by the exit code, and the choice between failing on errors only and
+          failing on warnings too belongs to the user.
+        children:
+          - YamlLintTool-Cli-LintExitCodes
+        tests:
+          - YamlLintTool_Strict_WarningsOnly_ExitsTwo
+
+      - id: YamlLintTool-System-NoWarnings
+        title: The tool shall leave warnings out of the report and the exit code when `--no-warnings` is set.
+        tags: [system]
+        justification: |
+          Users who want to see errors only need the report and the exit code to ignore warnings
+          consistently.
+        children:
+          - YamlLintTool-Cli-NoWarnings
+        tests:
+          - YamlLintTool_NoWarnings_Provided_HidesWarnings
+
+      - id: YamlLintTool-System-ListFiles
+        title: The tool shall list the files that it would lint when `--list-files` is set.
+        tags: [system]
+        justification: |
+          When a file is not checked, the user needs to see which files the configuration selects.
+        children:
+          - YamlLintTool-Cli-ListFiles
+        tests:
+          - YamlLintTool_ListFiles_Provided_PrintsSelectedFiles
+
+      - id: YamlLintTool-System-RuleHelp
+        title: The tool shall point from each reported rule to its help with `yamllint help <rule>`.
+        tags: [system]
+        justification: |
+          A person or an AI agent that sees only a problem report must be able to learn what the
+          rule checks and how to fix it from the installed tool. The report names the command;
+          the help cards that answer it are verified with the help requirements.
+        children:
+          - YamlLintTool-Cli-RuleHelpHints
+        tests:
+          - YamlLintTool_Lint_Problems_StandardOutputPointsToRuleHelp
 
       - id: YamlLintTool-System-ResultAlias
         title: The tool shall accept `--result` as a legacy alias for `--results`.

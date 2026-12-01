@@ -1,0 +1,101 @@
+---
+# Software Unit Requirements for the ProblemFormatter Class
+#
+# The ProblemFormatter class writes the result of a lint run, and the list of selected files, to
+# the context in one of four formats. It formats only; the library decides what is a problem.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Cli Subsystem Requirements
+        sections:
+          - title: ProblemFormatter Unit Requirements
+            requirements:
+              - id: YamlLintTool-ProblemFormatter-Standard
+                title: >-
+                  The ProblemFormatter class shall write the standard format as the problems grouped by file
+                  with position, level, message, and rule, followed by a summary, and nothing for a clean run.
+                justification: |
+                  The standard format is what people read in a terminal. Grouping by file with aligned
+                  positions is the established linter layout, and a silent clean run keeps CI logs short.
+                tests:
+                  - ProblemFormatter_Write_StandardFormat_GroupsByFileWithSummaryAndRuleHelp
+                  - ProblemFormatter_Write_StandardFormatWithoutProblems_WritesNothing
+                  - ProblemFormatter_Write_StandardFormatSingleProblem_UsesSingularNouns
+                  - ProblemFormatter_Write_MessageWithLineBreaks_StaysOnOneLine
+
+              - id: YamlLintTool-ProblemFormatter-Parsable
+                title: >-
+                  The ProblemFormatter class shall write the parsable format as one line of the form
+                  `file:line:column: [level] message (rule)` per problem and nothing else.
+                justification: |
+                  Editors and scripts parse this line shape; any extra output would break them.
+                tests:
+                  - ProblemFormatter_Write_ParsableFormat_WritesOneLinePerProblem
+
+              - id: YamlLintTool-ProblemFormatter-GitHub
+                title: >-
+                  The ProblemFormatter class shall write the GitHub format as one GitHub Actions workflow command
+                  per problem with the file, line, column, and rule as title.
+                justification: |
+                  GitHub Actions shows these commands as annotations on the files of a pull request, which
+                  puts the problem where the reviewer is looking.
+                tests:
+                  - ProblemFormatter_Write_GitHubFormat_WritesAnnotationPerProblem
+
+              - id: YamlLintTool-ProblemFormatter-Escaping
+                title: >-
+                  The ProblemFormatter class shall escape `%`, carriage returns, and line feeds in the data of a
+                  workflow command, and also `:` and `,` in its properties.
+                justification: |
+                  A file name or message with these characters would otherwise end the command early or
+                  change its meaning, producing a wrong annotation or none.
+                tests:
+                  - ProblemFormatter_Write_GitHubFormatWithSpecialCharacters_EscapesPropertiesAndData
+                  - ProblemFormatter_Escape_SpecialCharacters_ProducesPercentEncoding
+
+              - id: YamlLintTool-ProblemFormatter-Json
+                title: >-
+                  The ProblemFormatter class shall write the JSON format as one valid JSON object with the tool,
+                  version, summary, problems, failures, and help commands, also for a clean run.
+                justification: |
+                  Programs and AI agents need one parsable answer for every run, including runs without
+                  problems and runs that failed before linting.
+                tests:
+                  - ProblemFormatter_Write_JsonFormat_WritesSummaryProblemsAndHelpCommands
+                  - ProblemFormatter_Write_JsonFormat_KeepsReadableCharactersInMessages
+                  - ProblemFormatter_Write_JsonFormatWithFailures_ListsFailuresWithOptionalPositions
+                  - ProblemFormatter_Write_JsonFormatWithoutProblems_WritesCompleteObject
+
+              - id: YamlLintTool-ProblemFormatter-NoWarnings
+                title: >-
+                  The ProblemFormatter class shall leave warnings out of the report and its counts in every
+                  format when `--no-warnings` is set.
+                justification: |
+                  The option must give the same view in every format, so that the summary and the JSON
+                  counts agree with the problems shown.
+                tests:
+                  - ProblemFormatter_Write_NoWarnings_OmitsWarnings
+                  - ProblemFormatter_Write_OnlyWarningsWithNoWarnings_WritesNothing
+
+              - id: YamlLintTool-ProblemFormatter-RuleHelp
+                title: >-
+                  The ProblemFormatter class shall point the reader at `yamllint help <rule>` for each reported
+                  rule in the standard and JSON formats.
+                justification: |
+                  The rule help explains what a rule checks and how to fix it. Pointing at it from the
+                  report lets a person or an AI agent that sees only the report learn the rule from the
+                  tool itself.
+                tests:
+                  - ProblemFormatter_Write_RepeatedRule_HintsNameRuleOnce
+                  - ProblemFormatter_RuleHelpCommand_RuleId_ReturnsHelpCommand
+
+              - id: YamlLintTool-ProblemFormatter-FileList
+                title: >-
+                  The ProblemFormatter class shall write the selected files as one display path per line, or as a
+                  JSON array in the JSON format.
+                justification: |
+                  The list of files that a configuration selects must be readable by people and by programs.
+                tests:
+                  - ProblemFormatter_WriteFileList_StandardFormat_WritesOnePathPerLine
+                  - ProblemFormatter_WriteFileList_JsonFormat_WritesJsonArray

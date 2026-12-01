@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 using DemaConsulting.YamlLint.Tool.Cli;
+using DemaConsulting.YamlLint.Tool.Tests.TestSupport;
 
 namespace DemaConsulting.YamlLint.Tool.Tests;
 
@@ -120,32 +121,93 @@ public class ProgramTests
     }
 
     /// <summary>
-    ///     Test that Run with no arguments displays default behavior.
+    ///     Test that Run with no arguments lints the current directory and prints no banner.
     /// </summary>
     [Fact]
-    public void Program_Run_NoArguments_DisplaysDefaultBehavior()
+    public void Program_Run_NoArguments_LintsCurrentDirectoryWithoutBanner()
     {
-        // Arrange: setup test conditions
-        var originalOut = Console.Out;
-        try
-        {
-            using var outWriter = new StringWriter();
-            Console.SetOut(outWriter);
-            using var context = Context.Create([]);
+        // Arrange: a temporary working directory with one file that has a problem
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        sandbox.Write("a.yaml", LintSandbox.TrailingSpacesYaml);
 
-            // Act: execute the operation being tested
-            Program.Run(context);
+        // Act: execute the operation being tested
+        var exitCode = LintSandbox.Run();
 
-            // Assert: verify expected behavior
-            var output = outWriter.ToString();
-            Assert.Contains("YamlLint Tool version", output);
-            Assert.Contains("Copyright", output);
-            Assert.Equal(0, context.ExitCode);
-        }
-        finally
+        // Assert: the problem is reported without banner, and the exit code is 1
+        Assert.Equal(1, exitCode);
+        Assert.Contains("(trailing-spaces)", sandbox.Output);
+        Assert.DoesNotContain("YamlLint Tool version", sandbox.Output);
+        Assert.DoesNotContain("Copyright", sandbox.Output);
+    }
+
+    /// <summary>
+    ///     Test that Run with no arguments in a clean directory prints nothing at all.
+    /// </summary>
+    [Fact]
+    public void Program_Run_NoArgumentsInCleanDirectory_PrintsNothingAndSucceeds()
+    {
+        // Arrange: a temporary working directory with a clean file
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        sandbox.Write("a.yaml", LintSandbox.CleanYaml);
+
+        // Act: execute the operation being tested
+        var exitCode = LintSandbox.Run();
+
+        // Assert: no output, exit code 0
+        Assert.Equal(0, exitCode);
+        Assert.Equal(string.Empty, sandbox.Output);
+        Assert.Equal(string.Empty, sandbox.Error);
+    }
+
+    /// <summary>
+    ///     Test that Run with help lists the lint options and the paths usage.
+    /// </summary>
+    [Fact]
+    public void Program_Run_WithHelpFlag_ListsLintOptions()
+    {
+        // Arrange: capture console output
+        using var sandbox = new LintSandbox();
+
+        // Act: execute the operation being tested
+        var exitCode = LintSandbox.Run("--help");
+
+        // Assert: the usage names paths and every lint option, and the banner is printed
+        Assert.Equal(0, exitCode);
+        Assert.Contains("[options] [paths...]", sandbox.Output);
+        foreach (var option in new[] { "--config", "--config-data", "--format", "--strict", "--no-warnings", "--list-files" })
         {
-            Console.SetOut(originalOut);
+            Assert.Contains(option, sandbox.Output);
         }
+
+        Assert.Contains("Copyright", sandbox.Output);
+        Assert.Contains("Exit codes: 0 no errors, 1 errors or failures, 2 warnings only with --strict.", sandbox.Output);
+    }
+
+    /// <summary>
+    ///     Test that Main returns the lint exit codes 0, 1, and 2.
+    /// </summary>
+    /// <param name="content">The text of the file to lint.</param>
+    /// <param name="args">The extra arguments.</param>
+    /// <param name="expected">The expected exit code.</param>
+    [Theory]
+    [InlineData(LintSandbox.CleanYaml, "", 0)]
+    [InlineData(LintSandbox.TrailingSpacesYaml, "", 1)]
+    [InlineData("key: value\nlong: ----------------------------------------------------------------------------\n", "--strict", 2)]
+    public void Program_Main_LintFile_ReturnsLintExitCode(string content, string args, int expected)
+    {
+        // Arrange: a file, and a configuration that makes long lines warnings
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\nrules:\n  line-length:\n    level: warning\n    max: 40\n");
+        sandbox.Write("a.yaml", content);
+        var arguments = args.Length == 0 ? new[] { "a.yaml" } : new[] { args, "a.yaml" };
+
+        // Act: execute the operation being tested
+        var exitCode = Program.Main(arguments);
+
+        // Assert: the exit code is the one of the lint outcome
+        Assert.Equal(expected, exitCode);
     }
 
     /// <summary>

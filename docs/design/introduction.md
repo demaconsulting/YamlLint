@@ -88,7 +88,8 @@ subsystems, support units, dependencies, inputs, and outputs with the real ones]
     - **Linting/** - the linting engine: entry points, document checking, syntax check, directives, and decoding
     - **Rules/** - lint rule contract and catalog, rule options, and the line view of a document
   - **DemaConsulting.YamlLint.Tool/** - main application source
-    - **Cli/** - command-line interface subsystem, including `HelpCommand.cs` for the built-in help
+    - **Cli/** - command-line interface subsystem, including `HelpCommand.cs` for the built-in help,
+      `LintCommand.cs` for the lint command, and `ProblemFormatter.cs` for the output formats
     - **Help/** - built-in help cards (Markdown with front matter), embedded in the assembly
     - **SelfTest/** - self-validation subsystem
     - **Utilities/** - shared utilities subsystem

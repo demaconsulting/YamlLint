@@ -14,7 +14,9 @@ N/A - standard test environment.
 ### Acceptance Criteria
 
 - All unit tests pass with zero failures.
-- Exit code 0 is returned for all valid flag combinations.
+- Exit code 0 is returned for clean runs and for warnings without `--strict`; exit code 1 for
+  errors, failures, and invalid arguments; exit code 2 for warnings only with `--strict`.
+- A lint run prints no banner.
 - Exit code 1 is returned when invalid arguments are supplied to `Program.Main`.
 - `Program.Version` returns a non-empty, non-null string.
 - `Program.Main` answers the `help` command before the options are parsed, and the usage
@@ -37,9 +39,25 @@ scenario is tested by `Program_Run_WithHelpFlag_DisplaysUsageInformation`.
 self-validation suite is invoked and completes successfully. This scenario is tested by
 `Program_Run_WithValidateFlag_RunsValidation`.
 
-**Program_Run_NoArguments_DisplaysDefaultBehavior**: `Program.Run` is called with an empty
-argument array; the output contains the tool name and copyright notice and exit code is 0.
-This scenario is tested by `Program_Run_NoArguments_DisplaysDefaultBehavior`.
+**Program_Run_NoArguments_LintsCurrentDirectoryWithoutBanner**: In a temporary working
+directory with a configuration and a file with trailing spaces, `Program.Run` is called with an
+empty argument array; the output reports the problem, contains neither the banner nor the
+copyright notice, and exit code is 1. This scenario is tested by
+`Program_Run_NoArguments_LintsCurrentDirectoryWithoutBanner`.
+
+**Program_Run_NoArgumentsInCleanDirectory_PrintsNothingAndSucceeds**: In a temporary working
+directory with only a clean file, `Program.Run` is called with an empty argument array; neither
+stdout nor stderr receives output and exit code is 0. This scenario is tested by
+`Program_Run_NoArgumentsInCleanDirectory_PrintsNothingAndSucceeds`.
+
+**Program_Run_WithHelpFlag_ListsLintOptions**: `Program.Run` is called with a context from
+`["--help"]`; the output has the banner, the `[options] [paths...]` usage line, every lint option
+(`--config`, `--config-data`, `--format`, `--strict`, `--no-warnings`, `--list-files`), and the
+exit-code summary. This scenario is tested by `Program_Run_WithHelpFlag_ListsLintOptions`.
+
+**Program_Main_LintFile_ReturnsLintExitCode**: `Program.Main` is invoked on a clean file, on a
+file with an error, and on a file with only a warning with `--strict`; the exit codes are 0, 1,
+and 2. This scenario is tested by `Program_Main_LintFile_ReturnsLintExitCode`.
 
 **Program_Version_ReturnsNonEmptyString**: The `Program.Version` static property is read; the
 returned string is non-empty and non-null, confirming the version is resolvable from the

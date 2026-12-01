@@ -48,6 +48,8 @@ input-files:
   - docs/design/yamllint-tool/cli.md
   - docs/design/yamllint-tool/cli/context.md
   - docs/design/yamllint-tool/cli/help-command.md
+  - docs/design/yamllint-tool/cli/lint-command.md
+  - docs/design/yamllint-tool/cli/problem-formatter.md
   - docs/design/yamllint-tool/self-test.md
   - docs/design/yamllint-tool/self-test/validation.md
   - docs/design/yamllint-tool/utilities.md

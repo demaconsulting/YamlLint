@@ -75,8 +75,8 @@ It reads and writes only the files that options name, apart from a temporary fol
    The command from [[#validate]] runs the built-in self-tests and exits 0
    when all pass; see [[self-validation]].
 3. **Learn the options.** [[command-line]] lists every option. With no
-   arguments, the tool prints a banner and a notice that YAML linting and
-   fixing are not yet implemented.
+   arguments, the tool lints the YAML files of the current directory and
+   prints nothing when they are clean.
 
 Print any help topic with `{{tool}} help <topic>`, as in the command that
 [[#topic]] prints. Add `--search <words>` to find a topic, and `--json` to

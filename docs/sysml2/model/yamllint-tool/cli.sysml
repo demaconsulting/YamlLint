@@ -1,10 +1,12 @@
 package YamlLintTool_CliSubsystem {
     public import YamlLintTool_Context::*;
     public import YamlLintTool_HelpCommand::*;
+    public import YamlLintTool_LintCommand::*;
+    public import YamlLintTool_ProblemFormatter::*;
     private import SoftwareItemMetadata::*;
 
     part def CliSubsystem {
-        doc /* Command-line argument parsing, output-channel management, exit-code tracking, and the built-in help command. */
+        doc /* Command-line argument parsing, output-channel management, exit-code tracking, the built-in help command, and the lint command with its output formats. */
 
         metadata info : SoftwareInfo {
             testFiles = ("test/DemaConsulting.YamlLint.Tool.Tests/Cli/CliSubsystemTests.cs");
@@ -15,5 +17,7 @@ package YamlLintTool_CliSubsystem {
 
         part context : Context;
         part helpCommand : HelpCommand;
+        part lintCommand : LintCommand;
+        part problemFormatter : ProblemFormatter;
     }
 }

@@ -30,7 +30,27 @@ neither flag was present.
 **HeadingDepth**: `int` — Heading depth for markdown output; valid range 1–6, default 1;
 supplied via `--depth`.
 
-**ExitCode**: `int` (derived) — Returns 1 if `_hasErrors` is true; returns 0 otherwise.
+**Paths**: `IReadOnlyList<string>` — the arguments that are not options, in order, and every
+argument after `--`; empty when the current directory is to be linted.
+
+**ConfigFile**: `string?` — Path supplied after `-c` or `--config`, or `null`.
+
+**ConfigData**: `string?` — Preset name or YAML text supplied after `-d` or `--config-data`, or
+`null`. `--config` and `--config-data` exclude each other.
+
+**Format**: `OutputFormat` — `Standard` (default), `Parsable`, `GitHub`, or `Json`, supplied via
+`-f` or `--format` (case-insensitive).
+
+**Strict**: `bool` — `true` when `-s` or `--strict` was present.
+
+**NoWarnings**: `bool` — `true` when `--no-warnings` was present.
+
+**ListFiles**: `bool` — `true` when `--list-files` was present.
+
+**_requestedExitCode**: `int` — the highest code passed to `RequestExitCode`; 0 by default.
+
+**ExitCode**: `int` (derived) — the larger of 1 when `_hasErrors` is true (0 otherwise) and
+`_requestedExitCode`: 0, 1, or 2.
 
 #### Key Methods
 
@@ -43,8 +63,11 @@ supplied via `--depth`.
   if `--log` was supplied.
 
 Delegates to the private `ArgumentParser` helper to parse flags, then opens the log file by
-calling `OpenLogFile` if `--log` was present. Throws `ArgumentException` for unknown or
-malformed arguments; throws `InvalidOperationException` if the log file cannot be opened.
+calling `OpenLogFile` if `--log` was present. An argument that starts with `-` is an option; any
+other argument, and every argument after `--`, is a path. A lone `-` is not supported. Throws
+`ArgumentException` for unknown or malformed arguments, for a format name other than the four
+formats, and when `--config` and `--config-data` are both present; throws `InvalidOperationException`
+if the log file cannot be opened.
 
 **WriteLine**: Writes a message to standard output and to the log file.
 
@@ -61,6 +84,22 @@ malformed arguments; throws `InvalidOperationException` if the log file cannot b
 - *Postconditions*: `_hasErrors` is true; message is on stderr in red (unless `Silent`) and in
   the log file (if open).
 
+**WriteNote**: Writes an informational note that is not a failure.
+
+- *Parameters*: `string message` — the note.
+- *Returns*: `void`.
+- *Preconditions*: None.
+- *Postconditions*: The note is on stderr (unless `Silent`) and in the log file (if open);
+  `ExitCode` is unchanged. Stdout stays free for the report.
+
+**RequestExitCode**: Requests an exit code without reporting an error.
+
+- *Parameters*: `int exitCode` — the code to request.
+- *Returns*: `void`.
+- *Preconditions*: None.
+- *Postconditions*: `ExitCode` is at least `exitCode`. Used for the exit code 2 of warnings with
+  `--strict`.
+
 **Dispose**: Disposes the log file writer.
 
 - *Parameters*: None.
@@ -72,21 +111,26 @@ malformed arguments; throws `InvalidOperationException` if the log file cannot b
 #### Error Handling
 
 `Create` throws `ArgumentException` ("Unsupported argument '{arg}'") for any unrecognized flag
-or missing required value. It throws `InvalidOperationException`
+or missing required value, a message that names the four formats for an unknown format, and a
+message that the two configuration options cannot be used together. It throws
+`InvalidOperationException`
 ("Failed to open log file '{path}': {detail}") when the `--log` file cannot be opened. Both
 exceptions propagate to `Program.Main`.
 
-`WriteLine` and `WriteError` do not throw; they write to whichever output channels are
-available.
+`WriteLine`, `WriteError`, `WriteNote`, and `RequestExitCode` do not throw; they write to
+whichever output channels are available.
 
 `Dispose` does not throw; any disposal errors are silently ignored.
 
 #### Dependencies
 
 - **.NET BCL** — `Console`, `StreamWriter`, and `Path` are the only dependencies. No other
-  tool units are used.
+  tool units are used; `OutputFormat` is the enumeration of the formats.
 
 #### Callers
 
 - **Program** — creates `Context` via `Context.Create` and calls `WriteLine` and `WriteError`.
+- **LintCommand** — reads the lint options and calls `WriteError`, `WriteNote`, and
+  `RequestExitCode`.
+- **ProblemFormatter** — reads `Format`, `NoWarnings`, and `Strict` and calls `WriteLine`.
 - **Validation** — receives `Context` from `Program` and calls `WriteLine` and `WriteError`.

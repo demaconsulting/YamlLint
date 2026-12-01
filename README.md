@@ -70,7 +70,7 @@ dotnet add package DemaConsulting.YamlLint
 ## Usage
 
 ```bash
-# Default behavior (no arguments) — displays banner and copyright
+# Default behavior (no arguments) — lints the YAML files of the current directory, without a banner
 yamllint
 
 # Display version

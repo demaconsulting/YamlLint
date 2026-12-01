@@ -43,8 +43,9 @@ any order.
 | `--depth <n>` | First heading level of the self-test report, 1 to 6; default 1. |
 
 **Order.** `--version`, when all arguments are valid, prints only the
-version and skips everything else. Without it, the tool prints a banner,
-then handles the first of `--help`, `--validate`, or its main function.
+version and skips everything else. Without it, `--help` and `--validate`
+print a banner and are handled in that order; every other run lints and
+prints no banner.
 The command that [[#silent-log]] prints writes the version to the log
 file only.
 

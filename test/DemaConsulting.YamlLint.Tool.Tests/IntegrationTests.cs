@@ -18,9 +18,11 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Text.Json;
 using DemaConsulting.HelpCards.Catalog;
 using DemaConsulting.HelpCards.Testing;
 using DemaConsulting.YamlLint.Tool.Cli;
+using DemaConsulting.YamlLint.Tool.Tests.TestSupport;
 using DemaConsulting.YamlLint.Tool.Utilities;
 
 namespace DemaConsulting.YamlLint.Tool.Tests;
@@ -92,23 +94,280 @@ public class IntegrationTests
     }
 
     /// <summary>
-    ///     Test that no arguments displays the tool banner and runs default logic.
+    ///     Test that no arguments lints the current directory and prints no banner.
     /// </summary>
     [Fact]
-    public void YamlLintTool_NoArguments_Invoked_DisplaysBanner()
+    public void YamlLintTool_NoArguments_Invoked_LintsWithoutBanner()
     {
-        // Arrange: (none — constructor initializes _dllPath)
+        // Arrange: a temporary directory with a configuration and a file that has a problem
+        var directory = Directory.CreateTempSubdirectory("yamllint-tool-run-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(directory, ".yamllint.yaml"), "extends: default\n");
+            File.WriteAllText(Path.Combine(directory, "a.yaml"), LintSandbox.TrailingSpacesYaml);
 
-        // Act: run the tool with no arguments
-        var exitCode = Runner.Run(
-            out var output,
-            "dotnet",
-            _dllPath);
+            // Act: run the tool without arguments in that directory
+            var exitCode = Runner.RunInDirectory(out var output, directory, "dotnet", _dllPath);
 
-        // Assert: banner is displayed with tool name and copyright; exit code is success
+            // Assert: the problem is reported without a banner, and the exit code is 1
+            Assert.Equal(1, exitCode);
+            Assert.Contains("a.yaml", output);
+            Assert.Contains("(trailing-spaces)", output);
+            Assert.DoesNotContain("YamlLint Tool version", output);
+            Assert.DoesNotContain("Copyright", output);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///     Test that a file with a problem is reported and makes the exit code 1.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_LintFile_WithProblem_ReportsAndExitsOne()
+    {
+        // Arrange: a file with trailing spaces
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        sandbox.Write("a.yaml", LintSandbox.TrailingSpacesYaml);
+
+        // Act: run the tool on the file
+        var exitCode = Program.Main(["a.yaml"]);
+
+        // Assert: file, position, message, and rule are reported
+        Assert.Equal(1, exitCode);
+        Assert.Contains("a.yaml", sandbox.Output);
+        Assert.Contains("1:11", sandbox.Output);
+        Assert.Contains("trailing spaces", sandbox.Output);
+        Assert.Contains("(trailing-spaces)", sandbox.Output);
+    }
+
+    /// <summary>
+    ///     Test that a clean file exits 0 without output.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_LintFile_Clean_ExitsZero()
+    {
+        // Arrange: a file without problems
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        sandbox.Write("a.yaml", LintSandbox.CleanYaml);
+
+        // Act: run the tool on the file
+        var exitCode = Program.Main(["a.yaml"]);
+
+        // Assert: success and no output
         Assert.Equal(0, exitCode);
-        Assert.Contains("YamlLint Tool version", output);
-        Assert.Contains("Copyright", output);
+        Assert.Equal(string.Empty, sandbox.Output);
+    }
+
+    /// <summary>
+    ///     Test that without arguments the current directory is linted with the configuration found there.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_LintDirectory_NoArguments_UsesCurrentDirectoryAndDiscoveredConfig()
+    {
+        // Arrange: a configuration that ignores one of two bad files
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\nignore: |\n  generated/\n");
+        sandbox.Write("src/a.yaml", LintSandbox.TrailingSpacesYaml);
+        sandbox.Write("generated/b.yaml", LintSandbox.TrailingSpacesYaml);
+
+        // Act: run the tool without arguments
+        var exitCode = Program.Main([]);
+
+        // Assert: only the file that is not ignored is reported
+        Assert.Equal(1, exitCode);
+        Assert.Contains("src/a.yaml", sandbox.Output);
+        Assert.DoesNotContain("generated", sandbox.Output);
+    }
+
+    /// <summary>
+    ///     Test that the configuration data option overrides the discovered configuration.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_ConfigData_Provided_OverridesDiscoveredConfig()
+    {
+        // Arrange: a discovered configuration that reports the problem
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        sandbox.Write("a.yaml", LintSandbox.TrailingSpacesYaml);
+
+        // Act: run the tool with inline configuration that disables the rule
+        var exitCode = Program.Main(["-d", "{extends: default, rules: {trailing-spaces: disable}}", "a.yaml"]);
+
+        // Assert: the inline configuration was used
+        Assert.Equal(0, exitCode);
+        Assert.Equal(string.Empty, sandbox.Output);
+    }
+
+    /// <summary>
+    ///     Test that a configuration error is reported with file, line, and column and exits 1.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_ConfigError_ReportsFileLineColumnAndExitsOne()
+    {
+        // Arrange: a configuration with an unknown rule on line 3
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\nrules:\n  trailing-space: enable\n");
+        sandbox.Write("a.yaml", LintSandbox.CleanYaml);
+
+        // Act: run the tool
+        var exitCode = Program.Main(["a.yaml"]);
+
+        // Assert: the error is on stderr with its position, and nothing was linted
+        Assert.Equal(1, exitCode);
+        Assert.Matches(@"\.yamllint\.yaml\(3,3\): error: unknown rule", sandbox.Error);
+        Assert.Equal(string.Empty, sandbox.Output);
+    }
+
+    /// <summary>
+    ///     Test that the parsable format emits one line per problem.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_Format_Parsable_EmitsExpectedShape()
+    {
+        // Arrange: a file with trailing spaces
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        sandbox.Write("a.yaml", LintSandbox.TrailingSpacesYaml);
+
+        // Act: run the tool with the parsable format
+        var exitCode = Program.Main(["--format", "parsable", "a.yaml"]);
+
+        // Assert: exactly one parsable line
+        Assert.Equal(1, exitCode);
+        Assert.Equal("a.yaml:1:11: [error] trailing spaces (trailing-spaces)\n", sandbox.Output.ReplaceLineEndings("\n"));
+    }
+
+    /// <summary>
+    ///     Test that the GitHub format emits a workflow command per problem.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_Format_GitHub_EmitsExpectedShape()
+    {
+        // Arrange: a file with trailing spaces
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        sandbox.Write("a.yaml", LintSandbox.TrailingSpacesYaml);
+
+        // Act: run the tool with the GitHub format
+        var exitCode = Program.Main(["-f", "github", "a.yaml"]);
+
+        // Assert: one annotation with file, line, column, and title
+        Assert.Equal(1, exitCode);
+        Assert.Equal(
+            "::error file=a.yaml,line=1,col=11,title=trailing-spaces::trailing spaces (trailing-spaces)\n",
+            sandbox.Output.ReplaceLineEndings("\n"));
+    }
+
+    /// <summary>
+    ///     Test that the JSON format emits one object with the problems and a help command per problem.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_Format_Json_EmitsExpectedShape()
+    {
+        // Arrange: a file with trailing spaces
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        sandbox.Write("a.yaml", LintSandbox.TrailingSpacesYaml);
+
+        // Act: run the tool with the JSON format
+        var exitCode = Program.Main(["-f", "json", "a.yaml"]);
+
+        // Assert: the output parses and describes the problem
+        Assert.Equal(1, exitCode);
+        using var document = JsonDocument.Parse(sandbox.Output);
+        var problem = document.RootElement.GetProperty("problems")[0];
+        Assert.Equal("a.yaml", problem.GetProperty("file").GetString());
+        Assert.Equal(1, problem.GetProperty("line").GetInt32());
+        Assert.Equal(11, problem.GetProperty("column").GetInt32());
+        Assert.Equal("trailing-spaces", problem.GetProperty("rule").GetString());
+        Assert.Equal("yamllint help trailing-spaces", problem.GetProperty("helpCommand").GetString());
+        Assert.Equal(1, document.RootElement.GetProperty("summary").GetProperty("errors").GetInt32());
+    }
+
+    /// <summary>
+    ///     Test that warnings alone exit 2 in strict mode.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_Strict_WarningsOnly_ExitsTwo()
+    {
+        // Arrange: a configuration that makes long lines warnings, and a long line
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\nrules:\n  line-length:\n    level: warning\n");
+        sandbox.Write("a.yaml", LintSandbox.LongLineYaml);
+
+        // Act: run the tool without and with strict mode
+        var lenient = Program.Main(["a.yaml"]);
+        var strict = Program.Main(["--strict", "a.yaml"]);
+
+        // Assert: exit code 0 without strict mode, 2 with it
+        Assert.Equal(0, lenient);
+        Assert.Equal(2, strict);
+    }
+
+    /// <summary>
+    ///     Test that no-warnings hides the warnings.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_NoWarnings_Provided_HidesWarnings()
+    {
+        // Arrange: a configuration that makes long lines warnings, and a long line
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\nrules:\n  line-length:\n    level: warning\n");
+        sandbox.Write("a.yaml", LintSandbox.LongLineYaml);
+
+        // Act: run the tool with no-warnings and strict mode
+        var exitCode = Program.Main(["--no-warnings", "--strict", "a.yaml"]);
+
+        // Assert: nothing is reported and strict mode does not fail the run
+        Assert.Equal(0, exitCode);
+        Assert.Equal(string.Empty, sandbox.Output);
+    }
+
+    /// <summary>
+    ///     Test that the list option prints the files that would be linted.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_ListFiles_Provided_PrintsSelectedFiles()
+    {
+        // Arrange: two YAML files and a text file
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        sandbox.Write("a.yaml", LintSandbox.TrailingSpacesYaml);
+        sandbox.Write("sub/b.yml", LintSandbox.CleanYaml);
+        sandbox.Write("notes.txt", LintSandbox.CleanYaml);
+
+        // Act: run the tool with the list option
+        var exitCode = Program.Main(["--list-files"]);
+
+        // Assert: the YAML files are listed (including the configuration file, which matches yaml-files)
+        Assert.Equal(0, exitCode);
+        Assert.Equal(".yamllint.yaml\na.yaml\nsub/b.yml\n", sandbox.Output.ReplaceLineEndings("\n"));
+    }
+
+    /// <summary>
+    ///     Test that the standard output points at the help of every reported rule.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_Lint_Problems_StandardOutputPointsToRuleHelp()
+    {
+        // Arrange: a file with two kinds of problems
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        sandbox.Write("a.yaml", "key: value\u0020\n" + LintSandbox.LongLineYaml);
+
+        // Act: run the tool on the file
+        var exitCode = Program.Main(["a.yaml"]);
+
+        // Assert: one help command per reported rule, and the pointer to all topics
+        Assert.Equal(1, exitCode);
+        Assert.Contains("yamllint help line-length", sandbox.Output);
+        Assert.Contains("yamllint help trailing-spaces", sandbox.Output);
+        Assert.Contains($"{HelpCommand.ToolName} help", sandbox.Output);
     }
 
     /// <summary>
@@ -267,11 +526,12 @@ public class IntegrationTests
 
         try
         {
-            // Act: run the tool with log flag
+            // Act: run the tool with log flag; help prints the banner, which the log must contain as well
             var exitCode = Runner.Run(
                 out var output,
                 "dotnet",
                 _dllPath,
+                "--help",
                 "--log",
                 logFile);
 

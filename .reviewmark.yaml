@@ -498,6 +498,7 @@ reviews:
       - "docs/design/yamllint-tool/cli/context.md"
       - "docs/verification/yamllint-tool/cli/context.md"
       - "src/**/Cli/Context.cs"
+      - "src/**/Cli/OutputFormat.cs"
       - "test/**/Cli/ContextTests.cs"
 
   - id: YamlLintTool-Cli-HelpCommand
@@ -514,6 +515,37 @@ reviews:
       - "src/**/Cli/HelpCommand.cs"
       - "src/**/Help/**"
       - "test/**/Cli/HelpCommandTests.cs"
+
+  - id: YamlLintTool-Cli-LintCommand
+    title: Review that YamlLintTool Cli LintCommand Implementation is Correct
+    context:
+      - docs/design/yamllint-tool.md
+      - docs/reqstream/yamllint-tool.yaml
+      - docs/design/yamllint-tool/cli.md
+      - docs/reqstream/yamllint-tool/cli.yaml
+    paths:
+      - "docs/reqstream/yamllint-tool/cli/lint-command.yaml"
+      - "docs/design/yamllint-tool/cli/lint-command.md"
+      - "docs/verification/yamllint-tool/cli/lint-command.md"
+      - "src/**/Cli/LintCommand.cs"
+      - "test/**/Cli/LintCommandTests.cs"
+      - "test/**/TestSupport/LintSandbox.cs"
+
+  - id: YamlLintTool-Cli-ProblemFormatter
+    title: Review that YamlLintTool Cli ProblemFormatter Implementation is Correct
+    context:
+      - docs/design/yamllint-tool.md
+      - docs/reqstream/yamllint-tool.yaml
+      - docs/design/yamllint-tool/cli.md
+      - docs/reqstream/yamllint-tool/cli.yaml
+    paths:
+      - "docs/reqstream/yamllint-tool/cli/problem-formatter.yaml"
+      - "docs/design/yamllint-tool/cli/problem-formatter.md"
+      - "docs/verification/yamllint-tool/cli/problem-formatter.md"
+      - "src/**/Cli/ProblemFormatter.cs"
+      - "src/**/Cli/ReportedFailure.cs"
+      - "test/**/Cli/ProblemFormatterTests.cs"
+      - "test/**/TestSupport/LintSandbox.cs"
 
   # YamlLintTool - SelfTest
   - id: YamlLintTool-SelfTest

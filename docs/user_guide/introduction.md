@@ -73,11 +73,23 @@ yamllint --version
 
 ## Default Behavior
 
-When invoked with no arguments, the tool displays the banner and copyright notice:
+When invoked with no arguments, the tool lints the YAML files of the current directory (using the
+nearest `.yamllint`, `.yamllint.yaml`, or `.yamllint.yml` file, or the default settings) and prints
+only the problems it finds, without a banner. A clean run prints nothing:
 
 ```bash
 yamllint
 ```
+
+Pass files or directories to lint them instead, and select the report format with `--format`:
+
+```bash
+yamllint src/ config.yaml
+yamllint --format json .
+```
+
+The exit code is 0 when no error-level problem was found, 1 for error-level problems and for
+configuration or file failures, and 2 when only warnings were found and `--strict` is set.
 
 ## Display Help
 

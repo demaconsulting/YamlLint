@@ -3,8 +3,9 @@
 #
 # PURPOSE:
 # - Define requirements for the YamlLintTool Cli subsystem
-# - The Cli subsystem spans Context.cs (command-line argument parsing and I/O) and
-#   HelpCommand.cs (the built-in help command)
+# - The Cli subsystem spans Context.cs (command-line argument parsing and I/O), HelpCommand.cs
+#   (the built-in help command), LintCommand.cs (the lint command), and ProblemFormatter.cs
+#   (the output formats)
 # - Subsystem requirements describe the externally visible command-line interface behavior
 
 sections:
@@ -39,6 +40,8 @@ sections:
               callers to manage I/O directly.
             children:
               - YamlLintTool-Context-ConsoleOutput
+              - YamlLintTool-Context-NoteOutput
+              - YamlLintTool-LintCommand-ContextOutput
             tests:
               - CliSubsystem_SilentFlow_ContextAndProgram_SuppressesOutput
               - CliSubsystem_ErrorOutput_ContextAndProgram_WritesErrorToStderr
@@ -154,3 +157,114 @@ sections:
               - YamlLintTool-HelpCommand-LineWidth
             tests:
               - CliSubsystem_HelpCommand_TopicRequested_PrintsTopic
+
+          - id: YamlLintTool-Cli-LintPaths
+            title: The Cli subsystem shall lint the files and directories given as arguments, or the current directory.
+            justification: |
+              Linting the files of a repository is the primary function of the tool. Positional paths
+              and the current directory as default are the convention of command-line linters.
+            children:
+              - YamlLintTool-Context-Paths
+              - YamlLintTool-Context-LintOptions
+              - YamlLintTool-LintCommand-LintsPaths
+            tests:
+              - CliSubsystem_LintFlow_PathsGiven_ReportsProblemsOfThosePathsOnly
+
+          - id: YamlLintTool-Cli-ConfigPrecedence
+            title: >-
+              The Cli subsystem shall use the configuration of `--config`, else `--config-data`, else the
+              discovered configuration file, else the default settings.
+            justification: |
+              One predictable rule for the configuration lets users, CI jobs, and AI agents know which
+              settings apply without inspecting the tool.
+            children:
+              - YamlLintTool-Context-ConfigOptions
+              - YamlLintTool-LintCommand-ConfigPrecedence
+            tests:
+              - CliSubsystem_ConfigFlow_ConfigDataOption_OverridesDiscoveredFile
+
+          - id: YamlLintTool-Cli-ConfigErrors
+            title: The Cli subsystem shall report configuration errors with file, line, and column and exit with code 1.
+            justification: |
+              A configuration error that is silently ignored would disable checks without anyone
+              noticing; a positioned error lets the user fix it at once.
+            children:
+              - YamlLintTool-LintCommand-ConfigErrors
+            tests:
+              - CliSubsystem_ConfigFlow_InvalidConfiguration_ReportsPositionedErrorAndExitsOne
+
+          - id: YamlLintTool-Cli-Formats
+            title: >-
+              The Cli subsystem shall report problems in the format that `--format` selects (standard,
+              parsable, github, or json).
+            justification: |
+              People, editors, GitHub Actions, and programs each need a different shape of the same
+              report; the formats are contracts that tools can rely on.
+            children:
+              - YamlLintTool-Context-FormatOption
+              - YamlLintTool-ProblemFormatter-Standard
+              - YamlLintTool-ProblemFormatter-Parsable
+              - YamlLintTool-ProblemFormatter-GitHub
+              - YamlLintTool-ProblemFormatter-Json
+              - YamlLintTool-ProblemFormatter-Escaping
+            tests:
+              - CliSubsystem_FormatFlow_EachFormat_ReportsSameProblem
+
+          - id: YamlLintTool-Cli-LintExitCodes
+            title: >-
+              The Cli subsystem shall exit with code 0 without errors, 1 with errors or failures, and 2 with
+              only warnings when `--strict` is set.
+            justification: |
+              Pipelines decide by the exit code; the three outcomes let them tolerate warnings, fail on
+              errors, or fail on warnings by choice.
+            children:
+              - YamlLintTool-Context-LintExitCodes
+              - YamlLintTool-LintCommand-ExitCode
+            tests:
+              - CliSubsystem_ExitCodeFlow_StrictWarnings_ExitsTwoUnlessHidden
+
+          - id: YamlLintTool-Cli-NoWarnings
+            title: >-
+              The Cli subsystem shall leave warnings out of the report and the exit code when `--no-warnings`
+              is set.
+            justification: |
+              Users who only care about errors need a report and an exit code that agree.
+            children:
+              - YamlLintTool-ProblemFormatter-NoWarnings
+              - YamlLintTool-LintCommand-StrictWithoutWarnings
+            tests:
+              - CliSubsystem_ExitCodeFlow_StrictWarnings_ExitsTwoUnlessHidden
+
+          - id: YamlLintTool-Cli-ListFiles
+            title: The Cli subsystem shall list the files that would be linted when `--list-files` is set.
+            justification: |
+              Seeing the selected files explains why a file is or is not checked.
+            children:
+              - YamlLintTool-LintCommand-ListFiles
+              - YamlLintTool-ProblemFormatter-FileList
+            tests:
+              - CliSubsystem_ListFilesFlow_ListsSelectedFilesWithoutLinting
+
+          - id: YamlLintTool-Cli-RuleHelpHints
+            title: The Cli subsystem shall point from each reported rule to its help with `yamllint help <rule>`.
+            justification: |
+              A reader of the report, including an AI agent, learns what a rule checks and how to fix it
+              from the tool itself.
+            children:
+              - YamlLintTool-ProblemFormatter-RuleHelp
+            tests:
+              - CliSubsystem_HintFlow_StandardReport_PointsToRuleHelp
+
+          - id: YamlLintTool-Cli-LintFailures
+            title: >-
+              The Cli subsystem shall report paths and files that cannot be checked, and a canceled run, as
+              failures with exit code 1 without stopping the other files.
+            justification: |
+              A failure must be visible and must fail the run, but one bad path must not hide the
+              problems of the other files.
+            children:
+              - YamlLintTool-LintCommand-FileFailures
+              - YamlLintTool-LintCommand-NoFiles
+              - YamlLintTool-LintCommand-Cancellation
+            tests:
+              - CliSubsystem_FailureFlow_MissingPath_ReportsFailureAndLintsOtherPaths

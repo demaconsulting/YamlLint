@@ -45,6 +45,8 @@ input-files:
   - docs/verification/yamllint-tool/cli.md
   - docs/verification/yamllint-tool/cli/context.md
   - docs/verification/yamllint-tool/cli/help-command.md
+  - docs/verification/yamllint-tool/cli/lint-command.md
+  - docs/verification/yamllint-tool/cli/problem-formatter.md
   - docs/verification/yamllint-tool/self-test.md
   - docs/verification/yamllint-tool/self-test/validation.md
   - docs/verification/yamllint-tool/utilities.md

@@ -1,0 +1,136 @@
+---
+# Software Unit Requirements for the LintCommand Class
+#
+# The LintCommand class runs the lint command: it finds the configuration, calls the
+# DemaConsulting.YamlLint library to lint the files, reports failures, hands the result to the
+# ProblemFormatter, and sets the exit code. It contains no linting logic.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Cli Subsystem Requirements
+        sections:
+          - title: LintCommand Unit Requirements
+            requirements:
+              - id: YamlLintTool-LintCommand-LintsPaths
+                title: >-
+                  The LintCommand class shall lint the files and directories given on the command line, or the
+                  current directory when none is given, and report the problems it finds.
+                justification: |
+                  Linting the paths that the user names, and the current directory by default, is the
+                  primary function of the tool. The selection and the linting are done by the library;
+                  the command only passes the paths and reports the result.
+                tests:
+                  - LintCommand_Run_FileWithProblem_ReportsOnStdoutAndExitsOne
+                  - LintCommand_Run_CleanFile_PrintsNothingAndExitsZero
+                  - LintCommand_Run_NoPaths_LintsWorkingDirectoryRecursively
+
+              - id: YamlLintTool-LintCommand-ConfigPrecedence
+                title: >-
+                  The LintCommand class shall use the configuration file of `--config`, else the configuration
+                  data of `--config-data`, else the nearest configuration file of the working directory or
+                  its parents, else the default settings, and resolve ignore patterns against the directory
+                  of the configuration file.
+                justification: |
+                  Users and CI jobs need one predictable rule for which configuration applies, and a
+                  repository-level configuration must give the same result wherever the tool is started
+                  below it.
+                tests:
+                  - LintCommand_Run_NoConfigurationFile_UsesDefaultSettings
+                  - LintCommand_Run_ConfigFileOption_OverridesDiscoveredConfiguration
+                  - LintCommand_Run_ConfigDataOption_OverridesDiscoveredConfiguration
+                  - LintCommand_Run_ConfigDataPresetName_AppliesPreset
+                  - LintCommand_Run_ConfigurationInParentDirectory_IsDiscovered
+                  - LintCommand_Run_IgnoreInConfigurationFile_IsRelativeToItsDirectory
+
+              - id: YamlLintTool-LintCommand-ConfigErrors
+                title: >-
+                  The LintCommand class shall report configuration errors with file, line, and column on stderr
+                  and in the JSON report, lint nothing, and exit with code 1.
+                justification: |
+                  A configuration that is misspelled must not silently disable checks. Positioned errors let
+                  a person or an AI agent fix the configuration, and the JSON report keeps stdout parsable
+                  when a program drives the tool.
+                tests:
+                  - LintCommand_Run_InvalidConfiguration_WritesPositionedErrorsToStderrAndExitsOne
+                  - LintCommand_Run_MissingConfigurationFile_ReportsErrorAndExitsOne
+                  - LintCommand_Run_InvalidConfigurationWithJson_ListsConfigurationFailure
+
+              - id: YamlLintTool-LintCommand-ExitCode
+                title: >-
+                  The LintCommand class shall set exit code 0 when no error-level problem or failure was found,
+                  1 when an error-level problem or a failure was found, and 2 when only warnings were found and
+                  `--strict` is set.
+                justification: |
+                  CI pipelines and scripts decide by the exit code. Warnings must be able to pass or to fail
+                  the build by choice, and a failure such as a missing path must never look like a
+                  warning-only run.
+                tests:
+                  - LintCommand_Run_WarningsOnly_ExitsZero
+                  - LintCommand_Run_WarningsOnlyStrict_ExitsTwo
+                  - LintCommand_Run_ErrorsAndWarningsStrict_ExitsOne
+                  - LintCommand_Run_MissingPathAndWarningsStrict_ExitsOne
+                  - LintCommand_DetermineExitCode_Outcome_ReturnsExpectedCode
+
+              - id: YamlLintTool-LintCommand-StrictWithoutWarnings
+                title: >-
+                  The LintCommand class shall not count warnings that `--no-warnings` hides towards the exit code
+                  of `--strict`.
+                justification: |
+                  A warning that the user asked not to see must not fail the build, or the output and the
+                  exit code would disagree.
+                tests:
+                  - LintCommand_Run_WarningsOnlyStrictNoWarnings_ExitsZero
+
+              - id: YamlLintTool-LintCommand-ListFiles
+                title: >-
+                  The LintCommand class shall list the files that would be linted instead of linting them when
+                  `--list-files` is set.
+                justification: |
+                  Users and agents need to see which files a configuration selects, without reading the
+                  ignore and file pattern rules, to diagnose why a file is or is not checked.
+                tests:
+                  - LintCommand_Run_ListFiles_PrintsSelectedFilesWithoutLinting
+                  - LintCommand_Run_ListFilesWithMissingPath_ReportsFailureAndExitsOne
+
+              - id: YamlLintTool-LintCommand-FileFailures
+                title: >-
+                  The LintCommand class shall report a path or file that cannot be checked on stderr and in the
+                  JSON report, exit with code 1, and still lint the other files.
+                justification: |
+                  A single unreadable file must not hide the problems of the others, and it must not pass
+                  silently as if it had been checked.
+                tests:
+                  - LintCommand_Run_MissingPath_ReportsFailureAndLintsOtherPaths
+                  - LintCommand_Run_MissingPathWithJson_ListsFileFailure
+                  - LintCommand_Run_FileWithInvalidEncoding_ReportsFailureAndExitsOne
+
+              - id: YamlLintTool-LintCommand-NoFiles
+                title: >-
+                  The LintCommand class shall write a note to stderr, and not fail, when no YAML file was found
+                  to lint.
+                justification: |
+                  An empty report is otherwise indistinguishable from a clean one; the note tells the user
+                  that nothing was checked, while an empty directory is not an error.
+                tests:
+                  - LintCommand_Run_NoFilesFound_WritesNoteAndExitsZero
+
+              - id: YamlLintTool-LintCommand-Cancellation
+                title: >-
+                  The LintCommand class shall report a canceled run as a failure with exit code 1 instead of
+                  throwing.
+                justification: |
+                  Ctrl+C in a long run must end the tool with a clear message and a non-zero exit code
+                  rather than an unhandled exception.
+                tests:
+                  - LintCommand_Run_CanceledToken_ReportsCancellationAndExitsOne
+
+              - id: YamlLintTool-LintCommand-ContextOutput
+                title: >-
+                  The LintCommand class shall write all output through the context, so that `--silent` and
+                  `--log` apply to lint runs.
+                justification: |
+                  Lint output must follow the same output rules as every other output of the tool: hidden
+                  by `--silent`, kept in the log, and never lost in the exit code.
+                tests:
+                  - LintCommand_Run_SilentWithLog_HidesConsoleOutputAndLogsReport

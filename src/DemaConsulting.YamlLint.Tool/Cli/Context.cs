@@ -36,6 +36,11 @@ internal sealed class Context : IDisposable
     private bool _hasErrors;
 
     /// <summary>
+    ///     The exit code that was requested with <see cref="RequestExitCode"/>.
+    /// </summary>
+    private int _requestedExitCode;
+
+    /// <summary>
     ///     Gets a value indicating whether the version flag was specified.
     /// </summary>
     public bool Version { get; private init; }
@@ -66,9 +71,48 @@ internal sealed class Context : IDisposable
     public int HeadingDepth { get; private init; } = 1;
 
     /// <summary>
-    ///     Gets the proposed exit code for the application (0 for success, 1 for errors).
+    ///     Gets the files and directories to lint, in the order given; empty when the current directory is
+    ///     to be linted.
     /// </summary>
-    public int ExitCode => _hasErrors ? 1 : 0;
+    public IReadOnlyList<string> Paths { get; private init; } = [];
+
+    /// <summary>
+    ///     Gets the path of the configuration file given with <c>--config</c>, or <see langword="null"/>.
+    /// </summary>
+    public string? ConfigFile { get; private init; }
+
+    /// <summary>
+    ///     Gets the configuration data (a preset name or YAML text) given with <c>--config-data</c>, or
+    ///     <see langword="null"/>.
+    /// </summary>
+    public string? ConfigData { get; private init; }
+
+    /// <summary>
+    ///     Gets the format of the problem report (default is <see cref="OutputFormat.Standard"/>).
+    /// </summary>
+    public OutputFormat Format { get; private init; } = OutputFormat.Standard;
+
+    /// <summary>
+    ///     Gets a value indicating whether warnings alone fail the run (exit code 2).
+    /// </summary>
+    public bool Strict { get; private init; }
+
+    /// <summary>
+    ///     Gets a value indicating whether warnings are left out of the report and of the exit code.
+    /// </summary>
+    public bool NoWarnings { get; private init; }
+
+    /// <summary>
+    ///     Gets a value indicating whether the files that would be linted are listed instead of linted.
+    /// </summary>
+    public bool ListFiles { get; private init; }
+
+    /// <summary>
+    ///     Gets the proposed exit code for the application: 0 for success, 1 when an error was written or an
+    ///     exit code of 1 was requested, and the highest code that was requested otherwise (2 for warnings
+    ///     with <c>--strict</c>).
+    /// </summary>
+    public int ExitCode => Math.Max(_hasErrors ? 1 : 0, _requestedExitCode);
 
     /// <summary>
     ///     Private constructor - use Create factory method instead.
@@ -99,7 +143,14 @@ internal sealed class Context : IDisposable
             Silent = parser.Silent,
             Validate = parser.Validate,
             ResultsFile = parser.ResultsFile,
-            HeadingDepth = parser.HeadingDepth
+            HeadingDepth = parser.HeadingDepth,
+            Paths = [.. parser.Paths],
+            ConfigFile = parser.ConfigFile,
+            ConfigData = parser.ConfigData,
+            Format = parser.Format,
+            Strict = parser.Strict,
+            NoWarnings = parser.NoWarnings,
+            ListFiles = parser.ListFiles
         };
 
         // Open log file if specified
@@ -173,9 +224,50 @@ internal sealed class Context : IDisposable
         public int HeadingDepth { get; private set; } = 1;
 
         /// <summary>
+        ///     Gets the files and directories to lint.
+        /// </summary>
+        public List<string> Paths { get; } = [];
+
+        /// <summary>
+        ///     Gets the configuration file path.
+        /// </summary>
+        public string? ConfigFile { get; private set; }
+
+        /// <summary>
+        ///     Gets the configuration data.
+        /// </summary>
+        public string? ConfigData { get; private set; }
+
+        /// <summary>
+        ///     Gets the output format.
+        /// </summary>
+        public OutputFormat Format { get; private set; } = OutputFormat.Standard;
+
+        /// <summary>
+        ///     Gets a value indicating whether the strict flag was specified.
+        /// </summary>
+        public bool Strict { get; private set; }
+
+        /// <summary>
+        ///     Gets a value indicating whether the no-warnings flag was specified.
+        /// </summary>
+        public bool NoWarnings { get; private set; }
+
+        /// <summary>
+        ///     Gets a value indicating whether the list-files flag was specified.
+        /// </summary>
+        public bool ListFiles { get; private set; }
+
+        /// <summary>
+        ///     Indicates whether <c>--</c> was seen, after which every argument is a path.
+        /// </summary>
+        private bool _endOfOptions;
+
+        /// <summary>
         ///     Parses command-line arguments
         /// </summary>
         /// <param name="args">Command-line arguments.</param>
+        /// <exception cref="ArgumentException">Thrown when an argument is invalid.</exception>
         public void ParseArguments(string[] args)
         {
             // Validate input
@@ -186,6 +278,12 @@ internal sealed class Context : IDisposable
             {
                 var arg = args[i++];
                 i = ParseArgument(arg, args, i);
+            }
+
+            // The two ways to give the configuration exclude each other
+            if (ConfigFile != null && ConfigData != null)
+            {
+                throw new ArgumentException("--config and --config-data cannot be used together", nameof(args));
             }
         }
 
@@ -198,6 +296,13 @@ internal sealed class Context : IDisposable
         /// <returns>Updated index</returns>
         private int ParseArgument(string arg, string[] args, int index)
         {
+            // After "--", and for every argument that is not an option, the argument is a path
+            if (_endOfOptions || !arg.StartsWith('-'))
+            {
+                Paths.Add(arg);
+                return index;
+            }
+
             switch (arg)
             {
                 case "-v":
@@ -232,6 +337,38 @@ internal sealed class Context : IDisposable
                     HeadingDepth = GetRequiredIntArgument(arg, args, index, "a heading depth argument", 1, 6);
                     return index + 1;
 
+                case "--":
+                    _endOfOptions = true;
+                    return index;
+
+                case "-c":
+                case "--config":
+                    ConfigFile = GetRequiredStringArgument(arg, args, index, "a configuration filename argument");
+                    return index + 1;
+
+                case "-d":
+                case "--config-data":
+                    ConfigData = GetRequiredStringArgument(arg, args, index, "a preset name or YAML argument");
+                    return index + 1;
+
+                case "-f":
+                case "--format":
+                    Format = GetRequiredFormatArgument(arg, args, index);
+                    return index + 1;
+
+                case "-s":
+                case "--strict":
+                    Strict = true;
+                    return index;
+
+                case "--no-warnings":
+                    NoWarnings = true;
+                    return index;
+
+                case "--list-files":
+                    ListFiles = true;
+                    return index;
+
                 default:
                     throw new ArgumentException($"Unsupported argument '{arg}'", nameof(args));
             }
@@ -253,6 +390,27 @@ internal sealed class Context : IDisposable
             }
 
             return args[index];
+        }
+
+        /// <summary>
+        ///     Gets the required output format argument value
+        /// </summary>
+        /// <param name="arg">Argument name</param>
+        /// <param name="args">All arguments</param>
+        /// <param name="index">Current index</param>
+        /// <returns>The output format</returns>
+        private static OutputFormat GetRequiredFormatArgument(string arg, string[] args, int index)
+        {
+            var value = GetRequiredStringArgument(arg, args, index, "a format argument");
+            return value.ToLowerInvariant() switch
+            {
+                "standard" => OutputFormat.Standard,
+                "parsable" => OutputFormat.Parsable,
+                "github" => OutputFormat.GitHub,
+                "json" => OutputFormat.Json,
+                _ => throw new ArgumentException(
+                    $"{arg} requires one of standard, parsable, github, or json, not '{value}'", nameof(args))
+            };
         }
 
         /// <summary>
@@ -324,6 +482,39 @@ internal sealed class Context : IDisposable
         // Write to log file if logging is enabled
         _logWriter?.WriteLine(message);
     }
+
+    /// <summary>
+    ///     Writes an informational note to the error console and log file (if logging is enabled).
+    /// </summary>
+    /// <param name="message">The note to write.</param>
+    /// <remarks>
+    ///     A note is not a failure: it does not change <see cref="ExitCode"/>. It goes to stderr so that
+    ///     stdout carries only the report, and it is suppressed on the console when <see cref="Silent"/> is
+    ///     <c>true</c> but still written to the log file.
+    /// </remarks>
+    public void WriteNote(string message)
+    {
+        // Write to error console unless silent mode is enabled
+        if (!Silent)
+        {
+            Console.Error.WriteLine(message);
+        }
+
+        // Write to log file if logging is enabled
+        _logWriter?.WriteLine(message);
+    }
+
+    /// <summary>
+    ///     Requests an exit code for the application without reporting an error.
+    /// </summary>
+    /// <param name="exitCode">The exit code to request; the highest request wins.</param>
+    /// <remarks>
+    ///     Used for the exit code 2 of warnings with <c>--strict</c>, which is not an error message but must
+    ///     still fail the run. <see cref="ExitCode"/> is the larger of this request and the 1 that
+    ///     <see cref="WriteError"/> implies.
+    /// </remarks>
+    public void RequestExitCode(int exitCode) =>
+        _requestedExitCode = Math.Max(_requestedExitCode, exitCode);
 
     /// <summary>
     ///     Disposes resources used by the Context.

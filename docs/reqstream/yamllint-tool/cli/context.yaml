@@ -48,6 +48,10 @@ sections:
                   - Context_Create_DepthFlag_NonIntegerValue_ThrowsArgumentException
                   - Context_Create_DepthFlag_ZeroValue_ThrowsArgumentException
                   - Context_Create_DepthFlag_ExceedsMaxValue_ThrowsArgumentException
+                  - Context_Create_LoneDash_ThrowsArgumentException
+                  - Context_Create_OptionWithValue_WithoutValue_ThrowsArgumentException
+                  - Context_Create_FormatFlag_UnknownFormat_ThrowsArgumentExceptionListingFormats
+                  - Context_Create_ConfigAndConfigData_ThrowsArgumentException
 
               - id: YamlLintTool-Context-ConsoleOutput
                 title: The Context class shall write output to the console unless the silent flag is set.
@@ -86,7 +90,9 @@ sections:
                   - Context_WriteError_NotSilent_WritesToConsole
 
               - id: YamlLintTool-Context-ExitCode
-                title: The Context class shall track errors and expose a non-zero exit code when errors have occurred.
+                title: >-
+                  The Context class shall track errors and expose a non-zero exit code when errors have
+                  occurred.
                 justification: |
                   Callers (scripts, CI/CD pipelines) must be able to detect failure conditions
                   programmatically via the process exit code.
@@ -101,3 +107,70 @@ sections:
                   compliance workflows.
                 tests:
                   - Context_Create_LogFlag_InvalidPath_ThrowsInvalidOperationException
+
+              - id: YamlLintTool-Context-Paths
+                title: >-
+                  The Context class shall collect the arguments that are not options, and every argument after
+                  `--`, as the paths to lint, in the order given.
+                justification: |
+                  The files and directories to lint are positional arguments, as in other linters, and
+                  `--` lets a path that begins with a dash be given.
+                tests:
+                  - Context_Create_PathArguments_SetsPathsInOrder
+                  - Context_Create_ArgumentsAfterDoubleDash_AreTreatedAsPaths
+
+              - id: YamlLintTool-Context-ConfigOptions
+                title: >-
+                  The Context class shall parse `-c`/`--config` and `-d`/`--config-data`, and reject using both
+                  together.
+                justification: |
+                  The two options select the configuration; giving both would make the result depend on
+                  an unstated precedence, so it is a usage error.
+                tests:
+                  - Context_Create_ConfigFlag_SetsConfigFile
+                  - Context_Create_ConfigDataFlag_SetsConfigData
+                  - Context_Create_ConfigAndConfigData_ThrowsArgumentException
+
+              - id: YamlLintTool-Context-FormatOption
+                title: >-
+                  The Context class shall parse `-f`/`--format` with the values standard, parsable, github, and
+                  json, and reject any other value with a message that names the four formats.
+                justification: |
+                  A mistyped format must fail clearly and show the valid choices instead of silently
+                  producing a different format.
+                tests:
+                  - Context_Create_FormatFlag_SetsFormat
+                  - Context_Create_FormatFlag_UnknownFormat_ThrowsArgumentExceptionListingFormats
+
+              - id: YamlLintTool-Context-LintOptions
+                title: The Context class shall parse the `-s`/`--strict`, `--no-warnings`, and `--list-files` flags.
+                justification: |
+                  These flags control which problems count and what a lint run does, and the lint command
+                  reads them from the context.
+                tests:
+                  - Context_Create_StrictFlag_SetsStrict
+                  - Context_Create_NoWarningsFlag_SetsNoWarnings
+                  - Context_Create_ListFilesFlag_SetsListFiles
+
+              - id: YamlLintTool-Context-LintExitCodes
+                title: >-
+                  The Context class shall expose the highest requested exit code, so that the exit code can be 2
+                  without an error having been reported.
+                justification: |
+                  Warnings with `--strict` fail the run with exit code 2, which is not an error message and
+                  must be distinguishable from the exit code 1 of errors.
+                tests:
+                  - Context_RequestExitCode_Two_ExitCodeIsTwo
+                  - Context_RequestExitCode_LowerAfterHigher_KeepsHighest
+                  - Context_ExitCode_ErrorAndRequestedTwo_ReturnsTwo
+
+              - id: YamlLintTool-Context-NoteOutput
+                title: >-
+                  The Context class shall write notes to stderr and the log file without changing the exit code,
+                  and suppress them on the console when the silent flag is set.
+                justification: |
+                  A note, such as "no YAML files were found", informs the user without failing the run, and
+                  it must not disturb the report on stdout.
+                tests:
+                  - Context_WriteNote_NotSilent_WritesToErrorWithoutFailing
+                  - Context_WriteNote_SilentWithLog_WritesOnlyToLogFile

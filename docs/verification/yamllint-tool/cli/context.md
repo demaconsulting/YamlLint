@@ -16,14 +16,16 @@ N/A - standard test environment.
 - All unit tests pass with zero failures.
 - All flag properties are correctly set for each recognized argument.
 - `ArgumentException` is thrown for all unknown or malformed arguments.
-- `ExitCode` is 1 after `WriteError` is called and 0 otherwise.
+- `ExitCode` is 1 after `WriteError` is called, 2 after `RequestExitCode(2)` without an error, and
+  0 otherwise.
 - Silent mode suppresses console output but does not affect the log file.
 
 #### Test Scenarios
 
 **Context_Create_NoArguments_ReturnsDefaultContext**: `Context.Create` is called with an empty
-argument array; all boolean flags are false, `ResultsFile` is null, `HeadingDepth` is 1, and
-exit code is 0. This scenario is tested by `Context_Create_NoArguments_ReturnsDefaultContext`.
+argument array; all boolean flags are false, `ResultsFile` is null, `HeadingDepth` is 1, `Paths`
+is empty, `Format` is standard, and exit code is 0. This scenario is tested by
+`Context_Create_NoArguments_ReturnsDefaultContext`.
 
 **Context_Create_VersionFlag_SetsVersionTrue**: `Context.Create` is called with `["--version"]`;
 the `Version` property is true. This scenario is tested by
@@ -135,3 +137,57 @@ scenario is tested by `Context_WriteError_WritesToLogFile`.
 `Context.Create` is called with `["--log", "/invalid/\x00path.log"]`; an
 `InvalidOperationException` is thrown because the log file cannot be opened. This
 scenario is tested by `Context_Create_LogFlag_InvalidPath_ThrowsInvalidOperationException`.
+
+**Context_Create_PathArguments_SetsPathsInOrder**: `Context.Create` is called with
+`["src", "--strict", "docs/a.yaml", "."]`; `Paths` is `src`, `docs/a.yaml`, `.` and `Strict` is
+true. This scenario is tested by `Context_Create_PathArguments_SetsPathsInOrder`.
+
+**Context_Create_ArgumentsAfterDoubleDash_AreTreatedAsPaths**: Arguments after `--` that look like
+options become paths. This scenario is tested by
+`Context_Create_ArgumentsAfterDoubleDash_AreTreatedAsPaths`.
+
+**Context_Create_LoneDash_ThrowsArgumentException**: A lone `-` is rejected as an unsupported
+argument. This scenario is tested by `Context_Create_LoneDash_ThrowsArgumentException`.
+
+**Context_Create_ConfigFlag_SetsConfigFile** and **Context_Create_ConfigDataFlag_SetsConfigData**:
+`-c`/`--config` set `ConfigFile` and `-d`/`--config-data` set `ConfigData`. These scenarios are
+tested by the tests of the same names.
+
+**Context_Create_ConfigAndConfigData_ThrowsArgumentException**: Giving both configuration options,
+in either order, throws an `ArgumentException` that says they cannot be used together. This
+scenario is tested by `Context_Create_ConfigAndConfigData_ThrowsArgumentException`.
+
+**Context_Create_OptionWithValue_WithoutValue_ThrowsArgumentException**: `-c`, `--config`, `-d`,
+`--config-data`, `-f`, and `--format` as the last argument throw an `ArgumentException`. This
+scenario is tested by `Context_Create_OptionWithValue_WithoutValue_ThrowsArgumentException`.
+
+**Context_Create_FormatFlag_SetsFormat**: Each of the four format names, in any case, sets
+`Format`. This scenario is tested by `Context_Create_FormatFlag_SetsFormat`.
+
+**Context_Create_FormatFlag_UnknownFormat_ThrowsArgumentExceptionListingFormats**: An unknown
+format name throws an `ArgumentException` that names the value and the four formats. This scenario
+is tested by `Context_Create_FormatFlag_UnknownFormat_ThrowsArgumentExceptionListingFormats`.
+
+**Context_Create_StrictFlag_SetsStrict**, **Context_Create_NoWarningsFlag_SetsNoWarnings**, and
+**Context_Create_ListFilesFlag_SetsListFiles**: `-s`/`--strict`, `--no-warnings`, and
+`--list-files` set `Strict`, `NoWarnings`, and `ListFiles`. These scenarios are tested by the tests
+of the same names.
+
+**Context_RequestExitCode_Two_ExitCodeIsTwo**: After `RequestExitCode(2)` on a context without
+errors, `ExitCode` is 2. This scenario is tested by `Context_RequestExitCode_Two_ExitCodeIsTwo`.
+
+**Context_RequestExitCode_LowerAfterHigher_KeepsHighest**: A request of 1 after a request of 2
+leaves `ExitCode` at 2. This scenario is tested by
+`Context_RequestExitCode_LowerAfterHigher_KeepsHighest`.
+
+**Context_ExitCode_ErrorAndRequestedTwo_ReturnsTwo**: After `WriteError` and `RequestExitCode(2)`,
+`ExitCode` is 2, the larger of the two. This scenario is tested by
+`Context_ExitCode_ErrorAndRequestedTwo_ReturnsTwo`.
+
+**Context_WriteNote_NotSilent_WritesToErrorWithoutFailing**: `WriteNote` writes to stderr, not to
+stdout, and `ExitCode` stays 0. This scenario is tested by
+`Context_WriteNote_NotSilent_WritesToErrorWithoutFailing`.
+
+**Context_WriteNote_SilentWithLog_WritesOnlyToLogFile**: With `--silent` and `--log`, `WriteNote`
+writes nothing to the console and the note to the log file. This scenario is tested by
+`Context_WriteNote_SilentWithLog_WritesOnlyToLogFile`.
