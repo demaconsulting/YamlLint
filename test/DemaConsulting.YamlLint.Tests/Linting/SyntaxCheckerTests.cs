@@ -161,6 +161,26 @@ public class SyntaxCheckerTests
     }
 
     /// <summary>
+    ///     Validates that a tag that the scanner rejects with an argument exception is reported as a syntax error and does
+    ///     not stop the checker.
+    /// </summary>
+    [Fact]
+    public void SyntaxChecker_Check_TagRejectedByScanner_ReportsSyntaxProblem()
+    {
+        // Arrange: a tag whose handle is not a valid URI
+        var text = Yaml.Lines("!!str] a: 1");
+
+        // Act: check
+        var finding = SyntaxChecker.Check(text);
+
+        // Assert: a syntax error is reported on line 1, and nothing is thrown
+        Assert.NotNull(finding);
+        Assert.Multiple(
+            () => Assert.Equal(1, finding.Value.Line),
+            () => Assert.StartsWith("syntax error: ", finding.Value.Message));
+    }
+
+    /// <summary>
     ///     Validates that a null text is rejected.
     /// </summary>
     [Fact]

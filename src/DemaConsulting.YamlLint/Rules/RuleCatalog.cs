@@ -69,6 +69,7 @@ public static class RuleCatalog
     /// </summary>
     private static readonly RuleDescriptor[] ImplementedDescriptors =
     [
+        AnchorsRule.Descriptor,
         BracesRule.Descriptor,
         BracketsRule.Descriptor,
         ColonsRule.Descriptor,
@@ -88,6 +89,13 @@ public static class RuleCatalog
         OctalValuesRule.Descriptor,
         TrailingSpacesRule.Descriptor,
         TruthyRule.Descriptor
+        KeyDuplicatesRule.Descriptor,
+        KeyOrderingRule.Descriptor,
+        LineLengthRule.Descriptor,
+        NewLineAtEndOfFileRule.Descriptor,
+        NewLinesRule.Descriptor,
+        QuotedStringsRule.Descriptor,
+        TrailingSpacesRule.Descriptor
     ];
 
     /// <summary>

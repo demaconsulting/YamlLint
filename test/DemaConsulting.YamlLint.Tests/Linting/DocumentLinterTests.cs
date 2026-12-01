@@ -105,7 +105,7 @@ public class DocumentLinterTests
     public void DocumentLinter_Configure_EnabledRuleNotImplemented_IsSkipped()
     {
         // Arrange: settings that enable a rule that this version does not check
-        var settings = new YamlLintSettings().WithRule("anchors", RuleSettings.Enable());
+        var settings = new YamlLintSettings().WithRule("indentation", RuleSettings.Enable());
 
         // Act: configure
         var rules = DocumentLinter.Configure(settings);

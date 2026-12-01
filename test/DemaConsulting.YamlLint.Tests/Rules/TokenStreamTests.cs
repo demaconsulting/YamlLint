@@ -712,6 +712,47 @@ public class TokenStreamTests
     }
 
     /// <summary>
+    ///     Validates that scalars, anchors, aliases, and tags carry their value and that other tokens carry none.
+    /// </summary>
+    [Fact]
+    public void TokenStream_Read_ScalarAnchorAliasAndTag_CarryTheirValue()
+    {
+        // Arrange: an anchored scalar, an alias, a tagged scalar, escapes in a double-quoted scalar, and a folded line
+        var stream = Read(Yaml.Lines("a: &x 1", "b: *x", "c: !!str \"t\\tu\"", "d: 'it''s'", "e: p", "  q"));
+
+        // Act: select the tokens that carry a value
+        var scalars = Of(stream, TokenKind.Scalar).Select(t => t.Value);
+        var anchors = Of(stream, TokenKind.Anchor).Select(t => t.Value);
+        var aliases = Of(stream, TokenKind.Alias).Select(t => t.Value);
+        var tags = Of(stream, TokenKind.Tag).Select(t => t.Value);
+
+        // Assert: the decoded values, the names without the sigils, the tag with its handle, and no value elsewhere
+        Assert.Multiple(
+            () => Assert.Equal(["a", "1", "b", "c", "t\tu", "d", "it's", "e", "p q"], scalars),
+            () => Assert.Equal(["x"], anchors),
+            () => Assert.Equal(["x"], aliases),
+            () => Assert.Equal(["!!str"], tags),
+            () => Assert.All(
+                stream.Tokens.Where(t => t.Kind is not (TokenKind.Scalar or TokenKind.Anchor or TokenKind.Alias or TokenKind.Tag)),
+                t => Assert.Equal(string.Empty, t.Value)));
+    }
+
+    /// <summary>
+    ///     Validates that a token cannot be created with a null value.
+    /// </summary>
+    [Fact]
+    public void SourceToken_Constructor_NullValue_ThrowsArgumentNullException()
+    {
+        // Arrange: a position for the token
+        var position = new SourcePosition(0, 1, 1);
+
+        // Act and Assert: construction throws, naming the value
+        var exception = Assert.Throws<ArgumentNullException>(
+            () => new SourceToken(TokenKind.Scalar, position, position, TokenScalarStyle.Plain, null!));
+        Assert.Equal("value", exception.ParamName);
+    }
+
+    /// <summary>
     ///     Finds the root folder of the repository, which holds the solution file.
     /// </summary>
     /// <returns>The path of the repository root.</returns>

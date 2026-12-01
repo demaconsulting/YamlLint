@@ -205,6 +205,7 @@ internal sealed class TokenStream
         var start = Math.Clamp((int)token.Start.Index, 0, length);
         var end = Math.Clamp((int)token.End.Index, start, length);
         var style = TokenScalarStyle.None;
+        var value = string.Empty;
         TokenKind kind;
         switch (token)
         {
@@ -262,24 +263,28 @@ internal sealed class TokenStream
             case Value:
                 kind = TokenKind.Value;
                 break;
-            case AnchorAlias:
+            case AnchorAlias alias:
                 kind = TokenKind.Alias;
+                value = alias.Value.Value;
                 break;
-            case Anchor:
+            case Anchor anchor:
                 kind = TokenKind.Anchor;
+                value = anchor.Value.Value;
                 break;
-            case Tag:
+            case Tag tag:
                 kind = TokenKind.Tag;
+                value = tag.Handle + tag.Suffix;
                 break;
             case YamlDotNet.Core.Tokens.Scalar scalar:
                 kind = TokenKind.Scalar;
                 style = MapStyle(scalar.Style);
+                value = scalar.Value;
                 break;
             default:
                 return null;
         }
 
-        return new SourceToken(kind, document.GetPosition(start), document.GetPosition(end), style);
+        return new SourceToken(kind, document.GetPosition(start), document.GetPosition(end), style, value);
     }
 
     /// <summary>

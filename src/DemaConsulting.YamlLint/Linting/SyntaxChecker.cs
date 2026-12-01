@@ -98,10 +98,11 @@ internal static partial class SyntaxChecker
         {
             return At(exception.Start, Describe(exception.Message));
         }
-        catch (InvalidOperationException)
+        catch (Exception exception) when (exception is InvalidOperationException or ArgumentException)
         {
-            // The scanner gives no position and no reason: the end of the last event is where the text
-            // stopped making sense, and the open collections say what the parser was in the middle of
+            // The scanner gives no position and no reason (or rejects a tag with an argument exception): the end of
+            // the last event is where the text stopped making sense, and the open collections say what the parser
+            // was in the middle of
             return At(lastEnd, DescribeUnknown(open));
         }
     }

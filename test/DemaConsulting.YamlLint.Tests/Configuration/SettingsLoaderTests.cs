@@ -387,7 +387,7 @@ public class SettingsLoaderTests
         // Arrange: an unimplemented rule so that every kind is accepted
         var yaml = Lines(
             "rules:",
-            "  quoted-strings:",
+            "  indentation:",
             "    a: true",
             "    b: 'true'",
             "    c: 42",
@@ -398,7 +398,7 @@ public class SettingsLoaderTests
             "    h: text");
 
         // Act: load it
-        var options = Load(yaml).GetRule("quoted-strings").Options;
+        var options = Load(yaml).GetRule("indentation").Options;
 
         // Assert: kinds
         Assert.Equal(OptionValue.Boolean(true), options["a"]);
@@ -418,7 +418,7 @@ public class SettingsLoaderTests
     public void SettingsLoader_Parse_OptionValueNullOrMapping_IsError()
     {
         // Arrange and act: a null, a mapping, and a list that holds a mapping
-        var diagnostics = Fail(Lines("rules:", "  quoted-strings:", "    a:", "    b: {x: 1}", "    c: [{y: 2}]"));
+        var diagnostics = Fail(Lines("rules:", "  indentation:", "    a:", "    b: {x: 1}", "    c: [{y: 2}]"));
 
         // Assert: three errors at the values (the null is positioned after the colon; a list at its bracket)
         Assert.Equal([(3, 7), (4, 8), (5, 8)], diagnostics.Select(d => (d.Line!.Value, d.Column!.Value)));
