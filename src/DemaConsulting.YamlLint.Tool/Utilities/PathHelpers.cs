@@ -28,16 +28,34 @@ internal static class PathHelpers
     /// <summary>
     ///     Safely combines two paths, ensuring the resolved combined path stays within the base directory.
     /// </summary>
-    /// <param name="basePath">The base path.</param>
-    /// <param name="relativePath">The relative path to combine.</param>
-    /// <returns>The combined path.</returns>
+    /// <param name="basePath">The base path; must not be <see langword="null"/>.</param>
+    /// <param name="relativePath">
+    ///     The relative path to combine; must not be <see langword="null"/> and must not be rooted (absolute).
+    /// </param>
+    /// <returns>
+    ///     The result of <see cref="Path.Combine(string, string)"/>, unmodified: separators and <c>..</c> segments
+    ///     are not normalized, and the result is absolute when <paramref name="basePath"/> is absolute.
+    /// </returns>
     /// <remarks>
-    ///     Provides a security boundary for caller-supplied path components. Stateless and thread-safe.
-    ///     Performs no file-system I/O; only string-level path normalization is applied.
+    ///     <para>
+    ///         Provides a security boundary for caller-supplied path components. Stateless and thread-safe.
+    ///         Performs no file-system I/O; only string-level path normalization is applied.
+    ///     </para>
+    ///     <para>
+    ///         A <c>..</c> segment is not rejected as such: <c>a/../b</c> stays inside the base directory and is
+    ///         accepted, while any path that resolves outside it is rejected.
+    ///     </para>
+    ///     <para>
+    ///         The check is lexical. It does not resolve symbolic links or reparse points, so a link inside
+    ///         <paramref name="basePath"/> can still lead outside it when the result is opened. Callers must
+    ///         therefore pass a base directory that they trust and that no untrusted party can write to, such
+    ///         as a directory the tool created itself; the self-validation does so with fixed file names.
+    ///     </para>
     /// </remarks>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="basePath"/> or <paramref name="relativePath"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
-    ///     Thrown when the resolved combined path escapes the base directory, or when a supplied path is invalid.
+    ///     Thrown when <paramref name="relativePath"/> is rooted, when the resolved combined path escapes the
+    ///     base directory, or when a supplied path is invalid.
     /// </exception>
     /// <exception cref="NotSupportedException">Thrown when a supplied path contains an unsupported format.</exception>
     /// <exception cref="PathTooLongException">Thrown when the combined or resolved path exceeds the system-defined maximum length.</exception>
@@ -47,6 +65,11 @@ internal static class PathHelpers
         ArgumentNullException.ThrowIfNull(basePath);
         ArgumentNullException.ThrowIfNull(relativePath);
 
+        // A rooted path would replace the base in Path.Combine, so it is never a relative component
+        if (Path.IsPathRooted(relativePath))
+        {
+            throw new ArgumentException($"Invalid path component: {relativePath}", nameof(relativePath));
+        }
         // Combine the paths (preserves the caller's relative/absolute style)
         var combinedPath = Path.Combine(basePath, relativePath);
 

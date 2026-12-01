@@ -22,8 +22,8 @@ results file.
   runner (`RunVersionTest`, `RunHelpTest`, `RunLintDetectsProblemsTest`,
   `RunLintAcceptsCleanFileTest`, `RunLintHonorsConfigurationTest`), prints aggregate totals (`Total Tests:`, `Passed:`,
   `Failed:`), and writes a results file if `context.ResultsFile` is set. Calls
-  `context.WriteError` for each failed test and for unsupported results file extensions,
-  causing `context.ExitCode` to return 1.
+  `context.WriteError` for each failed test, for unsupported results file extensions, and for a results
+  file that cannot be written, causing `context.ExitCode` to return 1.
 - *Constraints*: Throws `ArgumentNullException` if `context` is null. Each test runner wraps
   its execution in a broad `catch (Exception)` handler so that one test failure does not prevent
   remaining tests from running.
@@ -50,7 +50,9 @@ The `SelfTest` subsystem contains only the `Validation` unit. When `Program.Run`
    search. The files are written from C# strings, so no bad YAML is stored in the repository.
 5. Totals are printed; `WriteError` is used for the failed count if any tests failed.
 6. If `context.ResultsFile` is set, `WriteResultsFile` serializes the results. An unsupported
-   file extension causes `WriteError` to be called and no file is written.
+   file extension causes `WriteError` to be called and no file is written; a failure to write the
+   file (for example a missing directory) is caught and reported with `WriteError` as
+   `Error: Failed to write results file: {detail}`.
 
 The `TemporaryDirectory` nested class manages temporary directory creation and deletion. Its
 constructor wraps `IOException`, `UnauthorizedAccessException`, and `ArgumentException` in

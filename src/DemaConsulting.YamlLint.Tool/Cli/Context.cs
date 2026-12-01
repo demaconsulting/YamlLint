@@ -172,7 +172,7 @@ internal sealed class Context : IDisposable
         {
             // Open with AutoFlush enabled so log entries are immediately written to disk
             // even if the application terminates unexpectedly before Dispose is called
-            _logWriter = new StreamWriter(logFile, append: false) { AutoFlush = true };
+            UseLogStream(new FileStream(logFile, FileMode.Create, FileAccess.Write, FileShare.Read));
         }
         // Generic catch is justified here to wrap any file system exception with context.
         // Expected exceptions include IOException, UnauthorizedAccessException, ArgumentException,
@@ -180,6 +180,74 @@ internal sealed class Context : IDisposable
         catch (Exception ex)
         {
             throw new InvalidOperationException($"Failed to open log file '{logFile}': {ex.Message}", ex);
+        }
+    }
+
+    /// <summary>
+    ///     Writes the log to a stream, with every entry flushed as it is written.
+    /// </summary>
+    /// <param name="stream">The writable stream; the context owns it and disposes it.</param>
+    /// <remarks>
+    ///     <see cref="OpenLogFile"/> passes the log file stream. Tests pass a failing stream to verify the
+    ///     handling of log write failures.
+    /// </remarks>
+    internal void UseLogStream(Stream stream) =>
+        _logWriter = new StreamWriter(stream) { AutoFlush = true };
+
+    /// <summary>
+    ///     Writes a line to the log file, if logging is enabled.
+    /// </summary>
+    /// <param name="message">The message to write.</param>
+    /// <remarks>
+    ///     A log that can no longer be written is dropped and reported once on stderr, and the run fails with
+    ///     exit code 1, because the user relies on the log. The failure never escapes to the caller.
+    /// </remarks>
+    private void WriteToLog(string message)
+    {
+        if (_logWriter is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _logWriter.WriteLine(message);
+        }
+        catch (Exception ex) when (IsLogFailure(ex))
+        {
+            var failedWriter = _logWriter;
+            _logWriter = null;
+            _hasErrors = true;
+            DisposeQuietly(failedWriter);
+            if (!Silent)
+            {
+                Console.Error.WriteLine($"Error: writing the log file failed, so the log is incomplete: {ex.Message}");
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Determines whether an exception is one that a log write or close can raise.
+    /// </summary>
+    /// <param name="ex">The exception.</param>
+    /// <returns><see langword="true"/> for I/O, disposed-object, access, and encoding failures.</returns>
+    private static bool IsLogFailure(Exception ex) =>
+        ex is IOException or ObjectDisposedException or UnauthorizedAccessException or NotSupportedException
+            or System.Text.EncoderFallbackException;
+
+    /// <summary>
+    ///     Disposes a log writer, ignoring the failures of the final flush.
+    /// </summary>
+    /// <param name="writer">The writer to dispose.</param>
+    private static void DisposeQuietly(StreamWriter writer)
+    {
+        try
+        {
+            writer.Dispose();
+        }
+        catch (Exception ex) when (IsLogFailure(ex))
+        {
+            // Nothing more can be done for a log that already failed; the failure is reported by the caller
         }
     }
 
@@ -257,6 +325,17 @@ internal sealed class Context : IDisposable
         ///     Gets a value indicating whether the list-files flag was specified.
         /// </summary>
         public bool ListFiles { get; private set; }
+
+        /// <summary>
+        ///     The recognized option tokens, none of which may be used as the value of an option that takes a
+        ///     value. Must list every option handled by <see cref="ParseArgument"/>.
+        /// </summary>
+        private static readonly HashSet<string> KnownOptions = new(StringComparer.Ordinal)
+        {
+            "-v", "--version", "-?", "-h", "--help", "--silent", "--validate", "--log", "--results", "--result",
+            "--depth", "--", "-c", "--config", "-d", "--config-data", "-f", "--format", "-s", "--strict",
+            "--no-warnings", "--list-files"
+        };
 
         /// <summary>
         ///     Indicates whether <c>--</c> was seen, after which every argument is a path.
@@ -389,7 +468,16 @@ internal sealed class Context : IDisposable
                 throw new ArgumentException($"{arg} requires {description}");
             }
 
-            return args[index];
+            // A recognized option in the value position means the value is missing; accepting it would silently
+            // change what the command line does. A value that merely starts with '-' (such as YAML) is allowed.
+            var value = args[index];
+            if (KnownOptions.Contains(value))
+            {
+                throw new ArgumentException(
+                    $"{arg} requires {description}, but the next argument is the option '{value}'");
+            }
+
+            return value;
         }
 
         /// <summary>
@@ -452,7 +540,7 @@ internal sealed class Context : IDisposable
         }
 
         // Write to log file if logging is enabled
-        _logWriter?.WriteLine(message);
+        WriteToLog(message);
     }
 
     /// <summary>
@@ -480,7 +568,7 @@ internal sealed class Context : IDisposable
         }
 
         // Write to log file if logging is enabled
-        _logWriter?.WriteLine(message);
+        WriteToLog(message);
     }
 
     /// <summary>
@@ -501,7 +589,7 @@ internal sealed class Context : IDisposable
         }
 
         // Write to log file if logging is enabled
-        _logWriter?.WriteLine(message);
+        WriteToLog(message);
     }
 
     /// <summary>
@@ -521,8 +609,11 @@ internal sealed class Context : IDisposable
     /// </summary>
     public void Dispose()
     {
-        // Close and dispose the log file writer if it exists
-        _logWriter?.Dispose();
-        _logWriter = null;
+        // Close and dispose the log file writer if it exists; a failure of the final flush is ignored
+        if (_logWriter is not null)
+        {
+            DisposeQuietly(_logWriter);
+            _logWriter = null;
+        }
     }
 }

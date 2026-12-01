@@ -215,6 +215,8 @@ public class ProgramTests
             Assert.Contains(option, sandbox.Output);
         }
 
+        // The usage names the legacy alias of --results as well as the option itself
+        Assert.Contains("--results, --result <file>", sandbox.Output);
         Assert.Contains("Copyright", sandbox.Output);
         Assert.Contains("Exit codes: 0 no errors, 1 errors or failures, 2 warnings only with --strict.", sandbox.Output);
     }
@@ -394,6 +396,57 @@ public class ProgramTests
         {
             Console.SetOut(originalOut);
         }
+    }
+
+    /// <summary>
+    ///     Test that the Ctrl+C handler logic cancels the token and keeps the process alive.
+    /// </summary>
+    [Fact]
+    public void Program_RequestCancellation_CancelRequested_CancelsTokenAndKeepsProcessAlive()
+    {
+        // Arrange: a token source and a stand-in for the Cancel property of the console event arguments
+        using var cancellation = new CancellationTokenSource();
+        var processCancel = false;
+
+        // Act: raise the cancellation request as the Ctrl+C handler does
+        Program.RequestCancellation(cancellation, cancel => processCancel = cancel);
+
+        // Assert: the console is told not to end the process, and the token is canceled
+        Assert.True(processCancel);
+        Assert.True(cancellation.IsCancellationRequested);
+    }
+
+    /// <summary>
+    ///     Test that a run with a canceled token reports the cancellation and fails with exit code 1.
+    /// </summary>
+    [Fact]
+    public void Program_RunWithCancellation_CanceledToken_ReportsCancellationAndExitsOne()
+    {
+        // Arrange: a file to lint, and a token canceled the way Ctrl+C cancels it
+        using var sandbox = new LintSandbox();
+        sandbox.Write("a.yaml", LintSandbox.CleanYaml);
+        using var context = Context.Create(["a.yaml"]);
+        using var cancellation = new CancellationTokenSource();
+        Program.RequestCancellation(cancellation, _ => { });
+
+        // Act: run the program with that token
+        Program.RunWithCancellation(context, cancellation.Token);
+
+        // Assert: the cancellation is reported on stderr as a failure
+        Assert.Equal(1, context.ExitCode);
+        Assert.Contains("canceled", sandbox.Error);
+    }
+
+    /// <summary>
+    ///     Test that the cancellation handler rejects null arguments.
+    /// </summary>
+    [Fact]
+    public void Program_RequestCancellation_NullArguments_ThrowsArgumentNullException()
+    {
+        // Act & Assert: each argument is required
+        using var cancellation = new CancellationTokenSource();
+        Assert.Throws<ArgumentNullException>(() => Program.RequestCancellation(null!, _ => { }));
+        Assert.Throws<ArgumentNullException>(() => Program.RequestCancellation(cancellation, null!));
     }
 }
 

@@ -18,7 +18,10 @@ package YamlLintTool {
         doc /* The YamlLintTool system as a whole: the thin command-line front-end over the YamlLint library. */
 
         metadata info : SoftwareInfo {
-            testFiles = ("test/DemaConsulting.YamlLint.Tool.Tests/IntegrationTests.cs");
+            testFiles = (
+                "test/DemaConsulting.YamlLint.Tool.Tests/IntegrationTests.cs",
+                "test/DemaConsulting.YamlLint.Tool.Tests/TestSupport/ResultsFileAssert.cs"
+            );
             designFiles = ("docs/design/yamllint-tool.md");
             verificationFiles = ("docs/verification/yamllint-tool.md");
             requirementFiles = ("docs/reqstream/yamllint-tool.yaml");

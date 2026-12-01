@@ -14,33 +14,53 @@ sections:
             requirements:
               - id: YamlLintTool-LintCommand-LintsPaths
                 title: >-
-                  The LintCommand class shall lint the files and directories given on the command line, or the
-                  current directory when none is given, and report the problems it finds.
+                  The LintCommand class shall lint the files and directories given on the command line and
+                  report the problems it finds.
                 justification: |
-                  Linting the paths that the user names, and the current directory by default, is the
-                  primary function of the tool. The selection and the linting are done by the library;
-                  the command only passes the paths and reports the result.
+                  Linting the paths that the user names is the primary function of the tool. The selection and
+                  the linting are done by the library; the command only passes the paths and reports the
+                  result.
                 tests:
                   - LintCommand_Run_FileWithProblem_ReportsOnStdoutAndExitsOne
                   - LintCommand_Run_CleanFile_PrintsNothingAndExitsZero
+
+              - id: YamlLintTool-LintCommand-LintsCurrentDirectory
+                title: >-
+                  The LintCommand class shall lint the current directory, recursively, when no path is given.
+                justification: |
+                  Running the tool without arguments in a repository lints the repository, as other linters do.
+                tests:
                   - LintCommand_Run_NoPaths_LintsWorkingDirectoryRecursively
 
               - id: YamlLintTool-LintCommand-ConfigPrecedence
                 title: >-
                   The LintCommand class shall use the configuration file of `--config`, else the configuration
-                  data of `--config-data`, else the nearest configuration file of the working directory or
-                  its parents, else the default settings, and resolve ignore patterns against the directory
-                  of the configuration file.
+                  data of `--config-data`, else the nearest configuration file found, else the default settings.
                 justification: |
-                  Users and CI jobs need one predictable rule for which configuration applies, and a
-                  repository-level configuration must give the same result wherever the tool is started
-                  below it.
+                  Users and CI jobs need one predictable rule for which configuration applies.
                 tests:
                   - LintCommand_Run_NoConfigurationFile_UsesDefaultSettings
                   - LintCommand_Run_ConfigFileOption_OverridesDiscoveredConfiguration
                   - LintCommand_Run_ConfigDataOption_OverridesDiscoveredConfiguration
                   - LintCommand_Run_ConfigDataPresetName_AppliesPreset
+
+              - id: YamlLintTool-LintCommand-ConfigDiscovery
+                title: >-
+                  The LintCommand class shall discover the nearest configuration file of the working directory or
+                  its parents.
+                justification: |
+                  A repository-level configuration must give the same result wherever the tool is started below
+                  it.
+                tests:
                   - LintCommand_Run_ConfigurationInParentDirectory_IsDiscovered
+
+              - id: YamlLintTool-LintCommand-IgnoreRoot
+                title: >-
+                  The LintCommand class shall resolve the ignore patterns of a configuration file against the
+                  directory of that file.
+                justification: |
+                  The same ignore patterns must select the same files whatever the working directory is.
+                tests:
                   - LintCommand_Run_IgnoreInConfigurationFile_IsRelativeToItsDirectory
 
               - id: YamlLintTool-LintCommand-ConfigErrors
@@ -58,18 +78,38 @@ sections:
 
               - id: YamlLintTool-LintCommand-ExitCode
                 title: >-
-                  The LintCommand class shall set exit code 0 when no error-level problem or failure was found,
-                  1 when an error-level problem or a failure was found, and 2 when only warnings were found and
-                  `--strict` is set.
+                  The LintCommand class shall set exit code 0 when no error-level problem and no failure was
+                  found.
                 justification: |
-                  CI pipelines and scripts decide by the exit code. Warnings must be able to pass or to fail
-                  the build by choice, and a failure such as a missing path must never look like a
+                  CI pipelines and scripts decide by the exit code. Warnings must be able to pass the build, so
+                  a run with warnings only exits 0 unless `--strict` is set.
+                tests:
+                  - LintCommand_Run_CleanFile_PrintsNothingAndExitsZero
+                  - LintCommand_Run_WarningsOnly_ExitsZero
+                  - LintCommand_DetermineExitCode_Outcome_ReturnsExpectedCode
+
+              - id: YamlLintTool-LintCommand-ExitCodeErrors
+                title: >-
+                  The LintCommand class shall set exit code 1 when an error-level problem or a failure was found,
+                  also when `--strict` is set.
+                justification: |
+                  A failure such as a missing path, or an error-level problem, must never look like a
                   warning-only run.
                 tests:
-                  - LintCommand_Run_WarningsOnly_ExitsZero
-                  - LintCommand_Run_WarningsOnlyStrict_ExitsTwo
+                  - LintCommand_Run_FileWithProblem_ReportsOnStdoutAndExitsOne
                   - LintCommand_Run_ErrorsAndWarningsStrict_ExitsOne
                   - LintCommand_Run_MissingPathAndWarningsStrict_ExitsOne
+                  - LintCommand_DetermineExitCode_Outcome_ReturnsExpectedCode
+
+              - id: YamlLintTool-LintCommand-ExitCodeStrict
+                title: >-
+                  The LintCommand class shall set exit code 2 when only warnings were found and `--strict` is
+                  set.
+                justification: |
+                  Projects that want to fail the build on warnings choose it with `--strict`, and exit code 2
+                  tells a script that the run found warnings only.
+                tests:
+                  - LintCommand_Run_WarningsOnlyStrict_ExitsTwo
                   - LintCommand_DetermineExitCode_Outcome_ReturnsExpectedCode
 
               - id: YamlLintTool-LintCommand-StrictWithoutWarnings

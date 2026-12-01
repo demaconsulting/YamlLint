@@ -57,8 +57,24 @@ stdout nor stderr receives output and exit code is 0. This scenario is tested by
 
 **Program_Run_WithHelpFlag_ListsLintOptions**: `Program.Run` is called with a context from
 `["--help"]`; the output has the banner, the `[options] [paths...]` usage line, every lint option
-(`--config`, `--config-data`, `--format`, `--strict`, `--no-warnings`, `--list-files`), and the
+(`--config`, `--config-data`, `--format`, `--strict`, `--no-warnings`, `--list-files`), the
+`--results, --result <file>` line that names the legacy alias, and the
 exit-code summary. This scenario is tested by `Program_Run_WithHelpFlag_ListsLintOptions`.
+
+**Program_RequestCancellation_CancelRequested_CancelsTokenAndKeepsProcessAlive**: The Ctrl+C handler
+logic is called with a token source and a stand-in for `ConsoleCancelEventArgs.Cancel`; the stand-in
+receives `true` and the token is canceled. This scenario is tested by
+`Program_RequestCancellation_CancelRequested_CancelsTokenAndKeepsProcessAlive`.
+
+**Program_RunWithCancellation_CanceledToken_ReportsCancellationAndExitsOne**: A run with a token
+canceled through the handler logic reports on stderr that it was canceled and has exit code 1. The
+subscription to `Console.CancelKeyPress` itself is not raised by a test, because a console event cannot be
+raised portably; it is one line of `Program.Main` that passes the event arguments to the tested logic. This
+scenario is tested by `Program_RunWithCancellation_CanceledToken_ReportsCancellationAndExitsOne`.
+
+**Program_RequestCancellation_NullArguments_ThrowsArgumentNullException**: A null token source or a null
+callback throws an `ArgumentNullException`. This scenario is tested by
+`Program_RequestCancellation_NullArguments_ThrowsArgumentNullException`.
 
 **Program_Main_LintFile_ReturnsLintExitCode**: `Program.Main` is invoked on a clean file, on a
 file with an error, and on a file with only a warning with `--strict`; the exit codes are 0, 1,

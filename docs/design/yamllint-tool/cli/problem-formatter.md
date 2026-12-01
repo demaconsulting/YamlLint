@@ -69,7 +69,8 @@ anything is counted or written):
 #### Error Handling
 
 The unit does not throw for any result or failure list. It throws `ArgumentNullException` for null
-arguments, and `InvalidOperationException` for an `OutputFormat` value that does not exist, which
+arguments, including the null `ruleId` of `RuleHelpCommand` and the null text of `EscapeData` and
+`EscapeProperty`, and `InvalidOperationException` for an `OutputFormat` value that does not exist, which
 cannot happen through the command line.
 
 #### Dependencies

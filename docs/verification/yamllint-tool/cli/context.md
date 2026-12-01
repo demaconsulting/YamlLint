@@ -149,6 +149,31 @@ options become paths. This scenario is tested by
 **Context_Create_LoneDash_ThrowsArgumentException**: A lone `-` is rejected as an unsupported
 argument. This scenario is tested by `Context_Create_LoneDash_ThrowsArgumentException`.
 
+**Context_Create_OptionWithValue_FollowedByOption_ThrowsArgumentException**: For each option that takes
+a value (`--log`, `--results`, `--result`, `--depth`, `-c`, `--config`, `-d`, `--config-data`, `-f`,
+`--format`), the next argument is a recognized option (`--validate`, `--silent`, `--strict`, `-s`,
+`--no-warnings`, `--list-files`, `--format`, `-v`, or `--`); an `ArgumentException` names the option and
+the option that was found in place of its value. This scenario is tested by
+`Context_Create_OptionWithValue_FollowedByOption_ThrowsArgumentException`.
+
+**Context_Create_ConfigDataFlag_ValueStartsWithDash_SetsConfigData**: The value of `-d` is
+`--- {extends: default}`, which starts with a dash but is not an option; it is accepted as the
+configuration data. This scenario is tested by
+`Context_Create_ConfigDataFlag_ValueStartsWithDash_SetsConfigData`.
+
+**Context_WriteLine_LogWriteFails_ReportsOnceAndDoesNotThrow**: The log stream of a context fails on
+every write; `WriteLine` and `WriteNote` do not throw, the console output is intact, stderr reports the
+loss of the log exactly once, and `ExitCode` is 1. This scenario is tested by
+`Context_WriteLine_LogWriteFails_ReportsOnceAndDoesNotThrow`.
+
+**Context_WriteError_SilentLogWriteFails_FailsRunWithoutThrowing**: The same failure in a silent
+context writes nothing to the console, does not throw, and `ExitCode` is 1. This scenario is tested by
+`Context_WriteError_SilentLogWriteFails_FailsRunWithoutThrowing`.
+
+**Context_Dispose_LogCloseFails_DoesNotThrow**: The log stream fails when it is closed; `Dispose` does
+not throw, also when called twice. This scenario is tested by
+`Context_Dispose_LogCloseFails_DoesNotThrow`.
+
 **Context_Create_ConfigFlag_SetsConfigFile** and **Context_Create_ConfigDataFlag_SetsConfigData**:
 `-c`/`--config` set `ConfigFile` and `-d`/`--config-data` set `ConfigData`. These scenarios are
 tested by the tests of the same names.

@@ -495,4 +495,16 @@ public class ProblemFormatterTests
         Assert.Throws<ArgumentNullException>(() => ProblemFormatter.WriteFileList(null!, []));
         Assert.Throws<ArgumentNullException>(() => ProblemFormatter.WriteFileList(context, null!));
     }
+
+    /// <summary>
+    ///     Test that the helper methods reject null text.
+    /// </summary>
+    [Fact]
+    public void ProblemFormatter_Helpers_NullText_ThrowsArgumentNullException()
+    {
+        // Act & Assert: each helper checks its text
+        Assert.Throws<ArgumentNullException>(() => ProblemFormatter.RuleHelpCommand(null!));
+        Assert.Throws<ArgumentNullException>(() => ProblemFormatter.EscapeData(null!));
+        Assert.Throws<ArgumentNullException>(() => ProblemFormatter.EscapeProperty(null!));
+    }
 }

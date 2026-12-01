@@ -64,10 +64,18 @@ argument after `--`; empty when the current directory is to be linted.
 
 Delegates to the private `ArgumentParser` helper to parse flags, then opens the log file by
 calling `OpenLogFile` if `--log` was present. An argument that starts with `-` is an option; any
-other argument, and every argument after `--`, is a path. A lone `-` is not supported. Throws
+other argument, and every argument after `--`, is a path. A lone `-` is not supported. The value
+of an option that takes a value (`--log`, `--results`, `--result`, `--depth`, `-c`, `--config`,
+`-d`, `--config-data`, `-f`, `--format`) is the next argument, unless that argument is itself a
+recognized option (including `--`): `--results --validate` is an error, not a results file named
+`--validate`. Any other argument, including text that merely starts with a dash such as the YAML
+`--- {extends: default}`, is accepted as the value. Throws
 `ArgumentException` for unknown or malformed arguments, for a format name other than the four
 formats, and when `--config` and `--config-data` are both present; throws `InvalidOperationException`
 if the log file cannot be opened.
+
+**UseLogStream**: Internal; writes the log to a stream, flushing every entry. `OpenLogFile` passes
+the log file stream; tests pass a failing stream to verify the handling of log write failures.
 
 **WriteLine**: Writes a message to standard output and to the log file.
 
@@ -111,16 +119,23 @@ if the log file cannot be opened.
 #### Error Handling
 
 `Create` throws `ArgumentException` ("Unsupported argument '{arg}'") for any unrecognized flag
-or missing required value, a message that names the four formats for an unknown format, and a
+or missing required value, a message that names the option that was found in place of a value
+(`{arg} requires {description}, but the next argument is the option '{value}'`), a message that
+names the four formats for an unknown format, and a
 message that the two configuration options cannot be used together. It throws
 `InvalidOperationException`
 ("Failed to open log file '{path}': {detail}") when the `--log` file cannot be opened. Both
 exceptions propagate to `Program.Main`.
 
 `WriteLine`, `WriteError`, `WriteNote`, and `RequestExitCode` do not throw; they write to
-whichever output channels are available.
+whichever output channels are available. A log write that fails with an I/O, access, disposed-object,
+or encoding error does not escape: the log writer is dropped and disposed, `_hasErrors` is set so that
+`ExitCode` is 1, and the loss is reported once on stderr (`Error: writing the log file failed, so the
+log is incomplete: {detail}`) unless `Silent` is set. The console output of the same call is not
+affected, and later calls no longer write to the log.
 
-`Dispose` does not throw; any disposal errors are silently ignored.
+`Dispose` does not throw; a failure of the final flush or close of the log is silently ignored,
+because the exit code has been read by then.
 
 #### Dependencies
 

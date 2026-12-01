@@ -18,10 +18,14 @@ sections:
   - title: YamlLint Requirements
     requirements:
       - id: YamlLintTool-Platform-Windows
-        title: The tool shall execute successfully on Windows platforms.
+        title: >-
+          The tool shall pass its five self-validation tests (version display, help display, lint detects
+          problems, lint accepts a clean file, lint honors a configuration) on Windows platforms.
         tags: [system]
         justification: |
-          DEMA Consulting tools must support Windows as a major development platform.
+          DEMA Consulting tools must support Windows as a major development platform. Support is defined by
+          the self-validation tests passing on that platform, which cover the version and help output and
+          the three lint behaviors that make up the tool's function.
         tests:
           # Tests link to "windows" to ensure results come from Windows platform
           - "windows@YamlLintTool_VersionDisplay"
@@ -31,10 +35,13 @@ sections:
           - "windows@YamlLintTool_LintHonorsConfiguration"
 
       - id: YamlLintTool-Platform-Linux
-        title: The tool shall execute successfully on Linux platforms.
+        title: >-
+          The tool shall pass its five self-validation tests (version display, help display, lint detects
+          problems, lint accepts a clean file, lint honors a configuration) on Linux platforms.
         tags: [system]
         justification: |
-          DEMA Consulting tools must support Linux for CI/CD and containerized environments.
+          DEMA Consulting tools must support Linux for CI/CD and containerized environments. Support is
+          defined by the self-validation tests passing on that platform.
         tests:
           # Tests link to "ubuntu" to ensure results come from Linux platform
           - "ubuntu@YamlLintTool_VersionDisplay"
@@ -44,10 +51,13 @@ sections:
           - "ubuntu@YamlLintTool_LintHonorsConfiguration"
 
       - id: YamlLintTool-Platform-MacOS
-        title: The tool shall execute successfully on macOS platforms.
+        title: >-
+          The tool shall pass its five self-validation tests (version display, help display, lint detects
+          problems, lint accepts a clean file, lint honors a configuration) on macOS platforms.
         tags: [system]
         justification: |
-          DEMA Consulting tools must support macOS for developers using Apple platforms.
+          DEMA Consulting tools must support macOS for developers using Apple platforms. Support is
+          defined by the self-validation tests passing on that platform.
         tests:
           # Tests link to "macos" to ensure results come from macOS platform
           - "macos@YamlLintTool_VersionDisplay"
@@ -57,11 +67,14 @@ sections:
           - "macos@YamlLintTool_LintHonorsConfiguration"
 
       - id: YamlLintTool-Platform-Net10
-        title: The tool shall support .NET 10 runtime.
+        title: >-
+          The tool shall pass its five self-validation tests (version display, help display, lint detects
+          problems, lint accepts a clean file, lint honors a configuration) when run on the .NET 10 runtime.
         tags: [system]
         justification: |
           .NET 10 is a Long-Term Support (LTS) release and the oldest supported .NET runtime,
-          providing long-term stability for enterprise users.
+          providing long-term stability for enterprise users. Support is defined by the self-validation
+          tests passing on that runtime.
         tests:
           - "dotnet10.x@YamlLintTool_VersionDisplay"
           - "dotnet10.x@YamlLintTool_HelpDisplay"

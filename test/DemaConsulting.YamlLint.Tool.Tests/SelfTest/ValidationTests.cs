@@ -20,6 +20,7 @@
 
 using DemaConsulting.YamlLint.Tool.Cli;
 using DemaConsulting.YamlLint.Tool.SelfTest;
+using DemaConsulting.YamlLint.Tool.Tests.TestSupport;
 
 namespace DemaConsulting.YamlLint.Tool.Tests;
 
@@ -58,11 +59,9 @@ public class ValidationTests
                 Validation.Run(context);
             }
 
-            // Assert: verify summary lines are written to log file
-            var logContent = File.ReadAllText(logFile);
-            Assert.Contains("Total Tests:", logContent);
-            Assert.Contains("Passed:", logContent);
-            Assert.Contains("Failed:", logContent);
+            // Assert: verify the summary lines are written to the log file with the counts of the self-tests
+            var logContent = File.ReadAllText(logFile).ReplaceLineEndings("\n");
+            Assert.Contains("\nTotal Tests: 5\nPassed: 5\nFailed: 0\n", logContent);
         }
         finally
         {
@@ -104,10 +103,9 @@ public class ValidationTests
             // Act: run validation with TRX results output
             Validation.Run(context);
 
-            // Assert: verify TRX file is created with expected content
+            // Assert: verify the TRX file is created, parses, and holds a passed result for every self-test
             Assert.True(File.Exists(trxFile));
-            var content = File.ReadAllText(trxFile);
-            Assert.Contains("<TestRun", content);
+            ResultsFileAssert.AssertTrx(trxFile);
         }
         finally
         {
@@ -133,10 +131,9 @@ public class ValidationTests
             // Act: run validation with XML results output  
             Validation.Run(context);
 
-            // Assert: verify XML file is created with JUnit format content
+            // Assert: verify the XML file is created, parses, and holds a passed test case for every self-test
             Assert.True(File.Exists(xmlFile));
-            var content = File.ReadAllText(xmlFile);
-            Assert.Contains("<testsuites", content);
+            ResultsFileAssert.AssertJUnit(xmlFile);
         }
         finally
         {
@@ -218,7 +215,8 @@ public class ValidationTests
             // Act: run the validation suite with TRX output
             Validation.Run(context);
 
-            // Assert: the file names each lint test and records no failed outcome
+            // Assert: the parsed file names each lint test as passed and records no failed outcome
+            ResultsFileAssert.AssertTrx(trxFile);
             var content = File.ReadAllText(trxFile);
             Assert.Contains("YamlLintTool_LintDetectsProblems", content);
             Assert.Contains("YamlLintTool_LintAcceptsCleanFile", content);
@@ -272,6 +270,30 @@ public class ValidationTests
                 File.Delete(logFile);
             }
         }
+    }
+
+    /// <summary>
+    ///     Test that Run reports an error and fails when the results file cannot be written.
+    /// </summary>
+    [Fact]
+    public void Validation_Run_ResultsFileInMissingDirectory_ReportsErrorAndExitsOne()
+    {
+        // Arrange: a results path in a directory that does not exist, and a log to capture the error
+        var missing = Path.Combine(Path.GetTempPath(), $"validation_test_{Guid.NewGuid()}");
+        var resultsFile = Path.Combine(missing, "results.trx");
+        using var log = new TemporaryLog();
+        using (var context = Context.Create(["--silent", "--results", resultsFile, "--log", log.Path]))
+        {
+            // Act: run validation, which cannot write the results
+            Validation.Run(context);
+
+            // Assert: no file exists and the run failed
+            Assert.False(File.Exists(resultsFile));
+            Assert.Equal(1, context.ExitCode);
+        }
+
+        // Assert: the log names the failure to write the results file
+        Assert.Contains("Failed to write results file", log.Read());
     }
 
     /// <summary>

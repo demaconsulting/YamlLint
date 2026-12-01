@@ -20,6 +20,7 @@
 
 using DemaConsulting.YamlLint.Tool.Cli;
 using DemaConsulting.YamlLint.Tool.SelfTest;
+using DemaConsulting.YamlLint.Tool.Tests.TestSupport;
 
 namespace DemaConsulting.YamlLint.Tool.Tests.SelfTest;
 
@@ -35,16 +36,33 @@ public class SelfTestSubsystemTests
     [Fact]
     public void SelfTestSubsystem_ValidationWorkflow_NoResultFiles_CompletesSuccessfully()
     {
-        // Arrange: command line arguments for validation in silent mode
-        var args = new[] { "--validate", "--silent" };
+        // Arrange: command line arguments for validation in silent mode, logging the output
+        var logFile = Path.Combine(Path.GetTempPath(), $"test_{Guid.NewGuid()}.log");
+        try
+        {
+            // Act: create context and run validation
+            using (var context = Context.Create(["--validate", "--silent", "--log", logFile]))
+            {
+                Validation.Run(context);
 
-        // Act: create context and run validation
-        using var context = Context.Create(args);
-        Validation.Run(context);
+                // Assert: validation completes successfully with correct flags set
+                Assert.True(context.Validate, "Context should have validate flag set");
+                Assert.Equal(0, context.ExitCode);
+            }
 
-        // Assert: validation completes successfully with correct flags set
-        Assert.True(context.Validate, "Context should have validate flag set");
-        Assert.Equal(0, context.ExitCode);
+            // Assert: every self-test completed as passed, and the summary counts them
+            var log = File.ReadAllText(logFile).ReplaceLineEndings("\n");
+            foreach (var name in ResultsFileAssert.SelfTestNames)
+            {
+                Assert.Contains($"✓ {name} - Passed", log);
+            }
+
+            Assert.Contains("\nTotal Tests: 5\nPassed: 5\nFailed: 0\n", log);
+        }
+        finally
+        {
+            File.Delete(logFile);
+        }
     }
 
     /// <summary>
@@ -65,8 +83,9 @@ public class SelfTestSubsystemTests
                 Assert.Equal(0, context.ExitCode);
             }
 
-            // Assert: each lint self-test is reported as passed and is in the results file as passed
+            // Assert: each lint self-test is reported as passed and is in the parsed results file as passed
             var log = File.ReadAllText(logFile);
+            ResultsFileAssert.AssertTrx(trxFile);
             var trx = File.ReadAllText(trxFile);
             foreach (var name in new[]
                      {
@@ -107,8 +126,7 @@ public class SelfTestSubsystemTests
             Assert.True(context.Validate, "Context should have validate flag set");
             Assert.Equal(0, context.ExitCode);
             Assert.True(File.Exists(trxFile), "TRX file should be generated");
-            var trxContent = File.ReadAllText(trxFile);
-            Assert.Contains("<TestRun", trxContent);
+            ResultsFileAssert.AssertTrx(trxFile);
         }
         finally
         {
@@ -141,8 +159,7 @@ public class SelfTestSubsystemTests
             Assert.True(context.Validate, "Context should have validate flag set");
             Assert.Equal(0, context.ExitCode);
             Assert.True(File.Exists(junitFile), "JUnit file should be generated");
-            var junitContent = File.ReadAllText(junitFile);
-            Assert.Contains("<testsuites", junitContent);
+            ResultsFileAssert.AssertJUnit(junitFile);
         }
         finally
         {
@@ -178,8 +195,7 @@ public class SelfTestSubsystemTests
                 Assert.True(trxContext.Validate, "Context should have validate flag set for TRX run");
                 Assert.Equal(0, trxContext.ExitCode);
                 Assert.True(File.Exists(trxFile), "TRX file should be generated");
-                var trxContent = File.ReadAllText(trxFile);
-                Assert.Contains("<TestRun", trxContent);
+                ResultsFileAssert.AssertTrx(trxFile);
             }
 
             // Act: run validation with JUnit XML output
@@ -191,8 +207,7 @@ public class SelfTestSubsystemTests
                 Assert.True(junitContext.Validate, "Context should have validate flag set for JUnit run");
                 Assert.Equal(0, junitContext.ExitCode);
                 Assert.True(File.Exists(junitFile), "JUnit file should be generated");
-                var junitContent = File.ReadAllText(junitFile);
-                Assert.Contains("<testsuites", junitContent);
+                ResultsFileAssert.AssertJUnit(junitFile);
             }
         }
         finally
@@ -207,6 +222,34 @@ public class SelfTestSubsystemTests
             {
                 File.Delete(junitFile);
             }
+        }
+    }
+
+    /// <summary>
+    ///     Test that self-test subsystem reports a results file that cannot be written and fails the run.
+    /// </summary>
+    [Fact]
+    public void SelfTestSubsystem_ValidationWorkflow_ResultsFileInMissingDirectory_ReportsErrorAndFails()
+    {
+        // Arrange: a results path in a directory that does not exist; capture stderr
+        var resultsFile = Path.Combine(Path.GetTempPath(), $"test_{Guid.NewGuid()}", "results.xml");
+        var originalError = Console.Error;
+        try
+        {
+            using var errWriter = new StringWriter();
+            Console.SetError(errWriter);
+
+            // Act: run validation with that results file
+            using var context = Context.Create(["--validate", "--silent", "--results", resultsFile]);
+            Validation.Run(context);
+
+            // Assert: the run failed and no file exists; silent mode keeps the console clean
+            Assert.Equal(1, context.ExitCode);
+            Assert.False(File.Exists(resultsFile));
+        }
+        finally
+        {
+            Console.SetError(originalError);
         }
     }
 
