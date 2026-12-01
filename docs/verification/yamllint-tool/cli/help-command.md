@@ -15,12 +15,13 @@ N/A - standard test environment.
 
 - All unit tests pass with zero failures.
 - The help verb prints the topic index.
-- The shipped catalog passes validation with warnings treated as errors.
+- The shipped catalog passes validation with warnings treated as errors, and every card has a purpose tag from the
+  closed vocabulary.
 - Every card prints in lines of at most 120 characters.
-- The root cards are the thirteen topics, and a rule card exists for every rule the library checks.
+- The root cards are the twenty-two topics, and a rule card exists for every rule the library checks and for `syntax`.
 - The `rules` card lists all 23 rules with the right status.
 - The help index names the tool package, the local and the global install, and the library and Python warnings, and
-  the install commands of the getting-started card name the tool package.
+  the getting-started card gives the local and the global install command for the tool package.
 - Likely topic names print their card, no alias is a rule name or a card id, and every "Did you mean" suggestion
   prints a card.
 
@@ -41,10 +42,10 @@ printed with its links and tokens expanded and a fixed, long prerelease version 
 build's version; each exits with code 0 and has no line longer than 120 characters. This scenario
 is tested by `HelpCommand_TryRun_EveryCard_FitsMaximumLineWidth`.
 
-**HelpCommand_RootCardIds_ShippedCatalog_AreTheThirteenTopics**: The root cards of the shipped
-catalog and `RootCardIds` are compared with the expected thirteen topics, the usage topics and the
-five rule cards. This scenario is tested by
-`HelpCommand_RootCardIds_ShippedCatalog_AreTheThirteenTopics`.
+**HelpCommand_RootCardIds_ShippedCatalog_AreTheTwentyTwoTopics**: The root cards of the shipped
+catalog and `RootCardIds` are compared with the expected twenty-two topics, the usage topics and the
+fourteen rule cards. This scenario is tested by
+`HelpCommand_RootCardIds_ShippedCatalog_AreTheTwentyTwoTopics`.
 
 **HelpCommand_CreateOptions_EveryImplementedRule_HasRuleCard**: For each id of
 `RuleCatalog.ImplementedRuleIds` and for `syntax`, the catalog has a root card with exactly that
@@ -72,8 +73,17 @@ word `library`, and `pip install yamllint`. This scenario is tested by
 
 **HelpCommand_CreateOptions_GettingStartedCard_InstallsTheToolPackage**: The install, global install, and CI examples
 of the getting-started card have at least three `dotnet tool install` lines, and each names
-`DemaConsulting.YamlLint.Tool`. This scenario is tested by
+`DemaConsulting.YamlLint.Tool`. The local example has the command without the `--global` switch, and the global
+example has the command with it. This scenario is tested by
 `HelpCommand_CreateOptions_GettingStartedCard_InstallsTheToolPackage`.
+
+**HelpCommand_CreateOptions_EveryCard_HasPurposeTagFromTheVocabulary**: Every card of the shipped catalog has at least
+one of the tags `tutorial`, `reference`, and `troubleshooting`, and no tag other than those and `rule`. This scenario
+is tested by `HelpCommand_CreateOptions_EveryCard_HasPurposeTagFromTheVocabulary`.
+
+**HelpCommand_TryRun_SyntaxCard_PrintsTheCardWithTheRuleTag**: `TryRun` is called with `["help", "syntax"]`; it
+answers with exit code 0 and prints a card that has a *How to fix* section, and the catalog has `syntax` as a root
+card with the tag `rule`. This scenario is tested by `HelpCommand_TryRun_SyntaxCard_PrintsTheCardWithTheRuleTag`.
 
 **HelpCommand_TryRun_GettingStartedCard_WarnsAboutLibraryPackageAndPythonTool**: `TryRun` is called with
 `["help", "getting-started"]`; the printed card says not to install `DemaConsulting.YamlLint` (the library for

@@ -1,0 +1,316 @@
+---
+# Software Unit Requirements for the TokenStream Unit
+#
+# The TokenStream unit reads the tokens and comments of a document with the YAML scanner and gives each of them an
+# exact extent, so that the token-based rules can check the characters between tokens and a later fix can edit them.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        sections:
+          - title: TokenStream Unit Requirements
+            requirements:
+              - id: YamlLint-TokenStream-Tokens
+                title: >-
+                  The TokenStream shall list the tokens of a text in stream order, each with its kind, from a
+                  stream start token to a stream end token.
+                justification: |
+                  The token-based rules compare each token with its neighbors, so they need every token, including
+                  the synthetic ones that mark the start and end of collections and keys, in the order of the
+                  stream.
+                tests:
+                  - TokenStream_Read_MixedDocument_ReportsKindsInStreamOrder
+                  - TokenStream_Read_EmptyText_HasOnlyStreamStartAndEnd
+
+              - id: YamlLint-TokenStream-ScalarStyles
+                title: >-
+                  The TokenStream shall give each scalar token its style: plain, single-quoted, double-quoted,
+                  literal, or folded.
+                justification: |
+                  A comment after a literal or folded scalar is not indented like content, so the comment rules
+                  must tell block scalars from the other scalars.
+                tests:
+                  - TokenStream_Read_Scalars_ReportTheirStyle
+
+              - id: YamlLint-TokenStream-Extents
+                title: >-
+                  The TokenStream shall give each token the position of its first character and the position just
+                  after its last character, and give a token without text an empty extent.
+                justification: |
+                  The number of characters between two tokens is the difference of their offsets, which is what the
+                  spacing rules count and what a later fix replaces.
+                tests:
+                  - TokenStream_Read_Indicators_HaveTheirWidth
+                  - TokenStream_Read_AnchorAliasAndTag_CoverTheirText
+
+              - id: YamlLint-TokenStream-ExplicitKey
+                title: >-
+                  The TokenStream shall give the question mark of an explicit key an extent of one character, and
+                  the key of an implicit key an empty extent.
+                justification: |
+                  The colons rule reports spacing after a question mark, and an implicit key must not be mistaken
+                  for one.
+                tests:
+                  - TokenStream_Read_Indicators_HaveTheirWidth
+
+              - id: YamlLint-TokenStream-FlowExtents
+                title: >-
+                  The TokenStream shall give each bracket and brace of a flow collection an extent of one
+                  character.
+                justification: |
+                  The YAML scanner gives brackets and braces no extent, but the rules for flow collections count
+                  the spaces just inside them.
+                tests:
+                  - TokenStream_Read_FlowBracketsAndBraces_AreOneCharacterWide
+
+              - id: YamlLint-TokenStream-DocumentEndExtent
+                title: >-
+                  The TokenStream shall give a document end marker an extent of three characters.
+                justification: |
+                  The YAML scanner gives the marker no extent, but the document rules report and a later fix
+                  removes the three characters of the marker.
+                tests:
+                  - TokenStream_Read_DocumentEnd_IsThreeCharactersWide
+
+              - id: YamlLint-TokenStream-DirectiveExtent
+                title: >-
+                  The TokenStream shall give a directive an extent that covers its text without the white space
+                  and the comment that follow it.
+                justification: |
+                  The YAML scanner gives a directive no extent, and a comment after a directive is a comment, not
+                  part of the directive.
+                tests:
+                  - TokenStream_Read_Directives_CoverTheirTextWithoutTrailingComment
+
+              - id: YamlLint-TokenStream-Offsets
+                title: >-
+                  The TokenStream shall give each position the offset into the text, counted in UTF-16 units, of its
+                  character.
+                justification: |
+                  A later fix edits the text at exact offsets, and a .NET string is indexed in UTF-16 units.
+                tests:
+                  - TokenStream_Read_AstralCharacter_OffsetsCountUnitsAndColumnsCountCodePoints
+                  - TokenStream_Read_CommentAfterAstralCharacter_ColumnCountsCodePoints
+
+              - id: YamlLint-TokenStream-Columns
+                title: >-
+                  The TokenStream shall give each position a 1-based line and a 1-based column counted in Unicode
+                  code points.
+                justification: |
+                  yamllint reports columns in characters, so a character outside the Basic Multilingual Plane must
+                  count once in every reported column.
+                tests:
+                  - TokenStream_Read_AstralCharacter_OffsetsCountUnitsAndColumnsCountCodePoints
+                  - TokenStream_Read_CommentAfterAstralCharacter_ColumnCountsCodePoints
+
+              - id: YamlLint-TokenStream-LineEndings
+                title: >-
+                  The TokenStream shall give the same lines and columns for text with carriage return and line feed
+                  line endings as for text with line feed line endings.
+                justification: |
+                  A finding must be at the position that the editor shows, whatever the line ending of the file.
+                tests:
+                  - TokenStream_Read_Crlf_GivesSameLinesAndColumnsAsLf
+
+              - id: YamlLint-TokenStream-EndOfStream
+                title: >-
+                  The TokenStream shall place the end of the stream just after the last character of the text, which
+                  is on the line after the last line only when the text ends with a line break.
+                justification: |
+                  The document end rule reports at the end of the stream, and the scanner puts that end on the next
+                  line even when the text has no final line break.
+                tests:
+                  - TokenStream_Read_StreamEnd_FollowsTheFinalLineBreak
+
+              - id: YamlLint-TokenStream-Comments
+                title: >-
+                  The TokenStream shall list the comments of a text in text order, each with its text from the
+                  number sign to the end of its line and with the position of its first and last character.
+                justification: |
+                  The comment rules check the text of a comment and report at its position.
+                tests:
+                  - TokenStream_Read_Comments_ReportTextPositionAndNeighbors
+                  - TokenStream_Read_CommentOnlyText_HasCommentsBetweenStreamStartAndEnd
+
+              - id: YamlLint-TokenStream-CommentText
+                title: >-
+                  The TokenStream shall keep the spaces at the end of a comment in its text and leave out the line
+                  terminator.
+                justification: |
+                  The text of a comment is compared with what is in the file, and a carriage return is not part
+                  of the comment.
+                tests:
+                  - TokenStream_Read_CommentText_KeepsTrailingSpacesWithoutTerminator
+
+              - id: YamlLint-TokenStream-CommentInline
+                title: >-
+                  The TokenStream shall tell for each comment whether anything other than white space is before it
+                  on its line.
+                justification: |
+                  The comment rules check the spacing of a comment that follows content, and the indentation of a
+                  comment that is on a line of its own.
+                tests:
+                  - TokenStream_Read_Comments_ReportTextPositionAndNeighbors
+                  - TokenStream_Read_CommentsAfterMarkers_AreInline
+
+              - id: YamlLint-TokenStream-CommentNeighbors
+                title: >-
+                  The TokenStream shall give each comment the index of the last token that starts at or before it
+                  and of the token after it.
+                justification: |
+                  The comment indentation rule compares a comment with the content that surrounds it.
+                tests:
+                  - TokenStream_Read_Comments_ReportTextPositionAndNeighbors
+
+              - id: YamlLint-TokenStream-CommentGroups
+                title: >-
+                  The TokenStream shall give each comment the index of the previous comment that has the same token
+                  before it, or none for the first of them.
+                justification: |
+                  Consecutive comments between two tokens must be indented like the first of them.
+                tests:
+                  - TokenStream_Read_Comments_ReportTextPositionAndNeighbors
+
+              - id: YamlLint-TokenStream-CommentAfterBlockScalar
+                title: >-
+                  The TokenStream shall tell for each comment whether the token before it is a literal or folded
+                  block scalar.
+                justification: |
+                  yamllint accepts any indentation and spacing for a comment after a block scalar.
+                tests:
+                  - TokenStream_Read_BlockScalarHeaderComment_IsDroppedAndFollowingCommentIsMarked
+                  - TokenStream_Read_CommentAfterPlainScalar_DoesNotFollowBlockScalar
+
+              - id: YamlLint-TokenStream-ScalarContent
+                title: >-
+                  The TokenStream shall not list a number sign inside a plain, quoted, or block scalar as a comment.
+                justification: |
+                  A number sign inside a scalar is content and must not be checked as a comment.
+                tests:
+                  - TokenStream_Read_HashInsideScalars_IsNotAComment
+
+              - id: YamlLint-TokenStream-HeaderComment
+                title: >-
+                  The TokenStream shall not list a comment in the header of a block scalar.
+                justification: |
+                  yamllint does not see a comment between the indicator of a block scalar and its first line, so a
+                  rule must not report it.
+                tests:
+                  - TokenStream_Read_BlockScalarHeaderComment_IsDroppedAndFollowingCommentIsMarked
+
+              - id: YamlLint-TokenStream-Failure
+                title: >-
+                  The TokenStream shall keep the tokens that were read before a failure of the scanner on text that
+                  is not well-formed YAML, and shall not throw.
+                justification: |
+                  A file with a syntax error must still be checked up to the error, and the error must not stop the
+                  linter.
+                tests:
+                  - TokenStream_Read_UnterminatedQuote_ReportsFailureAndKeepsEarlierTokens
+                  - TokenStream_Read_TabIndentation_ReportsFailure
+
+              - id: YamlLint-TokenStream-FailurePosition
+                title: >-
+                  The TokenStream shall tell the position and the reason of a failure of the scanner.
+                justification: |
+                  A rule limits its findings to the text before the failure, and a test or log shows why the
+                  scanner stopped.
+                tests:
+                  - TokenStream_Read_UnterminatedQuote_ReportsFailureAndKeepsEarlierTokens
+
+              - id: YamlLint-TokenStream-FailureWithoutPosition
+                title: >-
+                  The TokenStream shall report a failure of the scanner that has no position at the end of the last
+                  token that was read.
+                justification: |
+                  Some failures of the scanner carry no position, and the end of the last token is where the text
+                  stopped making sense.
+                tests:
+                  - TokenStream_Read_UnclosedFlowSequence_ReportsFailureAtEndOfLastToken
+
+              - id: YamlLint-TokenStream-FailureRepeated
+                title: >-
+                  The TokenStream shall stop at the first error token of the scanner.
+                justification: |
+                  The scanner can report error tokens without end, so reading must end at the first.
+                tests:
+                  - TokenStream_Read_RepeatedErrorToken_StopsAtTheFirst
+
+              - id: YamlLint-TokenStream-CheckLag
+                title: >-
+                  The TokenStream shall allow a rule to check, after a failure of the scanner, only the tokens that
+                  are followed by two more tokens, and shall list no comment after them.
+                justification: |
+                  yamllint needs two tokens of look-ahead, so it does not check the last tokens before a failure,
+                  and a rule must not report on text that yamllint does not check.
+                tests:
+                  - TokenStream_Read_Failure_LimitsCheckedTokensAndComments
+                  - TokenStream_Read_UnterminatedQuote_ReportsFailureAndKeepsEarlierTokens
+
+              - id: YamlLint-TokenStream-Complete
+                title: >-
+                  The TokenStream shall allow a rule to check every token of text that is well-formed YAML.
+                justification: |
+                  Without a failure no token is held back, so every finding of a rule is reported.
+                tests:
+                  - TokenStream_Read_WellFormedText_HasNoFailureAndChecksEveryToken
+
+              - id: YamlLint-TokenStream-StartOffsets
+                title: >-
+                  The TokenStream shall list tokens whose start offsets never decrease.
+                justification: |
+                  Comments are placed between tokens by their offset, which needs ordered start offsets.
+                tests:
+                  - TokenStream_Read_RepositoryYamlFiles_StartOffsetsNeverDecrease
+
+              - id: YamlLint-TokenStream-ReadOnly
+                title: >-
+                  The TokenStream shall expose its tokens and comments as read-only lists that callers cannot change
+                  by casting them to a mutable collection.
+                justification: |
+                  A stream is shared by every rule that checks the document, so a change by one rule would change
+                  what the others see.
+                tests:
+                  - TokenStream_Lists_CastToMutableCollection_CannotChangeStream
+
+              - id: YamlLint-TokenStream-Concurrent
+                title: >-
+                  The TokenStream shall give the same tokens when the same document is read from several threads at
+                  the same time.
+                justification: |
+                  The linter checks files in parallel and the documents are shared by rules.
+                tests:
+                  - TokenStream_Read_ManyThreads_GiveEqualStreams
+
+              - id: YamlLint-TokenStream-NullDocument
+                title: >-
+                  The TokenStream shall throw an argument null exception when the document given to it is null.
+                justification: |
+                  A missing document is a programming error of the caller.
+                tests:
+                  - TokenStream_Read_NullDocument_ThrowsArgumentNullException
+
+              - id: YamlLint-TokenStream-TokenArguments
+                title: >-
+                  The TokenStream shall throw an argument exception when a token ends before it starts.
+                justification: |
+                  An extent whose end is before its start would give a negative number of spaces between tokens.
+                tests:
+                  - SourceToken_Constructor_EndBeforeStart_ThrowsArgumentException
+
+              - id: YamlLint-TokenStream-CommentArguments
+                title: >-
+                  The TokenStream shall throw an argument null exception when the text of a comment is null.
+                justification: |
+                  A missing text is a programming error of the caller.
+                tests:
+                  - SourceComment_Constructor_NullText_ThrowsArgumentNullException
+
+              - id: YamlLint-TokenStream-FailureArguments
+                title: >-
+                  The TokenStream shall throw an argument null exception when the message of a failure is null.
+                justification: |
+                  A missing message is a programming error of the caller.
+                tests:
+                  - TokenFailure_Constructor_NullMessage_ThrowsArgumentNullException

@@ -45,8 +45,10 @@
     </PackageReference>
   </ItemGroup>
 
-  <!-- OTS Software Items Under Test (versions must match src/DemaConsulting.YamlLint) -->
+  <!-- OTS Software Items Under Test (versions must match src/DemaConsulting.YamlLint and
+       src/DemaConsulting.YamlLint.Tool) -->
   <ItemGroup>
+    <PackageReference Include="DemaConsulting.TestResults" Version="1.10.0" />
     <PackageReference Include="YamlDotNet" Version="18.1.0" />
   </ItemGroup>
 

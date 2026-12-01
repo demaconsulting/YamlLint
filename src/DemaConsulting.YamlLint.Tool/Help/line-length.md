@@ -18,6 +18,7 @@ examples:
     save-as: long.yaml
     description: A line of 98 characters, which is over the default maximum of 80.
     content: |
+      ---
       description: This sentence has many separate words, so this line is longer than eighty characters.
   - name: check-bad
     kind: command
@@ -32,6 +33,7 @@ examples:
     save-as: wrapped.yaml
     description: The same text as a folded scalar, with every line under the maximum.
     content: |
+      ---
       description: >-
         This sentence has many separate words, so this line is no longer
         than eighty characters.
@@ -46,6 +48,7 @@ examples:
     save-as: url.yaml
     description: A list item that is one long word; it passes with the default options.
     content: |
+      ---
       links:
         - https://example.com/a/very/long/address/that/has/no/spaces/in/it/and/keeps/going/on/and/on/and/on
   - name: check-url
@@ -59,6 +62,7 @@ examples:
     save-as: max-120.yaml
     description: A configuration that raises the maximum. Save it as .yamllint.yaml to use it.
     content: |
+      ---
       extends: default
       rules:
         line-length:
@@ -74,6 +78,7 @@ examples:
     save-as: strict.yaml
     description: A configuration that turns off the exception for lines without spaces.
     content: |
+      ---
       extends: default
       rules:
         line-length:
@@ -115,6 +120,7 @@ list item or comment pass without a directive. The `relaxed` preset sets
 **Failing YAML** (one line of 98 characters, from `bad`):
 
 ```yaml
+---
 description: This sentence has many separate words, so this line is longer than eighty characters.
 ```
 
@@ -122,6 +128,7 @@ description: This sentence has many separate words, so this line is longer than 
 with spaces and keeps no final line break), from `good`:
 
 ```yaml
+---
 description: >-
   This sentence has many separate words, so this line is no longer
   than eighty characters.

@@ -8,7 +8,8 @@ item are defined in the YamlDotNet OTS Software Requirements document.
 YamlDotNet is the YAML library used by the `DemaConsulting.YamlLint` library. YamlLint depends on it to report
 the exact line and column of every key, value, comment, and syntax error, to fail on malformed input, to report
 comments only where a comment is written, to load configuration files into a node model that rejects duplicate
-keys, and to be used from many threads with independent instances.
+keys, and to be used from many threads with independent instances. The token-based rules also depend on it to read
+every token of a text with its offset, and every comment with its place between the tokens.
 
 ### Verification Approach
 
@@ -28,27 +29,29 @@ event parser, a leading byte order mark, deep nesting, parallel use) and are acc
 **Scenario**: A two-entry block mapping is read event by event.
 
 **Expected**: The scalars are the keys and values in order, their start positions are 1-based (line 1 column 1,
-line 1 column 14, line 2 column 1, line 2 column 7), and the end position follows the last character.
+line 1 column 14, line 2 column 1, line 2 column 7), and their end positions follow the last character of each
+scalar (1:12, 1:17, 2:5, 2:11).
 
 #### Flow mapping entries carry positions
 
 **Scenario**: A flow mapping on one line is read.
 
-**Expected**: The mapping is reported as flow style, and the scalars start in columns 2, 5, 8, and 11 of line 1.
+**Expected**: The mapping is reported as flow style, and the scalars start in columns 2, 5, 8, and 11 of line 1 and
+end in columns 3, 6, 9, and 12.
 
 #### Scanner tokens carry 1-based positions
 
 **Scenario**: A two-entry block mapping is read token by token with the scanner.
 
-**Expected**: The scalar tokens start at line 1 column 1, line 1 column 14, line 2 column 1, and line 2 column 7, the
-first key ends at line 1 column 12, and the value indicators start at 1:12 and 2:5.
+**Expected**: The scalar tokens start at line 1 column 1, line 1 column 14, line 2 column 1, and line 2 column 7 and
+end at 1:12, 1:17, 2:5, and 2:11, and the value indicators start at 1:12 and 2:5.
 
 #### Scalar nodes of the node model carry positions
 
 **Scenario**: A two-entry block mapping is loaded into the node model.
 
-**Expected**: The key and value scalar nodes start at the same 1-based positions as the parser scalars, and the first
-key ends at line 1 column 12.
+**Expected**: The key and value scalar nodes start at the same 1-based positions as the parser scalars and end at the
+same end positions.
 
 #### CRLF input is numbered like LF input
 
@@ -118,8 +121,8 @@ token appears, so a caller must stop at the first error token.
 
 **Scenario**: A block mapping that holds a flow mapping and a flow sequence is loaded.
 
-**Expected**: The structure is mapped, the flow styles are reported, and the key and the sequence start at 3:3 and
-3:6.
+**Expected**: The structure is mapped, the flow styles are reported, and the key and the flow mapping and sequence
+nodes start at 3:3, 2:6, and 3:6.
 
 #### The node model distinguishes scalar styles
 
@@ -162,12 +165,74 @@ token appears, so a caller must stop at the first error token.
 **Scenario**: A flow sequence nested 1,000 levels deep is read on a thread with a 256 KiB stack, so that any
 recursion in the parser would fail.
 
-**Expected**: Reading finishes without an exception, and the deepest level seen is 1,000. No elapsed-time limit is
-asserted; protection against a parser that never finishes belongs to the timeout of the CI job, outside the test, and
-the parsing thread is a background thread, so it cannot keep the test host alive.
+**Expected**: Reading finishes without an exception, and the deepest level seen is 1,000. The wait for the parsing
+thread is bounded at 60 seconds and fails the test with an explicit message when it expires, so a parser that never
+finishes cannot hang the test run; the parsing thread is a background thread, so it cannot keep the test host alive.
 
 #### Independent parsers give identical results on many threads (pinned, no requirement)
 
 **Scenario**: The same document is parsed by independent parser instances from up to 16 threads, 200 times.
 
 **Expected**: Every result, as a list of values with their positions, equals the sequential result.
+
+#### The scanner reports every kind of token
+
+**Scenario**: A text with two directives, a document start and end, a block mapping and sequence, a flow sequence and
+mapping, an explicit key, an alias, an anchor, a tag, and a scalar is read with the scanner.
+
+**Expected**: Exactly the token kinds that the token view maps appear: anchor, alias, block end, block entry, block
+mapping start, block sequence start, document end, document start, flow entry, flow mapping end and start, flow
+sequence end and start, key, scalar, stream end and start, tag, tag directive, value, and version directive.
+
+#### Token offsets count UTF-16 units
+
+**Scenario**: A quoted key that holds a character outside the Basic Multilingual Plane is read, followed by a colon.
+
+**Expected**: The value indicator has the offset 4 and the column 5: the character counts twice in both.
+
+#### Indicators have an extent and some tokens have none
+
+**Scenario**: A text with a version directive, a document start, a simple key, an explicit key, a value, a block
+entry, a flow entry, flow brackets and braces, and a document end is read.
+
+**Expected**: Simple keys are empty and the explicit key is one character; the value, block entry, and flow entry
+are one character; brackets, braces, the document end, and the directive have an end equal to their start; the document
+start is three characters.
+
+#### The end of the stream is on the line after the last line
+
+**Scenario**: The text `a: 1` without a final line break is read.
+
+**Expected**: The stream end has the offset 4 and the mark line 2, column 1.
+
+#### Token start offsets never decrease
+
+**Scenario**: Five texts with block and flow collections, an explicit key, directives and several documents, anchors,
+aliases, tags, a block scalar, and nested block mappings are read.
+
+**Expected**: No scanner failure, and, leaving the comments out, every token starts at or after the one before it.
+
+#### A tab after a value indicator is accepted
+
+**Scenario**: The text `a:` followed by a tab and `1` is read.
+
+**Expected**: No failure, and the scalars `a` and `1` are read.
+
+#### A comment in a block scalar header is reported before the scalar
+
+**Scenario**: A literal block scalar with a comment after its indicator is read.
+
+**Expected**: The comment comes before the scalar in stream order and starts inside the extent of the scalar.
+
+#### A comment ends before a carriage return and keeps trailing spaces
+
+**Scenario**: A comment with two trailing spaces and a carriage return and line feed is read.
+
+**Expected**: The comment starts at the number sign (offset 5) and ends after the trailing spaces (offset 10).
+
+#### A comment glued to a closing bracket is an error token
+
+**Scenario**: A flow sequence directly followed by a comment without white space is read, with a bound on the number
+of tokens because error tokens can repeat.
+
+**Expected**: An error token is among the tokens.

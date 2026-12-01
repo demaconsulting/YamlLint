@@ -69,7 +69,16 @@ public static class RuleCatalog
     /// </summary>
     private static readonly RuleDescriptor[] ImplementedDescriptors =
     [
+        BracesRule.Descriptor,
+        BracketsRule.Descriptor,
+        ColonsRule.Descriptor,
+        CommasRule.Descriptor,
+        CommentsIndentationRule.Descriptor,
+        CommentsRule.Descriptor,
+        DocumentEndRule.Descriptor,
+        DocumentStartRule.Descriptor,
         EmptyLinesRule.Descriptor,
+        HyphensRule.Descriptor,
         LineLengthRule.Descriptor,
         NewLineAtEndOfFileRule.Descriptor,
         NewLinesRule.Descriptor,

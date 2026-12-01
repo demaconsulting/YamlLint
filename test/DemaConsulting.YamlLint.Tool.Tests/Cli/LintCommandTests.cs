@@ -70,7 +70,7 @@ public class LintCommandTests
         // Assert: the problem is on stdout, nothing is on stderr
         Assert.Equal(1, exitCode);
         Assert.Contains("a.yaml", sandbox.Output);
-        Assert.Contains("1:11", sandbox.Output);
+        Assert.Contains("2:11", sandbox.Output);
         Assert.Contains("(trailing-spaces)", sandbox.Output);
         Assert.Equal(string.Empty, sandbox.Error);
     }
@@ -299,6 +299,33 @@ public class LintCommandTests
         Assert.Contains("unknown rule", failure.GetProperty("message").GetString());
         Assert.Equal(1, document.RootElement.GetProperty("summary").GetProperty("exitCode").GetInt32());
         Assert.Contains("unknown rule", sandbox.Error);
+    }
+
+    /// <summary>
+    ///     Test that a missing configuration file is listed in the JSON report with its file and without a line
+    ///     or a column, which are left out instead of being invented.
+    /// </summary>
+    [Fact]
+    public void LintCommand_Run_MissingConfigurationFileWithJson_ListsFailureWithoutPosition()
+    {
+        // Arrange: a file and a configuration path that does not exist
+        using var sandbox = new LintSandbox();
+        sandbox.Write("a.yaml", LintSandbox.CleanYaml);
+
+        // Act: execute the operation being tested
+        var exitCode = Lint("-f", "json", "-c", "missing.yamllint", "a.yaml");
+
+        // Assert: stdout is parsable JSON with the failure and its file, but no position, and nothing was linted
+        Assert.Equal(1, exitCode);
+        using var document = JsonDocument.Parse(sandbox.Output);
+        var failure = document.RootElement.GetProperty("failures")[0];
+        Assert.Equal("configuration", failure.GetProperty("kind").GetString());
+        Assert.Contains("missing.yamllint", failure.GetProperty("file").GetString());
+        Assert.False(failure.TryGetProperty("line", out _));
+        Assert.False(failure.TryGetProperty("column", out _));
+        Assert.Contains("cannot read configuration file", failure.GetProperty("message").GetString());
+        Assert.Equal(0, document.RootElement.GetProperty("problems").GetArrayLength());
+        Assert.Equal(1, document.RootElement.GetProperty("summary").GetProperty("exitCode").GetInt32());
     }
 
     /// <summary>
@@ -590,7 +617,7 @@ public class LintCommandTests
         Assert.Equal(1, exitCode);
         Assert.Equal(string.Empty, sandbox.Output);
         Assert.Equal(string.Empty, sandbox.Error);
-        Assert.Contains("a.yaml:1:11: [error] trailing spaces (trailing-spaces)", File.ReadAllText(log));
+        Assert.Contains("a.yaml:2:11: [error] trailing spaces (trailing-spaces)", File.ReadAllText(log));
     }
 
     /// <summary>

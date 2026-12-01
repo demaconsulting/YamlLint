@@ -86,16 +86,18 @@ public class HelpCommandTests
     }
 
     /// <summary>
-    ///     Test that the root cards are the thirteen topics of the tool, and that the catalog shows exactly them.
+    ///     Test that the root cards are the twenty-two topics of the tool, and that the catalog shows exactly them.
     /// </summary>
     [Fact]
-    public void HelpCommand_RootCardIds_ShippedCatalog_AreTheThirteenTopics()
+    public void HelpCommand_RootCardIds_ShippedCatalog_AreTheTwentyTwoTopics()
     {
         // Arrange: the topics that the tool must offer and the catalog it ships
         string[] expected =
         [
             "getting-started", "command-line", "configuration", "directives", "output-formats", "rules", "syntax",
-            "self-validation", "line-length", "trailing-spaces", "new-line-at-end-of-file", "new-lines", "empty-lines"
+            "self-validation", "line-length", "trailing-spaces", "new-line-at-end-of-file", "new-lines", "empty-lines",
+            "document-start", "document-end", "colons", "commas", "hyphens", "braces", "brackets", "comments",
+            "comments-indentation"
         ];
         var catalog = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration());
 
@@ -366,7 +368,7 @@ public class HelpCommandTests
 
     /// <summary>
     ///     Test that every command of the getting-started card installs the tool package, never the library or the
-    ///     Python tool.
+    ///     Python tool, and that the card gives both the local and the global form of the install command.
     /// </summary>
     [Fact]
     public void HelpCommand_CreateOptions_GettingStartedCard_InstallsTheToolPackage()
@@ -380,13 +382,64 @@ public class HelpCommandTests
             .SelectMany(example => example.Content.Split('\n'))
             .Where(line => line.Contains("dotnet tool install", StringComparison.Ordinal))
             .ToList();
+        var localExample = card.Examples.Single(example => example.Name == "install-local").Content;
+        var globalExample = card.Examples.Single(example => example.Name == "install-global").Content;
 
         // Act: find the install lines that do not name the tool package
         var wrong = installLines.Where(line => !line.Contains("DemaConsulting.YamlLint.Tool", StringComparison.Ordinal)).ToList();
 
-        // Assert: there are install lines, and each installs the tool package
+        // Assert: there are install lines, each installs the tool package, and both forms are present: the
+        // local form without the global switch, and the global form with it
         Assert.True(installLines.Count >= 3);
         Assert.Empty(wrong);
+        Assert.Contains("dotnet tool install DemaConsulting.YamlLint.Tool", localExample);
+        Assert.DoesNotContain("--global", localExample, StringComparison.Ordinal);
+        Assert.Contains("dotnet tool install --global DemaConsulting.YamlLint.Tool", globalExample);
+    }
+
+    /// <summary>
+    ///     Test that every card carries at least one purpose tag and no tag outside the closed vocabulary.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_CreateOptions_EveryCard_HasPurposeTagFromTheVocabulary()
+    {
+        // Arrange: the cards the tool ships, the purpose tags, and the tag that marks rule cards
+        string[] purposeTags = ["tutorial", "reference", "troubleshooting"];
+        string[] vocabulary = [.. purposeTags, "rule"];
+        var catalog = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration());
+
+        // Act: read the tags of every card
+        var cards = catalog.Cards.ToList();
+
+        // Assert: there are cards, each has a purpose tag, and each tag is a purpose tag or the rule tag
+        Assert.NotEmpty(cards);
+        Assert.All(cards, card => Assert.Contains(card.Tags, tag => purposeTags.Contains(tag)));
+        Assert.All(cards, card => Assert.All(card.Tags, tag => Assert.Contains(tag, vocabulary)));
+    }
+
+    /// <summary>
+    ///     Test that the help command prints the card of the <c>syntax</c> problem and that the card carries the
+    ///     rule tag.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_TryRun_SyntaxCard_PrintsTheCardWithTheRuleTag()
+    {
+        // Arrange: a help command that writes to memory, and the shipped catalog
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var command = HelpCommand.Create(output, error);
+        var card = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration()).Find("syntax");
+
+        // Act: run "help syntax"
+        var answered = command.TryRun(["help", "syntax"], out var exitCode);
+
+        // Assert: the card was printed with its fix guidance, and it is a root card tagged as a rule card
+        Assert.True(answered);
+        Assert.Equal(0, exitCode);
+        Assert.Contains("How to fix", output.ToString());
+        Assert.NotNull(card);
+        Assert.Null(card.ParentId);
+        Assert.Contains("rule", card.Tags);
     }
 
     /// <summary>

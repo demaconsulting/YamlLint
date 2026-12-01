@@ -66,8 +66,8 @@
       <rect x="492" y="436" width="148" height="90" rx="10" fill="#ede9fe" stroke="#7c3aed" stroke-width="2"/>
       <text x="566" y="460" font-size="13" font-weight="600" fill="#4c1d95">Rules</text>
       <text x="566" y="480">Rule catalog, options,</text>
-      <text x="566" y="494">and the rules that</text>
-      <text x="566" y="508">check each line</text>
+      <text x="566" y="494">rules that check lines</text>
+      <text x="566" y="508">and YAML tokens</text>
     </g>
 
     <!-- OTS dependency -->

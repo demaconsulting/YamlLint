@@ -183,7 +183,7 @@ public class ProgramTests
     {
         // Arrange: a temporary working directory with a clean file
         using var sandbox = new LintSandbox();
-        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        sandbox.Write(".yamllint.yaml", "---\nextends: default\n");
         sandbox.Write("a.yaml", LintSandbox.CleanYaml);
 
         // Act: execute the operation being tested
@@ -435,6 +435,16 @@ public class ProgramTests
         // Assert: the cancellation is reported on stderr as a failure
         Assert.Equal(1, context.ExitCode);
         Assert.Contains("canceled", sandbox.Error);
+    }
+
+    /// <summary>
+    ///     Test that running the program logic without a context fails at the call.
+    /// </summary>
+    [Fact]
+    public void Program_RunWithCancellation_NullContext_ThrowsArgumentNullException()
+    {
+        // Act & Assert: the context is required
+        Assert.Throws<ArgumentNullException>(() => Program.RunWithCancellation(null!, CancellationToken.None));
     }
 
     /// <summary>

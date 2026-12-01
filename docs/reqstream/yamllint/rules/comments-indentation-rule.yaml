@@ -1,0 +1,161 @@
+---
+# Software Unit Requirements for the CommentsIndentationRule Unit
+#
+# The CommentsIndentationRule unit implements the comments-indentation rule: it requires a comment on a line of its
+# own to be indented like the content before it or after it.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        sections:
+          - title: CommentsIndentationRule Unit Requirements
+            requirements:
+              - id: YamlLint-CommentsIndentationRule-NotIndented
+                title: >-
+                  The CommentsIndentationRule shall report the message "comment not indented like content" at the
+                  number sign of a comment on a line of its own that is indented neither like the content before
+                  it nor like the content after it.
+                justification: |
+                  A comment that is not aligned with the content it belongs to is misleading, and yamllint reports
+                  it at the number sign.
+                tests:
+                  - CommentsIndentationRule_Check_CommentNotIndentedLikeContent_ReportsAtTheNumberSign
+                  - CommentsIndentationRule_Check_LastCommentWithoutFinalLineBreak_IsComparedWithTheEndOfText
+
+              - id: YamlLint-CommentsIndentationRule-Indented
+                title: >-
+                  The CommentsIndentationRule shall report nothing for a comment on a line of its own that is
+                  indented like the content before it or like the content after it.
+                justification: |
+                  A comment before a dedent may belong to the block that ends or to the block that follows, and
+                  yamllint accepts both.
+                tests:
+                  - CommentsIndentationRule_Check_CommentIndentedLikeContent_ReportsNothing
+
+              - id: YamlLint-CommentsIndentationRule-Inline
+                title: >-
+                  The CommentsIndentationRule shall not check a comment that follows content on its line.
+                justification: |
+                  The position of an inline comment is set by its content, and yamllint does not report it.
+                tests:
+                  - CommentsIndentationRule_Check_InlineComment_IsNotChecked
+
+              - id: YamlLint-CommentsIndentationRule-InlineReference
+                title: >-
+                  The CommentsIndentationRule shall not take a comment that follows content on its line as the
+                  indentation that the next comment has to follow.
+                justification: |
+                  Only a comment on a line of its own sets the indentation for the comments after it, as in
+                  yamllint.
+                tests:
+                  - CommentsIndentationRule_Check_InlineCommentBeforeOwnLineComment_IsNotTheReference
+
+              - id: YamlLint-CommentsIndentationRule-Consecutive
+                title: >-
+                  The CommentsIndentationRule shall require a comment that follows a comment on its own line,
+                  with no token between them, to be indented like that comment or like the content after it.
+                justification: |
+                  A block of comments is written with one indentation, and yamllint compares each comment with
+                  the one before it.
+                tests:
+                  - CommentsIndentationRule_Check_ConsecutiveComments_FollowTheFirst
+                  - CommentsIndentationRule_Check_ConsecutiveComments_ReportsEachInTextOrder
+
+              - id: YamlLint-CommentsIndentationRule-BlockScalar
+                title: >-
+                  The CommentsIndentationRule shall not check the first comment after a block scalar, and shall
+                  check the comments after it.
+                justification: |
+                  The lines of a block scalar can be indented as their author wants, so yamllint accepts the first
+                  comment after it and compares the others with it.
+                tests:
+                  - CommentsIndentationRule_Check_CommentAfterBlockScalar_IsExemptOnlyForTheFirst
+                  - CommentsIndentationRule_Check_SecondCommentAfterBlockScalar_ReportsAtTheNumberSign
+
+              - id: YamlLint-CommentsIndentationRule-ScalarContent
+                title: >-
+                  The CommentsIndentationRule shall not treat a number sign inside a scalar, or in the header of a
+                  block scalar, as a comment.
+                justification: |
+                  Such a number sign is part of the value or of the scalar header, and yamllint does not report it.
+                tests:
+                  - CommentsIndentationRule_Check_NumberSignInScalar_IsNotAComment
+
+              - id: YamlLint-CommentsIndentationRule-Documents
+                title: >-
+                  The CommentsIndentationRule shall compare a comment with the content of its own document in a
+                  text that has several documents.
+                justification: |
+                  A file with several documents is checked as a whole, and a document marker or a directive is
+                  content for the comments around it.
+                tests:
+                  - CommentsIndentationRule_Check_SeveralDocuments_ComparesWithContentOfEachDocument
+
+              - id: YamlLint-CommentsIndentationRule-EndOfText
+                title: >-
+                  The CommentsIndentationRule shall compare a comment at the end of a text that does not end with a
+                  line break with the column at which the text ends.
+                justification: |
+                  yamllint measures the content after the last comment at the end of the text, so a comment on the
+                  last line is reported when it is not at that column.
+                tests:
+                  - CommentsIndentationRule_Check_LastCommentWithoutFinalLineBreak_IsComparedWithTheEndOfText
+
+              - id: YamlLint-CommentsIndentationRule-Options
+                title: >-
+                  The CommentsIndentationRule shall be created without options and have the identifier
+                  comments-indentation.
+                justification: |
+                  The rule of yamllint has no options, so it must be usable without any.
+                tests:
+                  - CommentsIndentationRule_Create_Options_AcceptsNoneAndRejectsAny
+
+              - id: YamlLint-CommentsIndentationRule-OptionsUnknown
+                title: >-
+                  The CommentsIndentationRule shall reject every option, and report all of them together.
+                justification: |
+                  A misspelled or misplaced option that is silently ignored makes the rule behave differently from
+                  what the user configured.
+                tests:
+                  - CommentsIndentationRule_Create_Options_AcceptsNoneAndRejectsAny
+
+              - id: YamlLint-CommentsIndentationRule-LineEndings
+                title: >-
+                  The CommentsIndentationRule shall give the same findings for carriage return and line feed line
+                  endings as for line feed line endings.
+                justification: |
+                  The findings must not depend on the line ending of the file.
+                tests:
+                  - CommentsIndentationRule_Check_CrlfAndLf_GiveSameFindings
+
+              - id: YamlLint-CommentsIndentationRule-Position
+                title: >-
+                  The CommentsIndentationRule shall report line and column numbers that are not shifted by a
+                  character outside the Basic Multilingual Plane in the text.
+                justification: |
+                  yamllint counts positions in characters, so such a character must not move a finding.
+                tests:
+                  - CommentsIndentationRule_Check_AstralCharacters_DoNotShiftTheComparison
+
+              - id: YamlLint-CommentsIndentationRule-SyntaxError
+                title: >-
+                  The CommentsIndentationRule shall check the comments that follow the tokens that were read
+                  before a syntax error and report nothing for a text whose scanner failed before its first tokens
+                  were settled, without throwing.
+                justification: |
+                  A file with a syntax error is still checked up to the error, and the error must not stop the
+                  linter.
+                tests:
+                  - CommentsIndentationRule_Check_TextWithSyntaxError_ChecksCommentsBeforeTheError
+                  - CommentsIndentationRule_Check_FailureBeforeContent_ReportsNothing
+
+              - id: YamlLint-CommentsIndentationRule-NullDocument
+                title: >-
+                  The CommentsIndentationRule shall throw an argument null exception when the document given to it
+                  is null, when it is called.
+                justification: |
+                  A missing document is a programming error of the caller, and it must show at the call and not
+                  when the findings are read.
+                tests:
+                  - CommentsIndentationRule_Check_NullDocument_ThrowsArgumentNullException

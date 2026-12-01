@@ -5,7 +5,8 @@
 #### Purpose
 
 `SettingsLoader` reads a yamllint-format configuration with the YamlDotNet node model, maps it to
-`YamlLintSettings`, and reports every error with its file, line, and column. It resolves `extends`, reads the
+`YamlLintSettings`, and reports every error with its file, and with its line and column when the error has a
+position. It resolves `extends`, reads the
 ignore files, converts the options of every rule to `OptionValue` and has the implemented rules validate them.
 It is the only unit of the subsystem that uses YamlDotNet.
 

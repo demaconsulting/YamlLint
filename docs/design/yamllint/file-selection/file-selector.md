@@ -6,9 +6,9 @@
 
 `FileSelector` turns the paths a user gave into the list of files to lint. It walks directories, applies the YAML file
 patterns and the ignore patterns, orders the result deterministically, removes duplicates, computes the display path of
-each file, and reports the paths that do not exist or cannot be read. It performs the only file system access of the
-subsystem. It never opens a file: whether a selected file can be read is found, and reported as a failure, by the caller
-that reads it.
+each file, and reports the paths that do not exist and the directories that cannot be read. It performs the only file
+system access of the subsystem. It never opens a file: whether a selected file can be read is found, and reported as a
+failure, by the caller that reads it (`YamlLinter`), so the selector reports no failure for an unreadable file.
 
 #### Data Model
 

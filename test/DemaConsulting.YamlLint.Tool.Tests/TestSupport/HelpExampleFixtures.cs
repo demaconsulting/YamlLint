@@ -35,14 +35,15 @@ namespace DemaConsulting.YamlLint.Tool.Tests.TestSupport;
 internal static class HelpExampleFixtures
 {
     /// <summary>
-    ///     The content of the example file <c>no-final-newline.yaml</c>: one line without a line feed.
+    ///     The content of the example file <c>no-final-newline.yaml</c>: a document start marker and one line
+    ///     without a line feed.
     /// </summary>
-    public const string NoFinalNewlineYaml = "name: demo";
+    public const string NoFinalNewlineYaml = "---\nname: demo";
 
     /// <summary>
     ///     The configuration that stops the search for a configuration file inside the working directory.
     /// </summary>
-    public const string StopperConfiguration = "extends: default\n";
+    public const string StopperConfiguration = "---\nextends: default\n";
 
     /// <summary>
     ///     The files that a command may name and the runner does not save, by file name.

@@ -6,16 +6,20 @@
 
 The `Rules` subsystem is the part of the YamlLint library that knows what a lint rule is. It defines the
 contract that every rule follows, the catalog of rule names that yamllint defines, the typed values and the
-reader that rules use for their options, and the line and terminator view of a document that the line-based
-rules check. Rules know nothing about severity levels, files, configuration, or ignore patterns: they receive a
+reader that rules use for their options, and the line and token views of a document that the rules check. Rules know
+nothing about severity levels, files, configuration, or ignore patterns: they receive a
 document and report findings with a line, a column, and a message. The linting engine adds the level, the file,
 and the rule identifier.
 
-The subsystem contains the units `RuleCatalog` (the catalog, the rule contract, and the creation of rules from
-options), `RuleOptions` (the option values and the option reader), and `SourceDocument` (the line view of a text),
-and one unit for each implemented rule: `TrailingSpacesRule`, `NewLineAtEndOfFileRule`, `NewLinesRule`,
-`LineLengthRule`, and `EmptyLinesRule`. Each rule is a class that implements the rule contract plus one entry in the
-catalog, so adding a rule is a local change.
+The subsystem contains the units `RuleCatalog` (the catalog, the rule contract, and the creation of rules from options),
+`RuleOptions` (the option values and the option reader), `SourceDocument` (the line view of a text, and the conversion
+of an offset into a position), `TokenStream` (the token view of a text), `TokenSpacing` (the measurement of the space
+between two tokens that several rules share), `FlowCollectionRule` (the algorithm and the options that the rules for
+braces and brackets share), and one unit for each implemented rule: `TrailingSpacesRule`, `NewLineAtEndOfFileRule`,
+`NewLinesRule`, `LineLengthRule`, `EmptyLinesRule`, `DocumentStartRule`, `DocumentEndRule`, `ColonsRule`, `CommasRule`,
+`HyphensRule`, `BracesRule`, `BracketsRule`, `CommentsRule`, and `CommentsIndentationRule`. Each rule is a class
+that implements the rule contract plus one entry in the catalog, so adding a rule is a local change. The first five
+rules read lines, and the last nine read the tokens and comments of the document.
 
 ### Interfaces
 
@@ -51,12 +55,17 @@ configuration loader and the linting engine.
 - *Constraints*: `Create` throws `ArgumentException` for a name that is not a rule name that yamllint defines;
   callers validate names first.
 
-**SourceDocument.Create**: The internal line view of a text.
+**SourceDocument.Create, Tokens, GetPosition**: The internal views of a text.
 
-- *Type*: In-process .NET internal static factory.
+- *Type*: In-process .NET internal static factory and members.
 - *Role*: Provider.
-- *Contract*: Returns the numbered lines of a text, each with its text, terminator, and length in code points.
-- *Constraints*: Throws `ArgumentNullException` for `null` text. The text must not start with a byte order mark.
+- *Contract*: `Create` returns the numbered lines of a text, each with its text, terminator, and length in code
+  points. `Tokens` returns the `TokenStream` of the text: the tokens and comments that the YAML scanner reads, each with
+  an exact extent (offset, line, and column), and the failure of the scanner, if any. `GetPosition` converts an
+  offset into the text to a line and column.
+- *Constraints*: `Create` throws `ArgumentNullException` for `null` text. The text must not start with a byte order
+  mark. `Tokens` never throws for text that is not well-formed YAML, is created once per document, and is safe for
+  concurrent use. `GetPosition` throws `ArgumentOutOfRangeException` for an offset outside the text.
 
 ### Design
 
@@ -69,6 +78,18 @@ flowchart TD
     RuleCatalog --> NewLinesRule
     RuleCatalog --> LineLengthRule
     RuleCatalog --> EmptyLinesRule
+    RuleCatalog --> DocumentStartRule
+    RuleCatalog --> DocumentEndRule
+    RuleCatalog --> BracesRule
+    RuleCatalog --> BracketsRule
+    RuleCatalog --> CommentsRule
+    RuleCatalog --> CommentsIndentationRule
+    RuleCatalog --> ColonsRule
+    RuleCatalog --> CommasRule
+    RuleCatalog --> HyphensRule
+    SourceDocument --> TokenStream
+    TokenStream --> SourceDocument
+    TokenStream --> YamlDotNet
     TrailingSpacesRule --> RuleOptions
     TrailingSpacesRule --> SourceDocument
     NewLineAtEndOfFileRule --> RuleOptions
@@ -79,17 +100,85 @@ flowchart TD
     LineLengthRule --> SourceDocument
     EmptyLinesRule --> RuleOptions
     EmptyLinesRule --> SourceDocument
+    DocumentStartRule --> RuleOptions
+    DocumentStartRule --> SourceDocument
+    DocumentStartRule --> TokenStream
+    DocumentEndRule --> RuleOptions
+    DocumentEndRule --> SourceDocument
+    DocumentEndRule --> TokenStream
+    ColonsRule --> RuleOptions
+    ColonsRule --> SourceDocument
+    ColonsRule --> TokenStream
+    ColonsRule --> TokenSpacing
+    CommasRule --> RuleOptions
+    CommasRule --> SourceDocument
+    CommasRule --> TokenStream
+    CommasRule --> TokenSpacing
+    HyphensRule --> RuleOptions
+    HyphensRule --> SourceDocument
+    HyphensRule --> TokenStream
+    HyphensRule --> TokenSpacing
+    TokenSpacing --> TokenStream
+    BracesRule --> FlowCollectionRule
+    BracesRule --> TokenStream
+    BracketsRule --> FlowCollectionRule
+    BracketsRule --> TokenStream
+    FlowCollectionRule --> RuleOptions
+    FlowCollectionRule --> SourceDocument
+    FlowCollectionRule --> TokenStream
+    FlowCollectionRule --> TokenSpacing
+    CommentsRule --> RuleOptions
+    CommentsRule --> SourceDocument
+    CommentsRule --> TokenStream
+    CommentsRule --> TokenSpacing
+    CommentsIndentationRule --> RuleOptions
+    CommentsIndentationRule --> SourceDocument
+    CommentsIndentationRule --> TokenStream
 ```
 
 `RuleCatalog` is the only unit that other subsystems use to obtain rules. It depends on `RuleOptions` (the
 creation result carries option problems, and rules are created from option values), on `SourceDocument` (the
-rule contract takes a document), and on the descriptor of each implemented rule. `RuleOptions` and
-`SourceDocument` do not depend on any other unit of the subsystem. Each rule unit implements the contract of
-`RuleCatalog`, reads its options through `RuleOptions`, and checks a `SourceDocument`.
+rule contract takes a document), and on the descriptor of each implemented rule. `RuleOptions` does not depend on any
+other unit of the subsystem. `SourceDocument` and `TokenStream` depend on each other: the document owns its token
+view and creates it on first use, and the token view uses the text and the position conversion of the document. Each
+rule unit implements the contract of `RuleCatalog`, reads its options through `RuleOptions`, and checks a
+`SourceDocument`; the rules for colons, commas, and hyphens, and `FlowCollectionRule`, measure the space between tokens
+with `TokenSpacing`, which depends on `TokenStream` for the tokens. `BracesRule` and `BracketsRule` derive from
+`FlowCollectionRule`, which holds their algorithm and options. The comment rules read the comment view of
+`TokenStream` and the tokens around each comment; `CommentsIndentationRule` also reads the lines of `SourceDocument`.
 
 A rule is created once for a set of options and then checks many documents, so rule instances are immutable. All
 units of the subsystem are stateless or immutable and safe for concurrent use. The rules are synchronous, CPU
 bound, and perform no I/O; they cannot be canceled, and the linting engine observes cancellation between files.
 
-The subsystem uses only .NET base class library types. Its public types are `RuleCatalog`, `OptionValue`, and
+The subsystem uses .NET base class library types, and YamlDotNet inside `TokenStream` only; no type of YamlDotNet
+appears in another unit or in a public signature. Its public types are `RuleCatalog`, `OptionValue`, and
 `OptionKind`; everything else is internal to the library.
+
+#### Known Differences from yamllint
+
+The rules reproduce the messages and positions of yamllint 1.38, which was compared with this library on the YAML files
+of the repository and on thousands of generated files, with the default options and with many other values. The
+differences that are known, and accepted, are these, each with its cause.
+
+- **A file that does not parse.** A few findings near the error differ: yamllint can report a finding that this library
+  does not, or the reverse. The library stops at the first failure of the YAML scanner and checks only the tokens that
+  are followed by two more tokens, because the scanner can still hold back tokens that depend on later text. yamllint
+  holds back tokens in a similar way, but not at the same place, and the YAML scanner of YamlDotNet is stricter in a few
+  places (for example a comment that follows a plain scalar and is followed by more text, or a comment glued to a
+  closing bracket), so it stops earlier.
+- **Text that YamlDotNet accepts.** The YAML parser accepts a bare document after the marker `...`, a tab after a value
+  (`a:<tab>1`, `a: 1<tab># c`), and a line that starts with `: value`, where yamllint reports a syntax error. YamlDotNet
+  follows YAML 1.2 where PyYAML follows YAML 1.1. The rules check such files and no `syntax` problem is reported, so a
+  finding that yamllint drops because it is at the position of the syntax problem is kept.
+- **A single line without a final line break.** `document-end` reports line 1, where yamllint reports line 0, which is
+  not a position.
+- **A comment on the last line of a text without a final line break.** `comments` checks it, where yamllint can miss
+  it (for example a comment that follows content on that line, or follows a block scalar). The library reads comments
+  from the text, so the missing line break makes no difference.
+- **A carriage return at the end of a file that is not followed by a line feed.** It is not a line break for the line
+  rules, while the YAML scanner reads it as one, so the lines and the tokens can disagree at the end of such a file.
+- **A value below -1 for an option that counts spaces** is a configuration error; yamllint accepts it and then reports
+  every line.
+- **Several findings at the position of the syntax problem.** The library drops the first in the sorted order, and
+  yamllint the first it generated; the number of findings is the same.

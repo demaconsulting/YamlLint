@@ -28,9 +28,10 @@ namespace DemaConsulting.YamlLint.Rules;
 ///     care about line-ending style can see it. Lines end at a line feed; a carriage return directly before
 ///     the line feed belongs to the terminator (<c>"\r\n"</c>), while a lone carriage return stays inside
 ///     the line text. A last line without a terminator is still a line, text that ends with a line feed has
-///     no extra empty last line, and the empty text has no lines. Later token-based rules extend this type
-///     with further views; the line view and the rules that use it stay unchanged. Instances are immutable
-///     and safe for concurrent use.
+///     no extra empty last line, and the empty text has no lines. The token-based rules use a second view,
+///     <see cref="Tokens"/>, which is read from the same text on first use; the line view and the rules that
+///     use it stay unchanged. <see cref="GetPosition"/> converts an offset into the text to the line and column
+///     that rules report. Instances are immutable and safe for concurrent use.
 /// </remarks>
 internal sealed class SourceDocument
 {
@@ -45,6 +46,11 @@ internal sealed class SourceDocument
     private const string CarriageReturnLineFeed = "\r\n";
 
     /// <summary>
+    ///     The token view, created on first use.
+    /// </summary>
+    private readonly Lazy<TokenStream> _tokens;
+
+    /// <summary>
     ///     Initializes a new instance of the <see cref="SourceDocument"/> class.
     /// </summary>
     /// <param name="text">The text of the document.</param>
@@ -53,6 +59,9 @@ internal sealed class SourceDocument
     {
         Text = text;
         Lines = lines;
+
+        // The token view is built once, on first use, so that the line-based rules never pay for it
+        _tokens = new Lazy<TokenStream>(() => TokenStream.Read(this), LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     /// <summary>
@@ -64,6 +73,16 @@ internal sealed class SourceDocument
     ///     Gets the lines of the document in order; the first has number 1.
     /// </summary>
     public IReadOnlyList<SourceLine> Lines { get; }
+
+    /// <summary>
+    ///     Gets the token view of the document: the tokens and comments that the YAML scanner reads from the
+    ///     text, with exact positions.
+    /// </summary>
+    /// <remarks>
+    ///     The view is read on first use and is the same instance every time, also when several threads ask
+    ///     at once. Reading never throws for text that is not well-formed YAML; see <see cref="TokenStream"/>.
+    /// </remarks>
+    public TokenStream Tokens => _tokens.Value;
 
     /// <summary>
     ///     Creates the line view of a text.
@@ -87,7 +106,7 @@ internal sealed class SourceDocument
             var feed = text.IndexOf('\n', start);
             if (feed < 0)
             {
-                lines.Add(new SourceLine(lines.Count + 1, text[start..], string.Empty));
+                lines.Add(new SourceLine(lines.Count + 1, text[start..], string.Empty, start));
                 break;
             }
 
@@ -97,11 +116,67 @@ internal sealed class SourceDocument
             lines.Add(new SourceLine(
                 lines.Count + 1,
                 text[start..end],
-                hasReturn ? CarriageReturnLineFeed : LineFeed));
+                hasReturn ? CarriageReturnLineFeed : LineFeed,
+                start));
             start = feed + 1;
         }
 
         // Expose a read-only wrapper so a caller cannot change the lines by casting the list back
         return new SourceDocument(text, lines.AsReadOnly());
+    }
+
+    /// <summary>
+    ///     Gets the position of an offset into the text: the line and the column, counted in Unicode code
+    ///     points, that rules report.
+    /// </summary>
+    /// <param name="index">
+    ///     The 0-based UTF-16 offset into <see cref="Text"/>; <c>Text.Length</c> is allowed and gives the end of
+    ///     the text.
+    /// </param>
+    /// <returns>
+    ///     The position. An offset inside a line terminator gives the column just after the last character of
+    ///     the line. The end of text that ends with a line break is on the line after the last line, in column 1;
+    ///     the end of other text is just after the last character of the last line; the position of the empty
+    ///     text is line 1, column 1.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="index"/> is negative or greater than the length of <see cref="Text"/>.</exception>
+    public SourcePosition GetPosition(int index)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(index, Text.Length);
+
+        // The empty text has no line, so its end is the start of line 1
+        if (Lines.Count == 0)
+        {
+            return new SourcePosition(index, 1, 1);
+        }
+
+        // The end of text that ends with a line break starts a line that does not exist in the line view
+        var last = Lines[^1];
+        if (index == Text.Length && last.Terminator.Length > 0)
+        {
+            return new SourcePosition(index, last.Number + 1, 1);
+        }
+
+        // Find the last line that starts at or before the offset
+        var low = 0;
+        var high = Lines.Count - 1;
+        while (low < high)
+        {
+            var middle = (low + high + 1) / 2;
+            if (Lines[middle].StartIndex <= index)
+            {
+                low = middle;
+            }
+            else
+            {
+                high = middle - 1;
+            }
+        }
+
+        // An offset inside the terminator is clamped to the end of the line text
+        var line = Lines[low];
+        var offset = Math.Min(index - line.StartIndex, line.Text.Length);
+        return new SourcePosition(index, line.Number, line.ColumnOf(offset));
     }
 }

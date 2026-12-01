@@ -16,6 +16,8 @@ every rule validate its options in the same way and report all problems at once.
   kind and content only; the position is not part of equality. Invariants: text is never `null`, list items are
   never `null`, and a position is either absent or both parts are at least 1. The list content is held as a
   read-only collection over a private copy, so `TryGetList` cannot be used to change the value by casting.
+- `ForbidMode` (internal enumeration): `No`, `All`, and `NonEmpty`, the value of the option `forbid` of the rules for
+  braces and brackets.
 - `RuleOptionProblem` (internal record): the option name (empty for a problem with the rule as a whole) and the
   message.
 - `OptionReader` (internal sealed class): the explicitly set options, and the list of problems found so far.
@@ -34,6 +36,11 @@ value (`false`, `0`, the empty text, or an empty list).
 **OptionReader constructor**: Takes the explicitly set options and the option names that the rule supports.
 It reports every option whose name is not supported, in ordinal order, with a message that lists the supported
 names or says that the rule has no options. Names are case-sensitive.
+
+**OptionReader.ReadFlowForbid(name)**: Reads the option that says which flow collections a rule forbids. A boolean gives
+`All` for `true` and `No` for `false`; the text `non-empty`, compared case-sensitively, gives `NonEmpty`; the default
+when the option is not set is `No`. Any other value (a number, other text, a quoted `true`, or a list) adds a problem
+that says `option "name" must be true, false, or non-empty` and gives `No`.
 
 **OptionReader.ReadBoolean / ReadInteger / ReadChoice / ReadList**: Return the explicitly set value, or the
 default when the option is not set. When the value has the wrong kind, or an integer is outside the inclusive

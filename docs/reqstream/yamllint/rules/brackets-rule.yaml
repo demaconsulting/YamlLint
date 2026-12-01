@@ -1,0 +1,75 @@
+---
+# Software Unit Requirements for the BracketsRule Unit
+#
+# The BracketsRule unit implements the brackets rule: it forbids flow sequences, or limits the spaces inside their
+# brackets. It specializes the FlowCollectionRule unit, which holds the algorithm and the options, for flow sequences.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        sections:
+          - title: BracketsRule Unit Requirements
+            requirements:
+              - id: YamlLint-BracketsRule-Id
+                title: >-
+                  The BracketsRule shall be created through its descriptor with the identifier brackets, with
+                  the default options when none is set.
+                justification: |
+                  The identifier is the name that configuration files and problem reports use for the rule.
+                tests:
+                  - BracketsRule_Create_NoOptions_CreatesRuleWithId
+
+              - id: YamlLint-BracketsRule-Messages
+                title: >-
+                  The BracketsRule shall report a flow sequence that its option forbids with the message "forbidden
+                  flow sequence".
+                justification: |
+                  yamllint names the collection in the message of the forbidden flow sequence, and projects match on
+                  it.
+                tests:
+                  - BracketsRule_Check_ForbiddenMessage_NamesTheFlowSequence
+
+              - id: YamlLint-BracketsRule-TooManyMessage
+                title: >-
+                  The BracketsRule shall report too many spaces inside the brackets of a flow sequence with the
+                  message "too many spaces inside brackets".
+                justification: |
+                  yamllint uses the word brackets in the messages about spaces, and projects match on them.
+                tests:
+                  - BracketsRule_Check_TooManyMessage_NamesTheBrackets
+
+              - id: YamlLint-BracketsRule-TooFewMessage
+                title: >-
+                  The BracketsRule shall report too few spaces inside the brackets of a flow sequence with the
+                  message "too few spaces inside brackets".
+                justification: |
+                  yamllint uses the word brackets in the messages about spaces, and projects match on them.
+                tests:
+                  - BracketsRule_Check_TooFewMessage_NamesTheBrackets
+
+              - id: YamlLint-BracketsRule-TooManyEmptyMessage
+                title: >-
+                  The BracketsRule shall report too many spaces inside the brackets of an empty flow sequence with
+                  the message "too many spaces inside empty brackets".
+                justification: |
+                  yamllint has its own message for an empty collection, and projects match on it.
+                tests:
+                  - BracketsRule_Check_TooManyEmptyMessage_NamesTheEmptyBrackets
+
+              - id: YamlLint-BracketsRule-TooFewEmptyMessage
+                title: >-
+                  The BracketsRule shall report too few spaces inside the brackets of an empty flow sequence with
+                  the message "too few spaces inside empty brackets".
+                justification: |
+                  yamllint has its own message for an empty collection, and projects match on it.
+                tests:
+                  - BracketsRule_Check_TooFewEmptyMessage_NamesTheEmptyBrackets
+
+              - id: YamlLint-BracketsRule-OtherCollections
+                title: >-
+                  The BracketsRule shall neither check nor forbid flow mappings.
+                justification: |
+                  Each of the two rules for flow collections can be configured on its own.
+                tests:
+                  - BracketsRule_Check_OtherCollections_AreNotChecked

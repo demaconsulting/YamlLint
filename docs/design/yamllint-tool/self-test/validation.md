@@ -13,10 +13,10 @@ tool's requirements; it verifies that the tool behaves correctly in the deployme
 
 `Validation` holds no instance state. The class is `internal static`; all state is local to
 `Run` and the private test methods. Three constants hold the text of the files that the lint
-tests write: `ProblemYaml` (trailing spaces on line 1 and a line of more than 80 characters on
-line 2, written with `\u0020` escapes so that no tool trims them), `CleanYaml`, and
-`ConfigurationYaml` (`line-length` as a warning, `trailing-spaces` disabled, extending
-`default`).
+tests write: `ProblemYaml` (a document start marker on line 1, which the default preset requires so that
+the file has no other problem, trailing spaces on line 2, and a line of more than 80 characters on line 3,
+written with `\u0020` escapes so that no tool trims them), `CleanYaml` (it too starts with the marker),
+and `ConfigurationYaml` (`line-length` as a warning, `trailing-spaces` disabled, extending `default`).
 
 #### Key Methods
 

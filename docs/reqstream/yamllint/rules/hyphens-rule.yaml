@@ -1,0 +1,155 @@
+---
+# Software Unit Requirements for the HyphensRule Unit
+#
+# The HyphensRule unit implements the hyphens rule: it limits the spaces after the hyphen of a block sequence entry.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        sections:
+          - title: HyphensRule Unit Requirements
+            requirements:
+              - id: YamlLint-HyphensRule-After
+                title: >-
+                  The HyphensRule shall report the message "too many spaces after hyphen" at the last space after
+                  a hyphen when more spaces than the limit are between the hyphen of a block sequence entry and
+                  its content on one line.
+                justification: |
+                  Content that is far from its hyphen is the violation that the rule exists to find, and yamllint
+                  reports it at the last space.
+                tests:
+                  - HyphensRule_Check_SpacesAfterHyphen_ReportsAtLastSpace
+                  - HyphensRule_Check_SeveralEntries_ReportsEachEntryOverTheLimit
+
+              - id: YamlLint-HyphensRule-NestedContent
+                title: >-
+                  The HyphensRule shall count the spaces after a hyphen up to the content of the entry when the
+                  content is another hyphen or a key.
+                justification: |
+                  An entry that starts a nested list or a mapping is measured to its first token, as yamllint
+                  does.
+                tests:
+                  - HyphensRule_Check_NestedContent_CountsSpacesUpToTheContent
+
+              - id: YamlLint-HyphensRule-OtherLine
+                title: >-
+                  The HyphensRule shall report nothing for a hyphen whose content is on another line, or that is
+                  the last character of the text.
+                justification: |
+                  A line break is not a space, and yamllint does not report a hyphen that ends its line.
+                tests:
+                  - HyphensRule_Check_ContentOnAnotherLine_ReportsNothing
+
+              - id: YamlLint-HyphensRule-NotAnEntry
+                title: >-
+                  The HyphensRule shall not check a hyphen that is not the indicator of a block sequence entry,
+                  such as a hyphen inside a scalar.
+                justification: |
+                  Only the hyphen of a list entry has content that can be too far away.
+                tests:
+                  - HyphensRule_Check_HyphenThatIsNotAnEntry_ReportsNothing
+
+              - id: YamlLint-HyphensRule-Compliant
+                title: >-
+                  The HyphensRule shall report nothing for text whose hyphens are within the limit, and for text
+                  without lists.
+                justification: |
+                  A rule that reports compliant text makes every file noisy.
+                tests:
+                  - HyphensRule_Check_Compliant_ReportsNothing
+
+              - id: YamlLint-HyphensRule-Limit
+                title: >-
+                  The HyphensRule shall accept as many spaces after a hyphen as the option max-spaces-after, and
+                  report more.
+                justification: |
+                  A gap equal to the limit complies.
+                tests:
+                  - HyphensRule_Check_MaxSpacesAfter_SetsTheLimit
+
+              - id: YamlLint-HyphensRule-Off
+                title: >-
+                  The HyphensRule shall not check the spaces after a hyphen when max-spaces-after is -1.
+                justification: |
+                  yamllint switches a check off with -1.
+                tests:
+                  - HyphensRule_Check_MinusOne_SwitchesOffTheCheck
+
+              - id: YamlLint-HyphensRule-Options
+                title: >-
+                  The HyphensRule shall allow one space after a hyphen when the option is not set.
+                justification: |
+                  The default of yamllint makes the rule usable without any option.
+                tests:
+                  - HyphensRule_Create_NoOptions_CreatesRuleWithId
+                  - HyphensRule_Check_NoOptions_UsesDefaultLimit
+
+              - id: YamlLint-HyphensRule-OptionsInvalid
+                title: >-
+                  The HyphensRule shall reject a value of the option max-spaces-after that is not a whole number of
+                  at least -1, naming the option.
+                justification: |
+                  A value that the rule cannot use must be reported where it was made, not replaced by a default.
+                  A value below -1 has no meaning, because only -1 switches the check off.
+                tests:
+                  - HyphensRule_Create_LimitOfWrongKind_ReportsOptionProblem
+                  - HyphensRule_Create_LimitRange_RejectsBelowMinusOne
+
+              - id: YamlLint-HyphensRule-OptionsUnknown
+                title: >-
+                  The HyphensRule shall reject an option that it does not have, and report it together with the
+                  invalid options.
+                justification: |
+                  A misspelled option that is silently ignored makes the rule behave differently from what the
+                  user configured.
+                tests:
+                  - HyphensRule_Create_UnknownAndInvalidOptions_AreReportedTogether
+
+              - id: YamlLint-HyphensRule-LineEndings
+                title: >-
+                  The HyphensRule shall give the same findings for carriage return and line feed line endings as
+                  for line feed line endings, and for text without a final line break.
+                justification: |
+                  The findings must not depend on the line ending of the file.
+                tests:
+                  - HyphensRule_Check_CrlfAndLf_GiveSameFindings
+                  - HyphensRule_Check_NoFinalLineBreak_ReportsLikeWithOne
+
+              - id: YamlLint-HyphensRule-Position
+                title: >-
+                  The HyphensRule shall report line and column numbers that are not shifted by a character outside
+                  the Basic Multilingual Plane in the text.
+                justification: |
+                  yamllint counts positions in characters, so such a character must not move a finding.
+                tests:
+                  - HyphensRule_Check_AstralCharacterInEarlierEntry_ReportsCodePointColumn
+
+              - id: YamlLint-HyphensRule-Documents
+                title: >-
+                  The HyphensRule shall check every document of a text that has several documents.
+                justification: |
+                  A file with several documents is checked as a whole.
+                tests:
+                  - HyphensRule_Check_SeveralDocuments_ChecksEachOne
+
+              - id: YamlLint-HyphensRule-SyntaxError
+                title: >-
+                  The HyphensRule shall check the tokens that were read before a syntax error and report nothing
+                  for a text whose scanner failed before its first tokens were settled, without throwing.
+                justification: |
+                  A file with a syntax error is still checked up to the error, and the error must not stop the
+                  linter.
+                tests:
+                  - HyphensRule_Check_TextWithSyntaxError_ChecksTokensBeforeTheError
+                  - HyphensRule_Check_FailureBeforeContent_ReportsNothing
+
+              - id: YamlLint-HyphensRule-NullDocument
+                title: >-
+                  The HyphensRule shall throw an argument null exception when the document given to it is null,
+                  when it is called.
+                justification: |
+                  A missing document is a programming error of the caller, and it must show at the call and not
+                  when the findings are read.
+                tests:
+                  - HyphensRule_Check_NullDocument_ThrowsArgumentNullException

@@ -13,40 +13,99 @@ sections:
             requirements:
               - id: YamlLint-RuleOptions-Values
                 title: >-
-                  The RuleOptions unit shall represent a rule option as an immutable value of one of four
-                  kinds (boolean, integer, text, or list of text), compare values by kind and content, and
-                  remember the line and column where a value was written.
+                  The RuleOptions unit shall represent a rule option as a value of one of four kinds (boolean,
+                  integer, text, or list of text) that gives back its content for its own kind only.
                 justification: |
-                  Options reach the rules from configuration files and from code. One immutable value type
-                  lets the configuration loader stay independent of the individual rules, and lets a problem
-                  with an option be reported at the place where the option was written.
+                  Options reach the rules from configuration files and from code. One value type lets the
+                  configuration loader stay independent of the individual rules.
                 tests:
                   - OptionValue_Factories_EachKind_HoldContent
                   - OptionValue_TryGet_WrongKind_ReturnsFalse
-                  - OptionValue_Position_CreatedInCode_IsNull
-                  - OptionValue_WithPosition_Positioned_StoresPositionOnCopy
-                  - OptionValue_WithPosition_BelowOne_ThrowsArgumentOutOfRangeException
-                  - OptionValue_Equals_SameAndDifferentValues_ComparesKindAndContent
-                  - OptionValue_List_SourceChangedLater_ValueUnchanged
-                  - OptionValue_TryGetList_CastToMutableCollection_CannotChangeValue
                   - OptionValue_Factories_NullArguments_ThrowsArgumentNullException
                   - OptionValue_ToString_EachKind_IsReadable
 
+              - id: YamlLint-RuleOptions-ValueEquality
+                title: >-
+                  The RuleOptions unit shall compare two option values by kind and content.
+                justification: |
+                  Settings that hold the same options must compare equal, whatever the places where the options
+                  were written.
+                tests:
+                  - OptionValue_Equals_SameAndDifferentValues_ComparesKindAndContent
+
+              - id: YamlLint-RuleOptions-ValuePosition
+                title: >-
+                  The RuleOptions unit shall remember the line and column where an option value was written, and
+                  have no position for a value that was created in code.
+                justification: |
+                  A problem with an option is reported at the place where the option was written, and an option
+                  that was never written has no such place.
+                tests:
+                  - OptionValue_Position_CreatedInCode_IsNull
+                  - OptionValue_WithPosition_Positioned_StoresPositionOnCopy
+                  - OptionValue_WithPosition_BelowOne_ThrowsArgumentOutOfRangeException
+
+              - id: YamlLint-RuleOptions-ValueImmutable
+                title: >-
+                  The RuleOptions unit shall keep an option value unchanged when the list that it was made from, or
+                  the list that it returns, is changed afterwards.
+                justification: |
+                  Settings are shared between threads and runs, so an option value must not change after it is
+                  created.
+                tests:
+                  - OptionValue_List_SourceChangedLater_ValueUnchanged
+                  - OptionValue_TryGetList_CastToMutableCollection_CannotChangeValue
+
               - id: YamlLint-RuleOptions-Validation
                 title: >-
-                  The RuleOptions unit shall give a rule the value of each option it reads or the rule's
-                  default when the option is not set, and shall report every option that is unknown, has the
-                  wrong kind, or is out of range, naming the option and what is accepted.
+                  The RuleOptions unit shall give a rule the value of each option it reads, or the default of the
+                  rule when the option is not set.
                 justification: |
-                  A misspelled or invalid option that is silently ignored makes a rule behave differently
-                  from what the user configured. Reporting each problem with the option name and the accepted
-                  values lets the user fix a configuration without guessing.
+                  Defaults must make a rule usable without any option, and a set option must reach the rule.
                 tests:
                   - OptionReader_Read_NoOptions_ReturnsDefaults
                   - OptionReader_Read_ValidValues_ReturnsSetValues
-                  - OptionReader_ReadInteger_RangeBoundaries_AreInclusive
-                  - OptionReader_Read_WrongKinds_ReportsProblems
+                  - OptionReader_Constructor_NullArguments_ThrowsArgumentNullException
+
+              - id: YamlLint-RuleOptions-UnknownOptions
+                title: >-
+                  The RuleOptions unit shall report every option that the rule does not have, naming the option, in
+                  ordinal order, and treat a name in another case as unknown.
+                justification: |
+                  A misspelled option that is silently ignored makes a rule behave differently from what the user
+                  configured.
+                tests:
                   - OptionReader_Constructor_UnknownOptions_ReportsEachInOrdinalOrder
                   - OptionReader_Constructor_RuleWithoutOptions_ReportsAnyOption
                   - OptionReader_Constructor_DifferentCase_IsUnknown
-                  - OptionReader_Constructor_NullArguments_ThrowsArgumentNullException
+
+              - id: YamlLint-RuleOptions-InvalidOptions
+                title: >-
+                  The RuleOptions unit shall report every option that has the wrong kind or is out of range, naming
+                  the option and what is accepted, and accept the boundaries of a range.
+                justification: |
+                  An invalid option that is silently ignored makes a rule behave differently from what the user
+                  configured. Reporting each problem with the option name and the accepted values lets the user fix
+                  a configuration without guessing.
+                tests:
+                  - OptionReader_ReadInteger_RangeBoundaries_AreInclusive
+                  - OptionReader_Read_WrongKinds_ReportsProblems
+
+              - id: YamlLint-RuleOptions-ForbidChoice
+                title: >-
+                  The RuleOptions unit shall read the option that says which flow collections are forbidden as true,
+                  false, or the word non-empty.
+                justification: |
+                  The rules for braces and brackets accept a boolean or a word for one option, which none of the
+                  other option readers accepts.
+                tests:
+                  - OptionReader_ReadFlowForbid_AcceptedValues_ReturnTheMode
+
+              - id: YamlLint-RuleOptions-ForbidChoiceInvalid
+                title: >-
+                  The RuleOptions unit shall report any other value of the option that says which flow collections
+                  are forbidden, naming the option and what is accepted.
+                justification: |
+                  A misspelled word must not silently forbid nothing.
+                tests:
+                  - OptionReader_ReadFlowForbid_OtherValues_ReportsProblem

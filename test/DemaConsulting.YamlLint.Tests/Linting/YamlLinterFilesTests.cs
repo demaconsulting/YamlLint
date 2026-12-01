@@ -62,7 +62,7 @@ public class YamlLinterFilesTests
     /// <param name="workingDirectory">The working directory.</param>
     /// <returns>The request.</returns>
     private static LintFilesRequest DefaultRequest(string workingDirectory) =>
-        new() { Settings = YamlLintSettings.Default, WorkingDirectory = workingDirectory };
+        new() { Settings = TestSettings.LineRules, WorkingDirectory = workingDirectory };
 
     /// <summary>
     ///     Validates that a directory is walked, YAML files are selected, and problems carry display paths.
@@ -98,7 +98,7 @@ public class YamlLinterFilesTests
         temp.WriteFile("generated/a.yaml", BadContent);
         temp.WriteFile("b.yaml", BadContent);
         temp.WriteFile("c.cfg", BadContent);
-        var settings = YamlLintSettings.Default with
+        var settings = TestSettings.LineRules with
         {
             Ignore = IgnorePatternSet.Parse("generated/"),
             YamlFiles = ["*.cfg"]
@@ -123,7 +123,7 @@ public class YamlLinterFilesTests
         temp.WriteFile("project/keep/b.yaml", BadContent);
         var request = new LintFilesRequest
         {
-            Settings = YamlLintSettings.Default with { Ignore = IgnorePatternSet.Parse("/skip/") },
+            Settings = TestSettings.LineRules with { Ignore = IgnorePatternSet.Parse("/skip/") },
             WorkingDirectory = temp.Path,
             SettingsRoot = temp.Combine("project"),
             Paths = [temp.Combine("project")]
@@ -147,7 +147,7 @@ public class YamlLinterFilesTests
         using var temp = new TempDirectory();
         temp.WriteFile("project/inside.yaml", BadContent);
         temp.WriteFile("outside.yaml", BadContent);
-        var settings = YamlLintSettings.Default.WithRule(
+        var settings = TestSettings.LineRules.WithRule(
             "trailing-spaces",
             RuleSettings.Enable() with { Ignore = IgnorePatternSet.Parse("*.yaml") });
         var request = new LintFilesRequest
@@ -358,7 +358,7 @@ public class YamlLinterFilesTests
         temp.WriteFile("a.yaml", BadContent);
         temp.WriteFile("b.yaml", BadContent);
         var paths = new List<string> { "a.yaml" };
-        var request = new LintFilesRequest { Settings = YamlLintSettings.Default, WorkingDirectory = temp.Path, Paths = paths };
+        var request = new LintFilesRequest { Settings = TestSettings.LineRules, WorkingDirectory = temp.Path, Paths = paths };
 
         // Act: change the caller's list, try to change the request's list, and lint
         paths.Add("b.yaml");
@@ -387,7 +387,7 @@ public class YamlLinterFilesTests
         // Act: lint both
         var result = await LintAsync(new LintFilesRequest
         {
-            Settings = YamlLintSettings.Default,
+            Settings = TestSettings.LineRules,
             WorkingDirectory = temp.Path,
             Paths = ["binary.yaml", "missing.yaml"]
         });

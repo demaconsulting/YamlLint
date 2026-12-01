@@ -140,7 +140,7 @@ public class IntegrationTests
         // Assert: file, position, message, and rule are reported
         Assert.Equal(1, exitCode);
         Assert.Contains("a.yaml", sandbox.Output);
-        Assert.Contains("1:11", sandbox.Output);
+        Assert.Contains("2:11", sandbox.Output);
         Assert.Contains("trailing spaces", sandbox.Output);
         Assert.Contains("(trailing-spaces)", sandbox.Output);
     }
@@ -240,7 +240,7 @@ public class IntegrationTests
 
         // Assert: exactly one parsable line
         Assert.Equal(1, exitCode);
-        Assert.Equal("a.yaml:1:11: [error] trailing spaces (trailing-spaces)\n", sandbox.Output.ReplaceLineEndings("\n"));
+        Assert.Equal("a.yaml:2:11: [error] trailing spaces (trailing-spaces)\n", sandbox.Output.ReplaceLineEndings("\n"));
     }
 
     /// <summary>
@@ -260,7 +260,7 @@ public class IntegrationTests
         // Assert: one annotation with file, line, column, and title
         Assert.Equal(1, exitCode);
         Assert.Equal(
-            "::error file=a.yaml,line=1,col=11,title=trailing-spaces::trailing spaces (trailing-spaces)\n",
+            "::error file=a.yaml,line=2,col=11,title=trailing-spaces::trailing spaces (trailing-spaces)\n",
             sandbox.Output.ReplaceLineEndings("\n"));
     }
 
@@ -283,7 +283,7 @@ public class IntegrationTests
         using var document = JsonDocument.Parse(sandbox.Output);
         var problem = document.RootElement.GetProperty("problems")[0];
         Assert.Equal("a.yaml", problem.GetProperty("file").GetString());
-        Assert.Equal(1, problem.GetProperty("line").GetInt32());
+        Assert.Equal(2, problem.GetProperty("line").GetInt32());
         Assert.Equal(11, problem.GetProperty("column").GetInt32());
         Assert.Equal("trailing-spaces", problem.GetProperty("rule").GetString());
         Assert.Equal("yamllint help trailing-spaces", problem.GetProperty("helpCommand").GetString());
@@ -378,15 +378,20 @@ public class IntegrationTests
     [Fact]
     public void YamlLintTool_RuleHelp_ReportedRuleId_HasHelpTopic()
     {
-        // Arrange: a file that triggers every reportable problem: a syntax error, trailing spaces, three blank
-        // lines, a long line, and no final line feed, with the line break rule set to Windows line breaks
+        // Arrange: a file that triggers every reportable problem: a syntax error, a missing document start,
+        // trailing spaces, three blank lines, a long line, spaces around a colon, a comma, and a hyphen, spaces
+        // inside braces and brackets, a close comment without a starting space, a comment that is indented like
+        // neither entry, and no final line feed or document end, with the line break rule set to Windows line
+        // breaks and the document end rule turned on
         using var sandbox = new LintSandbox();
+        const string configuration = "{extends: default, rules: {new-lines: {type: dos}, document-end: enable}}";
+        var longLine = "d: " + string.Join(' ', Enumerable.Repeat("word", 25));
         sandbox.Write(
             "all.yaml",
-            "a:\n  b: 1\u0020\u0020\n c: 2\n\n\n\nd: " + string.Join(' ', Enumerable.Repeat("word", 25)));
+            "a  :\n  b: 1\u0020\u0020\n c: 2\n\n\n\nf: [x,  y]\ng:\n  -   x\nh: { z: 1}\ni: [ w]\nj: 1 #c\n # k\n" + longLine);
 
         // Act: lint with the JSON format, then ask for the help topic of each reported rule
-        var exitCode = Program.Main(["-f", "json", "-d", "{extends: default, rules: {new-lines: {type: dos}}}", "all.yaml"]);
+        var exitCode = Program.Main(["-f", "json", "-d", configuration, "all.yaml"]);
         using var document = JsonDocument.Parse(sandbox.Output);
         var problems = document.RootElement.GetProperty("problems").EnumerateArray().ToList();
         var helps = problems
@@ -402,7 +407,7 @@ public class IntegrationTests
             return (entry.Rule, entry.Command, ExitCode: helpExitCode, Output: helpOutput);
         }).ToList();
 
-        // Assert: all six ids were reported, and each command prints the card of exactly that rule
+        // Assert: every reportable id was reported, and each command prints the card of exactly that rule
         Assert.Equal(1, exitCode);
         var syntaxMessage = problems
             .Single(problem => problem.GetProperty("rule").GetString() == "syntax")
@@ -942,6 +947,65 @@ public class IntegrationTests
         Assert.NotEqual(0, exitCode);
         Assert.Contains("Failed to write results file", output);
         Assert.False(File.Exists(resultsFile), "No results file can exist in a missing directory");
+    }
+
+    /// <summary>
+    ///     Test that self-validation creates its own temporary directories below the temporary directory of the
+    ///     operating system, removes them again, and creates none of its own files in the working directory.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_Validate_Run_CreatesFilesOnlyBelowTemporaryDirectory()
+    {
+        // The name prefix of the temporary directories that self-validation creates
+        const string toolPrefix = "yamllint_validation_";
+
+        // Arrange: an empty working directory, and an existing temporary directory for the process that is watched
+        // for the directories of the tool
+        var directory = Directory.CreateTempSubdirectory("yamllint-tool-validate-").FullName;
+        var temporaryRoot = Directory.CreateTempSubdirectory("yamllint-tool-temp-").FullName;
+        var environment = new Dictionary<string, string>
+        {
+            ["TMP"] = temporaryRoot,
+            ["TEMP"] = temporaryRoot,
+            ["TMPDIR"] = temporaryRoot
+        };
+        using var created = new ManualResetEventSlim(initialState: false);
+        using var watcher = new FileSystemWatcher(temporaryRoot)
+        {
+            NotifyFilter = NotifyFilters.DirectoryName
+        };
+        watcher.Created += (_, e) =>
+        {
+            if (e.Name is not null && e.Name.StartsWith(toolPrefix, StringComparison.Ordinal))
+            {
+                created.Set();
+            }
+        };
+        watcher.EnableRaisingEvents = true;
+        try
+        {
+            // Act: run self-validation in the working directory with the redirected temporary directory
+            var exitCode = Runner.RunWithEnvironment(out _, directory, environment, "dotnet", _dllPath, "--validate");
+
+            // Assert: validation succeeded, a directory of the tool was created below the temporary directory (the
+            // notification may arrive after the process ended), none of them remain, and the tool created nothing
+            // in the working directory. Other entries in the temporary directory are not the tool's and are ignored.
+            Assert.Equal(0, exitCode);
+            Assert.True(
+                created.Wait(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken),
+                "The tool did not create its directory below the temporary directory");
+            var leftovers = Directory.EnumerateFileSystemEntries(temporaryRoot, toolPrefix + "*")
+                .Select(Path.GetFileName)
+                .ToArray();
+            Assert.True(leftovers.Length == 0, $"Left by the tool: {string.Join(", ", leftovers)}");
+            Assert.Empty(Directory.EnumerateFileSystemEntries(directory));
+        }
+        finally
+        {
+            watcher.EnableRaisingEvents = false;
+            Directory.Delete(directory, recursive: true);
+            Directory.Delete(temporaryRoot, recursive: true);
+        }
     }
 
     /// <summary>

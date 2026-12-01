@@ -31,7 +31,9 @@ configuration.
 Algorithm: (1) validate the arguments in the call itself, so that an argument error is thrown by the call and not
 by the returned task; (2) throw `OperationCanceledException` from the task when the token is already canceled;
 (3) when `configFile` is given, load it with `SettingsLoader.LoadFileAsync`; the root is the directory of its full
-path, and relative paths are relative to the current directory of the process, as in the loader; (4) otherwise,
+path. A relative `configFile` argument is resolved against the current directory of the process, as in the loader;
+the paths that the configuration contains (`extends` and `ignore-from-file`) are relative to the directory of the
+configuration file, not to the current directory; (4) otherwise,
 when `configData` is given, load it with `SettingsLoader.ParseConfigData`, with the full working directory as the
 base for relative paths; the root is the full working directory; (5) otherwise search with
 `SettingsLocator.Find(workingDirectory)`: a found file is loaded as in step 3 (its diagnostics name it by its full

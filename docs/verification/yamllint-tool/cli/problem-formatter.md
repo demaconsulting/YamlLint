@@ -61,6 +61,10 @@ line breaks, colon and comma, and an existing escape are escaped by `EscapeData`
 `EscapeProperty` as documented, without double escaping. This scenario is tested by
 `ProblemFormatter_Escape_SpecialCharacters_ProducesPercentEncoding`.
 
+**ProblemFormatter_Escape_PropertyAndDataCharacters_EscapeColonAndCommaOnlyInProperties**: The text `a:b,c%` is escaped
+by `EscapeProperty` to `a%3Ab%2Cc%25` and by `EscapeData` to `a:b,c%25`. This scenario is tested by
+`ProblemFormatter_Escape_PropertyAndDataCharacters_EscapeColonAndCommaOnlyInProperties`.
+
 **ProblemFormatter_Write_JsonFormat_WritesSummaryProblemsAndHelpCommands**: The JSON output has the
 tool, version, every summary field, every problem field including `helpCommand`, an empty
 `failures` array, and the `help` commands. This scenario is tested by

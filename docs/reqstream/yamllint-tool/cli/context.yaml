@@ -122,15 +122,24 @@ sections:
 
               - id: YamlLintTool-Context-LogWriteFailure
                 title: >-
-                  The Context class shall report a log file that can no longer be written once on stderr, fail the
-                  run with exit code 1, and not throw from its output methods or when disposed.
+                  The Context class shall report a log file that can no longer be written once on stderr and fail
+                  the run with exit code 1.
                 justification: |
-                  A log that silently stops is lost audit evidence, and an exception from an output method would
-                  end the run in the middle of a report; the failure must be visible, must fail the run, and
-                  must leave the rest of the output intact.
+                  A log that silently stops is lost audit evidence; the failure must be visible and must fail the
+                  run.
                 tests:
                   - Context_WriteLine_LogWriteFails_ReportsOnceAndDoesNotThrow
                   - Context_WriteError_SilentLogWriteFails_FailsRunWithoutThrowing
+
+              - id: YamlLintTool-Context-LogWriteNoThrow
+                title: >-
+                  The Context class shall not throw from its output methods or when disposed when the log file
+                  can no longer be written.
+                justification: |
+                  An exception from an output method would end the run in the middle of a report, so a failing
+                  log must leave the rest of the output intact.
+                tests:
+                  - Context_WriteLine_LogWriteFails_ReportsOnceAndDoesNotThrow
                   - Context_Dispose_LogCloseFails_DoesNotThrow
 
               - id: YamlLintTool-Context-Paths

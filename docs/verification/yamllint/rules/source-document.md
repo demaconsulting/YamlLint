@@ -3,9 +3,10 @@
 #### Verification Approach
 
 `SourceDocument` is verified with unit tests in `SourceDocumentTests.cs`. The unit depends only on the .NET base
-class library, so no mocking is required. The tests build documents with the `Yaml` test helper, which makes
+class library and on the `TokenStream` that it owns, so no mocking is required. The tests build documents with the
+`Yaml` test helper, which makes
 line endings, trailing spaces, and a missing final line feed explicit in the test code, and assert on the lines,
-their text, terminators, and lengths.
+their text, terminators, lengths, line offsets, and positions.
 
 #### Test Environment
 
@@ -20,6 +21,10 @@ N/A - standard test environment.
 - The length counts code points, with a surrogate pair counted once and an unpaired surrogate counted as one.
 - The column of a position counts code points, may point just after the last character, and rejects an index
   outside the line.
+- Each line knows the offset of its first character, and an offset into the text is converted to a line and column
+  that counts code points, with an offset inside a terminator clamped to the end of the line text, the end of the text
+  and the empty text defined, and an offset outside the text rejected.
+- The token view is the same instance every time it is asked.
 
 #### Test Scenarios
 
@@ -68,3 +73,36 @@ scenario is tested by `SourceLine_ColumnOf_PlainText_IsIndexPlusOne`.
 
 **SourceLine_ColumnOf_IndexOutOfRange_ThrowsArgumentOutOfRangeException**: A negative index or one beyond the end
 is rejected. This scenario is tested by `SourceLine_ColumnOf_IndexOutOfRange_ThrowsArgumentOutOfRangeException`.
+
+**SourceLine_StartIndex_IsOffsetOfLineInText**: Each line has the offset of its first character, after the terminators
+of the lines before it. This scenario is tested by `SourceLine_StartIndex_IsOffsetOfLineInText`.
+
+**SourceDocument_GetPosition_OffsetInText_GivesLineAndColumn**: Offsets in two lines, including the end of text after
+a final line feed, give 1-based lines and columns. This scenario is tested by
+`SourceDocument_GetPosition_OffsetInText_GivesLineAndColumn`.
+
+**SourceDocument_GetPosition_InsideCrlfTerminator_GivesColumnAfterLineText**: An offset on the carriage return or the
+line feed of a terminator gives the column after the line text, and the end of text without terminator the column
+after the last character. This scenario is tested by
+`SourceDocument_GetPosition_InsideCrlfTerminator_GivesColumnAfterLineText`.
+
+**SourceDocument_GetPosition_EndOfTextWithoutFinalLineBreak_IsAfterLastCharacter**: The end of text without a final
+line break is just after its last character. This scenario is tested by
+`SourceDocument_GetPosition_EndOfTextWithoutFinalLineBreak_IsAfterLastCharacter`.
+
+**SourceDocument_GetPosition_EmptyText_IsLineOneColumnOne**: The empty text gives line 1, column 1. This scenario is
+tested by `SourceDocument_GetPosition_EmptyText_IsLineOneColumnOne`.
+
+**SourceDocument_GetPosition_AstralCharacter_CountsCodePoints**: An astral character before the offset counts once in
+the column. This scenario is tested by `SourceDocument_GetPosition_AstralCharacter_CountsCodePoints`.
+
+**SourceDocument_GetPosition_OffsetOutOfRange_ThrowsArgumentOutOfRangeException**: A negative offset or one beyond the
+end of the text is rejected. This scenario is tested by
+`SourceDocument_GetPosition_OffsetOutOfRange_ThrowsArgumentOutOfRangeException`.
+
+**SourceDocument_Tokens_SameInstanceEveryTime**: The token view is the same instance for every call, also from many
+threads. This scenario is tested by `SourceDocument_Tokens_SameInstanceEveryTime`.
+
+**SourceDocument_Tokens_ConcurrentFirstAccess_SharesOneInstance**: Sixteen threads, released together by a barrier, make
+the first access to the token view of a document at once. No thread fails and every thread receives the same instance
+that later access returns. This scenario is tested by SourceDocument_Tokens_ConcurrentFirstAccess_SharesOneInstance.

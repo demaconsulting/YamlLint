@@ -72,13 +72,14 @@ temporary folder for each test. No services or special configuration are require
 - Settings built in code control which rules run and at which level.
 - Settings shared by 16 threads give every one of 200 concurrent runs the problems of a sequential run.
 - Linting a directory selects the YAML files, including those in hidden folders, and honors the ignore patterns.
-- All five implemented rules report through the public API; invalid YAML is a `syntax` problem with a position;
-  directive comments suppress problems; levels and disabled rules are honored.
+- All 14 implemented rules report through the public API (the five line rules, and the rules for document markers,
+  spacing, flow collections, and comments, each with its own system test); invalid YAML is a `syntax` problem with a
+  position; directive comments suppress problems; levels and disabled rules are honored.
 - A file with a syntax error and a line-rule violation reports both problems.
 - A first-line `disable-file` directive suppresses the problems of the rules; this system test does not assert
   how syntax problems are treated.
 - The ignore patterns of one rule skip the files that they name for that rule only.
-- Each of the five rules and the `syntax` check reports the message of yamllint at its line and column, at the
+- Each of the five line rules and the `syntax` check reports the message of yamllint at its line and column, at the
   level `error`.
 - Each problem carries file, line, column, level, rule, and message, in a deterministic order, and a repeated run
   gives the same problems.
@@ -163,7 +164,7 @@ is tested by `YamlLint_Lint_SharedSettings_ConcurrentUse_GivesIdenticalResults`.
 hidden folder, an ignored folder, and a text file is linted; the first two give problems and the others do not. This
 scenario is tested by `YamlLint_Lint_Directory_SelectsYamlFilesAndHonorsIgnore`.
 
-**YamlLint_Lint_LineRuleViolations_ReportsProblems**: A text that violates all five implemented rules gives a
+**YamlLint_Lint_LineRuleViolations_ReportsProblems**: A text that violates all five line rules gives a
 problem of each. This scenario is tested by `YamlLint_Lint_LineRuleViolations_ReportsProblems`.
 
 **YamlLint_Lint_InvalidYaml_ReportsSyntaxProblem**: A mapping with a wrongly indented key gives one error-level
@@ -178,6 +179,46 @@ gives exactly one error-level problem with the full yamllint message at the yaml
 2:5, `line too long (84 > 80 characters)` at 2:81, `no new line character at the end of file` at 2:5,
 `wrong new line character: expected \n` at 1:5, `too many blank lines (3 > 2)` at 4:1), and the syntax text gives a
 `syntax` problem at 3:2 with a message. This scenario is tested by `YamlLint_Lint_EachRule_ReportsMessageAndLocation`.
+
+**YamlLint_Lint_TokenRuleViolations_ReportsProblems**: A first document without a start marker followed by a second one
+is linted with the marker rules required, and a text with both markers is linted with them forbidden; each reports its
+message at the position of yamllint. This scenario is tested by `YamlLint_Lint_TokenRuleViolations_ReportsProblems`.
+
+**YamlLint_Lint_TokenRulePresets_FollowTheirDefinition**: The default settings require the start marker as a warning and
+leave the end marker off, and the relaxed settings leave both off. This scenario is tested by
+`YamlLint_Lint_TokenRulePresets_FollowTheirDefinition`.
+
+**YamlLint_Lint_SpacingRuleViolations_ReportsProblems**: Spaces around colons, commas, and hyphens are reported with the
+message and position of yamllint, at the level of the default settings. This scenario is tested by
+`YamlLint_Lint_SpacingRuleViolations_ReportsProblems`.
+
+**YamlLint_Lint_SpacingRulePresets_FollowTheirDefinition**: The default settings report the spacing rules as errors with
+the default limits, and the relaxed settings as warnings with the same limits. This scenario is tested by
+`YamlLint_Lint_SpacingRulePresets_FollowTheirDefinition`.
+
+**YamlLint_Lint_FlowCollectionViolations_ReportsProblems**: Spaces inside braces and brackets, and a forbidden flow
+sequence, are reported with the message and position of yamllint. This scenario is tested by
+`YamlLint_Lint_FlowCollectionViolations_ReportsProblems`.
+
+**YamlLint_Lint_FlowCollectionPresets_FollowTheirDefinition**: The default settings allow no space inside braces and
+brackets, and the relaxed settings allow one and report the violation as a warning. This scenario is tested by
+`YamlLint_Lint_FlowCollectionPresets_FollowTheirDefinition`.
+
+**YamlLint_Lint_CommentRuleViolations_ReportsProblems**: A close comment without a starting space and a comment that is
+indented like neither entry are reported with the message and position of yamllint, and the options change what is
+reported. This scenario is tested by `YamlLint_Lint_CommentRuleViolations_ReportsProblems`.
+
+**YamlLint_Lint_CommentRulePresets_FollowTheirDefinition**: The default settings report the comment rules as warnings,
+and the relaxed settings do not check comments. This scenario is tested by
+`YamlLint_Lint_CommentRulePresets_FollowTheirDefinition`.
+
+**YamlLint_Lint_TokenRulesOnInvalidYaml_ReportsSyntaxAndEarlierProblems**: A document without a start marker whose last
+line has a quoted scalar that is never closed gives the missing-marker warning before the error and the `syntax`
+problem, in order. This scenario is tested by `YamlLint_Lint_TokenRulesOnInvalidYaml_ReportsSyntaxAndEarlierProblems`.
+
+**YamlLint_Lint_TokenRulesAndDirectives_SuppressProblems**: Three documents that lack the start marker, each with a
+directive that covers its first line, report nothing, and a directive for another rule does not suppress the problem.
+This scenario is tested by `YamlLint_Lint_TokenRulesAndDirectives_SuppressProblems`.
 
 **YamlLint_Lint_DirectiveComments_SuppressProblems**: A disable-line comment, a disabled range, and a trailing
 disable-line comment suppress their trailing spaces and the uncovered line is reported. This scenario is tested by

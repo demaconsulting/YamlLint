@@ -15,9 +15,10 @@ YamlLint is a YAML linter and fixer for .NET, delivered as the `DemaConsulting.Y
 library. It is a .NET equivalent of Python's yamllint and yamlfix, reading yamllint-compatible `.yamllint.yaml`
 configuration, so a project can lint its YAML without installing Python.
 
-This version lints with five of yamllint's 23 rules and reports YAML that cannot be parsed. The other 18 rules
-are accepted in the configuration but do not report anything yet. More rules and the `--fix` capability (the
-yamlfix equivalent) are coming.
+This version lints with 14 of yamllint's 23 rules (the line rules and the rules for document markers, spacing,
+flow collections, and comments) and reports YAML that cannot be parsed. All 23 rule names are accepted in the
+configuration, with their options; the other 9 rules do not report anything yet. More rules and the `--fix`
+capability (the yamlfix equivalent) are coming.
 
 ## Scope
 
@@ -116,8 +117,8 @@ A problem report in the default `standard` format looks like this:
 
 ```text
 bad.yaml
-  1:11  error    trailing spaces  (trailing-spaces)
-  2:81  error    line too long (98 > 80 characters)  (line-length)
+  2:11  error    trailing spaces  (trailing-spaces)
+  3:81  error    line too long (98 > 80 characters)  (line-length)
 
 2 problems: 2 errors, 0 warnings in 1 file
 Rule help: yamllint help line-length, yamllint help trailing-spaces
@@ -126,7 +127,7 @@ All help topics: yamllint help
 
 Each problem has a line, a 1-based column, a level (`error` or `warning`), a message that uses the wording of
 yamllint, and the rule that found it. YAML that cannot be parsed is reported as a `syntax` problem, and the
-rules that work on lines still run on such a file.
+rules still check the text before the error (the line rules check every line).
 
 ## Display Help
 
@@ -149,13 +150,14 @@ yamllint help getting-started
 yamllint help line-length
 ```
 
-There are 13 topics: `getting-started`, `command-line`, `configuration`, `directives`, `output-formats`, `rules`,
+There are 22 topics: `getting-started`, `command-line`, `configuration`, `directives`, `output-formats`, `rules`,
 `syntax`, `self-validation`, and one for each rule that is checked (`line-length`, `trailing-spaces`,
-`new-line-at-end-of-file`, `new-lines`, and `empty-lines`). Every rule that appears in a report has a topic with
-the rule's name: it says what the rule checks, lists its options with their defaults, shows a failing and a
-corrected example, and explains how to fix the problem. The `rules` topic lists all 23 yamllint rules and which of
-them are checked, and `syntax` explains the problem that is reported for YAML that cannot be parsed. `--tag rule`
-lists the rule topics.
+`new-line-at-end-of-file`, `new-lines`, `empty-lines`, `document-start`, `document-end`, `colons`, `commas`, `hyphens`,
+`braces`, `brackets`, `comments`, and `comments-indentation`). Every rule that appears in a report has a topic with the
+rule's name: it says what the rule checks, lists its options with their defaults, shows a failing and a corrected
+example, and explains how to fix the problem. The `rules` topic lists all 23 yamllint rules and which of them are
+checked, and `syntax` explains the problem that is reported for YAML that cannot be parsed. `--tag rule` lists the rule
+topics.
 
 Add `--search <words>` to find a topic, `--example <name>` to print one example of a topic, and
 `--json` to get any help answer as JSON. `help` is a command, not an option: it must be the first
@@ -189,6 +191,26 @@ A program that uses the library gets the same discovery from `SettingsResolver.R
 warnings and larger limits. A configuration without `extends` starts with no rule enabled, so begin it with
 `extends: default`. `extends` also accepts the path of another configuration file; the rules of your file change
 the base option by option.
+
+This table gives the level of each rule that is checked now in each preset (a rule that is off reports nothing). The
+nine rules that are not checked yet are accepted and listed by `yamllint help rules`.
+
+| Rule | `default` | `relaxed` |
+| :--- | :--- | :--- |
+| `braces` | error | warning (`max-spaces-inside: 1`) |
+| `brackets` | error | warning (`max-spaces-inside: 1`) |
+| `colons` | error | warning |
+| `commas` | error | warning |
+| `comments` | warning | off |
+| `comments-indentation` | warning | off |
+| `document-end` | off | off |
+| `document-start` | warning | off |
+| `empty-lines` | error | warning |
+| `hyphens` | error | warning |
+| `line-length` | error | warning (`allow-non-breakable-inline-mappings: true`) |
+| `new-line-at-end-of-file` | error | error |
+| `new-lines` | error | error |
+| `trailing-spaces` | error | error |
 
 ```yaml
 extends: default
@@ -247,33 +269,50 @@ Every rule has a name, a level, and optionally options. `yamllint help <rule>` e
 | `new-line-at-end-of-file` | A missing line break at the end of the file | error |
 | `new-lines` | A line break style other than `type` (`unix`, `dos`, or `platform`; default `unix`) | error |
 | `empty-lines` | More than `max` (default 2) blank lines in a row; `max-start` and `max-end` at the edges | error |
+| `document-start` | A document that does not start with `---`, or, with `present: false`, one that does | warning |
+| `document-end` | A document that does not end with `...`, or, with `present: false`, one that does | disabled |
+| `colons` | Spaces before a colon (more than 0) or after it (more than 1), and after a question mark | error |
+| `commas` | Spaces before a comma (more than 0), or after it (fewer than 1 or more than 1) | error |
+| `hyphens` | More than 1 space after the hyphen of a list entry | error |
+| `braces` | A flow mapping `{...}` that is forbidden, or has spaces inside the braces | error |
+| `brackets` | A flow sequence `[...]` that is forbidden, or has spaces inside the brackets | error |
+| `comments` | A comment with no space after `#`, or fewer than 2 spaces after content | warning |
+| `comments-indentation` | A comment on its own line not indented like the content around it | warning |
 
 The options of `line-length` are `max`, `allow-non-breakable-words` (default `true`), and
-`allow-non-breakable-inline-mappings` (default `false`).
+`allow-non-breakable-inline-mappings` (default `false`). The other options are:
+
+- `document-start`, `document-end`: `present` (`true`; `false` forbids the marker).
+- `colons`: `max-spaces-before` (0) and `max-spaces-after` (1).
+- `commas`: `max-spaces-before` (0), `min-spaces-after` (1), and `max-spaces-after` (1).
+- `hyphens`: `max-spaces-after` (1).
+- `braces` and `brackets`: `forbid` (`false`; `true` or `non-empty`), `min-spaces-inside` (0),
+  `max-spaces-inside` (0), `min-spaces-inside-empty` (-1), and `max-spaces-inside-empty` (-1).
+- `comments`: `require-starting-space` (`true`), `ignore-shebangs` (`true`), and `min-spaces-from-content` (2).
+- `comments-indentation`: no options.
+
+Every option that counts spaces is an unquoted whole number from -1 up, and -1 switches that check off. For the
+empty-collection options of `braces` and `brackets`, -1 means that the option for a collection that is not empty
+applies. The `forbid` option takes `true`, `false`, or the word `non-empty`; `present`, `require-starting-space`,
+and `ignore-shebangs` take `true` or `false`. A value below -1, a fraction, a quoted number, or a word where a number
+is expected is a configuration error that names the option. The `default` preset makes `document-start`,
+`comments`, and `comments-indentation` warnings and leaves `document-end` off; the `relaxed` preset turns `comments`,
+`comments-indentation`, and `document-start` off and allows one space inside braces and brackets.
 
 The always-on `syntax` problem reports YAML that cannot be parsed. Its column is approximate for some errors, and
 only `# yamllint disable-file` suppresses it.
 
 ## Rules Accepted But Not Yet Checked
 
-The following 18 rules are accepted in the configuration, with their options, so that a configuration written for
+The following 9 rules are accepted in the configuration, with their options, so that a configuration written for
 Python's yamllint loads and an unknown name is still caught. They are enabled and do nothing until a later
 version checks them:
 
 | Rule | Level in `default` |
 | --- | --- |
 | `anchors` | error |
-| `braces` | error |
-| `brackets` | error |
-| `colons` | error |
-| `commas` | error |
-| `comments` | warning |
-| `comments-indentation` | warning |
-| `document-end` | disabled |
-| `document-start` | warning |
 | `empty-values` | disabled |
 | `float-values` | disabled |
-| `hyphens` | error |
 | `indentation` | error |
 | `key-duplicates` | error |
 | `key-ordering` | disabled |
@@ -283,6 +322,22 @@ version checks them:
 
 More rules and the `--fix` capability are coming. `yamllint help rules` always shows what the installed version
 checks.
+
+## Known Differences from yamllint
+
+The rules report the message and position of Python's yamllint 1.38. The differences that are known are these:
+
+- A file that does not parse is checked up to the error, and a few findings near the error can differ: yamllint holds
+  back the last tokens before an error, and the YAML parser of this tool is stricter in some places (for example a
+  comment that follows a plain scalar and is followed by more text) and reports its error earlier.
+- The YAML parser accepts a bare document after `...` and a tab after a value (`a:<tab>1`), where yamllint reports a
+  syntax error; the rules check such files.
+- A single line without a final line break gets line 1 from `document-end`, where yamllint reports line 0.
+- A comment on the last line of a file that has no final line break is checked, where yamllint can miss it.
+- A carriage return that is not followed by a line feed, at the end of a file, is not a line break for the line rules,
+  and the YAML parser reads it as one.
+- A value below -1 for an option that counts spaces is a configuration error; yamllint accepts it and then reports
+  every line.
 
 # Directives
 

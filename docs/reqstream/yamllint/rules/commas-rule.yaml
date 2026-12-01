@@ -1,0 +1,211 @@
+---
+# Software Unit Requirements for the CommasRule Unit
+#
+# The CommasRule unit implements the commas rule: it limits the spaces before and after the commas of flow
+# collections.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        sections:
+          - title: CommasRule Unit Requirements
+            requirements:
+              - id: YamlLint-CommasRule-Before
+                title: >-
+                  The CommasRule shall report the message "too many spaces before comma" at the last space before
+                  a comma when more spaces than the limit are between the entry and the comma on one line.
+                justification: |
+                  A comma that is detached from its entry is a violation of the rule, and yamllint reports it at
+                  the last space.
+                tests:
+                  - CommasRule_Check_SpacesBeforeComma_ReportsAtLastSpace
+                  - CommasRule_Check_BeforeAndAfter_ReportsBothInOrder
+
+              - id: YamlLint-CommasRule-LineStart
+                title: >-
+                  The CommasRule shall report the message "too many spaces before comma" at the last character
+                  before a comma that starts its line, and at column 1 when there is none, when the limit before a
+                  comma is not -1.
+                justification: |
+                  yamllint reports a comma at the start of a line whatever the limit is, because it is on another
+                  line than the entry that it ends.
+                tests:
+                  - CommasRule_Check_CommaStartsLine_ReportsTooManySpacesBefore
+                  - CommasRule_Check_CommaStartsLineAndLimitMinusOne_ReportsNothing
+
+              - id: YamlLint-CommasRule-TooFew
+                title: >-
+                  The CommasRule shall report the message "too few spaces after comma" at the next token when
+                  fewer spaces than the minimum are between a comma and the next token on one line.
+                justification: |
+                  Entries that run together are hard to read, and yamllint reports the entry that is too close.
+                tests:
+                  - CommasRule_Check_NoSpaceAfterComma_ReportsAtNextToken
+                  - CommasRule_Check_BeforeAndAfter_ReportsBothInOrder
+
+              - id: YamlLint-CommasRule-TooMany
+                title: >-
+                  The CommasRule shall report the message "too many spaces after comma" at the last space after a
+                  comma when more spaces than the maximum are between the comma and the next token on one line.
+                justification: |
+                  Excess space after a comma is a violation of the rule, and yamllint reports it at the last
+                  space.
+                tests:
+                  - CommasRule_Check_SpacesAfterComma_ReportsAtLastSpace
+                  - CommasRule_Check_BeforeAndAfter_ReportsBothInOrder
+
+              - id: YamlLint-CommasRule-ClosingBracket
+                title: >-
+                  The CommasRule shall check a comma that is followed by a closing bracket or brace against that
+                  bracket or brace.
+                justification: |
+                  yamllint treats the closing token as the neighbor of the comma, so a trailing comma is checked
+                  like any other.
+                tests:
+                  - CommasRule_Check_BeforeAndAfter_ReportsBothInOrder
+                  - CommasRule_Check_SpacesAfterComma_ReportsAtLastSpace
+
+              - id: YamlLint-CommasRule-OtherLine
+                title: >-
+                  The CommasRule shall report nothing for the side of a comma whose neighbor is on another line,
+                  such as a comma that ends its line.
+                justification: |
+                  A line break is not a space, and yamllint does not report a comma that ends its line.
+                tests:
+                  - CommasRule_Check_NeighborOnAnotherLine_ReportsNothing
+
+              - id: YamlLint-CommasRule-Nested
+                title: >-
+                  The CommasRule shall check every comma of nested flow collections and of entries of every kind.
+                justification: |
+                  yamllint measures the characters between the tokens, whatever the entries are, so every comma is
+                  checked.
+                tests:
+                  - CommasRule_Check_NestedCollections_ChecksEveryComma
+
+              - id: YamlLint-CommasRule-Compliant
+                title: >-
+                  The CommasRule shall report nothing for text whose commas are within the limits, and for text
+                  without commas in a flow collection.
+                justification: |
+                  A rule that reports compliant text makes every file noisy, and a comma in a scalar is not a flow
+                  collection comma.
+                tests:
+                  - CommasRule_Check_Compliant_ReportsNothing
+
+              - id: YamlLint-CommasRule-BeforeLimit
+                title: >-
+                  The CommasRule shall accept as many spaces before a comma as the option max-spaces-before, and
+                  report more.
+                justification: |
+                  A gap equal to the limit complies.
+                tests:
+                  - CommasRule_Check_MaxSpacesBefore_SetsTheLimit
+
+              - id: YamlLint-CommasRule-MinLimit
+                title: >-
+                  The CommasRule shall require at least as many spaces after a comma as the option
+                  min-spaces-after, and report fewer.
+                justification: |
+                  A gap equal to the limit complies.
+                tests:
+                  - CommasRule_Check_MinSpacesAfter_SetsTheLimit
+
+              - id: YamlLint-CommasRule-MaxLimit
+                title: >-
+                  The CommasRule shall accept as many spaces after a comma as the option max-spaces-after, and
+                  report more.
+                justification: |
+                  A gap equal to the limit complies.
+                tests:
+                  - CommasRule_Check_MaxSpacesAfter_SetsTheLimit
+
+              - id: YamlLint-CommasRule-Off
+                title: >-
+                  The CommasRule shall not check the limit of an option that is -1, and shall still check the
+                  limits of the other options.
+                justification: |
+                  yamllint switches a check off with -1, and one check must not switch the others off.
+                tests:
+                  - CommasRule_Check_MinusOne_SwitchesOffOnlyThatCheck
+                  - CommasRule_Check_AllMinusOne_ReportsNothing
+
+              - id: YamlLint-CommasRule-Options
+                title: >-
+                  The CommasRule shall allow no space before a comma and exactly one space after it when the
+                  options are not set.
+                justification: |
+                  The defaults of yamllint make the rule usable without any option.
+                tests:
+                  - CommasRule_Create_NoOptions_CreatesRuleWithId
+                  - CommasRule_Check_NoOptions_UsesDefaultLimits
+
+              - id: YamlLint-CommasRule-OptionsInvalid
+                title: >-
+                  The CommasRule shall reject a value of the option max-spaces-before, min-spaces-after, or
+                  max-spaces-after that is not a whole number of at least -1, naming the option.
+                justification: |
+                  A value that the rule cannot use must be reported where it was made, not replaced by a default.
+                  A value below -1 has no meaning, because only -1 switches a check off.
+                tests:
+                  - CommasRule_Create_LimitOfWrongKind_ReportsOptionProblem
+                  - CommasRule_Create_LimitRange_RejectsBelowMinusOne
+
+              - id: YamlLint-CommasRule-OptionsUnknown
+                title: >-
+                  The CommasRule shall reject an option that it does not have, and report it together with the
+                  invalid options.
+                justification: |
+                  A misspelled option that is silently ignored makes the rule behave differently from what the
+                  user configured.
+                tests:
+                  - CommasRule_Create_UnknownAndInvalidOptions_AreReportedTogether
+
+              - id: YamlLint-CommasRule-LineEndings
+                title: >-
+                  The CommasRule shall give the same findings for carriage return and line feed line endings as
+                  for line feed line endings, and for text without a final line break.
+                justification: |
+                  The findings must not depend on the line ending of the file.
+                tests:
+                  - CommasRule_Check_CrlfAndLf_GiveSameFindings
+                  - CommasRule_Check_NoFinalLineBreak_ReportsLikeWithOne
+
+              - id: YamlLint-CommasRule-Position
+                title: >-
+                  The CommasRule shall report columns that are not shifted by a character outside the Basic
+                  Multilingual Plane in the text.
+                justification: |
+                  yamllint counts positions in characters, so such a character must not move a finding.
+                tests:
+                  - CommasRule_Check_AstralCharacterBeforeComma_ReportsCodePointColumn
+
+              - id: YamlLint-CommasRule-Documents
+                title: >-
+                  The CommasRule shall check every document of a text that has several documents.
+                justification: |
+                  A file with several documents is checked as a whole.
+                tests:
+                  - CommasRule_Check_SeveralDocuments_ChecksEachOne
+
+              - id: YamlLint-CommasRule-SyntaxError
+                title: >-
+                  The CommasRule shall check the tokens that were read before a syntax error and report nothing
+                  for a text whose scanner failed before its first tokens were settled, without throwing.
+                justification: |
+                  A file with a syntax error is still checked up to the error, and the error must not stop the
+                  linter.
+                tests:
+                  - CommasRule_Check_TextWithSyntaxError_ChecksTokensBeforeTheError
+                  - CommasRule_Check_FailureBeforeContent_ReportsNothing
+
+              - id: YamlLint-CommasRule-NullDocument
+                title: >-
+                  The CommasRule shall throw an argument null exception when the document given to it is null,
+                  when it is called.
+                justification: |
+                  A missing document is a programming error of the caller, and it must show at the call and not
+                  when the findings are read.
+                tests:
+                  - CommasRule_Check_NullDocument_ThrowsArgumentNullException

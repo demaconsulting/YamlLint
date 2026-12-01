@@ -64,6 +64,34 @@ namespace DemaConsulting.YamlLint.Configuration;
 ///         </description></item>
 ///     </list>
 ///     <para>
+///         <b>What the presets enable.</b> <c>YamlLintSettings.Default</c> is yamllint's <c>default</c> configuration
+///         and <c>YamlLintSettings.Relaxed</c> is <c>relaxed</c>, which is <c>default</c> with some rules softened or
+///         off, as <c>extends: relaxed</c> does in a configuration file. A new <c>YamlLintSettings</c> enables no rule.
+///         The levels of the 14 rules that this version checks are these; the options that a preset sets are in the
+///         last column, and every option that is not listed has the default of the rule (see
+///         <c>DemaConsulting.YamlLint.Rules</c>). Rules that this version does not check are accepted but report
+///         nothing, whatever the preset says; <c>default</c> enables <c>anchors</c>, <c>indentation</c>,
+///         <c>key-duplicates</c>, and <c>truthy</c> (the last as a warning), and <c>relaxed</c> disables
+///         <c>truthy</c>.
+///     </para>
+///     <list type="table">
+///         <listheader><term>Rule id</term><description><c>default</c> / <c>relaxed</c> (options that <c>relaxed</c> sets)</description></listheader>
+///         <item><term><c>braces</c></term><description>error / warning (<c>max-spaces-inside</c> 1)</description></item>
+///         <item><term><c>brackets</c></term><description>error / warning (<c>max-spaces-inside</c> 1)</description></item>
+///         <item><term><c>colons</c></term><description>error / warning</description></item>
+///         <item><term><c>commas</c></term><description>error / warning</description></item>
+///         <item><term><c>comments</c></term><description>warning / off</description></item>
+///         <item><term><c>comments-indentation</c></term><description>warning / off</description></item>
+///         <item><term><c>document-end</c></term><description>off / off</description></item>
+///         <item><term><c>document-start</c></term><description>warning / off</description></item>
+///         <item><term><c>empty-lines</c></term><description>error / warning</description></item>
+///         <item><term><c>hyphens</c></term><description>error / warning</description></item>
+///         <item><term><c>line-length</c></term><description>error / warning (<c>allow-non-breakable-inline-mappings</c> true)</description></item>
+///         <item><term><c>new-line-at-end-of-file</c></term><description>error / error</description></item>
+///         <item><term><c>new-lines</c></term><description>error / error</description></item>
+///         <item><term><c>trailing-spaces</c></term><description>error / error</description></item>
+///     </list>
+///     <para>
 ///         <b>Errors are data, not exceptions.</b> A configuration problem (invalid YAML, an unknown key or rule name,
 ///         an invalid option, a missing file, an <c>extends</c> cycle) never throws. Check
 ///         <c>Succeeded</c> on the <c>SettingsResolveResult</c> or the <c>SettingsLoadResult</c>: when it is

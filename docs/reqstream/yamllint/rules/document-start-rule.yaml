@@ -1,0 +1,141 @@
+---
+# Software Unit Requirements for the DocumentStartRule Unit
+#
+# The DocumentStartRule unit implements the document-start rule: each document must start with the marker ---, or,
+# with the option turned off, must not.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        sections:
+          - title: DocumentStartRule Unit Requirements
+            requirements:
+              - id: YamlLint-DocumentStartRule-Missing
+                title: >-
+                  The DocumentStartRule shall report the message "missing document start "---"" at column 1 of the
+                  line of the first token of a document that does not start with the marker, when the option
+                  present is on.
+                justification: |
+                  A document without the marker is the violation that the rule exists to find, and yamllint
+                  reports it at the start of the content.
+                tests:
+                  - DocumentStartRule_Check_NoOptions_RequiresMarkerAndReportsFirstContentLine
+                  - DocumentStartRule_Check_AnyFirstToken_ReportsMissingMarker
+
+              - id: YamlLint-DocumentStartRule-FirstLine
+                title: >-
+                  The DocumentStartRule shall report a missing marker on the line of the first token of the
+                  document, not on a comment or blank line before it.
+                justification: |
+                  yamllint reports where the content starts, and a comment above it is not content.
+                tests:
+                  - DocumentStartRule_Check_CommentsAndBlankLinesFirst_ReportsLineOfFirstToken
+
+              - id: YamlLint-DocumentStartRule-MarkerPresent
+                title: >-
+                  The DocumentStartRule shall report nothing for a document that starts with the marker, with or
+                  without a directive before it, when the option present is on.
+                justification: |
+                  A document that has the marker complies, and a directive such as %YAML belongs before it.
+                tests:
+                  - DocumentStartRule_Check_MarkerPresent_ReportsNothing
+
+              - id: YamlLint-DocumentStartRule-NoContent
+                title: >-
+                  The DocumentStartRule shall report nothing for text without content, such as the empty text or
+                  comments only.
+                justification: |
+                  A file without a document has no start to mark.
+                tests:
+                  - DocumentStartRule_Check_NoContent_ReportsNothing
+
+              - id: YamlLint-DocumentStartRule-AfterDocumentEnd
+                title: >-
+                  The DocumentStartRule shall report a document that follows a document end marker without its
+                  own start marker, and a document end marker that follows another one.
+                justification: |
+                  Each document of a stream needs its own marker, and yamllint reports the first token after the
+                  end of the previous document.
+                tests:
+                  - DocumentStartRule_Check_DocumentAfterDocumentEnd_ReportsItsFirstLine
+                  - DocumentStartRule_Check_DocumentEndAfterDocumentEnd_IsReported
+                  - DocumentStartRule_Check_SeveralDocuments_ReportsOnlyThoseWithoutMarker
+
+              - id: YamlLint-DocumentStartRule-Forbidden
+                title: >-
+                  The DocumentStartRule shall report the message "found forbidden document start "---"" at the
+                  position of each marker when the option present is off.
+                justification: |
+                  Projects that never use the marker forbid it, and yamllint reports each one where it is.
+                tests:
+                  - DocumentStartRule_Check_PresentFalse_ReportsEachMarker
+
+              - id: YamlLint-DocumentStartRule-PresentOption
+                title: >-
+                  The DocumentStartRule shall accept the option present as true or false, and require the marker
+                  when it is not set.
+                justification: |
+                  The default of yamllint is that the marker is required.
+                tests:
+                  - DocumentStartRule_Check_PresentTrue_BehavesAsDefault
+                  - DocumentStartRule_Create_NoOptions_CreatesRuleWithId
+
+              - id: YamlLint-DocumentStartRule-OptionsInvalid
+                title: >-
+                  The DocumentStartRule shall reject a value of the option present that is not a boolean, naming
+                  the option.
+                justification: |
+                  A value that the rule cannot use must be reported where it was made, not replaced by a default.
+                tests:
+                  - DocumentStartRule_Create_PresentOfWrongKind_ReportsOptionProblem
+
+              - id: YamlLint-DocumentStartRule-OptionsUnknown
+                title: >-
+                  The DocumentStartRule shall reject an option that it does not have, and report it together with
+                  the invalid options.
+                justification: |
+                  A misspelled option that is silently ignored makes the rule behave differently from what the
+                  user configured.
+                tests:
+                  - DocumentStartRule_Create_UnknownAndInvalidOptions_AreReportedTogether
+
+              - id: YamlLint-DocumentStartRule-LineEndings
+                title: >-
+                  The DocumentStartRule shall give the same findings for carriage return and line feed line
+                  endings as for line feed line endings, and for text without a final line break.
+                justification: |
+                  The findings must not depend on the line ending of the file.
+                tests:
+                  - DocumentStartRule_Check_CrlfAndLf_GiveSameFindings
+                  - DocumentStartRule_Check_NoFinalLineBreak_ReportsLikeWithOne
+
+              - id: YamlLint-DocumentStartRule-Position
+                title: >-
+                  The DocumentStartRule shall report line numbers that are not shifted by a character outside the
+                  Basic Multilingual Plane in the text.
+                justification: |
+                  yamllint counts positions in characters, so such a character must not move a finding.
+                tests:
+                  - DocumentStartRule_Check_AstralCharacterInComment_ReportsLineOfContent
+
+              - id: YamlLint-DocumentStartRule-SyntaxError
+                title: >-
+                  The DocumentStartRule shall check the tokens that were read before a syntax error and report
+                  nothing for a text whose scanner failed before its first token was settled, without throwing.
+                justification: |
+                  A file with a syntax error is still checked up to the error, and the error must not stop the
+                  linter.
+                tests:
+                  - DocumentStartRule_Check_TextWithSyntaxError_ChecksTokensBeforeTheError
+                  - DocumentStartRule_Check_FailureBeforeContent_ReportsNothing
+
+              - id: YamlLint-DocumentStartRule-NullDocument
+                title: >-
+                  The DocumentStartRule shall throw an argument null exception when the document given to it is
+                  null, when it is called.
+                justification: |
+                  A missing document is a programming error of the caller, and it must show at the call and not
+                  when the findings are read.
+                tests:
+                  - DocumentStartRule_Check_NullDocument_ThrowsArgumentNullException

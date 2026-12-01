@@ -1,0 +1,234 @@
+---
+# Software Unit Requirements for the CommentsRule Unit
+#
+# The CommentsRule unit implements the comments rule: it requires a space after the number signs of a comment and
+# a number of spaces between content and a comment that follows it on the same line.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        sections:
+          - title: CommentsRule Unit Requirements
+            requirements:
+              - id: YamlLint-CommentsRule-MissingSpace
+                title: >-
+                  The CommentsRule shall report the message "missing starting space in comment" at the first
+                  character after the number signs of a comment when that character is not a space.
+                justification: |
+                  A comment that runs into its number sign is hard to read, and yamllint reports it at the first
+                  character after the number signs.
+                tests:
+                  - CommentsRule_Check_MissingStartingSpace_ReportsAfterTheNumberSigns
+                  - CommentsRule_Check_CommentAfterBlockScalar_ChecksTheStartingSpace
+
+              - id: YamlLint-CommentsRule-StartingSpace
+                title: >-
+                  The CommentsRule shall accept a comment whose number signs are followed by a space or by the end
+                  of the line.
+                justification: |
+                  A comment of only number signs separates sections and is accepted by yamllint.
+                tests:
+                  - CommentsRule_Check_StartingSpaceOrNothing_ReportsNothing
+
+              - id: YamlLint-CommentsRule-Shebang
+                title: >-
+                  The CommentsRule shall accept a comment that starts with a number sign and an exclamation mark at
+                  the first column of the first line, unless the option ignore-shebangs is off.
+                justification: |
+                  A script interpreter line is not a comment that needs a space, and yamllint accepts it.
+                tests:
+                  - CommentsRule_Check_ShebangOnFirstLine_IsIgnoredByDefault
+
+              - id: YamlLint-CommentsRule-ShebangElsewhere
+                title: >-
+                  The CommentsRule shall report a comment that starts with a number sign and an exclamation mark
+                  anywhere but at the first column of the first line.
+                justification: |
+                  The exemption of yamllint is for the interpreter line of a script only.
+                tests:
+                  - CommentsRule_Check_ShebangElsewhere_IsReported
+
+              - id: YamlLint-CommentsRule-ShebangOption
+                title: >-
+                  The CommentsRule shall report a comment at the first column of the first line that starts with a
+                  number sign and an exclamation mark when the option ignore-shebangs is off.
+                justification: |
+                  A project that has no scripts can require the space for every comment.
+                tests:
+                  - CommentsRule_Check_IgnoreShebangsOff_ReportsShebang
+
+              - id: YamlLint-CommentsRule-StartingSpaceOption
+                title: >-
+                  The CommentsRule shall not require a space after the number signs of a comment when the option
+                  require-starting-space is off.
+                justification: |
+                  Projects that comment out code with a number sign right before it switch the check off.
+                tests:
+                  - CommentsRule_Check_RequireStartingSpaceOff_DoesNotRequireTheSpace
+
+              - id: YamlLint-CommentsRule-TooClose
+                title: >-
+                  The CommentsRule shall report the message "too few spaces before comment: expected N", with the
+                  minimum for N, at the number sign of a comment that follows content on its line by fewer spaces
+                  than the option min-spaces-from-content.
+                justification: |
+                  A comment that touches its content is hard to read, and yamllint names the expected number of
+                  spaces and reports the number sign.
+                tests:
+                  - CommentsRule_Check_InlineCommentTooClose_ReportsAtTheNumberSign
+                  - CommentsRule_Check_BothViolations_ReportsSpacesBeforeThenStartingSpace
+
+              - id: YamlLint-CommentsRule-FarEnough
+                title: >-
+                  The CommentsRule shall report nothing for a comment that follows its content by at least the
+                  minimum number of spaces.
+                justification: |
+                  A rule that reports compliant text makes every file noisy.
+                tests:
+                  - CommentsRule_Check_InlineCommentFarEnough_ReportsNothing
+
+              - id: YamlLint-CommentsRule-MinLimit
+                title: >-
+                  The CommentsRule shall accept as few spaces before a comment that follows content as the option
+                  min-spaces-from-content, and report fewer.
+                justification: |
+                  A gap equal to the minimum complies.
+                tests:
+                  - CommentsRule_Check_MinSpacesFromContent_SetsTheMinimum
+
+              - id: YamlLint-CommentsRule-Off
+                title: >-
+                  The CommentsRule shall not check the spaces before a comment when min-spaces-from-content is -1.
+                justification: |
+                  yamllint switches a check off with -1.
+                tests:
+                  - CommentsRule_Check_MinSpacesFromContent_SetsTheMinimum
+
+              - id: YamlLint-CommentsRule-OwnLine
+                title: >-
+                  The CommentsRule shall not check the spaces before a comment that is on a line of its own.
+                justification: |
+                  A comment on its own line has no content before it, and yamllint does not report it.
+                tests:
+                  - CommentsRule_Check_CommentOnItsOwnLine_HasNoSpacesBeforeIt
+
+              - id: YamlLint-CommentsRule-ScalarContent
+                title: >-
+                  The CommentsRule shall not treat a number sign inside a scalar, or in the header of a block
+                  scalar, as a comment.
+                justification: |
+                  Such a number sign is part of the value or of the scalar header, and yamllint does not report it.
+                tests:
+                  - CommentsRule_Check_NumberSignInScalar_IsNotAComment
+
+              - id: YamlLint-CommentsRule-Order
+                title: >-
+                  The CommentsRule shall report the findings in text order, and for one comment the finding for
+                  the spaces before it before the finding for the missing space.
+                justification: |
+                  The findings of a file are read from top to bottom, and the number sign comes before the
+                  character after it.
+                tests:
+                  - CommentsRule_Check_SeveralComments_ReportsEachInTextOrder
+                  - CommentsRule_Check_BothViolations_ReportsSpacesBeforeThenStartingSpace
+
+              - id: YamlLint-CommentsRule-Compliant
+                title: >-
+                  The CommentsRule shall report nothing for text without comments.
+                justification: |
+                  A rule that reports compliant text makes every file noisy.
+                tests:
+                  - CommentsRule_Check_TextWithoutComments_ReportsNothing
+
+              - id: YamlLint-CommentsRule-LastLine
+                title: >-
+                  The CommentsRule shall check a comment on the last line of a text that does not end with a line
+                  break like any other comment.
+                justification: |
+                  Whether a file ends with a line break must not change what is reported for its comments. This
+                  differs from yamllint, which does not check a comment that follows content on the last line of
+                  such a text.
+                tests:
+                  - CommentsRule_Check_InlineCommentOnLastLineWithoutLineBreak_IsChecked
+
+              - id: YamlLint-CommentsRule-Options
+                title: >-
+                  The CommentsRule shall require a starting space, ignore shebangs, and require two spaces before
+                  a comment that follows content when the options are not set.
+                justification: |
+                  The defaults of yamllint make the rule usable without any option.
+                tests:
+                  - CommentsRule_Create_NoOptions_CreatesRuleWithId
+                  - CommentsRule_Check_NoOptions_UsesTheDefaults
+
+              - id: YamlLint-CommentsRule-OptionsInvalid
+                title: >-
+                  The CommentsRule shall reject a boolean option that is not a boolean and a value of the option
+                  min-spaces-from-content that is not a whole number of at least -1, naming the option.
+                justification: |
+                  A value that the rule cannot use must be reported where it was made, not replaced by a default.
+                  A value below -1 has no meaning, because only -1 switches the check off.
+                tests:
+                  - CommentsRule_Create_OptionOfWrongKind_ReportsOptionProblem
+                  - CommentsRule_Create_MinSpacesRange_RejectsBelowMinusOne
+
+              - id: YamlLint-CommentsRule-OptionsUnknown
+                title: >-
+                  The CommentsRule shall reject an option that it does not have, and report it together with the
+                  invalid options.
+                justification: |
+                  A misspelled option that is silently ignored makes the rule behave differently from what the
+                  user configured.
+                tests:
+                  - CommentsRule_Create_UnknownAndInvalidOptions_AreReportedTogether
+
+              - id: YamlLint-CommentsRule-LineEndings
+                title: >-
+                  The CommentsRule shall give the same findings for carriage return and line feed line endings as
+                  for line feed line endings, and for text without a final line break.
+                justification: |
+                  The findings must not depend on the line ending of the file.
+                tests:
+                  - CommentsRule_Check_CrlfAndLf_GiveSameFindings
+                  - CommentsRule_Check_MissingStartingSpace_ReportsAfterTheNumberSigns
+
+              - id: YamlLint-CommentsRule-Position
+                title: >-
+                  The CommentsRule shall report line and column numbers that are not shifted by a character
+                  outside the Basic Multilingual Plane in the text.
+                justification: |
+                  yamllint counts positions in characters, so such a character must not move a finding.
+                tests:
+                  - CommentsRule_Check_AstralCharacters_ReportCodePointColumns
+
+              - id: YamlLint-CommentsRule-Documents
+                title: >-
+                  The CommentsRule shall check the comments of every document of a text that has several
+                  documents.
+                justification: |
+                  A file with several documents is checked as a whole.
+                tests:
+                  - CommentsRule_Check_SeveralDocuments_ChecksEachOne
+
+              - id: YamlLint-CommentsRule-SyntaxError
+                title: >-
+                  The CommentsRule shall check the comments that follow the tokens that were read before a syntax
+                  error and report nothing for a text whose scanner failed before its first tokens were settled,
+                  without throwing.
+                justification: |
+                  A file with a syntax error is still checked up to the error, and the error must not stop the
+                  linter.
+                tests:
+                  - CommentsRule_Check_TextWithSyntaxError_ChecksCommentsBeforeTheError
+                  - CommentsRule_Check_FailureBeforeContent_ReportsNothing
+
+              - id: YamlLint-CommentsRule-NullDocument
+                title: >-
+                  The CommentsRule shall throw an argument null exception when the document given to it is null,
+                  when it is called.
+                justification: |
+                  A missing document is a programming error of the caller, and it must show at the call and not
+                  when the findings are read.
+                tests:
+                  - CommentsRule_Check_NullDocument_ThrowsArgumentNullException

@@ -215,15 +215,23 @@ sections:
       - id: YamlLintTool-System-SafeFilePaths
         title: >-
           The tool shall create the files of its self-validation only below the temporary directory of the
-          operating system, and none in the working directory.
+          operating system.
         tags: [system]
         justification: |
           Self-validation writes temporary files. It must build their paths so that they stay below a
-          directory of its own and must never write into the project that the user is working in, whatever
-          the working directory is.
+          directory of its own, whatever the working directory is.
         children:
           - YamlLintTool-Utilities-SafePaths
           - YamlLintTool-Utilities-AbsolutePaths
+        tests:
+          - YamlLintTool_Validate_Run_CreatesFilesOnlyBelowTemporaryDirectory
+
+      - id: YamlLintTool-System-NoWorkingDirectoryFiles
+        title: The tool shall not create any file in the working directory when it runs its self-validation.
+        tags: [system]
+        justification: |
+          Self-validation must never write into the project that the user is working in, whatever the working
+          directory is.
         tests:
           - YamlLintTool_Validate_Run_LeavesNoFilesInWorkingDirectory
 
@@ -332,10 +340,13 @@ sections:
           - YamlLintTool_ConfigConflict_ConfigAndConfigData_ReportsErrorAndExitsOne
 
       - id: YamlLintTool-System-ConfigurationErrors
-        title: The tool shall report configuration errors with file, line, and column and exit with code 1.
+        title: >-
+          The tool shall report configuration errors with their file, and with line and column when the error
+          has a position, and exit with code 1.
         tags: [system]
         justification: |
-          The tool must tell the user exactly where a configuration is wrong instead of ignoring it.
+          The tool must tell the user exactly where a configuration is wrong instead of ignoring it, and an
+          error that has no position, such as a configuration file that cannot be read, must still name its file.
         children:
           - YamlLintTool-Cli-ConfigErrors
         tests:
@@ -422,6 +433,7 @@ sections:
         children:
           - YamlLintTool-Cli-RuleHelpHints
           - YamlLintTool-HelpCommand-RuleCards
+          - YamlLintTool-HelpCommand-SyntaxCard
           - YamlLintTool-HelpCommand-RulesOverview
         tests:
           - YamlLintTool_Lint_Problems_StandardOutputPointsToRuleHelp

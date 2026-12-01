@@ -1,0 +1,28 @@
+package YamlLint_TokenStream {
+    private import SoftwareItemMetadata::*;
+
+    part def TokenStream {
+        doc /* The token view of a document: the tokens and comments that the YAML scanner reads from its text, with exact extents and the failure of the scanner. */
+
+        metadata info : SoftwareInfo {
+            sourceFiles = (
+                "src/DemaConsulting.YamlLint/Rules/TokenStream.cs",
+                "src/DemaConsulting.YamlLint/Rules/SourceToken.cs",
+                "src/DemaConsulting.YamlLint/Rules/SourceComment.cs",
+                "src/DemaConsulting.YamlLint/Rules/SourcePosition.cs",
+                "src/DemaConsulting.YamlLint/Rules/TokenFailure.cs",
+                "src/DemaConsulting.YamlLint/Rules/TokenKind.cs",
+                "src/DemaConsulting.YamlLint/Rules/TokenScalarStyle.cs"
+            );
+            testFiles = ("test/DemaConsulting.YamlLint.Tests/Rules/TokenStreamTests.cs");
+            designFiles = ("docs/design/yamllint/rules/token-stream.md");
+            verificationFiles = ("docs/verification/yamllint/rules/token-stream.md");
+            requirementFiles = ("docs/reqstream/yamllint/rules/token-stream.yaml");
+        }
+    }
+
+    // The tokens and comments are read with the YamlDotNet scanner; this is the only unit of the subsystem that uses it
+    dependency TokenStream to OtsDependencies::YamlDotNet;
+    // The text, the line table, and the conversion of an offset into a position come from the document
+    dependency TokenStream to YamlLint_SourceDocument::SourceDocument;
+}

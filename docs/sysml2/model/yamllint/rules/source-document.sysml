@@ -2,7 +2,7 @@ package YamlLint_SourceDocument {
     private import SoftwareItemMetadata::*;
 
     part def SourceDocument {
-        doc /* The line and terminator view of a document that the line-based rules check. */
+        doc /* The line and terminator view and the token view of a document that the rules check, and the conversion of an offset into a position. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (
@@ -15,4 +15,7 @@ package YamlLint_SourceDocument {
             requirementFiles = ("docs/reqstream/yamllint/rules/source-document.yaml");
         }
     }
+
+    // The document owns its token view and creates it on first use
+    dependency SourceDocument to YamlLint_TokenStream::TokenStream;
 }

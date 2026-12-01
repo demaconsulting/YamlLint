@@ -162,7 +162,16 @@ public class DocumentLinterTests
         ("line-length", "a: " + new string('x', 40) + " " + new string('y', 40) + "\n", 1, 81, "line too long (84 > 80 characters)"),
         ("empty-lines", "a: 1\n\n\n\nb: 2\n", 4, 1, "too many blank lines (3 > 2)"),
         ("new-line-at-end-of-file", "a: 1", 1, 5, "no new line character at the end of file"),
-        ("new-lines", "a: 1\r\n", 1, 5, "wrong new line character: expected \\n")
+        ("new-lines", "a: 1\r\n", 1, 5, "wrong new line character: expected \\n"),
+        ("braces", "{ a: 1}\n", 1, 2, "too many spaces inside braces"),
+        ("brackets", "[ a]\n", 1, 2, "too many spaces inside brackets"),
+        ("colons", "a  : 1\n", 1, 3, "too many spaces before colon"),
+        ("comments", "a: 1 # c\n", 1, 6, "too few spaces before comment: expected 2"),
+        ("comments-indentation", "a: 1\n # c\n", 2, 2, "comment not indented like content"),
+        ("commas", "[a,  b]\n", 1, 5, "too many spaces after comma"),
+        ("hyphens", "-   a\n", 1, 4, "too many spaces after hyphen"),
+        ("document-start", "a: 1\n", 1, 1, "missing document start \"---\""),
+        ("document-end", "---\na: 1\n", 2, 1, "missing document end \"...\"")
     ];
 
     /// <summary>
@@ -223,13 +232,13 @@ public class DocumentLinterTests
     public void DocumentLinter_Lint_AllImplementedRulesEnabled_EachReportsItsOwnProblem()
     {
         // Arrange: a text that breaks every implemented rule once
-        var text = "a: 1 \r\n" + "b: " + new string('x', 40) + " " + new string('y', 40) + "\r\n\r\n\r\n\r\nc: 3";
+        var text = "a  : 1 \r\n" + "b: " + new string('x', 40) + " " + new string('y', 40) + "\r\n\r\n\r\n\r\nc: [x,  y]\r\nd:\r\n  -   z\r\ng: 1 #c\r\n # d\r\ne: { x: 1}\r\nf: [ y]";
         var settings = Enabling([.. RuleCatalog.ImplementedRuleIds]);
 
         // Act: lint
         var problems = Lint(text, settings);
 
-        // Assert: the problems of all five rules are present
+        // Assert: the problems of all fourteen rules are present
         Assert.Equal(
             [.. RuleCatalog.ImplementedRuleIds.Order(StringComparer.Ordinal)],
             problems.Select(p => p.RuleId).Distinct().Order(StringComparer.Ordinal));
@@ -402,6 +411,120 @@ public class DocumentLinterTests
         Assert.Equal(
             [(1, 81, "line-length"), (1, 81, "trailing-spaces"), (3, 5, "trailing-spaces")],
             problems.Select(p => (p.Line, p.Column, p.RuleId)));
+    }
+
+    /// <summary>
+    ///     Validates that a rule finding at the position of the syntax problem is dropped once, and a later
+    ///     finding there stays.
+    /// </summary>
+    [Fact]
+    public void DocumentLinter_Lint_FindingsAtSyntaxPosition_FirstIsDropped()
+    {
+        // Arrange: invalid YAML with its syntax problem at line 3, column 2, and two rules that each report
+        // there, and a third that reports elsewhere
+        var document = SourceDocument.Create(Yaml.Lines("a:", "  b: 1", " c: 2"));
+        var rules = new[]
+        {
+            new ConfiguredRule(new FixedPositionRule("colons", (3, 2), (1, 1)), RuleLevel.Error, null),
+            new ConfiguredRule(new FixedPositionRule("commas", (3, 2)), RuleLevel.Error, null)
+        };
+
+        // Act: lint
+        var problems = DocumentLinter.Lint(document, "a.yaml", null, rules);
+
+        // Assert: the first finding at the position of the syntax problem is gone, the other kept
+        Assert.Equal(
+            [("colons", 1, 1), ("commas", 3, 2), ("syntax", 3, 2)],
+            problems.Select(p => (p.RuleId, p.Line, p.Column)));
+    }
+
+    /// <summary>
+    ///     Validates that findings are not dropped when the text has no syntax problem or when they are not at
+    ///     the position of the syntax problem.
+    /// </summary>
+    [Fact]
+    public void DocumentLinter_Lint_FindingsAwayFromSyntaxPosition_AreKept()
+    {
+        // Arrange: valid YAML, and invalid YAML whose syntax problem is at another position
+        var valid = SourceDocument.Create(Yaml.Lines("a:", "  b: 1", "c: 2"));
+        var invalid = SourceDocument.Create(Yaml.Lines("a:", "  b: 1", " c: 2"));
+        var rules = new[] { new ConfiguredRule(new FixedPositionRule("colons", (3, 2)), RuleLevel.Error, null) };
+        var elsewhere = new[] { new ConfiguredRule(new FixedPositionRule("colons", (3, 3)), RuleLevel.Error, null) };
+
+        // Act: lint both
+        var withoutSyntaxProblem = DocumentLinter.Lint(valid, "a.yaml", null, rules);
+        var otherPosition = DocumentLinter.Lint(invalid, "a.yaml", null, elsewhere);
+
+        // Assert: the findings stay
+        Assert.Multiple(
+            () => Assert.Equal(["colons"], withoutSyntaxProblem.Select(p => p.RuleId)),
+            () => Assert.Equal(["syntax", "colons"], otherPosition.Select(p => p.RuleId)));
+    }
+
+    /// <summary>
+    ///     Validates that the rules that read tokens still run on a document that has a syntax error, on the
+    ///     tokens that were read before it.
+    /// </summary>
+    [Fact]
+    public void DocumentLinter_Lint_SyntaxError_TokenRulesStillRun()
+    {
+        // Arrange: a document without a start marker whose quoted scalar is never closed
+        var text = Yaml.Lines("a: 1", "b: 'x");
+
+        // Act: lint with the document start rule
+        var problems = Lint(text, Enabling("document-start"));
+
+        // Assert: the missing marker and the syntax error are both reported
+        Assert.Equal(
+            [("document-start", 1, 1), ("syntax", 2, 4)],
+            problems.Select(p => (p.RuleId, p.Line, p.Column)));
+    }
+
+    /// <summary>
+    ///     Validates that directives suppress the findings of the rules that read tokens.
+    /// </summary>
+    [Theory]
+    [InlineData("# yamllint disable-line rule:document-start\na: 1\n")]
+    [InlineData("# yamllint disable rule:document-start\na: 1\n")]
+    [InlineData("a: 1  # yamllint disable-line rule:document-start\n")]
+    public void DocumentLinter_Lint_DirectiveForTokenRule_SuppressesItsFinding(string text)
+    {
+        // Arrange: a document that lacks the start marker, with a directive for the rule
+
+        // Act: lint with the document start rule
+        var problems = Lint(text, Enabling("document-start"));
+
+        // Assert: nothing is reported
+        Assert.Empty(problems);
+    }
+
+    /// <summary>
+    ///     A rule that reports at fixed positions, to test the engine independently of the real rules.
+    /// </summary>
+    private sealed class FixedPositionRule : ILintRule
+    {
+        /// <summary>
+        ///     The positions to report.
+        /// </summary>
+        private readonly (int Line, int Column)[] _positions;
+
+        /// <summary>
+        ///     Initializes a new instance of the <see cref="FixedPositionRule"/> class.
+        /// </summary>
+        /// <param name="id">The identifier of the rule.</param>
+        /// <param name="positions">The positions to report, as line and column.</param>
+        public FixedPositionRule(string id, params (int Line, int Column)[] positions)
+        {
+            Id = id;
+            _positions = positions;
+        }
+
+        /// <inheritdoc/>
+        public string Id { get; }
+
+        /// <inheritdoc/>
+        public IEnumerable<RuleFinding> Check(SourceDocument document) =>
+            _positions.Select(p => new RuleFinding(p.Line, p.Column, "reported"));
     }
 
     /// <summary>

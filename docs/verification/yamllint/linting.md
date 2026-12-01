@@ -19,7 +19,8 @@ working directory explicitly, so the tests do not depend on the current director
 - Every implemented rule has a sample text that makes it report through the engine, and the sample reports exactly
   that rule; a rule that is added to the catalog fails the test until its sample is added.
 - A syntax error is reported as an error-level `syntax` problem, together with the problems of the line-based rules
-  of the same file.
+  and of the token-based rules before the error; the first rule finding at the position of the syntax problem is
+  replaced by it.
 - Directive comments suppress by rule, by line, and by file, and do not suppress the syntax problem, except that a
   `disable-file` first line skips the whole file, as yamllint does, so that nothing is reported for it.
 - Ranges that are disabled and enabled again suppress only the lines in between, and directive-like text inside
@@ -64,9 +65,14 @@ file pattern, and a rule level is loaded, and the files of its folder are linted
 the ignored folder and the file that does not match are not linted, and the problem has the configured level. This
 scenario is tested by `LintingSubsystem_ConfigurationFile_LintsSelectedFiles`.
 
-**LintingSubsystem_MissingAndInvalidFiles_DoNotStopRun**: A missing path, a file with invalid bytes, and a file with
-a problem are linted together; two failures, one checked file, and one problem result. This scenario is tested by
+**LintingSubsystem_MissingAndInvalidFiles_DoNotStopRun**: A missing path, a file with invalid bytes, and a file with a
+problem are linted together; two failures, one checked file, and one problem result, and the failure of the file with
+invalid bytes names the encoding (UTF-8). This scenario is tested by
 `LintingSubsystem_MissingAndInvalidFiles_DoNotStopRun`.
+
+**LintingSubsystem_UnreadableFile_IsFailureAndDoesNotStopRun**: A file that another stream holds open exclusively and
+a file with a problem are linted together; the held file is a failure whose message starts with "cannot read the file",
+and the other file is checked. This scenario is tested by `LintingSubsystem_UnreadableFile_IsFailureAndDoesNotStopRun`.
 
 **LintingSubsystem_InvalidOptions_AreReportedTogetherBeforeAnyFileIsChecked**: Settings with invalid options for
 three rules are given to `LintText` and `LintFilesAsync`; both throw an exception whose message names all three
@@ -94,7 +100,41 @@ order, with the rule identifiers breaking the tie. This scenario is tested by
 **LintingSubsystem_Result_ListsCannotBeChanged**: The lists of a result refuse changes through their collection
 interfaces. This scenario is tested by `LintingSubsystem_Result_ListsCannotBeChanged`.
 
+**LintingSubsystem_RequestPaths_CannotBeChangedByCallerOrConsumer**: A request made from a list that the caller then
+changes keeps its own copy of the paths, its list refuses changes through the collection interface, and the run lints
+only the paths of the copy. This scenario is tested by
+`LintingSubsystem_RequestPaths_CannotBeChangedByCallerOrConsumer`.
+
 **LintingSubsystem_CanceledToken_ThrowsOperationCanceledException**: A token that is already canceled stops the run.
 Cancellation between two files or during a read cannot be triggered at a deterministic moment from a test, so only
 the already-canceled case is tested; the check of the token before each file and while a file is read is a design
 and review item. This scenario is tested by `LintingSubsystem_CanceledToken_ThrowsOperationCanceledException`.
+
+**LintingSubsystem_InvalidYaml_TokenRulesStillRunBeforeTheError**: A document without a start marker, with a trailing
+space and an unclosed quote, reports the missing marker, the trailing space, and the syntax error, in line and column
+order. This scenario is tested by `LintingSubsystem_InvalidYaml_TokenRulesStillRunBeforeTheError`.
+
+**LintingSubsystem_FindingAtSyntaxPosition_IsReplacedBySyntaxProblem**: A text that starts with a closing bracket has
+its syntax problem at 1:1, where `document-start` also reports; with that rule alone only the syntax problem remains,
+and with `document-end` enabled too, which reports at the same position and comes first, only the finding of
+`document-end` is dropped. This scenario is tested by
+`LintingSubsystem_FindingAtSyntaxPosition_IsReplacedBySyntaxProblem`.
+
+**LintingSubsystem_Directives_SuppressTokenRuleFindings**: Directives with a rule list, a disable-line, and a disable
+without a list each suppress the finding of `document-start`, and a directive for another rule does not. This
+scenario is tested by `LintingSubsystem_Directives_SuppressTokenRuleFindings`.
+
+**LintingSubsystem_Directives_SuppressSpacingRuleFindings**: A disable-line directive suppresses a finding of `colons`
+and one of `commas`, a disable and enable pair suppresses the finding of `hyphens` inside the range only, and a
+directive for another rule does not suppress a finding of `colons`. This scenario is tested by
+`LintingSubsystem_Directives_SuppressSpacingRuleFindings`.
+
+**LintingSubsystem_Directives_SuppressFlowCollectionRuleFindings**: A disable-line directive suppresses a finding of
+`braces`, a disable and enable pair suppresses a finding of `brackets` inside the range only, and a directive for
+another rule does not suppress a finding of `braces`. This scenario is tested by
+`LintingSubsystem_Directives_SuppressFlowCollectionRuleFindings`.
+
+**LintingSubsystem_Directives_SuppressCommentRuleFindings**: A disable-line directive suppresses the findings of
+`comments`, a disable and enable pair suppresses a finding of `comments-indentation` inside the range only, and a
+directive for the other comment rule does not suppress a finding of `comments`. This scenario is tested by
+`LintingSubsystem_Directives_SuppressCommentRuleFindings`.

@@ -74,6 +74,44 @@ sections:
             tests:
               - LintingSubsystem_InvalidYaml_ReportsSyntaxProblemAndLineRulesStillRun
 
+          - id: YamlLint-Linting-TokenRulesDespiteSyntaxErrors
+            title: >-
+              The Linting subsystem shall run the token-based rules on the part of a document that precedes a
+              syntax error.
+            justification: |
+              The user must be told about the problems that can still be found before the error, so that one run
+              shows everything that is wrong.
+            children:
+              - YamlLint-DocumentLinter-TokenRulesDespiteSyntaxErrors
+            tests:
+              - LintingSubsystem_InvalidYaml_TokenRulesStillRunBeforeTheError
+
+          - id: YamlLint-Linting-SyntaxPosition
+            title: >-
+              The Linting subsystem shall report the syntax problem in place of the first rule finding at its
+              position.
+            justification: |
+              yamllint does not report the same spot twice, and the users of its output expect the same list.
+            children:
+              - YamlLint-DocumentLinter-SyntaxPosition
+              - YamlLint-DocumentLinter-SyntaxPositionOthers
+            tests:
+              - LintingSubsystem_FindingAtSyntaxPosition_IsReplacedBySyntaxProblem
+
+          - id: YamlLint-Linting-DirectivesTokenRules
+            title: >-
+              The Linting subsystem shall honor the directive comments for the token-based rules.
+            justification: |
+              A project silences a finding of any rule with a directive comment, whether the rule reads lines or
+              tokens.
+            children:
+              - YamlLint-DocumentLinter-DirectivesTokenRules
+            tests:
+              - LintingSubsystem_Directives_SuppressTokenRuleFindings
+              - LintingSubsystem_Directives_SuppressSpacingRuleFindings
+              - LintingSubsystem_Directives_SuppressFlowCollectionRuleFindings
+              - LintingSubsystem_Directives_SuppressCommentRuleFindings
+
           - id: YamlLint-Linting-Directives
             title: >-
               The Linting subsystem shall honor `# yamllint disable` and `# yamllint enable` comments, which
@@ -235,6 +273,7 @@ sections:
               - YamlLint-YamlLinter-RequestImmutable
             tests:
               - LintingSubsystem_Result_ListsCannotBeChanged
+              - LintingSubsystem_RequestPaths_CannotBeChangedByCallerOrConsumer
 
           - id: YamlLint-Linting-LintFiles
             title: >-
@@ -244,6 +283,7 @@ sections:
               Applications and the tool lint a tree of files in one call.
             children:
               - YamlLint-YamlLinter-LintFiles
+              - YamlLint-YamlLinter-LintFilesOrder
               - YamlLint-YamlLinter-FilesDisplayPaths
               - YamlLint-YamlLinter-FilesExplicit
               - YamlLint-YamlLinter-FilesNullArguments
@@ -319,6 +359,7 @@ sections:
               - YamlLint-YamlLinter-FailureOrder
             tests:
               - LintingSubsystem_MissingAndInvalidFiles_DoNotStopRun
+              - LintingSubsystem_UnreadableFile_IsFailureAndDoesNotStopRun
 
           - id: YamlLint-Linting-FailuresContinue
             title: >-
@@ -329,6 +370,7 @@ sections:
               - YamlLint-YamlLinter-FailuresContinue
             tests:
               - LintingSubsystem_MissingAndInvalidFiles_DoNotStopRun
+              - LintingSubsystem_UnreadableFile_IsFailureAndDoesNotStopRun
 
           - id: YamlLint-Linting-LintText
             title: >-
@@ -337,6 +379,7 @@ sections:
               Editors, services, and tests lint text that is not in a file, with the settings of the project.
             children:
               - YamlLint-YamlLinter-LintText
+              - YamlLint-YamlLinter-LintTextTokenRules
               - YamlLint-YamlLinter-TextByteOrderMark
               - YamlLint-YamlLinter-TextNullArguments
             tests:

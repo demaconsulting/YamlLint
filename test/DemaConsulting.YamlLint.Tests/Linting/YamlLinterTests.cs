@@ -27,8 +27,8 @@ using DemaConsulting.YamlLint.Tests.TestSupport;
 namespace DemaConsulting.YamlLint.Tests.Linting;
 
 /// <summary>
-///     Unit tests for <see cref="YamlLinter.LintText"/>, which also exercise the five implemented rules end
-///     to end through the engine.
+///     Unit tests for <see cref="YamlLinter.LintText"/>, which also exercise the line rules and the token rules
+///     end to end through the engine.
 /// </summary>
 public class YamlLinterTests
 {
@@ -38,7 +38,7 @@ public class YamlLinterTests
     /// <param name="text">The text.</param>
     /// <returns>The problems.</returns>
     private static IReadOnlyList<LintProblem> LintDefault(string text) =>
-        YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Default).Problems;
+        YamlLinter.LintText(text, "a.yaml", TestSettings.LineRules).Problems;
 
     /// <summary>
     ///     Reduces problems to line, column, and rule for compact assertions.
@@ -176,6 +176,46 @@ public class YamlLinterTests
     }
 
     /// <summary>
+    ///     Validates that each token-based rule reports through the engine with its level, message, and position,
+    ///     under the default settings with the rule for the document end turned on.
+    /// </summary>
+    /// <param name="ruleId">The rule that the text violates.</param>
+    /// <param name="text">A text that violates only that rule.</param>
+    /// <param name="line">The line of the problem.</param>
+    /// <param name="column">The column of the problem.</param>
+    /// <param name="level">The name of the level of the problem.</param>
+    /// <param name="message">The message of the problem.</param>
+    [Theory]
+    [InlineData("braces", "---\na: { b: 1}\n...\n", 2, 5, "Error", "too many spaces inside braces")]
+    [InlineData("brackets", "---\na: [ b]\n...\n", 2, 5, "Error", "too many spaces inside brackets")]
+    [InlineData("colons", "---\na  : 1\n...\n", 2, 3, "Error", "too many spaces before colon")]
+    [InlineData("comments", "---\na: 1 # c\n...\n", 2, 6, "Warning", "too few spaces before comment: expected 2")]
+    [InlineData("comments-indentation", "---\na: 1\n  # c\n...\n", 3, 3, "Warning", "comment not indented like content")]
+    [InlineData("commas", "---\na: [b,  c]\n...\n", 2, 8, "Error", "too many spaces after comma")]
+    [InlineData("hyphens", "---\n-   a\n...\n", 2, 4, "Error", "too many spaces after hyphen")]
+    [InlineData("document-start", "a: 1\n...\n", 1, 1, "Warning", "missing document start \"---\"")]
+    [InlineData("document-end", "---\na: 1\n", 2, 1, "Error", "missing document end \"...\"")]
+    public void YamlLinter_LintText_TokenRuleViolation_ReportsProblemOfThatRule(
+        string ruleId,
+        string text,
+        int line,
+        int column,
+        string level,
+        string message)
+    {
+        // Arrange: the default settings, with the document end rule on, which the default settings leave off
+        var settings = YamlLintSettings.Default.WithRule("document-end", RuleSettings.Enable(RuleLevel.Error));
+
+        // Act: lint the text
+        var problems = YamlLinter.LintText(text, "a.yaml", settings).Problems;
+
+        // Assert: exactly one problem, of the rule that the text violates, with the level of the settings
+        Assert.Equal(
+            [new LintProblem("a.yaml", line, column, Enum.Parse<RuleLevel>(level), ruleId, message)],
+            problems);
+    }
+
+    /// <summary>
     ///     Validates that the level comes from the settings and that the counts follow the levels.
     /// </summary>
     [Fact]
@@ -203,7 +243,7 @@ public class YamlLinterTests
     public void YamlLinter_LintText_RuleDisabledInSettings_ReportsNothing()
     {
         // Arrange: default settings with trailing-spaces disabled
-        var settings = YamlLintSettings.Default.WithRule("trailing-spaces", RuleSettings.Disable());
+        var settings = TestSettings.LineRules.WithRule("trailing-spaces", RuleSettings.Disable());
 
         // Act: lint a line with a trailing space
         var result = YamlLinter.LintText(Yaml.Lines("a: 1" + Yaml.Spaces(1)), "a.yaml", settings);
@@ -219,7 +259,7 @@ public class YamlLinterTests
     public void YamlLinter_LintText_RuleOptionsInSettings_ChangeResult()
     {
         // Arrange: line-length with a maximum of 5
-        var settings = YamlLintSettings.Default.WithRule(
+        var settings = TestSettings.LineRules.WithRule(
             "line-length",
             RuleSettings.Enable(RuleLevel.Error, ("max", OptionValue.Integer(5))));
 
@@ -275,7 +315,7 @@ public class YamlLinterTests
     public void YamlLinter_LintText_RuleIgnore_UsesDisplayPath(string displayPath, int expectedProblems)
     {
         // Arrange: a rule that ignores the generated directory
-        var settings = YamlLintSettings.Default.WithRule(
+        var settings = TestSettings.LineRules.WithRule(
             "trailing-spaces",
             RuleSettings.Enable() with { Ignore = IgnorePatternSet.Parse("generated/") });
 
@@ -296,7 +336,7 @@ public class YamlLinterTests
         var text = Yaml.Lines("a: 1" + Yaml.Spaces(1));
 
         // Act: lint under a path with a directory
-        var problems = YamlLinter.LintText(text, "config/app.yaml", YamlLintSettings.Default).Problems;
+        var problems = YamlLinter.LintText(text, "config/app.yaml", TestSettings.LineRules).Problems;
 
         // Assert: the problem has the path
         Assert.Equal("config/app.yaml", Assert.Single(problems).FilePath);

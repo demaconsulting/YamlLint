@@ -19,13 +19,14 @@ examples:
     save-as: broken.yaml
     description: The key c is indented one space, which fits no block above it.
     content: |
+      ---
       a:
         b: 1
        c: 2
   - name: check-bad
     kind: command
     language: shell
-    description: Lint it. The problem is at line 3, column 2. Exits 1.
+    description: Lint it. The problem is at line 4, column 2. Exits 1.
     content: '{{tool}} broken.yaml'
     exit: 1
     expect: 'syntax error: while parsing a block mapping, did not find expected key'
@@ -35,6 +36,7 @@ examples:
     save-as: fixed.yaml
     description: The key c is aligned with b.
     content: |
+      ---
       a:
         b: 1
         c: 2
@@ -66,7 +68,7 @@ unknown-rule error). The JSON report gives `"rule": "syntax"` and the
 `helpCommand` `yamllint help syntax`, which prints this card.
 
 **Reported as** `syntax error: <why the parser stopped>` at the position where
-the parser gave up, as in `3:2  error  syntax error: while parsing a block
+the parser gave up, as in `4:2  error  syntax error: while parsing a block
 mapping, did not find expected key  (syntax)`. The reason is the one the YAML
 parser gives, in lower case and without a final period; typical ones are
 `while parsing a block mapping, did not find expected key` (bad indentation),
@@ -80,12 +82,17 @@ mistake. For a tab used as indentation the position is the start of the line
 
 **Line rules still run.** Rules that read lines (`trailing-spaces`,
 `line-length`, `new-line-at-end-of-file`, `new-lines`, `empty-lines`) still
-report on a file with a syntax problem. Fix the syntax problem first, then
-run again, because later rules may find new things in the corrected file.
+report on a file with a syntax problem. The rules that read the YAML tokens
+(`document-start`, `document-end`) report on the text before the error. Fix
+the syntax problem first, then run again, because later rules may find new
+things in the corrected file. When a rule would report at the very position of
+the syntax problem, the syntax problem takes its place: the first such finding
+is dropped.
 
 **Failing YAML** (from `bad`):
 
 ```yaml
+---
 a:
   b: 1
  c: 2
@@ -94,6 +101,7 @@ a:
 **Corrected YAML** (from `good`):
 
 ```yaml
+---
 a:
   b: 1
   c: 2

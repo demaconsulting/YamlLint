@@ -73,6 +73,47 @@ sections:
                 tests:
                   - DocumentLinter_Lint_SyntaxError_LineRulesStillRun
 
+              - id: YamlLint-DocumentLinter-TokenRulesDespiteSyntaxErrors
+                title: >-
+                  The DocumentLinter shall run the token-based rules on the part of a document that precedes a
+                  syntax error.
+                justification: |
+                  The token-based rules need the tokens that the YAML scanner read, which are all there is before
+                  the error, and reporting their findings together with the syntax error shows everything that
+                  can be found in one run.
+                tests:
+                  - DocumentLinter_Lint_SyntaxError_TokenRulesStillRun
+
+              - id: YamlLint-DocumentLinter-SyntaxPosition
+                title: >-
+                  The DocumentLinter shall omit the first rule finding that is at the line and column of the
+                  syntax problem, and keep the syntax problem.
+                justification: |
+                  yamllint reports the syntax problem in place of the first rule finding at its position, so the
+                  same spot is not reported twice. The first finding is the first in the order of the problems.
+                tests:
+                  - DocumentLinter_Lint_FindingsAtSyntaxPosition_FirstIsDropped
+
+              - id: YamlLint-DocumentLinter-SyntaxPositionOthers
+                title: >-
+                  The DocumentLinter shall keep every rule finding that is not at the position of the syntax
+                  problem, and every finding of a document without a syntax problem.
+                justification: |
+                  Only the finding that the syntax problem replaces is left out; all others are information that
+                  the user needs.
+                tests:
+                  - DocumentLinter_Lint_FindingsAwayFromSyntaxPosition_AreKept
+
+              - id: YamlLint-DocumentLinter-DirectivesTokenRules
+                title: >-
+                  The DocumentLinter shall drop the findings of a token-based rule that a directive comment
+                  disables for their line.
+                justification: |
+                  Directive comments work for every rule, so that a project can silence a finding of the rules
+                  that read tokens in the same way as of the rules that read lines.
+                tests:
+                  - DocumentLinter_Lint_DirectiveForTokenRule_SuppressesItsFinding
+
               - id: YamlLint-DocumentLinter-SyntaxAlwaysOn
                 title: >-
                   The DocumentLinter shall report a syntax error as the problem `syntax` at error level

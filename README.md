@@ -16,10 +16,12 @@ library.
 YamlLint is being developed as a .NET equivalent of Python's yamllint and yamlfix: it lints YAML files, reading
 yamllint-compatible `.yamllint.yaml` configuration, so a project can lint its YAML without installing Python.
 
-**Status**: under active development. This version lints with five of yamllint's 23 rules (`line-length`,
-`trailing-spaces`, `new-line-at-end-of-file`, `new-lines`, and `empty-lines`) and reports YAML that does not parse.
-The other 18 rules are accepted in the configuration, with their options, but do not report anything yet. More
-rules and the `--fix` capability (the yamlfix equivalent) are coming.
+**Status**: under active development. This version lints with 14 of yamllint's 23 rules: the line rules
+(`line-length`, `trailing-spaces`, `new-line-at-end-of-file`, `new-lines`, and `empty-lines`) and the rules for
+document markers, spacing, flow collections, and comments (`document-start`, `document-end`, `colons`, `commas`,
+`hyphens`, `braces`, `brackets`, `comments`, and `comments-indentation`). It also reports YAML that does not parse.
+All 23 rule names are accepted in the configuration, with their options; the other 9 rules do not report anything
+yet. More rules and the `--fix` capability (the yamlfix equivalent) are coming.
 
 The diagram below shows the workflow: prepare the YAML files and an optional `.yamllint.yaml`, run `yamllint`
 locally, in CI, or from an AI agent, read the problems in one of four formats together with the exit code, and use
@@ -33,8 +35,9 @@ agents read the rule help][workflow]
 
 The project currently provides:
 
-- **YAML Linting**: Lints files and folders with yamllint-compatible configuration (presets, `extends`, `ignore`,
-  `yaml-files`, per-rule levels and options) and `# yamllint` directive comments
+- **YAML Linting**: Lints files and folders with 14 yamllint rules (lines, document markers, spacing around
+  colons, commas, and hyphens, flow collections, and comments), yamllint-compatible configuration (presets,
+  `extends`, `ignore`, `yaml-files`, per-rule levels and options), and `# yamllint` directive comments
 - **Four Report Formats**: `standard`, `parsable`, `github` (workflow annotations), and `json`, with exit codes
   for CI (`--strict`, `--no-warnings`)
 - **Embeddable Library**: `DemaConsulting.YamlLint` offers the same engine to applications, safe to use from
@@ -184,7 +187,7 @@ for a line, `# yamllint disable` and `# yamllint enable` (optionally with `rule:
 
 ## Supported Rules
 
-These five rules report problems in this version, and each has a help topic (`yamllint help <rule>`):
+These 14 rules report problems in this version, and each has a help topic (`yamllint help <rule>`):
 
 | Rule | Checks | Level in `default` |
 | --- | --- | --- |
@@ -193,22 +196,33 @@ These five rules report problems in this version, and each has a help topic (`ya
 | `new-line-at-end-of-file` | A missing line break at the end of the file | error |
 | `new-lines` | Line break style (`unix`, `dos`, or `platform`) | error |
 | `empty-lines` | Too many blank lines (also at the start and end) | error |
+| `document-start` | A document that has no `---` marker (or has one, with `present: false`) | warning |
+| `document-end` | A document that has no `...` marker (or has one, with `present: false`) | disabled |
+| `colons` | Too many spaces before or after a colon, or after a question mark | error |
+| `commas` | Too many spaces before a comma, too few or too many after it | error |
+| `hyphens` | Too many spaces after the hyphen of a list entry | error |
+| `braces` | Forbidden flow mappings, or spaces inside `{` and `}` | error |
+| `brackets` | Forbidden flow sequences, or spaces inside `[` and `]` | error |
+| `comments` | A comment without a space after `#`, or too close to its content | warning |
+| `comments-indentation` | A comment that is not indented like the content around it | warning |
 
 In addition, the always-on `syntax` problem reports YAML that cannot be parsed.
 
-The other 18 yamllint rules are accepted in the configuration, with their options, so a configuration written for
-Python's yamllint loads; they do not report anything yet: `anchors`, `braces`, `brackets`, `colons`, `commas`,
-`comments`, `comments-indentation`, `document-end`, `document-start`, `empty-values`, `float-values`, `hyphens`,
+The other 9 yamllint rules are accepted in the configuration, with their options, so a configuration written for
+Python's yamllint loads; they do not report anything yet: `anchors`, `empty-values`, `float-values`,
 `indentation`, `key-duplicates`, `key-ordering`, `octal-values`, `quoted-strings`, and `truthy`. More rules and the
 `--fix` capability are coming; `yamllint help rules` always shows what the installed version checks.
+
+The rules read the same YAML tokens as yamllint, with a few known differences, such as files that do not parse,
+which are checked only up to the error; see the user guide.
 
 ## Output Formats and Exit Codes
 
 Problems are reported in the format of `--format`:
 
 ```text
-bad.yaml:1:11: [error] trailing spaces (trailing-spaces)
-bad.yaml:2:81: [error] line too long (98 > 80 characters) (line-length)
+bad.yaml:2:11: [error] trailing spaces (trailing-spaces)
+bad.yaml:3:81: [error] line too long (98 > 80 characters) (line-length)
 ```
 
 The example is the `parsable` format. `standard` groups the problems by file with a summary, `github` prints

@@ -69,13 +69,18 @@ scenario is tested by
 `LintCommand_Run_InvalidConfiguration_WritesPositionedErrorsToStderrAndExitsOne`.
 
 **LintCommand_Run_MissingConfigurationFile_ReportsErrorAndExitsOne**: `-c` names a file that does
-not exist; stderr names it and the exit code is 1. This scenario is tested by
+not exist; stderr names it, with no line or column, and the exit code is 1. This scenario is tested by
 `LintCommand_Run_MissingConfigurationFile_ReportsErrorAndExitsOne`.
 
 **LintCommand_Run_InvalidConfigurationWithJson_ListsConfigurationFailure**: With `-f json`, an
 invalid inline configuration still gives a JSON object with a `configuration` failure with its line,
 and `exitCode` 1. This scenario is tested by
 `LintCommand_Run_InvalidConfigurationWithJson_ListsConfigurationFailure`.
+
+**LintCommand_Run_MissingConfigurationFileWithJson_ListsFailureWithoutPosition**: With `-f json`, `-c` names a file
+that does not exist; the JSON object has a `configuration` failure that names the file and has neither `line` nor
+`column`, no problems, and `exitCode` 1. This scenario is tested by
+`LintCommand_Run_MissingConfigurationFileWithJson_ListsFailureWithoutPosition`.
 
 **LintCommand_Run_MissingPath_ReportsFailureAndLintsOtherPaths**: A missing path is reported on
 stderr, the other file is linted, and the exit code is 1. This scenario is tested by

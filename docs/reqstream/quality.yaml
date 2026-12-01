@@ -1,108 +1,149 @@
 ---
-# Quality/process requirements grouping YamlLint's use of off-the-shelf
-# (OTS) process tooling. These requirements exist so that OTS-derived requirements
-# (which describe capabilities the repository's build/quality pipeline relies on
-# from third-party tools, not user-visible tool functionality) are not reported
-# as orphans by `dotnet reqstream --requirements requirements.yaml --enforce`.
+# Repository quality requirements
+#
+# Each requirement states one repository or process outcome, independent of the tool that provides it, and is tagged
+# `quality`, which makes it a root of the requirements tree. The OTS tool requirements that provide the outcome are its
+# children, so that they are reachable from a root and are not reported as orphans by
+# `dotnet reqstream --requirements requirements.yaml --lint --enforce`. These requirements need no tests of their own:
+# the evidence of their children is the evidence of the outcome.
 sections:
-  - title: Quality Requirements
+  - title: Repository Quality Requirements
     requirements:
-      - id: Quality-TestInfrastructure
-        title: The repository shall rely on xUnit to execute and report automated test results.
+      - id: Quality-TestExecution
+        title: The repository shall run its automated tests.
         tags: [quality]
         justification: |
-          Automated testing depends on xUnit's test execution and reporting
-          capabilities. This grouping requirement links the xUnit OTS requirements
-          to the quality root so they participate in orphan detection without being
-          falsely reported as disconnected from tool functionality.
+          Changes are only trustworthy when the automated tests of the repository are discovered and run on every
+          build.
         children:
           - YamlLint-OTS-xUnit-Execute
+
+      - id: Quality-TestEvidence
+        title: The repository shall keep the results of its automated tests as machine-readable evidence.
+        tags: [quality]
+        justification: |
+          Requirements traceability and coverage reporting consume the recorded results of the tests, so the results
+          must be written in a standard format.
+        children:
           - YamlLint-OTS-xUnit-Report
 
-      - id: Quality-BuildIntegrity
-        title: >-
-          The repository's build pipeline shall rely on BuildMark and VersionMark
-          to validate tool versions and enforce build integrity.
+      - id: Quality-BuildNotes
+        title: The repository shall publish build notes with each release.
         tags: [quality]
         justification: |
-          CI/CD reliability depends on BuildMark's build-integrity checks and
-          VersionMark's version-tracking capabilities. This grouping requirement
-          links those OTS requirements to the quality root so they participate in
-          orphan detection without being falsely reported as disconnected from
-          tool functionality.
+          Users and auditors need to know what each release was built from and what it contains.
         children:
           - YamlLint-OTS-BuildMark
+
+      - id: Quality-ToolVersions
+        title: The repository shall record the versions of the tools that produce each release.
+        tags: [quality]
+        justification: |
+          A release can only be reproduced or audited when the versions of the tools that built it are known.
+        children:
           - YamlLint-OTS-VersionMark
 
-      - id: Quality-StaticAnalysis
-        title: The repository shall rely on SarifMark and SonarMark to enforce static-analysis quality gates.
+      - id: Quality-StaticAnalysisReport
+        title: The repository shall publish the results of its static analysis with each release.
         tags: [quality]
         justification: |
-          Code quality assurance depends on SarifMark's SARIF-based enforcement and
-          SonarMark's SonarCloud integration. This grouping requirement links those
-          OTS requirements to the quality root so they participate in orphan
-          detection without being falsely reported as disconnected from tool
-          functionality.
+          Code scanning and code quality results are part of the evidence that a release is sound, and they must be
+          readable without access to the analysis service.
         children:
           - YamlLint-OTS-SarifMark
-          - YamlLint-OTS-SarifMark-Enforcement
           - YamlLint-OTS-SonarMark
 
-      - id: Quality-PeerReview
-        title: The repository shall rely on ReviewMark to enforce peer-review tracking and reporting.
+      - id: Quality-StaticAnalysisGate
+        title: The repository shall fail a build when its static analysis reports an issue.
         tags: [quality]
         justification: |
-          Peer-review compliance depends on ReviewMark's enforcement, elaboration,
-          and linting capabilities. This grouping requirement links those OTS
-          requirements to the quality root so they participate in orphan detection
-          without being falsely reported as disconnected from tool functionality.
+          An analysis result that nobody acts on gives no protection, so a reported issue must stop the build.
+        children:
+          - YamlLint-OTS-SarifMark-Enforcement
+
+      - id: Quality-PeerReviewEnforced
+        title: The repository shall fail a build when a file that requires review has no review of its current content.
+        tags: [quality]
+        justification: |
+          Peer review is only effective when it is tracked against the content that was reviewed, and a change after
+          the review makes the review stale.
+        children:
+          - YamlLint-OTS-ReviewMark-Enforce
+
+      - id: Quality-PeerReviewDocumented
+        title: The repository shall produce a review plan and a review report from its review definitions.
+        tags: [quality]
+        justification: |
+          Auditors and reviewers need the list of what must be reviewed and what was reviewed, and reviewers need the
+          files of a review set at hand.
         children:
           - YamlLint-OTS-ReviewMark
-          - YamlLint-OTS-ReviewMark-Enforce
           - YamlLint-OTS-ReviewMark-Elaborate
+
+      - id: Quality-ReviewDefinitionsValid
+        title: The repository shall check that its review definitions are valid before a build proceeds.
+        tags: [quality]
+        justification: |
+          A review definition with an error would silently exclude files from review.
+        children:
           - YamlLint-OTS-ReviewMark-Lint
 
-      - id: Quality-DocumentationGeneration
-        title: >-
-          The repository shall rely on Pandoc and WeasyPrint to generate HTML and PDF documentation, and
-          on ApiMark to generate the API reference shipped with its package.
+      - id: Quality-HtmlDocumentation
+        title: The repository shall generate its documentation as HTML.
         tags: [quality]
         justification: |
-          Documentation generation depends on Pandoc's format conversion,
-          WeasyPrint's PDF rendering, and ApiMark's generation of the Markdown API
-          reference packed into the NuGet package. This grouping requirement links
-          those OTS requirements to the quality root so they participate in orphan
-          detection without being falsely reported as disconnected from tool
-          functionality.
+          The design, verification, requirements, and user documents are written in Markdown and are read as HTML.
         children:
           - YamlLint-OTS-Pandoc
+
+      - id: Quality-PdfDocumentation
+        title: The repository shall generate its documentation as PDF.
+        tags: [quality]
+        justification: |
+          Compliance records are kept as PDF documents.
+        children:
           - YamlLint-OTS-WeasyPrint
+
+      - id: Quality-ApiReference
+        title: >-
+          The repository shall generate the API reference of its library from the code and its documentation
+          comments.
+        tags: [quality]
+        justification: |
+          Developers and AI agents read the API reference that ships with the package, so it must be generated from
+          the code and cannot fall out of step with it.
+        children:
           - YamlLint-OTS-ApiMark
 
-      - id: Quality-RequirementsTraceability
-        title: >-
-          The repository shall rely on ReqStream and FileAssert to validate
-          requirements traceability and generated documentation.
+      - id: Quality-GeneratedDocumentsValid
+        title: The repository shall check its generated documents against acceptance criteria.
         tags: [quality]
         justification: |
-          Requirements traceability depends on ReqStream's linting and reporting
-          capabilities, and generated-document verification depends on FileAssert.
-          This grouping requirement links those OTS requirements to the quality
-          root so they participate in orphan detection without being falsely
-          reported as disconnected from tool functionality.
+          A document that is empty or malformed must not be published as a compliance record.
         children:
-          - YamlLint-OTS-ReqStream
           - YamlLint-OTS-FileAssert
 
-      - id: Quality-SoftwareStructureModeling
-        title: The repository shall rely on SysML2Tools to lint and render software-structure models.
+      - id: Quality-RequirementsTraceability
+        title: The repository shall check that every requirement is linked to passing test evidence.
         tags: [quality]
         justification: |
-          Software-structure documentation depends on SysML2Tools' model-linting
-          and diagram-rendering capabilities. This grouping requirement links those
-          OTS requirements to the quality root so they participate in orphan
-          detection without being falsely reported as disconnected from tool
-          functionality.
+          A requirement without passing evidence is an unproven claim, so the build must show the gaps.
+        children:
+          - YamlLint-OTS-ReqStream
+
+      - id: Quality-StructureModelValid
+        title: The repository shall check that its software-structure model has no syntax or reference errors.
+        tags: [quality]
+        justification: |
+          The structure model is queried by people and AI agents, so a broken model would mislead them.
         children:
           - YamlLint-OTS-SysML2Tools-Lint
+
+      - id: Quality-StructureDiagrams
+        title: The repository shall generate the diagrams of its software structure from its model.
+        tags: [quality]
+        justification: |
+          The design documents embed the diagrams, and diagrams that are generated from the model cannot disagree
+          with it.
+        children:
           - YamlLint-OTS-SysML2Tools-Render

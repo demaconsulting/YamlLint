@@ -114,12 +114,14 @@ public class YamlDotNetTests
         // Act: read the scalars
         var scalars = ReadScalars(yaml);
 
-        // Assert: key and value starts are 1-based and the end follows the last character
+        // Assert: key and value starts are 1-based and each end follows the last character of its scalar
         Assert.Equal(["line-length", "100", "wrap", "fill"], scalars.Select(s => s.Value));
         Assert.Equal(
             [(1, 1), (1, 14), (2, 1), (2, 7)],
             scalars.Select(s => ((int)s.Start.Line, (int)s.Start.Column)));
-        Assert.Equal((1, 12), ((int)scalars[0].End.Line, (int)scalars[0].End.Column));
+        Assert.Equal(
+            [(1, 12), (1, 17), (2, 5), (2, 11)],
+            scalars.Select(s => ((int)s.End.Line, (int)s.End.Column)));
     }
 
     /// <summary>
@@ -142,7 +144,9 @@ public class YamlDotNetTests
         Assert.Equal(
             [(1, 1), (1, 14), (2, 1), (2, 7)],
             scalars.Select(s => ((int)s.Start.Line, (int)s.Start.Column)));
-        Assert.Equal((1, 12), ((int)scalars[0].End.Line, (int)scalars[0].End.Column));
+        Assert.Equal(
+            [(1, 12), (1, 17), (2, 5), (2, 11)],
+            scalars.Select(s => ((int)s.End.Line, (int)s.End.Column)));
         Assert.Equal([(1, 12), (2, 5)], values.Select(v => ((int)v.Start.Line, (int)v.Start.Column)));
     }
 
@@ -159,12 +163,14 @@ public class YamlDotNetTests
         var root = LoadRootMapping(yaml);
         var scalars = root.Children.SelectMany(pair => new[] { pair.Key, pair.Value }).Cast<YamlScalarNode>().ToList();
 
-        // Assert: the starts are 1-based and the end of the first key follows its last character
+        // Assert: the starts are 1-based and each end follows the last character of its scalar
         Assert.Equal(["line-length", "100", "wrap", "fill"], scalars.Select(s => s.Value));
         Assert.Equal(
             [(1, 1), (1, 14), (2, 1), (2, 7)],
             scalars.Select(s => ((int)s.Start.Line, (int)s.Start.Column)));
-        Assert.Equal((1, 12), ((int)scalars[0].End.Line, (int)scalars[0].End.Column));
+        Assert.Equal(
+            [(1, 12), (1, 17), (2, 5), (2, 11)],
+            scalars.Select(s => ((int)s.End.Line, (int)s.End.Column)));
     }
 
     /// <summary>
@@ -201,6 +207,7 @@ public class YamlDotNetTests
         // Assert: the mapping is flow style and the scalars are positioned within the line
         Assert.Equal(MappingStyle.Flow, events.OfType<MappingStart>().Single().Style);
         Assert.Equal([2, 5, 8, 11], scalars.Select(s => (int)s.Start.Column));
+        Assert.Equal([3, 6, 9, 12], scalars.Select(s => (int)s.End.Column));
         Assert.All(scalars, s => Assert.Equal(1, (int)s.Start.Line));
     }
 
@@ -391,6 +398,7 @@ public class YamlDotNetTests
         Assert.Equal(2, flowSequence.Children.Count);
         var key = rules.Children.Keys.Cast<YamlScalarNode>().Single(k => k.Value == "c");
         Assert.Equal((3, 3), ((int)key.Start.Line, (int)key.Start.Column));
+        Assert.Equal((2, 6), ((int)flowMapping.Start.Line, (int)flowMapping.Start.Column));
         Assert.Equal((3, 6), ((int)flowSequence.Start.Line, (int)flowSequence.Start.Column));
     }
 
@@ -534,12 +542,13 @@ public class YamlDotNetTests
             IsBackground = true
         };
 
-        // Act: run to completion; the test asserts no wall-clock budget, protection against a parser that
-        // never finishes is the timeout of the CI job
+        // Act: run to completion, with a generous bound so that a parser that never finishes fails this test
+        // with a message instead of hanging the test run
         thread.Start();
-        thread.Join();
+        var finished = thread.Join(TimeSpan.FromSeconds(60));
 
-        // Assert: the whole nesting was parsed
+        // Assert: the thread finished, and the whole nesting was parsed
+        Assert.True(finished, "The parser did not finish the nested input within 60 seconds.");
         Assert.Null(failure);
         Assert.Equal(depth, maximumDepth);
     }
@@ -564,5 +573,222 @@ public class YamlDotNetTests
 
         // Assert: every result equals the sequential one
         Assert.All(results, r => Assert.Equal(expected, r));
+    }
+
+    /// <summary>
+    ///     Reads at most a bounded number of tokens of a YAML text with a scanner that reports comments, keeping
+    ///     error tokens in the result, which a scanner can repeat forever.
+    /// </summary>
+    /// <param name="yaml">The YAML text.</param>
+    /// <returns>The tokens in stream order, including error tokens; an exception ends the list.</returns>
+    private static List<Token> ReadTokensBounded(string yaml)
+    {
+        var scanner = new Scanner(new StringReader(yaml), skipComments: false);
+        var tokens = new List<Token>();
+        try
+        {
+            while (tokens.Count < 200 && scanner.MoveNext())
+            {
+                tokens.Add(scanner.Current!);
+            }
+        }
+        catch (Exception ex) when (ex is YamlException or InvalidOperationException)
+        {
+            // The tokens read before the failure are the result
+        }
+
+        return tokens;
+    }
+
+    /// <summary>
+    ///     Validates that the scanner reports every kind of token that the token view maps.
+    /// </summary>
+    [Fact]
+    public void YamlDotNet_Scanner_MixedDocument_ReportsEveryTokenKind()
+    {
+        // Arrange: directives, a document start and end, block and flow collections, an explicit key, an
+        // alias, an anchor, a tag, and a scalar
+        const string yaml = "%YAML 1.2\n%TAG !e! tag:x,2000:\n---\na: [b, {c: d}]\n? e\n: - f\n  - *x\ng: !!str &y \"h\"\n...\n";
+
+        // Act: read the tokens
+        var tokens = ReadTokens(yaml, out var failure);
+
+        // Assert: exactly these kinds appear
+        Assert.Null(failure);
+        string[] expected =
+        [
+            "Anchor", "AnchorAlias", "BlockEnd", "BlockEntry", "BlockMappingStart", "BlockSequenceStart",
+            "DocumentEnd", "DocumentStart", "FlowEntry", "FlowMappingEnd", "FlowMappingStart", "FlowSequenceEnd",
+            "FlowSequenceStart", "Key", "Scalar", "StreamEnd", "StreamStart", "Tag", "TagDirective", "Value",
+            "VersionDirective"
+        ];
+        Assert.Equal(expected, tokens.Select(t => t.GetType().Name).Distinct().Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    ///     Validates that a token offset counts UTF-16 units, so a character outside the Basic Multilingual
+    ///     Plane counts twice in the offset and in the column.
+    /// </summary>
+    [Fact]
+    public void YamlDotNet_Scanner_AstralCharacter_OffsetsAndColumnsCountUtf16Units()
+    {
+        // Arrange: a quoted key with a character outside the Basic Multilingual Plane
+        var yaml = "\"" + char.ConvertFromUtf32(0x1F600) + "\": b\n";
+
+        // Act: read the tokens
+        var tokens = ReadTokens(yaml, out var failure);
+        var value = tokens.OfType<YamlDotNet.Core.Tokens.Value>().Single();
+
+        // Assert: the value indicator follows four units, and the column agrees with the offset
+        Assert.Null(failure);
+        Assert.Equal((4, 5), ((int)value.Start.Index, (int)value.Start.Column));
+    }
+
+    /// <summary>
+    ///     Validates the extent of the indicator tokens, and pins the tokens that have no extent, which the token
+    ///     view normalizes.
+    /// </summary>
+    [Fact]
+    public void YamlDotNet_Scanner_Indicators_ReportTheirExtents()
+    {
+        // Arrange: a simple key, an explicit key, a block entry, a flow entry, flow collections, directives,
+        // and a document end
+        const string yaml = "%YAML 1.2\n---\na: [b, {c: d}]\n? e\n: - f\n...\n";
+
+        // Act: read the tokens
+        var tokens = ReadTokens(yaml, out var failure);
+        var keys = tokens.OfType<YamlDotNet.Core.Tokens.Key>().ToList();
+
+        // Assert: simple keys are empty and explicit keys one character wide; the value, block entry, and flow
+        // entry are one character wide
+        Assert.Null(failure);
+        Assert.Equal([0, 0, 1], keys.Select(k => (int)(k.End.Index - k.Start.Index)));
+        Assert.All(
+            tokens.Where(t => t is YamlDotNet.Core.Tokens.Value or YamlDotNet.Core.Tokens.BlockEntry or YamlDotNet.Core.Tokens.FlowEntry),
+            t => Assert.Equal(1, (int)(t.End.Index - t.Start.Index)));
+
+        // Assert: the flow brackets and braces, the document end, and the directive have no extent
+        Assert.All(
+            tokens.Where(t => t is YamlDotNet.Core.Tokens.FlowSequenceStart or YamlDotNet.Core.Tokens.FlowSequenceEnd
+                or YamlDotNet.Core.Tokens.FlowMappingStart or YamlDotNet.Core.Tokens.FlowMappingEnd
+                or YamlDotNet.Core.Tokens.DocumentEnd or YamlDotNet.Core.Tokens.VersionDirective),
+            t => Assert.Equal(t.Start.Index, t.End.Index));
+        Assert.Equal(3, tokens.OfType<YamlDotNet.Core.Tokens.DocumentStart>().Select(t => (int)(t.End.Index - t.Start.Index)).Single());
+    }
+
+    /// <summary>
+    ///     Validates that, for text without a final line break, the end of the stream is reported on the line
+    ///     after the last line.
+    /// </summary>
+    [Fact]
+    public void YamlDotNet_Scanner_NoFinalLineBreak_StreamEndIsOnNextLine()
+    {
+        // Arrange: a single line without a line feed
+        const string yaml = "a: 1";
+
+        // Act: read the tokens
+        var tokens = ReadTokens(yaml, out var failure);
+        var end = tokens.OfType<YamlDotNet.Core.Tokens.StreamEnd>().Single();
+
+        // Assert: the mark is on line 2 although the text has one line, which is why the token view
+        // recomputes lines and columns from the offset
+        Assert.Null(failure);
+        Assert.Equal((2, 1), ((int)end.Start.Line, (int)end.Start.Column));
+        Assert.Equal(4, (int)end.Start.Index);
+    }
+
+    /// <summary>
+    ///     Validates that a comment in the header of a block scalar is reported, before the scalar itself.
+    /// </summary>
+    [Fact]
+    public void YamlDotNet_Scanner_BlockScalarHeaderComment_IsReportedBeforeScalar()
+    {
+        // Arrange: a literal block scalar with a comment after its indicator
+        const string yaml = "k: | # header\n  text\n";
+
+        // Act: read the tokens
+        var tokens = ReadTokens(yaml, out var failure);
+        var comment = tokens.OfType<Comment>().Single();
+        var scalar = tokens.OfType<YamlDotNet.Core.Tokens.Scalar>().Last();
+
+        // Assert: the comment comes first in stream order and lies inside the extent of the scalar
+        Assert.Null(failure);
+        Assert.True(tokens.IndexOf(comment) < tokens.IndexOf(scalar));
+        Assert.True(comment.Start.Index > scalar.Start.Index && comment.Start.Index < scalar.End.Index);
+    }
+
+    /// <summary>
+    ///     Validates that a comment ends before the carriage return of a carriage return and line feed, and
+    ///     keeps its trailing spaces.
+    /// </summary>
+    [Fact]
+    public void YamlDotNet_Scanner_CommentWithCrlf_EndsBeforeCarriageReturn()
+    {
+        // Arrange: a comment with trailing spaces and a carriage return and line feed
+        const string yaml = "a: 1 # c  \r\nb: 2\r\n";
+
+        // Act: read the tokens
+        var tokens = ReadTokens(yaml, out var failure);
+        var comment = tokens.OfType<Comment>().Single();
+
+        // Assert: the comment starts at the number sign and ends after the trailing spaces
+        Assert.Null(failure);
+        Assert.Equal((5, 10), ((int)comment.Start.Index, (int)comment.End.Index));
+    }
+
+    /// <summary>
+    ///     Validates that a comment that follows a closing bracket without white space is reported as an error
+    ///     token, which is stricter than the YAML specification and than yamllint.
+    /// </summary>
+    [Fact]
+    public void YamlDotNet_Scanner_CommentGluedToFlowEnd_ReportsErrorToken()
+    {
+        // Arrange: a comment glued to a closing bracket
+        const string yaml = "a: [b]# c\nd: 1\n";
+
+        // Act: read a bounded number of tokens, because error tokens can repeat
+        var tokens = ReadTokensBounded(yaml);
+
+        // Assert: an error token is among them
+        Assert.Contains(tokens, t => t is YamlDotNet.Core.Tokens.Error);
+    }
+
+    /// <summary>
+    ///     Validates that a tab between a colon and its value is accepted, which yamllint rejects.
+    /// </summary>
+    [Fact]
+    public void YamlDotNet_Scanner_TabAfterValueIndicator_IsAccepted()
+    {
+        // Arrange: a tab between a colon and its value
+        const string yaml = "a:\t1\n";
+
+        // Act: read the tokens
+        var tokens = ReadTokens(yaml, out var failure);
+
+        // Assert: no failure, and both scalars are read
+        Assert.Null(failure);
+        Assert.Equal(["a", "1"], tokens.OfType<YamlDotNet.Core.Tokens.Scalar>().Select(s => s.Value));
+    }
+
+    /// <summary>
+    ///     Validates that the start offsets of the tokens, comments aside, never decrease in stream order.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 1\nb: [x, {y: z}]\n")]
+    [InlineData("? a\n: - b\n  - c: d\n")]
+    [InlineData("%YAML 1.2\n---\na: &x 1\nb: *x\n...\n---\nc: !!str d\n")]
+    [InlineData("k: |\n  text\n# after\nz: 1\n")]
+    [InlineData("a:\n  b:\n    c: 1\nd: 2\n")]
+    public void YamlDotNet_Scanner_Tokens_StartOffsetsNeverDecrease(string yaml)
+    {
+        // Arrange and Act: read the tokens, leaving out comments
+        var tokens = ReadTokens(yaml, out var failure).Where(t => t is not Comment).ToList();
+
+        // Assert: no failure, and every token starts at or after the one before it
+        Assert.Null(failure);
+        for (var i = 1; i < tokens.Count; i++)
+        {
+            Assert.True(tokens[i - 1].Start.Index <= tokens[i].Start.Index, $"token {i} starts before token {i - 1}");
+        }
     }
 }

@@ -29,4 +29,13 @@ package YamlLint_RuleCatalog {
     dependency RuleCatalog to YamlLint_NewLinesRule::NewLinesRule;
     dependency RuleCatalog to YamlLint_LineLengthRule::LineLengthRule;
     dependency RuleCatalog to YamlLint_EmptyLinesRule::EmptyLinesRule;
+    dependency RuleCatalog to YamlLint_DocumentStartRule::DocumentStartRule;
+    dependency RuleCatalog to YamlLint_DocumentEndRule::DocumentEndRule;
+    dependency RuleCatalog to YamlLint_BracesRule::BracesRule;
+    dependency RuleCatalog to YamlLint_BracketsRule::BracketsRule;
+    dependency RuleCatalog to YamlLint_ColonsRule::ColonsRule;
+    dependency RuleCatalog to YamlLint_CommasRule::CommasRule;
+    dependency RuleCatalog to YamlLint_CommentsRule::CommentsRule;
+    dependency RuleCatalog to YamlLint_CommentsIndentationRule::CommentsIndentationRule;
+    dependency RuleCatalog to YamlLint_HyphensRule::HyphensRule;
 }

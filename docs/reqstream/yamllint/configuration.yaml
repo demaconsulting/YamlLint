@@ -246,10 +246,11 @@ sections:
 
           - id: YamlLint-Configuration-ErrorPositions
             title: >-
-              The Configuration subsystem shall report each error with the file, line, and column where it is
-              written.
+              The Configuration subsystem shall report each error with the file where it is written, and with the line
+              and column where it is written when the error has a position.
             justification: |
-              A position that an editor can open turns an error into a link to the place that needs fixing.
+              A position that an editor can open turns an error into a link to the place that needs fixing. An error
+              that has no position in a file, such as a configuration file that cannot be read, carries the file only.
             children:
               - YamlLint-SettingsLoader-PositionedErrors
               - YamlLint-SettingsLoader-DiagnosticFormat

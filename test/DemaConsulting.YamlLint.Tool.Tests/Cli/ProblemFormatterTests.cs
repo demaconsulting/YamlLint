@@ -238,6 +238,25 @@ public class ProblemFormatterTests
     }
 
     /// <summary>
+    ///     Test that the colon and the comma are escaped in the properties of a workflow command and not in its data,
+    ///     while the characters that both escape are escaped in both.
+    /// </summary>
+    [Fact]
+    public void ProblemFormatter_Escape_PropertyAndDataCharacters_EscapeColonAndCommaOnlyInProperties()
+    {
+        // Arrange: a text with the characters that only properties escape and the one that both escape
+        const string value = "a:b,c%";
+
+        // Act: execute the operations being tested
+        var property = ProblemFormatter.EscapeProperty(value);
+        var data = ProblemFormatter.EscapeData(value);
+
+        // Assert: the property escapes all three, the data only the percent sign
+        Assert.Equal("a%3Ab%2Cc%25", property);
+        Assert.Equal("a:b,c%25", data);
+    }
+
+    /// <summary>
     ///     Test that the JSON format is one object with the documented fields and a help command per problem.
     /// </summary>
     [Fact]

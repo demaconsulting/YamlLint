@@ -37,6 +37,7 @@ examples:
     save-as: long.yaml
     description: A line of 98 characters, which is over the maximum of 90 that the configuration sets.
     content: |
+      ---
       description: This sentence has many separate words, so this line is longer than eighty characters.
   - name: generated
     kind: source
@@ -44,6 +45,7 @@ examples:
     save-as: generated/big.yaml
     description: A file in a folder that the ignore list of the configuration skips.
     content: |
+      ---
       description: This sentence has many separate words, so this line is longer than eighty characters.
   - name: broken
     kind: source
@@ -120,7 +122,7 @@ Add it to `ignore` if you want it skipped.
 
 **Presets.** `default` enables the usual rules; a few of them are warnings,
 and several are off. `relaxed` extends `default` with more warnings and larger
-limits. The card [[rules]] lists the rules and their default levels. Under
+limits. The card [[rules]] lists the rules and their levels in each preset. Under
 `extends`, your `rules` change the base option by option; `disable` replaces
 the setting, and your `ignore` or `yaml-files` replaces the base value.
 

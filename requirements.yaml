@@ -28,6 +28,18 @@ includes:
   - docs/reqstream/yamllint/rules/rule-catalog.yaml
   - docs/reqstream/yamllint/rules/rule-options.yaml
   - docs/reqstream/yamllint/rules/source-document.yaml
+  - docs/reqstream/yamllint/rules/token-stream.yaml
+  - docs/reqstream/yamllint/rules/document-start-rule.yaml
+  - docs/reqstream/yamllint/rules/document-end-rule.yaml
+  - docs/reqstream/yamllint/rules/token-spacing.yaml
+  - docs/reqstream/yamllint/rules/colons-rule.yaml
+  - docs/reqstream/yamllint/rules/commas-rule.yaml
+  - docs/reqstream/yamllint/rules/hyphens-rule.yaml
+  - docs/reqstream/yamllint/rules/flow-collection-rule.yaml
+  - docs/reqstream/yamllint/rules/braces-rule.yaml
+  - docs/reqstream/yamllint/rules/brackets-rule.yaml
+  - docs/reqstream/yamllint/rules/comments-rule.yaml
+  - docs/reqstream/yamllint/rules/comments-indentation-rule.yaml
   - docs/reqstream/yamllint/rules/trailing-spaces-rule.yaml
   - docs/reqstream/yamllint/rules/new-line-at-end-of-file-rule.yaml
   - docs/reqstream/yamllint/rules/new-lines-rule.yaml
@@ -46,6 +58,7 @@ includes:
   - docs/reqstream/yamllint-tool/utilities/path-helpers.yaml
   - docs/reqstream/yamllint-tool/platform-requirements.yaml
   - docs/reqstream/ots/help-cards.yaml
+  - docs/reqstream/ots/test-results.yaml
   - docs/reqstream/ots/yamldotnet.yaml
   - docs/reqstream/ots/tools/xunit.yaml
   - docs/reqstream/ots/tools/reqstream.yaml

@@ -14,7 +14,7 @@ sections:
             requirements:
               - id: YamlLint-YamlLinter-LintText
                 title: >-
-                  The YamlLinter shall lint a text with a set of settings, running every enabled rule that
+                  The YamlLinter shall lint a text with a set of settings, running every enabled line-based rule that
                   this version implements and reporting the problems of the rules.
                 justification: |
                   Editors, services, and tests lint text that is not in a file. The result must be the same as
@@ -27,6 +27,16 @@ sections:
                   - YamlLinter_LintText_CrlfLineEndings_ReportsProblemOnce
                   - YamlLinter_LintText_TooManyBlankLines_ReportsProblem
                   - YamlLinter_LintText_ProblemsOfSeveralRules_AreInLineOrder
+
+              - id: YamlLint-YamlLinter-LintTextTokenRules
+                title: >-
+                  The YamlLinter shall run every enabled token-based rule that this version implements on a text and
+                  report the problems of the rules, each with the level of the settings.
+                justification: |
+                  The token-based rules are checked in the same run as the line-based rules, so a text gets all of
+                  its problems in one call.
+                tests:
+                  - YamlLinter_LintText_TokenRuleViolation_ReportsProblemOfThatRule
 
               - id: YamlLint-YamlLinter-TextSettings
                 title: >-
@@ -172,17 +182,24 @@ sections:
               - id: YamlLint-YamlLinter-LintFiles
                 title: >-
                   The YamlLinter shall select the files of a request with the YAML file patterns and ignore
-                  patterns of the settings relative to the settings root, and lint each of them in selection
-                  order.
+                  patterns of the settings relative to the settings root, and lint each of them.
                 justification: |
                   This is the operation that the tool and applications use: configuration in, files in, results
-                  out, the same on every run.
+                  out.
                 tests:
                   - YamlLinter_LintFilesAsync_Directory_LintsYamlFilesWithDisplayPaths
                   - YamlLinter_LintFilesAsync_IgnoreAndYamlFiles_SelectFiles
                   - YamlLinter_LintFilesAsync_SettingsRoot_IsBaseOfIgnorePatterns
-                  - YamlLinter_LintFilesAsync_TwoRuns_GiveSameOrderedProblems
                   - YamlLinter_LintFilesAsync_InvalidYamlFile_ReportsSyntaxAndLineRuleProblems
+
+              - id: YamlLint-YamlLinter-LintFilesOrder
+                title: >-
+                  The YamlLinter shall lint the selected files in selection order, so that two runs over the same
+                  files give the same problems in the same order.
+                justification: |
+                  Reports and exit codes must be the same on every run.
+                tests:
+                  - YamlLinter_LintFilesAsync_TwoRuns_GiveSameOrderedProblems
 
               - id: YamlLint-YamlLinter-FilesDisplayPaths
                 title: >-

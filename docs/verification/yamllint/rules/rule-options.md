@@ -18,6 +18,8 @@ N/A - standard test environment.
 - The reader returns defaults for unset options, returns valid values, treats the range boundaries as inclusive,
   and reports unknown options, wrong kinds, and out-of-range values together with the option name.
 - Option names are case-sensitive.
+- The option that says which flow collections are forbidden accepts `true`, `false`, and the word `non-empty` only,
+  defaults to `false`, and reports any other value with the option name and what is accepted.
 
 #### Test Scenarios
 
@@ -81,3 +83,11 @@ does not set the known option. This scenario is tested by `OptionReader_Construc
 
 **OptionReader_Constructor_NullArguments_ThrowsArgumentNullException**: `null` options or known names are
 rejected. This scenario is tested by `OptionReader_Constructor_NullArguments_ThrowsArgumentNullException`.
+
+**OptionReader_ReadFlowForbid_AcceptedValues_ReturnTheMode**: `true`, `false`, and the word `non-empty` give the modes
+`All`, `No`, and `NonEmpty`, and an option that is not set gives `No`, without a problem. This scenario is tested by
+`OptionReader_ReadFlowForbid_AcceptedValues_ReturnTheMode`.
+
+**OptionReader_ReadFlowForbid_OtherValues_ReportsProblem**: A number, other text, the word in another case, a quoted
+`true`, and a list are each reported with the option name and what is accepted, and give `No`. This scenario is tested
+by `OptionReader_ReadFlowForbid_OtherValues_ReportsProblem`.

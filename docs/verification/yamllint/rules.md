@@ -17,21 +17,44 @@ N/A - standard test environment.
 ### Acceptance Criteria
 
 - All subsystem tests pass with zero failures.
-- Every one of the 23 yamllint rule names can be created through the catalog without options and without
-  problems, whether or not the rule is implemented.
+- Every one of the 23 yamllint rule names, written out independently of the catalog, is known to the catalog, a name
+  that yamllint does not define is rejected, and every one can be created through the catalog without options and
+  without problems, whether or not the rule is implemented.
 - Invalid options are reported through the catalog, together, before any document is checked.
 - A rule created through the catalog from validated options reports findings with the line and column of the
   violation in a document made by `SourceDocument`.
 - Rules created from one catalog with different options do not influence each other.
 - Every implemented rule is created through the catalog with its defaults and rejects an option that it does not
   have.
+- Every option of every implemented rule accepts values of its documented kind and range through the catalog,
+  including -1 for the limits that it switches off.
 - A value of the wrong kind or out of range for an option of an implemented rule is reported with the option name,
   and the options of a rule that is not implemented are accepted without being checked.
 - The lists of the catalog cannot be changed by callers.
 - On a document that violates several implemented rules, each rule reports its own findings at the right
   positions, and a document that violates one rule produces findings of that rule only.
+- The token view of a document agrees with its line view: every token starts at the position that the document gives
+  for its offset, and the text between two tokens is what the offsets address.
+- The comments of a document come with their text, position, and surrounding tokens, without a number sign that is
+  inside a scalar or in a block scalar header.
+- A document with a syntax error keeps its tokens before the error, with the failure and the limit of the tokens that
+  may be checked.
+- The rules for braces and brackets forbid flow collections, by option, and limit the spaces inside them, with the
+  message and position of yamllint; for an empty collection a limit of -1 means the limit for the others.
+- The comment rules require a space after the number signs of a comment and spaces before a comment that follows
+  content, and require a comment on a line of its own to be indented like the content around it, with the message and
+  position of yamllint.
+- The spacing rules report spaces around colons, commas, and hyphens with the message and position of yamllint, and a
+  limit of -1 switches that check off.
 
 ### Test Scenarios
+
+**RulesSubsystem_Catalog_KnownNames_AreExactlyTheYamllintRules**: The 23 rule names of yamllint 1.38 are written out in
+the test, independent of the catalog. The catalog lists exactly those names in ordinal order, `IsKnown` accepts each
+and rejects names that yamllint does not define (an unknown name, a name in another case, the empty name, and a name
+with a trailing space), `Create` throws an `ArgumentException` for an unknown name, and every implemented rule is one of
+the 23. An omitted or extra name fails this scenario. This scenario is tested by
+`RulesSubsystem_Catalog_KnownNames_AreExactlyTheYamllintRules`.
 
 **RulesSubsystem_CatalogToRules_AllRuleIdsKnown_CreateWithoutProblems**: Every rule name of the catalog is
 created without options. No creation reports a problem; an implemented rule is created with its own identifier
@@ -56,14 +79,65 @@ created through the real catalog without options, with its own identifier and wi
 a problem that names an option that no rule has. This scenario is tested by
 `RulesSubsystem_ImplementedRules_CreateFromCatalog_AcceptDefaultsAndRejectUnknownOption`.
 
-**RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings**: A document with a trailing space and a
-carriage return and line feed on its first line, three blank lines, and a last line that is one character too long
-and has no final terminator is checked with every implemented rule; each rule reports its own finding at its own line
-and column. This scenario is tested by `RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings`.
+**RulesSubsystem_ImplementedRules_ValidOptionValue_IsAcceptedThroughCatalog**: For each option of each implemented rule
+that has options, values of the documented kind and range are given through the real catalog: whole numbers and -1 for
+the limits, both boolean values, the three types of `new-lines`, and `false`, `true`, and `non-empty` for `forbid`. Each
+creation gives the rule with its own identifier and no problem. This scenario is tested by
+`RulesSubsystem_ImplementedRules_ValidOptionValue_IsAcceptedThroughCatalog`.
 
-**RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports**: Five documents, each with exactly one kind of
-violation, are checked with every implemented rule; only the rule that the document violates reports. This scenario is
-tested by `RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports`.
+**RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings**: A document without a start marker, with a
+trailing space and a carriage return and line feed on its first line, three blank lines, and a last line that is one
+character too long and has no final terminator is checked with every implemented rule; each rule reports its own
+finding at its own line and column, the missing start marker at line 1 and the missing end marker at line 4. This
+scenario is tested by `RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings`.
+
+**RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports**: Fourteen documents, each with exactly one kind
+of violation, are checked with every implemented rule; only the rule that the document violates reports. This
+scenario is tested by `RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports`.
+
+**RulesSubsystem_SpacingRules_OneDocument_EachRuleReportsItsFindings**: A document with spaces before and after colons,
+after a question mark, a flow sequence with a comma that has a space before it and none after it, and a list entry with
+too many spaces after its hyphen is checked with every implemented rule; `colons`, `commas`, and `hyphens` each report
+their own findings at their own positions. This scenario is tested by
+`RulesSubsystem_SpacingRules_OneDocument_EachRuleReportsItsFindings`.
+
+**RulesSubsystem_SpacingRules_MinusOne_SwitchesOffThatCheck**: For each limit of `colons`, `commas`, and `hyphens`,
+created through the catalog with the limit set to -1, a text that violates every limit once reports only the findings
+of the other limits. This scenario is tested by `RulesSubsystem_SpacingRules_MinusOne_SwitchesOffThatCheck`.
+
+**RulesSubsystem_FlowCollectionRules_OneDocument_EachRuleReportsItsFindings**: A document with a flow mapping and a
+flow sequence with spaces inside, and an empty one of each with a space, is checked with every implemented rule;
+`braces` and `brackets` each report their own collections with their own words. This scenario is tested by
+`RulesSubsystem_FlowCollectionRules_OneDocument_EachRuleReportsItsFindings`.
+
+**RulesSubsystem_FlowCollectionRules_MinusOne_SwitchOffOrInheritTheCheck**: For each limit inside and each limit for
+an empty collection of `braces` and `brackets`, created through the catalog with the limit set to -1, a limit inside
+is switched off, and an empty collection is held to the limit inside instead. This scenario is tested by
+`RulesSubsystem_FlowCollectionRules_MinusOne_SwitchOffOrInheritTheCheck`.
+
+**RulesSubsystem_CommentRules_OneDocument_EachRuleReportsItsFindings**: A document with a shebang, a close comment, a
+comment without a starting space, and a block scalar that contains number signs is checked with every implemented rule;
+`comments` reports the close comment and the comment without a space, and `comments-indentation` reports nothing. This
+scenario is tested by `RulesSubsystem_CommentRules_OneDocument_EachRuleReportsItsFindings`.
+
+**RulesSubsystem_CommentRules_MinusOne_SwitchesOffTheSpacesBeforeComments**: With `min-spaces-from-content` set to -1
+through the catalog, a close comment without a starting space is reported only for the missing space. This scenario is
+tested by `RulesSubsystem_CommentRules_MinusOne_SwitchesOffTheSpacesBeforeComments`.
+
+**RulesSubsystem_CommentRules_CommentNotIndentedLikeContent_IsReported**: A comment that is indented more than the
+entries around it is reported by `comments-indentation` at its number sign, and `comments` reports nothing. This
+scenario is tested by `RulesSubsystem_CommentRules_CommentNotIndentedLikeContent_IsReported`.
+
+**RulesSubsystem_TokenRules_OnTextWithSyntaxError_DoNotThrowAndStopAtFailure**: A document without a start marker,
+with spaces before a colon and a close comment without a starting space on its first line and an unclosed quote on its
+last line, is checked with every implemented rule: the start marker, the spaces before the colon, and the comment are
+reported and, because the scanner never reached the end of
+the stream, no end marker. This scenario is tested by
+`RulesSubsystem_TokenRules_OnTextWithSyntaxError_DoNotThrowAndStopAtFailure`.
+
+**RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings**: Five documents, with and without markers, with spacing
+violations, and with comments, give the same findings of the token rules with both line endings. This scenario is tested
+by `RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings`.
 
 **RulesSubsystem_Catalog_Lists_CannotBeChangedByCallers**: The lists of known and implemented rules are read-only when
 cast to `IList<string>`, and a rule is still created from an implemented name. This scenario is tested by
@@ -73,11 +147,28 @@ cast to `IList<string>`, and a rule is still created from an implemented name. T
 implemented accepts options of every kind, including a negative number, without a problem and without creating a
 rule. This scenario is tested by `RulesSubsystem_UnimplementedRules_OptionsOfEveryKind_AreAcceptedWithoutRule`.
 
-**RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName**: For each option of
-`line-length`, `empty-lines`, and `new-lines`, a value of the wrong kind or out of range gives no rule and one
-problem that names the option. This scenario is tested by
+**RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName**: For each option of `line-length`,
+`empty-lines`, `new-lines`, `document-start`, `document-end`, `colons`, `commas`, `hyphens`, `braces`, `brackets`, and
+`comments`, a value of the wrong kind or out of range (for the spacing options, below -1) gives no rule and one problem
+that names the option. This scenario is tested by
 `RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName`.
 
-**RulesSubsystem_ImplementedRulesWithoutOptions_AnyOption_IsReported**: `trailing-spaces` and
-`new-line-at-end-of-file` report any option as unknown and create no rule. This scenario is tested by
+**RulesSubsystem_ImplementedRulesWithoutOptions_AnyOption_IsReported**: `trailing-spaces`, `new-line-at-end-of-file`,
+and `comments-indentation` report any option as unknown and create no rule. This scenario is tested by
 `RulesSubsystem_ImplementedRulesWithoutOptions_AnyOption_IsReported`.
+
+**RulesSubsystem_TokenView_Document_ReportsTokensWithPositionsOfTheLineView**: A document with a flow collection, an
+astral character, and carriage return and line feed endings is read through `SourceDocument.Tokens`; every token
+position equals the position that the document gives for its offset, and the three spaces between a value indicator
+and the next token are found by the offsets. This scenario is tested by
+`RulesSubsystem_TokenView_Document_ReportsTokensWithPositionsOfTheLineView`.
+
+**RulesSubsystem_TokenView_Comments_ReportTextAndSurroundingTokens**: A document with an own-line comment, a trailing
+comment, number signs in a quoted scalar and a block scalar, a block scalar header comment, and a comment after the
+block scalar lists three comments with their text, inline flags, and block scalar flags, each between its tokens.
+This scenario is tested by `RulesSubsystem_TokenView_Comments_ReportTextAndSurroundingTokens`.
+
+**RulesSubsystem_TokenView_TextWithSyntaxError_KeepsTokensBeforeFailure**: A document whose last line has an unclosed
+quote has the failure at the quote, the tokens before it, a checked count that leaves out the last two tokens, and the
+comment before them. This scenario is tested by
+`RulesSubsystem_TokenView_TextWithSyntaxError_KeepsTokensBeforeFailure`.

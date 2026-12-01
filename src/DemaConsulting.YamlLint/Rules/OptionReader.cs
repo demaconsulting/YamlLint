@@ -148,6 +148,36 @@ internal sealed class OptionReader
     }
 
     /// <summary>
+    ///     Reads the option that says which flow collections a rule forbids: a boolean or the text <c>non-empty</c>.
+    /// </summary>
+    /// <param name="name">The option name.</param>
+    /// <returns>
+    ///     <see cref="ForbidMode.All"/> for <c>true</c>, <see cref="ForbidMode.No"/> for <c>false</c> and when the
+    ///     option is not set or is invalid, and <see cref="ForbidMode.NonEmpty"/> for the text <c>non-empty</c>.
+    /// </returns>
+    public ForbidMode ReadFlowForbid(string name)
+    {
+        if (!_options.TryGetValue(name, out var option))
+        {
+            return ForbidMode.No;
+        }
+
+        if (option.TryGetBoolean(out var flag))
+        {
+            return flag ? ForbidMode.All : ForbidMode.No;
+        }
+
+        // The text must be exactly the word; a quoted true or false is text and is rejected as in the boolean options
+        if (option.TryGetText(out var text) && string.Equals(text, "non-empty", StringComparison.Ordinal))
+        {
+            return ForbidMode.NonEmpty;
+        }
+
+        _problems.Add(new RuleOptionProblem(name, $"option \"{name}\" must be true, false, or non-empty"));
+        return ForbidMode.No;
+    }
+
+    /// <summary>
     ///     Reads a list-of-text option.
     /// </summary>
     /// <param name="name">The option name.</param>

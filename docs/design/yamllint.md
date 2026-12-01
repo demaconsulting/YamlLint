@@ -10,9 +10,11 @@ and any other .NET application may reference it directly.
 
 The library is built from four subsystems:
 
-- **Rules**: the lint rule contract and catalog, the typed rule options, the line view of a document, and one unit
-  for each implemented rule (`trailing-spaces`, `line-length`, `new-line-at-end-of-file`, `new-lines`, and
-  `empty-lines`).
+- **Rules**: the lint rule contract and catalog, the typed rule options, the line, token, and comment views of a
+  document, and one unit for each of the 14 implemented rules: the line rules (`trailing-spaces`, `line-length`,
+  `new-line-at-end-of-file`, `new-lines`, and `empty-lines`) and the rules that read the tokens and comments of the YAML
+  text (`document-start`, `document-end`, `colons`, `commas`, `hyphens`, `braces`, `brackets`, `comments`, and
+  `comments-indentation`). The other 9 rule names that yamllint defines are accepted in configuration but not checked.
 - **FileSelection**: the gitignore-style pattern matcher and the selection of the files to lint from the paths that
   a user names.
 - **Configuration**: the yamllint-format configuration loader with the built-in `default` and `relaxed`
@@ -73,7 +75,8 @@ of its own.
 - *Contract*: `YamlLintSettings` (with the built-in `Default` and `Relaxed` configurations), `RuleSettings`, and
   `RuleLevel` form the immutable settings model, which is changed with `with` expressions, `WithRule`, and
   `WithRules`. `SettingsLoader` (`Parse`, `ParseConfigData`, `LoadFileAsync`) loads a yamllint-format configuration
-  into a `SettingsLoadResult` that holds the settings or every `SettingsDiagnostic` with file, line, and column.
+  into a `SettingsLoadResult` that holds the settings or every `SettingsDiagnostic` with file, and with line and column
+  when the error has a position.
   `SettingsLocator` finds the configuration file that applies to a directory. `SettingsResolver.ResolveAsync`
   applies the precedence of the tool (an explicit file, else explicit data, else the nearest file, else the default
   settings) and returns a `SettingsResolveResult` with the settings, the root directory of their ignore patterns,
@@ -125,9 +128,9 @@ The two entry points of the library share one flow, with the file steps only for
 3. For files, the `FileSelection` subsystem selects the files from the paths, the YAML file patterns, and the
    ignore patterns, and the engine reads and decodes each file; a path or file that cannot be used becomes a
    failure and the run goes on.
-4. For each document, the engine reports a YAML syntax error, runs each configured rule on the lines of the
-   document, drops the findings that the rule's ignore patterns and the directive comments disable, and gives
-   each remaining finding the file, the level of the rule's settings, and the rule identifier.
+4. For each document, the engine reports a YAML syntax error, runs each configured rule on the lines and the tokens of
+   the document, drops the findings that the rule's ignore patterns and the directive comments disable, and gives each
+   remaining finding the file, the level of the rule's settings, and the rule identifier.
 5. The problems are ordered by line, column, and rule, and the result carries them, the failures, and the counts
    back to the caller, which decides how to show them and which exit status to use.
 
