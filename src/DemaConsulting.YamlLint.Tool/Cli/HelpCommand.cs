@@ -42,12 +42,22 @@ internal sealed class HelpCommand
     ///     Ids of the root cards: the topics that <c>yamllint help</c> lists. A missing or extra root card
     ///     fails the catalog.
     /// </summary>
-    internal static readonly string[] RootCardIds = ["getting-started", "command-line", "self-validation"];
+    internal static readonly string[] RootCardIds =
+    [
+        "getting-started", "command-line", "configuration", "directives", "output-formats", "rules", "syntax",
+        "self-validation", "line-length", "trailing-spaces", "new-line-at-end-of-file", "new-lines", "empty-lines"
+    ];
 
     /// <summary>
-    ///     The closed tag vocabulary: every card carries one of these purpose tags, and no other tag.
+    ///     The purpose tags: every card carries at least one of these.
     /// </summary>
     private static readonly string[] PurposeTags = ["tutorial", "reference", "troubleshooting"];
+
+    /// <summary>
+    ///     The closed tag vocabulary: the purpose tags and <c>rule</c>, which marks the card of a lint rule
+    ///     (and of the <c>syntax</c> pseudo rule) so that <c>yamllint help --tag rule</c> lists them.
+    /// </summary>
+    private static readonly string[] AllowedTags = [.. PurposeTags, "rule"];
 
     /// <summary>
     ///     The cards embedded in the tool assembly; declared before <see cref="Default"/> so that it is
@@ -92,7 +102,7 @@ internal sealed class HelpCommand
             Version = Program.Version,
             ConfigureCatalog = (builder, _) => builder
                 .AddSource(Cards)
-                .TagVocabulary(PurposeTags, PurposeTags)
+                .TagVocabulary(AllowedTags, PurposeTags)
                 .ExpectedRoots(RootCardIds),
             UsageLines = [$"{ToolName} help [topic]", $"{ToolName} help --search <words>"],
             IndexPreamble = $"Start with '{ToolName} help getting-started'.",

@@ -21,6 +21,7 @@
 using DemaConsulting.HelpCards.Catalog;
 using DemaConsulting.HelpCards.Integration;
 using DemaConsulting.HelpCards.Testing;
+using DemaConsulting.YamlLint.Rules;
 using DemaConsulting.YamlLint.Tool.Cli;
 
 namespace DemaConsulting.YamlLint.Tool.Tests.Cli;
@@ -81,6 +82,131 @@ public class HelpCommandTests
 
         // Assert: no defect was found
         Assert.Null(exception);
+    }
+
+    /// <summary>
+    ///     Test that the root cards are the thirteen topics of the tool, and that the catalog shows exactly them.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_RootCardIds_ShippedCatalog_AreTheThirteenTopics()
+    {
+        // Arrange: the topics that the tool must offer and the catalog it ships
+        string[] expected =
+        [
+            "getting-started", "command-line", "configuration", "directives", "output-formats", "rules", "syntax",
+            "self-validation", "line-length", "trailing-spaces", "new-line-at-end-of-file", "new-lines", "empty-lines"
+        ];
+        var catalog = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration());
+
+        // Act: read the root cards of the catalog
+        var roots = catalog.Roots.Select(card => card.Id).ToList();
+
+        // Assert: the constant, the catalog, and the expected set agree
+        Assert.Equal(expected.Order(StringComparer.Ordinal), HelpCommand.RootCardIds.Order(StringComparer.Ordinal));
+        Assert.Equal(expected.Order(StringComparer.Ordinal), roots.Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    ///     Test that every rule the library checks, and the <c>syntax</c> problem, has a root card that is
+    ///     tagged as a rule card; the library is the source of truth, so a rule without a card fails here.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_CreateOptions_EveryImplementedRule_HasRuleCard()
+    {
+        // Arrange: the catalog the tool ships and every id that a lint run can report
+        var catalog = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration());
+        var reportable = RuleCatalog.ImplementedRuleIds.Append("syntax").ToList();
+
+        // Act: find the card of each id
+        var cards = reportable.Select(id => (Id: id, Card: catalog.Find(id))).ToList();
+
+        // Assert: each id has a root card with exactly that id and the tag "rule"
+        Assert.All(cards, entry =>
+        {
+            Assert.NotNull(entry.Card);
+            Assert.Equal(entry.Id, entry.Card.Id);
+            Assert.Null(entry.Card.ParentId);
+            Assert.Contains("rule", entry.Card.Tags);
+        });
+    }
+
+    /// <summary>
+    ///     Test that the help command resolves the id of every rule card, so that the command named in a report
+    ///     prints the card.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_TryRun_RuleCardId_PrintsTheCard()
+    {
+        // Arrange: every id that a lint run can report
+        var reportable = RuleCatalog.ImplementedRuleIds.Append("syntax").ToList();
+
+        foreach (var id in reportable)
+        {
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+            var command = HelpCommand.Create(output, error);
+
+            // Act: run "help <rule id>"
+            var answered = command.TryRun(["help", id], out var exitCode);
+
+            // Assert: the card was printed and says how to fix the problem
+            Assert.True(answered);
+            Assert.Equal(0, exitCode);
+            Assert.Contains("How to fix", output.ToString());
+        }
+    }
+
+    /// <summary>
+    ///     Test that listing the cards with the tag <c>rule</c> shows every rule card.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_TryRun_RuleTag_ListsRuleCards()
+    {
+        // Arrange: a help command that writes to memory
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var command = HelpCommand.Create(output, error);
+
+        // Act: list the cards that have the tag rule
+        var answered = command.TryRun(["help", "--tag", "rule"], out var exitCode);
+
+        // Assert: every implemented rule and the syntax card are listed with their commands
+        Assert.True(answered);
+        Assert.Equal(0, exitCode);
+        foreach (var id in RuleCatalog.ImplementedRuleIds.Append("syntax"))
+        {
+            Assert.Contains($"{HelpCommand.ToolName} help {id}", output.ToString());
+        }
+    }
+
+    /// <summary>
+    ///     Test that the rules card lists all 23 yamllint rules, and marks exactly the implemented ones as
+    ///     checked; the library is the source of truth, so a rule that becomes implemented fails here until
+    ///     the card says so.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_CreateOptions_RulesCard_ListsEveryRuleWithItsStatus()
+    {
+        // Arrange: the body of the rules card
+        var catalog = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration());
+        var card = catalog.Find("rules");
+        Assert.NotNull(card);
+        var rows = card.Body.Split('\n').Where(line => line.StartsWith("| `", StringComparison.Ordinal)).ToList();
+
+        // Act: find the table row of each rule
+        var found = RuleCatalog.RuleIds
+            .Select(id => (Id: id, Row: rows.SingleOrDefault(row => row.StartsWith($"| `{id}` |", StringComparison.Ordinal))))
+            .ToList();
+
+        // Assert: every rule has one row, and the last column says "yes" only for the implemented rules
+        Assert.Equal(23, found.Count);
+        Assert.All(found, entry =>
+        {
+            Assert.NotNull(entry.Row);
+            var status = entry.Row.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)[^1];
+            Assert.Equal(RuleCatalog.IsImplemented(entry.Id), status.StartsWith("yes", StringComparison.Ordinal));
+            Assert.Equal(!RuleCatalog.IsImplemented(entry.Id), status.StartsWith("not yet", StringComparison.Ordinal));
+        });
     }
 
     /// <summary>

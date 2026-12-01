@@ -21,6 +21,7 @@
 using System.Text.Json;
 using DemaConsulting.HelpCards.Catalog;
 using DemaConsulting.HelpCards.Testing;
+using DemaConsulting.YamlLint.Rules;
 using DemaConsulting.YamlLint.Tool.Cli;
 using DemaConsulting.YamlLint.Tool.Tests.TestSupport;
 using DemaConsulting.YamlLint.Tool.Utilities;
@@ -371,6 +372,50 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Test that every rule id that a lint run reports, and the syntax problem, has a help topic, and that
+    ///     the help command named in the JSON report prints it.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_RuleHelp_ReportedRuleId_HasHelpTopic()
+    {
+        // Arrange: a file that triggers every reportable problem: a syntax error, trailing spaces, three blank
+        // lines, a long line, and no final line feed, with the line break rule set to Windows line breaks
+        using var sandbox = new LintSandbox();
+        sandbox.Write(
+            "all.yaml",
+            "a:\n  b: 1\u0020\u0020\n c: 2\n\n\n\nd: " + string.Join(' ', Enumerable.Repeat("word", 25)));
+
+        // Act: lint with the JSON format, then ask for the help topic of each reported rule
+        var exitCode = Program.Main(["-f", "json", "-d", "{extends: default, rules: {new-lines: {type: dos}}}", "all.yaml"]);
+        using var document = JsonDocument.Parse(sandbox.Output);
+        var problems = document.RootElement.GetProperty("problems").EnumerateArray().ToList();
+        var helps = problems
+            .Select(problem => (
+                Rule: problem.GetProperty("rule").GetString()!,
+                Command: problem.GetProperty("helpCommand").GetString()!))
+            .DistinctBy(entry => entry.Rule)
+            .ToList();
+        var results = helps.Select(entry =>
+        {
+            var arguments = entry.Command.Split(' ', StringSplitOptions.RemoveEmptyEntries).Skip(1);
+            var helpExitCode = Runner.Run(out var helpOutput, "dotnet", [_dllPath, .. arguments]);
+            return (entry.Rule, entry.Command, ExitCode: helpExitCode, Output: helpOutput);
+        }).ToList();
+
+        // Assert: all six ids were reported, and each command prints the card of exactly that rule
+        Assert.Equal(1, exitCode);
+        Assert.Equal(
+            RuleCatalog.ImplementedRuleIds.Append("syntax").Order(StringComparer.Ordinal),
+            helps.Select(entry => entry.Rule).Order(StringComparer.Ordinal));
+        Assert.All(results, result =>
+        {
+            Assert.Equal($"{HelpCommand.ToolName} help {result.Rule}", result.Command);
+            Assert.Equal(0, result.ExitCode);
+            Assert.Contains("How to fix", result.Output);
+        });
+    }
+
+    /// <summary>
     ///     Test that validate flag runs self-validation and outputs summary.
     /// </summary>
     [Fact]
@@ -687,10 +732,12 @@ public class IntegrationTests
         var catalog = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration());
 
         // Act: run every command example against the built tool in the runner's scratch folder; the runner
-        // compares the exit codes and the 'expect' fragments. A tool whose examples read input files that the
-        // user does not author copies them from the test project into invocation.WorkingDirectory here first.
+        // compares the exit codes and the 'expect' fragments. Files that the runner cannot save (no final line
+        // feed) are written into the working directory first, together with a configuration file that stops
+        // the configuration search there.
         var report = HelpExampleRunner.Run(catalog, invocation =>
         {
+            HelpExampleFixtures.Prepare(invocation.WorkingDirectory, invocation.Arguments);
             var exitCode = Runner.RunInDirectory(
                 out var output,
                 invocation.WorkingDirectory,

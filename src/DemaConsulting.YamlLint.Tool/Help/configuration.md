@@ -1,0 +1,137 @@
+---
+title: Configuration
+summary: Where the configuration file goes, its keys, presets, and error messages.
+aliases:
+  - config
+  - settings
+  - yamllint-yaml
+tags:
+  - reference
+order: 3
+see-also:
+  - rules
+  - directives
+  - command-line
+examples:
+  - name: config
+    kind: source
+    language: yaml
+    save-as: project.yaml
+    description: A project configuration. Save it as .yamllint.yaml and the tool finds it.
+    content: |
+      extends: default
+      ignore: |
+        generated/
+      rules:
+        line-length:
+          max: 90
+        empty-lines:
+          level: warning
+        trailing-spaces: disable
+  - name: long
+    kind: source
+    language: yaml
+    save-as: long.yaml
+    description: A line of 98 characters, which is over the maximum of 90 that the configuration sets.
+    content: |
+      description: This sentence has many separate words, so this line is longer than eighty characters.
+  - name: generated
+    kind: source
+    language: yaml
+    save-as: generated/big.yaml
+    description: A file in a folder that the ignore list of the configuration skips.
+    content: |
+      description: This sentence has many separate words, so this line is longer than eighty characters.
+  - name: broken
+    kind: source
+    language: yaml
+    save-as: broken-config.yaml
+    description: A configuration with a misspelled rule name.
+    content: |
+      rules:
+        trailing-space: enable
+  - name: check
+    kind: command
+    language: shell
+    description: The maximum of the configuration applies. Exits 1.
+    content: '{{tool}} -c project.yaml long.yaml'
+    exit: 1
+    expect: 'line too long (98 > 90 characters)'
+  - name: check-ignored
+    kind: command
+    language: shell
+    description: A file that the ignore list matches is not linted, even when named. Exits 0.
+    content: '{{tool}} -c project.yaml generated/big.yaml'
+    expect: 'No YAML files were found'
+  - name: check-broken
+    kind: command
+    language: shell
+    description: A configuration error is printed with its position, and nothing is linted. Exits 1.
+    content: '{{tool}} -c broken-config.yaml long.yaml'
+    exit: 1
+    expect: 'broken-config.yaml(2,3): error: unknown rule "trailing-space"'
+  - name: check-data
+    kind: command
+    language: shell
+    description: Give the configuration on the command line instead of a file. Exits 0.
+    content: "{{tool}} -d '{extends: default, rules: {line-length: {max: 120}}}' long.yaml"
+---
+`yamllint` reads a configuration in the format of the Python tool `yamllint`.
+Without any configuration the preset `default` applies. A configuration is a
+YAML mapping; an empty file is valid. A configuration without `extends` starts
+with no rule enabled, so begin it with `extends: default` unless you want
+only the rules that it lists.
+
+**Where it goes.** Save it as `.yamllint`, `.yamllint.yaml`, or
+`.yamllint.yml` (checked in this order) in the folder where you run the tool,
+or in any parent folder; the nearest one wins. The example `config` is such a
+file; save it under that name and the tool finds it. Two options override the
+search: `-c <file>` uses that file (the examples use `-c project.yaml`), and
+`-d <preset-or-yaml>` takes a preset name (`default`, `relaxed`) or the YAML
+text of a configuration, as in `check-data`. Do not give both. Patterns in
+`ignore` and `yaml-files` are relative to the folder of the configuration
+file (the working directory for `-d`). The configuration file is a YAML file
+too, so `yamllint .` lints it with the same rules.
+
+**Keys.** Any other top-level key is an error.
+
+| Key | Meaning |
+| --- | --- |
+| `extends` | `default`, `relaxed`, or the path of another configuration file. |
+| `rules` | Maps a rule name to its setting; see below. |
+| `ignore` | Files to skip, as lines of `.gitignore` patterns (a block or a list). |
+| `ignore-from-file` | The same patterns read from one or more files; not with `ignore`. |
+| `yaml-files` | Patterns of the files to lint in a folder; default `*.yaml`, `*.yml`, `.yamllint`. |
+| `locale` | Accepted and not used yet. |
+
+**Presets.** `default` enables the usual rules; a few of them are warnings,
+and several are off. `relaxed` extends `default` with more warnings and larger
+limits. The card [[rules]] lists the rules and their default levels. Under
+`extends`, your `rules` change the base option by option; `disable` replaces
+the setting, and your `ignore` or `yaml-files` replaces the base value.
+
+**A rule setting** is one of:
+
+- `enable`: switch the rule on with its default options and level `error`.
+- `disable`: switch the rule off.
+- a mapping with `level` (`error` or `warning`), `ignore` (patterns for the
+  files the rule skips), and the options of the rule, for example
+  `line-length: {max: 100}` or the block form shown in `config`.
+
+A warning problem exits 0, unless you run with `--strict` (exit 2). Use
+`yamllint help <rule>` to see the options and defaults of a rule.
+
+**Rules not checked yet.** The names of all 23 rules are accepted, and so
+are their options, but only the rules that [[rules]] marks as checked report
+problems now. The others are enabled and do nothing until a later version.
+
+**Errors.** Every problem of a configuration is listed as
+`file(line,column): error: message`, with a 1-based position, on the error
+output, and nothing is linted (exit 1; see `check-broken`). Typical messages:
+an unknown rule name (with a "did you mean" hint), an unknown key, a wrong
+type or range for an option of a checked rule, a bad `level`, and invalid
+YAML in the configuration. Fix them all, then run again.
+
+**In code.** The NuGet library `DemaConsulting.YamlLint` offers the same
+configuration: `SettingsLoader.LoadFileAsync` reads a file, and
+`YamlLinter.LintFilesAsync` lints with it.

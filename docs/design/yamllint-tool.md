@@ -75,7 +75,9 @@ construct safe temporary file paths.
 - *Type*: CLI.
 - *Role*: Provider.
 - *Contract*: `yamllint help` prints the topic index and `yamllint help <topic>` prints a
-  topic card with its examples; HelpCards adds `--example`, `--search`, and `--json`. Returns exit
+  topic card with its examples; HelpCards adds `--example`, `--search`, `--tag`, and `--json`. The
+  index has thirteen topics, including one card for each rule that is checked, so that the id in a
+  problem report is also the topic: `yamllint help line-length`. Returns exit
   code 0 for success, 2 for a wrong help argument or an unknown topic, and 70 for a defective card
   catalog.
 - *Constraints*: `help` must be the first argument. It is answered before the options are parsed,

@@ -62,12 +62,16 @@ sections:
           - YamlLintTool_HelpTopics_UnknownTopic_ReturnsUsageError
 
       - id: YamlLintTool-System-HelpExamples
-        title: The tool shall provide help examples that give the result each example states when run.
+        title: >-
+          The tool shall provide help examples, including those of every rule card, that give the result each
+          example states when run.
         tags: [system]
         justification: |
           A worked example in the help is only useful when it works. Running every command
           example against the built tool, and comparing the exit code and output with what
-          the example states, keeps the help in step with the tool.
+          the example states, keeps the help in step with the tool. The failing and corrected
+          examples of each rule card are proved this way, so that a card can never promise a
+          result that the linter does not give.
         children:
           - YamlLint-OTS-HelpCards-Testing
         tests:
@@ -285,8 +289,10 @@ sections:
           the help cards that answer it are verified with the help requirements.
         children:
           - YamlLintTool-Cli-RuleHelpHints
+          - YamlLintTool-HelpCommand-RuleCards
         tests:
           - YamlLintTool_Lint_Problems_StandardOutputPointsToRuleHelp
+          - YamlLintTool_RuleHelp_ReportedRuleId_HasHelpTopic
 
       - id: YamlLintTool-System-ResultAlias
         title: The tool shall accept `--result` as a legacy alias for `--results`.

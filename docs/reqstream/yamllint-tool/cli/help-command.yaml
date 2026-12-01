@@ -44,3 +44,29 @@ sections:
                   longer than the card source, so the printed width is what must stay readable.
                 tests:
                   - HelpCommand_TryRun_EveryCard_FitsMaximumLineWidth
+
+              - id: YamlLintTool-HelpCommand-RuleTopics
+                title: >-
+                  The HelpCommand class shall offer the thirteen topics of the tool, from getting started to
+                  the card of each checked rule, as root cards.
+                justification: |
+                  A root card is the only way to reach a rule with `yamllint help line-length`, and the
+                  index lists the root cards. A fixed, closed set makes a missing or extra topic a test
+                  failure instead of a gap that users find.
+                tests:
+                  - HelpCommand_RootCardIds_ShippedCatalog_AreTheThirteenTopics
+                  - HelpCommand_TryRun_RuleTag_ListsRuleCards
+
+              - id: YamlLintTool-HelpCommand-RuleCards
+                title: >-
+                  The HelpCommand class shall provide a help card for every rule that the library checks and
+                  for the `syntax` problem, and a card that lists all 23 rules with their status.
+                justification: |
+                  A report names the rule of each problem and points to `yamllint help <rule>`. A person or
+                  an AI agent can fix the problem only if that command prints what the rule checks, its
+                  options, a failing and a corrected example, and how to fix it. The library is the source
+                  of truth, so a rule added without a card fails a test.
+                tests:
+                  - HelpCommand_CreateOptions_EveryImplementedRule_HasRuleCard
+                  - HelpCommand_TryRun_RuleCardId_PrintsTheCard
+                  - HelpCommand_CreateOptions_RulesCard_ListsEveryRuleWithItsStatus

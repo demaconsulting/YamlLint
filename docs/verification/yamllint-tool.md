@@ -16,6 +16,9 @@ The help examples are verified with the example runner of HelpCards. It saves th
 examples of each help card to a fresh scratch folder and calls a delegate for each command
 example; the delegate runs the built tool in that folder with `Runner.RunInDirectory`, and the
 runner compares the exit code and the output with the `exit` and `expect` values of the example.
+Before each command the delegate writes the files that the runner cannot save (a file without a
+final line feed) and, when the folder has no configuration file, a `.yamllint.yaml` with
+`extends: default`, so that a stray configuration file in a parent folder cannot change a result.
 
 ## Test Environment
 
@@ -134,6 +137,13 @@ would be linted, in order, and not the text file. This scenario is tested by
 is linted in the standard format; the output names `yamllint help` for each reported rule and the
 help command. This scenario is tested by
 `YamlLintTool_Lint_Problems_StandardOutputPointsToRuleHelp`.
+
+**YamlLintTool_RuleHelp_ReportedRuleId_HasHelpTopic**: A file that triggers every reportable
+problem (a syntax error, trailing spaces, blank lines, a long line, a missing final line feed, and a
+wrong line break) is linted in the JSON format. Each distinct rule id of the report is one of the
+five implemented rules or `syntax`, and the `helpCommand` of each problem, run as a process, exits
+with code 0 and prints a card that has a *How to fix* section. This scenario is tested by
+`YamlLintTool_RuleHelp_ReportedRuleId_HasHelpTopic`.
 
 **YamlLintTool_ResultAlias_LegacyFlag_WritesResultsFile**: The `--validate` flag is
 combined with `--result <path>.trx` (the legacy alias); a TRX file is created at the specified

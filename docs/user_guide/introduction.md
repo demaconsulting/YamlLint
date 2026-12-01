@@ -109,7 +109,13 @@ for AI agents that have only the installed tool. List the topics, then print one
 ```bash
 yamllint help
 yamllint help getting-started
+yamllint help line-length
 ```
+
+Every rule that appears in a report has a topic with the rule's name: it says what the rule checks, lists
+its options with their defaults, shows a failing and a corrected example, and explains how to fix the
+problem. The `rules` topic lists all 23 yamllint rules and which of them are checked, and `syntax` explains
+the problem that is reported for YAML that cannot be parsed. `--tag rule` lists the rule topics.
 
 Add `--search <words>` to find a topic, `--example <name>` to print one example of a topic, and
 `--json` to get any help answer as JSON. `help` is a command, not an option: it must be the first

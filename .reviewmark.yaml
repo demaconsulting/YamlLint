@@ -515,6 +515,7 @@ reviews:
       - "src/**/Cli/HelpCommand.cs"
       - "src/**/Help/**"
       - "test/**/Cli/HelpCommandTests.cs"
+      - "test/**/TestSupport/HelpExampleFixtures.cs"
 
   - id: YamlLintTool-Cli-LintCommand
     title: Review that YamlLintTool Cli LintCommand Implementation is Correct

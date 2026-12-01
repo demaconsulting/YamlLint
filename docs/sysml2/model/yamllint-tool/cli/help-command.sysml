@@ -6,7 +6,7 @@ package YamlLintTool_HelpCommand {
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.YamlLint.Tool/Cli/HelpCommand.cs");
-            testFiles = ("test/DemaConsulting.YamlLint.Tool.Tests/Cli/HelpCommandTests.cs");
+            testFiles = ("test/DemaConsulting.YamlLint.Tool.Tests/Cli/HelpCommandTests.cs", "test/DemaConsulting.YamlLint.Tool.Tests/TestSupport/HelpExampleFixtures.cs");
             designFiles = ("docs/design/yamllint-tool/cli/help-command.md");
             verificationFiles = ("docs/verification/yamllint-tool/cli/help-command.md");
             requirementFiles = ("docs/reqstream/yamllint-tool/cli/help-command.yaml");

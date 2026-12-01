@@ -206,10 +206,16 @@ assembly. `Cli/HelpCommand.cs` is the only code that uses the package.
 - **One file per topic.** The path below `Help/`, without `.md`, is the card id. `_source.md` names the source
   (`name:`) and sets `schema: 2`.
 - **Front matter.** Every card has a `title`, a `summary` (at most 80 characters for a topic, 100 otherwise), and
-  exactly one purpose tag: `tutorial`, `reference`, or `troubleshooting`. Add `aliases` for topic names that users
-  commonly guess, such as `examples`, so `help <name>` finds the card.
+  at least one purpose tag: `tutorial`, `reference`, or `troubleshooting`. The cards of lint rules and of the
+  `syntax` problem also carry the tag `rule`. Add `aliases` for topic names that users commonly guess, such as
+  `examples`, so `help <name>` finds the card.
 - **New topics.** Add the id of every new top-level card to `HelpCommand.RootCardIds`, the one list of topics; a
   missing or extra topic fails the tests.
+- **New rules.** A rule that the library starts to check needs a root card named exactly like the rule, with the
+  tag `rule` and the skeleton of the other rule cards: what it checks, *Reported as*, the options with defaults,
+  failing and corrected YAML, and numbered *How to fix* steps. Add the id to `RootCardIds`, change the row of the
+  rule in the `rules` card from `not yet` to `yes`, and give the card command examples that fail and pass. The
+  tests compare `RuleCatalog` with the cards, so a missing card or row fails the build.
 - **Examples.** Give every task a runnable `command` example, one command per example: no pipes, redirection, or
   `&&`. Wrap `content` in single quotes and use double quotes inside the command, which bash, PowerShell, and cmd
   read alike. State the result when it matters with `exit:` (default 0) and `expect:`, a short fragment that must
@@ -227,7 +233,9 @@ assembly. `Cli/HelpCommand.cs` is the only code that uses the package.
   test before running the tool. `save-as` cannot write dotfiles or `.md` names (HelpCards 0.1.0-beta.3): stage
   such files from `TestData` or use `.markdown`. Check that `.gitignore` does not hide staged files. Generate binary
   inputs in the test or link them from `src`. Examples that need a network, a server, or credentials are
-  `kind: snippet` with `save-as`.
+  `kind: snippet` with `save-as`. A file that the runner cannot save, such as YAML without a final line feed, is
+  written by `TestSupport/HelpExampleFixtures.cs` for the commands that name it; a file with trailing spaces is a
+  `file:` data file next to the card. Never check bad YAML in as a `.yaml` file: the repository lints them all.
 - **Width.** A printed card may not be wider than 120 characters. Links print as full commands (`[[#name]]` as
   about 50 characters) and `{{version}}` of a development build as about 46, so keep body lines near 75 characters
   with at most one link each, and avoid one-word wrapped lines.
