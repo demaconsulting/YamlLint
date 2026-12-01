@@ -7,8 +7,11 @@
 #   line and terminator view of a document that the line-based rules check
 # - Requirements for the individual rules and for the subsystem-level behavior of the implemented
 #   rules are linked below; a rule that is added later adds its own requirements
+# - Each requirement states one observable behavior and is verified at the subsystem level by tests that
+#   use the units together; the unit requirements that it decomposes into are its children
 # - These subsystem requirements are linked from the system-level requirements in
-#   docs/reqstream/yamllint.yaml
+#   docs/reqstream/yamllint.yaml and from the Configuration subsystem requirements in
+#   docs/reqstream/yamllint/configuration.yaml
 
 sections:
   - title: YamlLint Requirements
@@ -17,78 +20,190 @@ sections:
         requirements:
           - id: YamlLint-Rules-KnownRules
             title: >-
-              The Rules subsystem shall know every rule name that yamllint defines, accept typed option
-              values for them, and report every invalid option of a rule at once.
+              The Rules subsystem shall know every rule name that yamllint defines and reject a name that
+              yamllint does not define.
             justification: |
               Existing yamllint configurations name rules that this library does not check yet, and they
-              must still load. A misspelled rule or option, a value of the wrong kind, or a value out of
-              range must be reported with the offending option, and all of them together, so that a user
-              can correct a configuration in one pass.
+              must still load, while a misspelled rule name must be told apart from a rule that exists.
             children:
               - YamlLint-RuleCatalog-KnownIds
-              - YamlLint-RuleCatalog-ValidateOptions
-              - YamlLint-RuleOptions-Values
-              - YamlLint-RuleOptions-Validation
+              - YamlLint-RuleCatalog-IsKnown
+              - YamlLint-RuleCatalog-UnknownName
+              - YamlLint-RuleCatalog-Arguments
+              - YamlLint-RuleCatalog-ReadOnlyLists
             tests:
               - RulesSubsystem_CatalogToRules_AllRuleIdsKnown_CreateWithoutProblems
+              - RulesSubsystem_Catalog_Lists_CannotBeChangedByCallers
+
+          - id: YamlLint-Rules-TypedOptions
+            title: >-
+              The Rules subsystem shall accept typed option values (boolean, whole number, text, and list of
+              text) for every rule that yamllint defines, validating them only for the rules that it implements.
+            justification: |
+              Existing yamllint configurations set options of rules that this library does not check yet, and
+              they must still load, while the options of the rules that are checked must be understood.
+            children:
+              - YamlLint-RuleOptions-Values
+              - YamlLint-RuleCatalog-ValidateOptions
+              - YamlLint-RuleCatalog-NotImplementedOptions
+            tests:
+              - RulesSubsystem_UnimplementedRules_OptionsOfEveryKind_AreAcceptedWithoutRule
+
+          - id: YamlLint-Rules-InvalidOptions
+            title: >-
+              The Rules subsystem shall report an option value of the wrong kind or out of range for an
+              implemented rule, naming the option.
+            justification: |
+              A value that a rule cannot use must be reported where it was made, not silently replaced by a
+              default, because the rule would then behave differently from what the user configured.
+            children:
+              - YamlLint-RuleOptions-Validation
+              - YamlLint-EmptyLinesRule-OptionsInvalid
+              - YamlLint-NewLinesRule-OptionsInvalid
+              - YamlLint-NewLinesRule-OptionsCase
+            tests:
+              - RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName
+              - RulesSubsystem_CatalogToRules_InvalidOptions_ReportedBeforeChecking
+
+          - id: YamlLint-Rules-UnknownOption
+            title: >-
+              The Rules subsystem shall report an option that an implemented rule does not have, naming the
+              option.
+            justification: |
+              A misspelled option that is silently ignored makes a rule behave differently from what the user
+              configured.
+            children:
+              - YamlLint-TrailingSpacesRule-Options
+              - YamlLint-NewLineAtEndOfFileRule-Options
+            tests:
+              - RulesSubsystem_ImplementedRules_CreateFromCatalog_AcceptDefaultsAndRejectUnknownOption
+              - RulesSubsystem_ImplementedRulesWithoutOptions_AnyOption_IsReported
+
+          - id: YamlLint-Rules-AllOptionProblems
+            title: >-
+              The Rules subsystem shall report every invalid option of a rule together, before any file is
+              checked.
+            justification: |
+              A user can correct a configuration in one pass when all of its mistakes are listed at once.
+            children:
+              - YamlLint-RuleCatalog-ReportProblems
+            tests:
               - RulesSubsystem_CatalogToRules_InvalidOptions_ReportedBeforeChecking
 
           - id: YamlLint-Rules-LineModel
             title: >-
               The Rules subsystem shall present a document to line-based rules as numbered lines with their
-              text, terminator, and length in characters, and rules shall report findings with the line and
-              column of the violation.
+              text.
             justification: |
               The line-based rules check trailing spaces, line length, blank lines, and line endings. They
-              need the exact text, terminator, and length of each line, with line endings preserved, to
-              report the same findings and positions that yamllint reports.
+              need the same notion of what a line is, including a last line without a terminator, to report
+              the same findings that yamllint reports.
             children:
               - YamlLint-SourceDocument-Lines
+              - YamlLint-SourceDocument-EmptyText
+              - YamlLint-SourceDocument-LastLine
+              - YamlLint-SourceDocument-FinalTerminator
+              - YamlLint-SourceDocument-NullText
+              - YamlLint-SourceDocument-ReadOnlyLines
+            tests:
+              - RulesSubsystem_CatalogToRules_TwoRulesFromOneCatalog_AreIndependent
+
+          - id: YamlLint-Rules-LineTerminators
+            title: >-
+              The Rules subsystem shall present the line terminator of every line to line-based rules exactly
+              as written.
+            justification: |
+              The rules for line endings and trailing spaces must see the original line endings, because
+              normalizing them would hide the problems that those rules exist to report.
+            children:
               - YamlLint-SourceDocument-Terminators
+              - YamlLint-SourceDocument-LoneCarriageReturn
+            tests:
+              - RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings
+
+          - id: YamlLint-Rules-LineMeasure
+            title: >-
+              The Rules subsystem shall present the length of every line to line-based rules in Unicode code
+              points.
+            justification: |
+              yamllint measures line length in characters, not in UTF-16 units, so the line-length rule must
+              report the same limit violations for text that contains such characters.
+            children:
               - YamlLint-SourceDocument-Length
+              - YamlLint-SourceDocument-LengthUnpaired
+              - YamlLint-SourceDocument-LengthArguments
+            tests:
+              - RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings
+
+          - id: YamlLint-Rules-FindingPosition
+            title: >-
+              The Rules subsystem shall let rules report each finding with the line and the 1-based column,
+              counted in Unicode code points, of the violation.
+            justification: |
+              Users and editors jump to the position of a finding, and yamllint counts columns in characters,
+              so a character outside the Basic Multilingual Plane must count once.
+            children:
               - YamlLint-SourceDocument-Columns
+              - YamlLint-SourceDocument-ColumnsOutOfRange
             tests:
               - RulesSubsystem_CatalogToRules_OptionsAndDocument_ProduceFindings
-              - RulesSubsystem_CatalogToRules_TwoRulesFromOneCatalog_AreIndependent
 
           - id: YamlLint-Rules-ImplementedRules
             title: >-
               The Rules subsystem shall check the line-based rules that this version implements, each with the
-              yamllint message and the line and column of the violation, independently of the other rules.
+              yamllint message and the line and column of the violation.
             justification: |
               The implemented rules are what a user gets from the linter. Each must report the same finding at
-              the same position as yamllint, and a document that violates one rule must not produce findings of
-              another, so that users can enable, disable, and fix rules one at a time.
+              the same position as yamllint, so that existing suppressions and fixes stay meaningful.
             children:
               - YamlLint-RuleCatalog-Implemented
+              - YamlLint-RuleCatalog-IsImplemented
               - YamlLint-TrailingSpacesRule-Detect
               - YamlLint-TrailingSpacesRule-Position
+              - YamlLint-TrailingSpacesRule-WhitespaceOnly
+              - YamlLint-TrailingSpacesRule-LastLine
+              - YamlLint-TrailingSpacesRule-CarriageReturn
+              - YamlLint-TrailingSpacesRule-FormFeed
               - YamlLint-NewLineAtEndOfFileRule-Detect
               - YamlLint-NewLinesRule-Detect
+              - YamlLint-NewLinesRule-Position
+              - YamlLint-NewLinesRule-NoTerminator
               - YamlLint-NewLinesRule-Platform
               - YamlLint-LineLengthRule-Detect
               - YamlLint-LineLengthRule-NonBreakableWords
               - YamlLint-LineLengthRule-InlineMappings
+              - YamlLint-LineLengthRule-InlineMappingEscapes
               - YamlLint-EmptyLinesRule-Detect
+              - YamlLint-EmptyLinesRule-Terminators
+              - YamlLint-EmptyLinesRule-Whitespace
+              - YamlLint-EmptyLinesRule-EmptyDocument
               - YamlLint-EmptyLinesRule-StartAndEnd
+              - YamlLint-EmptyLinesRule-End
+              - YamlLint-EmptyLinesRule-OnlyBlankLines
+              - YamlLint-EmptyLinesRule-OneTerminator
             tests:
               - RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings
+
+          - id: YamlLint-Rules-IndependentRules
+            title: >-
+              The Rules subsystem shall let a document that violates one implemented rule produce no finding
+              of another implemented rule.
+            justification: |
+              Users enable, disable, and fix rules one at a time, so the findings of one rule must not depend
+              on, or repeat, those of another.
+            tests:
               - RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports
 
           - id: YamlLint-Rules-RuleOptions
             title: >-
               The Rules subsystem shall create every implemented rule through the catalog with its defaults
-              when no option is set, and shall validate the options of each implemented rule, reporting an
-              unknown option or an invalid value.
+              when no option is set, and accept the documented options of each.
             justification: |
-              Rule options come from configuration files written by hand. Defaults must make a rule usable
-              without any option, and every mistake in an option must be reported where it was made, together
-              with the other mistakes, before any file is checked.
+              Defaults must make a rule usable without any option, and the options that a rule documents must
+              be accepted.
             children:
-              - YamlLint-TrailingSpacesRule-Options
-              - YamlLint-NewLineAtEndOfFileRule-Options
-              - YamlLint-NewLinesRule-Options
               - YamlLint-LineLengthRule-Options
               - YamlLint-EmptyLinesRule-Options
+              - YamlLint-NewLinesRule-Options
             tests:
               - RulesSubsystem_ImplementedRules_CreateFromCatalog_AcceptDefaultsAndRejectUnknownOption

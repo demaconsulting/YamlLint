@@ -10,7 +10,8 @@ from anywhere in a project and get the project's configuration.
 #### Data Model
 
 The unit has no state beyond the fixed list of file names, which is public as `FileNames`: `.yamllint`,
-`.yamllint.yaml`, and `.yamllint.yml`, in the order in which they are tried within one directory.
+`.yamllint.yaml`, and `.yamllint.yml`, in the order in which they are tried within one directory. The list is a
+read-only wrapper around a private array, so a caller cannot change the search order by casting it.
 
 #### Key Methods
 
@@ -29,8 +30,19 @@ the behavior is the same on every machine, which keeps results reproducible.
 
 #### Error Handling
 
-A `null` or empty argument throws `ArgumentNullException` or `ArgumentException`. A path that is not valid, or a
-directory that does not exist, is not an error: the result is `null`. File existence checks do not throw.
+The contract for the inputs is fixed, and each case has exactly one outcome:
+
+| Input | Outcome |
+| :--- | :--- |
+| `null` | `ArgumentNullException` |
+| the empty string | `ArgumentException` |
+| a path that is not valid (for example one that holds a null character, or that is too long) | `null`, no exception |
+| a valid path of a directory that does not exist | `null`; its parents are not searched |
+| a valid relative path | resolved against the current directory; the result is a full path |
+| a valid directory with no configuration in it or in any parent | `null` |
+
+A caller error (`null` or empty) is an exception because a search that finds nothing would hide it; every other
+input is a search that finds nothing, so callers need no `try` block. File existence checks do not throw.
 
 #### Dependencies
 

@@ -61,6 +61,18 @@ sections:
                   - LineLengthRule_Check_InlineMappingForms_AcceptedOrReported
                   - LineLengthRule_InlineMappingScanner_Forms_AreRecognized
 
+              - id: YamlLint-LineLengthRule-InlineMappingEscapes
+                title: >-
+                  The LineLengthRule shall not accept a line as a non-breakable inline mapping when its
+                  double-quoted value holds an escape sequence that YAML does not define, so that the line is
+                  still reported when it is too long.
+                justification: |
+                  A value with an invalid escape is not a valid scalar, and treating it as one would hide the
+                  line-length finding of a line that the user still needs to fix.
+                tests:
+                  - LineLengthRule_Check_InvalidEscapeInQuotedValue_StillReportsLongLine
+                  - LineLengthRule_InlineMappingScanner_Forms_AreRecognized
+
               - id: YamlLint-LineLengthRule-Options
                 title: >-
                   The LineLengthRule shall accept the options max (a whole number of at least 0, default 80),

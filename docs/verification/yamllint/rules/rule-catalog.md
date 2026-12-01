@@ -31,6 +31,13 @@ ordinal order, and has no duplicates. This scenario is tested by
 unique and ordered, and it matches the descriptor list. This scenario is tested by
 `RuleCatalog_ImplementedRuleIds_AreSubsetOfKnown`.
 
+**RuleCatalog_Lists_CastToMutableCollection_CannotChangeCatalog**: The known list and the implemented list are not
+arrays, are read-only when cast to `IList<string>`, reject writes, and leave the catalog unchanged. This scenario is
+tested by `RuleCatalog_Lists_CastToMutableCollection_CannotChangeCatalog`.
+
+**RuleCatalog_Lists_ConcurrentReaders_SeeSameContent**: Many threads reading both lists at once see the same
+content. This scenario is tested by `RuleCatalog_Lists_ConcurrentReaders_SeeSameContent`.
+
 **RuleCatalog_IsKnown_Names_RecognizesOnlyYamllintRules**: Exact names are known; a name with other casing, an
 underscore, an unknown name, and the empty text are not. This scenario is tested by
 `RuleCatalog_IsKnown_Names_RecognizesOnlyYamllintRules`.

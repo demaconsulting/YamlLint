@@ -14,47 +14,98 @@ sections:
               - id: YamlLint-EmptyLinesRule-Detect
                 title: >-
                   The EmptyLinesRule shall report the message "too many blank lines (N > M)" once for each run
-                  of blank lines that has more than M lines, at column 1 of the last blank line of the run,
-                  counting lines with carriage return and line feed terminators like the others, and shall not
-                  treat a line of spaces as blank.
+                  of blank lines that has more than M lines, at column 1 of the last blank line of the run.
                 justification: |
                   Large gaps make a file hard to read. Reporting a run once, at its end, with its length and
-                  the limit tells the user what to remove, and a line of spaces belongs to the trailing-spaces
-                  rule.
+                  the limit tells the user what to remove.
                 tests:
                   - EmptyLinesRule_Check_NoBlankLines_ReportsNothing
                   - EmptyLinesRule_Check_MaxBoundary_ReportsRunAtLastBlankLine
                   - EmptyLinesRule_Check_DefaultMax_AllowsTwoAndReportsThree
                   - EmptyLinesRule_Check_SeveralRuns_ReportsEachOnce
+                  - EmptyLinesRule_Check_NullDocument_ThrowsArgumentNullException
+
+              - id: YamlLint-EmptyLinesRule-Terminators
+                title: >-
+                  The EmptyLinesRule shall count blank lines that end with a carriage return and line feed, or
+                  with a mix of terminators, like the others.
+                justification: |
+                  Files with Windows line endings must be checked like any other, and yamllint counts a run
+                  with mixed terminators as one run.
+                tests:
                   - EmptyLinesRule_Check_CrlfBlankLines_AreCounted
                   - EmptyLinesRule_Check_MixedTerminatorsInRun_AreCountedTogether
+
+              - id: YamlLint-EmptyLinesRule-Whitespace
+                title: >-
+                  The EmptyLinesRule shall not treat a line of spaces as blank.
+                justification: |
+                  A line of spaces belongs to the trailing-spaces rule.
+                tests:
                   - EmptyLinesRule_Check_WhitespaceOnlyLines_AreNotBlank
+
+              - id: YamlLint-EmptyLinesRule-EmptyDocument
+                title: >-
+                  The EmptyLinesRule shall report nothing for the empty text and for a document whose last line
+                  has no terminator.
+                justification: |
+                  There is no run of blank lines to report in such documents.
+                tests:
                   - EmptyLinesRule_Check_EmptyTextAndUnterminatedLastLine_ReportNothing
-                  - EmptyLinesRule_Check_NullDocument_ThrowsArgumentNullException
 
               - id: YamlLint-EmptyLinesRule-StartAndEnd
                 title: >-
                   The EmptyLinesRule shall limit the blank lines at the start of the document by the option
-                  max-start and those at its end by the option max-end, both taking precedence over max, shall
-                  let the end limit decide for a document of blank lines only, and shall accept a document that
-                  consists of one line terminator.
+                  max-start, which takes precedence over max.
                 justification: |
-                  Blank lines at the start or end of a file are usually mistakes even when blank lines inside
-                  the file are allowed. The special cases follow yamllint so that the same files pass.
+                  Blank lines at the start of a file are usually mistakes even when blank lines inside the file
+                  are allowed.
                 tests:
                   - EmptyLinesRule_Check_StartBlankLines_UseMaxStart
+
+              - id: YamlLint-EmptyLinesRule-End
+                title: >-
+                  The EmptyLinesRule shall limit the blank lines at the end of the document by the option
+                  max-end, which takes precedence over max.
+                justification: |
+                  Blank lines at the end of a file are usually mistakes even when blank lines inside the file
+                  are allowed.
+                tests:
                   - EmptyLinesRule_Check_EndBlankLines_UseMaxEnd
+
+              - id: YamlLint-EmptyLinesRule-OnlyBlankLines
+                title: >-
+                  The EmptyLinesRule shall let the end limit decide for a document that consists of blank lines
+                  only.
+                justification: |
+                  This special case follows yamllint so that the same files pass.
+                tests:
                   - EmptyLinesRule_Check_OnlyBlankLines_EndLimitWinsOverStartLimit
+
+              - id: YamlLint-EmptyLinesRule-OneTerminator
+                title: >-
+                  The EmptyLinesRule shall accept a document that consists of one line terminator.
+                justification: |
+                  This special case follows yamllint so that the same files pass.
+                tests:
                   - EmptyLinesRule_Check_DocumentOfOneTerminator_IsAccepted
 
               - id: YamlLint-EmptyLinesRule-Options
                 title: >-
                   The EmptyLinesRule shall accept the options max (default 2), max-start (default 0), and
-                  max-end (default 0), each a whole number of at least 0, and shall report every invalid value
-                  and every unknown option together.
+                  max-end (default 0), each a whole number of at least 0.
                 justification: |
-                  A misspelled option or a negative limit must be reported when the configuration is loaded,
-                  and defaults must make the rule usable without options.
+                  Defaults must make the rule usable without options, and each limit must be adjustable.
                 tests:
                   - EmptyLinesRule_Create_NoOptionsAndValidOptions_CreatesRule
+                  - EmptyLinesRule_Check_NoOptions_AppliesEachDocumentedDefault
+
+              - id: YamlLint-EmptyLinesRule-OptionsInvalid
+                title: >-
+                  The EmptyLinesRule shall report every option value that is not a whole number of at least 0,
+                  and every unknown option, together, naming each option.
+                justification: |
+                  A misspelled option or a negative limit must be reported when the configuration is loaded.
+                tests:
                   - EmptyLinesRule_Create_InvalidOptions_ReportsEveryProblem
+                  - EmptyLinesRule_Create_SingleInvalidOption_ReportsThatOption

@@ -65,7 +65,15 @@ Only the options of the file being read are validated, so the position of an err
 
 **Ignored paths**: `ignore` is a block string (one pattern per line) or a list of strings; `ignore-from-file` is a
 path or a list of paths, read relative to the base directory of the file, each file contributing its lines. Every
-unreadable file is reported at its own item. `yaml-files` must be a list of strings. `locale` must be text.
+unreadable file is reported at its own item. A mapping that gives both forms is an error at the key that comes
+second in the file, whichever form that is. `yaml-files` must be a list of strings. `locale` must be text.
+
+**Text values**: wherever a setting needs text (an ignore pattern or block, an ignore file path, a `yaml-files`
+pattern, and `locale`), the node must be a scalar that is text: a quoted, literal, or folded scalar always is, and an
+unquoted scalar is text unless YAML would read it as null, a boolean (`true` or `false`), or a number (an integer, a
+floating-point number, `.inf`, `.nan`, or a hexadecimal or octal integer). An unquoted `locale: true` or a
+`yaml-files` item `1` is therefore a shape error at the node, with the message of the setting, instead of being
+read as the text `true` or `1`. Quote the value to use such text.
 
 **Error order**: the errors of a file are sorted by line and column (stably), followed by the errors of the files
 that it extends in the order in which they were reached. A configuration with any error returns no settings.

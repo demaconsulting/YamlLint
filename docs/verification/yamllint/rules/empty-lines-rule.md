@@ -69,5 +69,13 @@ options. This scenario is tested by `EmptyLinesRule_Create_NoOptionsAndValidOpti
 **EmptyLinesRule_Create_InvalidOptions_ReportsEveryProblem**: A negative limit, a wrong kind, and an unknown option
 are reported together. This scenario is tested by `EmptyLinesRule_Create_InvalidOptions_ReportsEveryProblem`.
 
+**EmptyLinesRule_Create_SingleInvalidOption_ReportsThatOption**: Each of `max`, `max-start`, and `max-end`, given a
+negative number or text on its own, is reported by name with the accepted range. This scenario is tested by
+`EmptyLinesRule_Create_SingleInvalidOption_ReportsThatOption`.
+
+**EmptyLinesRule_Check_NoOptions_AppliesEachDocumentedDefault**: With no option, two blank lines inside the document
+are accepted, three are reported against a limit of 2, and one blank line at the start or the end is reported
+against a limit of 0. This scenario is tested by `EmptyLinesRule_Check_NoOptions_AppliesEachDocumentedDefault`.
+
 **EmptyLinesRule_Check_NullDocument_ThrowsArgumentNullException**: A `null` document is rejected. This scenario is
 tested by `EmptyLinesRule_Check_NullDocument_ThrowsArgumentNullException`.

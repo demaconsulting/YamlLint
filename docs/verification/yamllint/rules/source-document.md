@@ -50,6 +50,10 @@ by `SourceDocument_Create_NullText_ThrowsArgumentNullException`.
 **SourceLine_Length_AstralCharacter_CountsCodePoints**: A surrogate pair counts once. This scenario is tested by
 `SourceLine_Length_AstralCharacter_CountsCodePoints`.
 
+**SourceDocument_Lines_CastToMutableCollection_CannotChangeDocument**: The lines of a document are not a `List`,
+are read-only when cast to `IList<SourceLine>`, reject writes, and leave the document unchanged. This scenario is
+tested by `SourceDocument_Lines_CastToMutableCollection_CannotChangeDocument`.
+
 **SourceLine_Length_UnpairedSurrogate_CountsAsOne**: Unpaired surrogates count once each. This scenario is tested
 by `SourceLine_Length_UnpairedSurrogate_CountsAsOne`.
 

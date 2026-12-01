@@ -63,6 +63,11 @@ tested by `YamlLintSettings_Immutable_AssignedCollectionsAreCopied`.
 name keeps the last value), the defaults are an error level and no options, and a null option is rejected. This
 scenario is tested by `RuleSettings_Factories_BuildEnabledAndDisabledSettings`.
 
+**YamlLintSettings_YamlFiles_CastToMutableCollection_CannotChangeSettings**: The file patterns of a new instance, of
+assigned settings, and of the shared default and relaxed presets are not an array, are read-only when cast to
+`IList<string>`, and reject a write; the settings and the shared defaults are unchanged afterward. This scenario is
+tested by `YamlLintSettings_YamlFiles_CastToMutableCollection_CannotChangeSettings`.
+
 **YamlLintSettings_WithRule_ReplacesOneRuleAndKeepsOriginal**: One rule is replaced in the result and the original
 settings are unchanged. This scenario is tested by `YamlLintSettings_WithRule_ReplacesOneRuleAndKeepsOriginal`.
 

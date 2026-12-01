@@ -27,7 +27,8 @@ exist.
 - *Contract*: `RuleIds` lists the 23 rule names that yamllint defines in ordinal order; `ImplementedRuleIds`
   lists the subset that this version checks; `IsKnown` and `IsImplemented` test a name case-sensitively and
   return `false` for `null`.
-- *Constraints*: Stateless and safe for concurrent use. The lists are fixed for a release.
+- *Constraints*: Stateless and safe for concurrent use. The lists are fixed for a release and are read-only views
+  that cannot be changed by casting them to an array or list.
 
 **OptionValue**: The public, immutable, typed value of a rule option.
 
@@ -36,7 +37,8 @@ exist.
 - *Contract*: Created through the factories `Boolean`, `Integer`, `Text`, and `List`; read through `Kind` and the
   `TryGet*` accessors; carries the optional `Line` and `Column` where the value was written (set with
   `WithPosition`, which returns a copy). Values are equal when kind and content are equal.
-- *Constraints*: Immutable and safe for concurrent use. A list value is copied on creation.
+- *Constraints*: Immutable and safe for concurrent use. A list value is copied on creation and returned as a
+  read-only view that cannot be changed by casting.
 
 **RuleCatalog.Create, ILintRule, RuleCreation, RuleDescriptor**: The internal creation contract used by the
 configuration loader and the linting engine.

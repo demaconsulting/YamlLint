@@ -474,6 +474,132 @@ public class ConfigurationSubsystemTests
     }
 
     /// <summary>
+    ///     Validates that the locale of a configuration text is loaded into the settings.
+    /// </summary>
+    [Fact]
+    public void ConfigurationSubsystem_ParseText_LoadsLocale()
+    {
+        // Arrange and act: parse configuration text with a locale
+        var result = SettingsLoader.Parse("locale: en_US.UTF-8\n", "locale.yaml");
+
+        // Assert: the locale is kept in the settings
+        Assert.True(result.Succeeded);
+        Assert.Equal("en_US.UTF-8", result.Settings!.Locale);
+    }
+
+    /// <summary>
+    ///     Validates that an extended file that is missing is reported as an error, not dropped.
+    /// </summary>
+    [Fact]
+    public async Task ConfigurationSubsystem_ExtendsMissingFile_IsReported()
+    {
+        // Arrange: a configuration that extends a file that does not exist
+        using var directory = new TempDirectory();
+        var child = directory.WriteFile("child.yaml", "extends: missing-base.yaml\n");
+
+        // Act: load it
+        var result = await SettingsLoader.LoadFileAsync(child, TestContext.Current.CancellationToken);
+
+        // Assert: no settings, and the error is at the extends value of the child
+        Assert.False(result.Succeeded);
+        Assert.Null(result.Settings);
+        var diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal((1, 10), (diagnostic.Line, diagnostic.Column));
+    }
+
+    /// <summary>
+    ///     Validates that every one of the 23 rule names of yamllint is accepted in a configuration.
+    /// </summary>
+    [Fact]
+    public void ConfigurationSubsystem_AllRuleNames_AreAccepted()
+    {
+        // Arrange: a configuration that enables every rule that yamllint defines
+        var yaml = "rules:\n" + string.Concat(RuleCatalog.RuleIds.Select(id => $"  {id}: enable\n"));
+
+        // Act: load it
+        var result = SettingsLoader.Parse(yaml, "all.yaml");
+
+        // Assert: it loads, and every rule is enabled
+        Assert.True(result.Succeeded, string.Join(Environment.NewLine, result.Diagnostics));
+        Assert.All(RuleCatalog.RuleIds, id => Assert.True(result.Settings!.GetRule(id).Enabled, id));
+    }
+
+    /// <summary>
+    ///     Validates that options of a rule that is not implemented are accepted without being checked.
+    /// </summary>
+    [Fact]
+    public void ConfigurationSubsystem_UnimplementedRuleOptions_AreAcceptedUnchecked()
+    {
+        // Arrange and act: options with values that no real rule would accept, on rules that are not implemented
+        var unimplemented = RuleCatalog.RuleIds.First(id => !RuleCatalog.IsImplemented(id));
+        var result = SettingsLoader.Parse($"rules:\n  {unimplemented}:\n    anything: [1, 2]\n    other: -5\n", "u.yaml");
+
+        // Assert: the options are kept as written
+        Assert.True(result.Succeeded, string.Join(Environment.NewLine, result.Diagnostics));
+        Assert.Equal(OptionValue.Integer(-5), result.Settings!.GetRule(unimplemented).Options["other"]);
+    }
+
+    /// <summary>
+    ///     Validates that values of the wrong shape or type are all reported together, each at its position.
+    /// </summary>
+    [Fact]
+    public void ConfigurationSubsystem_InvalidValues_AreReportedTogether()
+    {
+        // Arrange and act: a bad rule value, a bad level, an unknown key, both ignore forms, a number for the
+        // locale, and a typed file pattern
+        var result = SettingsLoader.Parse(
+            "unknown-key: 1\nlocale: 5\nyaml-files: [true]\nignore: a\nignore-from-file: b\nrules:\n  braces: maybe\n  colons:\n    level: fatal\n",
+            "bad.yaml");
+
+        // Assert: no settings, and one error per problem, in the order of their lines
+        Assert.False(result.Succeeded);
+        Assert.Null(result.Settings);
+        Assert.Equal([1, 2, 3, 5, 7, 9], result.Diagnostics.Select(d => d.Line));
+    }
+
+    /// <summary>
+    ///     Validates that malformed YAML in a configuration is reported with a position, and that no settings
+    ///     are produced.
+    /// </summary>
+    [Fact]
+    public void ConfigurationSubsystem_MalformedYaml_IsReportedWithPosition()
+    {
+        // Arrange and act: a configuration with an unclosed flow sequence, and one with a duplicate key
+        var malformed = SettingsLoader.Parse("rules: [braces\n", "m.yaml");
+        var duplicate = SettingsLoader.Parse("rules: {}\nrules: {}\n", "d.yaml");
+
+        // Assert: both are errors with a line, and neither gives settings
+        Assert.False(malformed.Succeeded);
+        Assert.Null(malformed.Settings);
+        Assert.All(malformed.Diagnostics, d => Assert.NotNull(d.Line));
+        Assert.False(duplicate.Succeeded);
+        Assert.Equal(2, Assert.Single(duplicate.Diagnostics).Line);
+    }
+
+    /// <summary>
+    ///     Validates that settings are immutable and complete: the collections they return cannot be changed by
+    ///     casting, and every rule always has settings.
+    /// </summary>
+    [Fact]
+    public void ConfigurationSubsystem_InCodeSettings_AreImmutableAndComplete()
+    {
+        // Arrange: a new instance and the default preset
+        var fresh = new YamlLintSettings();
+        var preset = YamlLintSettings.Default;
+
+        // Act: try to change the returned collections through their mutable interfaces
+        var files = Assert.IsAssignableFrom<IList<string>>(preset.YamlFiles);
+        var rules = Assert.IsAssignableFrom<IDictionary<string, RuleSettings>>(preset.Rules);
+
+        // Assert: they are read-only, every rule has settings, and a new instance enables nothing
+        Assert.True(files.IsReadOnly);
+        Assert.True(rules.IsReadOnly);
+        Assert.Equal(RuleCatalog.RuleIds, preset.Rules.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(RuleCatalog.RuleIds, fresh.Rules.Keys.Order(StringComparer.Ordinal));
+        Assert.All(fresh.Rules.Values, rule => Assert.False(rule.Enabled));
+    }
+
+    /// <summary>
     ///     Validates that a configuration found in a parent folder applies to a file selection started in a
     ///     child folder, with the root of the patterns at the configuration.
     /// </summary>

@@ -14,7 +14,8 @@ every rule validate its options in the same way and report all problems at once.
 - `OptionValue` (public sealed immutable class): the kind, the content (a flag, an `int`, a `string`, or a copied
   array of strings), and the optional 1-based `Line` and `Column` where the value was written. Equality compares
   kind and content only; the position is not part of equality. Invariants: text is never `null`, list items are
-  never `null`, and a position is either absent or both parts are at least 1.
+  never `null`, and a position is either absent or both parts are at least 1. The list content is held as a
+  read-only collection over a private copy, so `TryGetList` cannot be used to change the value by casting.
 - `RuleOptionProblem` (internal record): the option name (empty for a problem with the rule as a whole) and the
   message.
 - `OptionReader` (internal sealed class): the explicitly set options, and the list of problems found so far.

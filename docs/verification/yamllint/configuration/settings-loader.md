@@ -102,3 +102,15 @@ the tests named in them.
 `SettingsLoader_LoadFileAsync_CanceledToken_ThrowsOperationCanceledException` checks cancellation, and
 `SettingsLoader_LoadFileAsync_NullOrEmptyPath_Throws` rejects null and empty paths. These scenarios are tested by the
 tests named in them.
+
+**Text values and ignore forms.** `SettingsLoader_Parse_TypedScalarWhereTextRequired_IsErrorAtValue` gives an
+unquoted boolean, integer, float, hexadecimal number, or `.inf` where `ignore`, `ignore-from-file`, `yaml-files`, a
+rule's `ignore`, or `locale` need text, and checks one error at the value of each.
+`SettingsLoader_Parse_QuotedOrTextLikeScalars_AreAcceptedAsText` checks that the same spellings are text when they
+are quoted, that text that merely looks like a number (`1.2.3`, `0xZZ`) is text, and that a literal block of digits
+is a pattern. `SettingsLoader_Parse_IgnoreFromFileBeforeIgnore_ReportsIgnoreKey` checks that giving both ignore forms
+is reported at the key that comes second when it is `ignore`.
+`SettingsLoader_Parse_UnknownRuleAndInvalidOptions_AreReportedTogether` checks that an unknown rule and an unknown,
+mistyped, and out-of-range option are all reported at their lines.
+`SettingsLoader_Parse_UnimplementedRuleWithAnyOptionKinds_IsAccepted` checks that a rule that is not implemented
+accepts options of every kind unchecked. These scenarios are tested by the tests named in them.

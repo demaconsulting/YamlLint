@@ -39,7 +39,9 @@ and any sequence markers (a hyphen followed by a space); read a key that is a pl
 a space or the end of the line, and not through a comment), a single-quoted scalar, or a double-quoted scalar; require
 the colon; skip spaces; require a value that starts a plain scalar or a quoted scalar that is closed on the line (a
 flow collection, an anchor, an alias, a tag, a block scalar indicator, a comment, a sequence marker, or an explicit
-key indicator does not qualify); and accept when the rest of the line from the start of the value contains no space.
+key indicator does not qualify; a double-quoted scalar also does not qualify when it holds an escape sequence that
+YAML does not define, such as `\q`, or a hexadecimal escape that is cut short, because the line is then not valid
+YAML and must still be checked); and accept when the rest of the line from the start of the value contains no space.
 The forms that are recognized are covered by tests; the known difference is that unusual constructs that the
 tokenizer of yamllint accepts, such as a key that is a flow collection, are not recognized and the line is reported.
 

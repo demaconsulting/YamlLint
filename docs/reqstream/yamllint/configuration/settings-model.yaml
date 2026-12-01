@@ -14,58 +14,138 @@ sections:
             requirements:
               - id: YamlLint-SettingsModel-Presets
                 title: >-
-                  The SettingsModel shall provide the yamllint default and relaxed configurations as built-in
-                  settings with the rules, levels, options, and file patterns that the yamllint documentation
-                  lists, accepted by the rules they configure.
+                  The SettingsModel shall provide the yamllint default configuration as built-in settings with
+                  the rules, levels, options, and file patterns that the yamllint documentation lists.
                 justification: |
-                  Configurations are written as extensions of these two, so a difference from yamllint would
+                  Configurations are written as extensions of the default, so a difference from yamllint would
                   silently change which problems a project sees.
                 tests:
                   - YamlLintSettings_Default_RulesMatchDocumentedTable
                   - YamlLintSettings_Default_UsesYamllintFilePatternsAndNoIgnore
+
+              - id: YamlLint-SettingsModel-RelaxedPreset
+                title: >-
+                  The SettingsModel shall provide the yamllint relaxed configuration as built-in settings that
+                  differ from the default only as the yamllint documentation lists.
+                justification: |
+                  Many projects extend the relaxed configuration, so a difference from yamllint would silently
+                  change which problems they see.
+                tests:
                   - YamlLintSettings_Relaxed_MatchesDocumentedTable
                   - YamlLintSettings_Relaxed_KeepsDefaultForOtherRules
-                  - YamlLintSettings_Presets_OptionsAreAcceptedByRules
                   - YamlLintSettings_Presets_HoldAllRulesAndDiffer
+
+              - id: YamlLint-SettingsModel-PresetOptions
+                title: >-
+                  The SettingsModel shall provide built-in settings whose options are all accepted by the rules
+                  that they configure.
+                justification: |
+                  A preset that the rules reject would fail every configuration that extends it.
+                tests:
+                  - YamlLintSettings_Presets_OptionsAreAcceptedByRules
 
               - id: YamlLint-SettingsModel-Overlay
                 title: >-
-                  The SettingsModel shall apply a configuration on top of the settings it extends: disabling a
-                  rule replaces it, an enabled rule keeps its inherited level, options, and ignored paths except
-                  for what the configuration states, a rule that was disabled starts again from nothing, and the
-                  file patterns, ignored paths, and locale that the configuration states replace the inherited ones.
+                  The SettingsModel shall replace a rule of the settings that are extended with disabled settings
+                  when the extending configuration disables the rule.
                 justification: |
-                  Extending is the main way that configurations are written, and the result must be predictable
-                  option by option so that a user can adjust one option of a preset without restating the rest.
+                  Disabling a rule in a configuration must turn it off whatever the base configuration says.
                 tests:
                   - SettingsOverlay_Apply_DisableReplacesBaseRule
+
+              - id: YamlLint-SettingsModel-OverlayEnable
+                title: >-
+                  The SettingsModel shall let an enabled rule keep its inherited level, options, and ignored
+                  paths except for the ones that the extending configuration states.
+                justification: |
+                  A user adjusts one option of a preset without restating the rest.
+                tests:
                   - SettingsOverlay_Apply_EnableKeepsBaseLevelAndOptions
                   - SettingsOverlay_Apply_MappingMergesOptionsAndReplacesStatedParts
+
+              - id: YamlLint-SettingsModel-OverlayFresh
+                title: >-
+                  The SettingsModel shall start a rule that was disabled in the settings that are extended
+                  again from nothing when the extending configuration enables it.
+                justification: |
+                  A disabled rule has no options worth keeping, and inheriting stale ones would surprise the
+                  user.
+                tests:
                   - SettingsOverlay_Apply_BaseDisabledRule_StartsFresh
+
+              - id: YamlLint-SettingsModel-OverlayTopLevel
+                title: >-
+                  The SettingsModel shall replace the file patterns, ignored paths, and locale of the settings
+                  that are extended by the ones that the extending configuration states, and keep the others.
+                justification: |
+                  These settings are replaced as a whole, as in yamllint, and must be inherited when the
+                  extending configuration does not mention them.
+                tests:
                   - SettingsOverlay_Apply_TopLevelValuesReplaceWhenStatedAndInheritOtherwise
 
               - id: YamlLint-SettingsModel-Immutable
                 title: >-
-                  The SettingsModel shall be immutable: the collections that are assigned to settings are copied,
-                  every setting has settings for all rules that yamllint defines, and a new instance enables no rule.
+                  The SettingsModel shall copy the collections that are assigned to settings, so that a later
+                  change to a collection that the caller still holds does not change the settings.
                 justification: |
-                  Settings are shared between runs and threads, so no later change to a collection that the
-                  caller still holds may change them, and a rule that was not mentioned must have a defined state.
+                  Settings are shared between runs and threads.
                 tests:
                   - YamlLintSettings_Immutable_AssignedCollectionsAreCopied
-                  - YamlLintSettings_New_EnablesNoRuleAndUsesDefaultFilePatterns
-                  - YamlLintSettings_RulesInit_MissingRulesAreDisabledAndUnknownIsRejected
                   - RuleSettings_Factories_BuildEnabledAndDisabledSettings
+
+              - id: YamlLint-SettingsModel-ReadOnlyViews
+                title: >-
+                  The SettingsModel shall expose its collections, including the file patterns of the built-in
+                  settings, as read-only views that cannot be changed by casting them to an array or list.
+                justification: |
+                  The built-in settings are shared by every user of the library, so a change through a returned
+                  collection would change the settings of all of them.
+                tests:
+                  - YamlLintSettings_YamlFiles_CastToMutableCollection_CannotChangeSettings
+
+              - id: YamlLint-SettingsModel-AllRules
+                title: >-
+                  The SettingsModel shall hold settings for all rules that yamllint defines at all times,
+                  treating a rule that is not given as disabled and rejecting a name that yamllint does not
+                  define.
+                justification: |
+                  A rule that was not mentioned must have a defined state, and a misspelled name must not add a
+                  setting that no rule reads.
+                tests:
+                  - YamlLintSettings_RulesInit_MissingRulesAreDisabledAndUnknownIsRejected
+
+              - id: YamlLint-SettingsModel-NewInstance
+                title: >-
+                  The SettingsModel shall enable no rule in a new instance and give it the default file
+                  patterns.
+                justification: |
+                  This is what a yamllint configuration that does not extend another one means.
+                tests:
+                  - YamlLintSettings_New_EnablesNoRuleAndUsesDefaultFilePatterns
 
               - id: YamlLint-SettingsModel-RuleAccess
                 title: >-
-                  The SettingsModel shall read and replace the settings of one rule, or of every rule, by rule
-                  name, returning new settings without changing the original and rejecting names that yamllint
-                  does not define.
+                  The SettingsModel shall read the settings of one rule by rule name and return new settings
+                  with that rule replaced, without changing the original.
                 justification: |
-                  Applications adjust a preset in code, and a misspelled rule name must fail loudly instead of
-                  adding a setting that no rule reads.
+                  Applications adjust a preset in code and must not change a preset that others share.
                 tests:
                   - YamlLintSettings_WithRule_ReplacesOneRuleAndKeepsOriginal
-                  - YamlLintSettings_RuleAccess_UnknownId_ThrowsArgumentException
+
+              - id: YamlLint-SettingsModel-RuleAccessAll
+                title: >-
+                  The SettingsModel shall return new settings with every rule transformed by a function that
+                  receives the rule name, in the order of the rule catalog.
+                justification: |
+                  Applications change many rules at once, for example to raise every level.
+                tests:
                   - YamlLintSettings_WithRules_MapsEveryRuleInCatalogOrder
+
+              - id: YamlLint-SettingsModel-RuleAccessUnknown
+                title: >-
+                  The SettingsModel shall throw an argument exception when a rule is read or replaced by a name
+                  that yamllint does not define.
+                justification: |
+                  A misspelled rule name must fail loudly instead of adding a setting that no rule reads.
+                tests:
+                  - YamlLintSettings_RuleAccess_UnknownId_ThrowsArgumentException

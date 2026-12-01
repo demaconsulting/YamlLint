@@ -209,6 +209,23 @@ public class RulesSubsystemTests
     }
 
     /// <summary>
+    ///     Validates that the lists of the catalog that the Rules subsystem exposes cannot be changed by callers.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_Catalog_Lists_CannotBeChangedByCallers()
+    {
+        // Arrange: the lists of known and implemented rules
+        var known = Assert.IsAssignableFrom<IList<string>>(RuleCatalog.RuleIds);
+        var implemented = Assert.IsAssignableFrom<IList<string>>(RuleCatalog.ImplementedRuleIds);
+
+        // Act and assert: both are read-only, and a rule is created from an implemented name as before
+        Assert.True(known.IsReadOnly);
+        Assert.True(implemented.IsReadOnly);
+        Assert.Throws<NotSupportedException>(() => known.Add("extra"));
+        Assert.NotNull(RuleCatalog.Create(implemented[0], new Dictionary<string, OptionValue>()).Rule);
+    }
+
+    /// <summary>
     ///     Validates that a rule that is known but not implemented accepts options of every kind without
     ///     validating them and creates no rule.
     /// </summary>
