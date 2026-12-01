@@ -483,13 +483,10 @@ public class IntegrationTests
                 "--results",
                 resultsFile);
 
-            // Assert: results file is created with valid TRX structure
+            // Assert: the results file parses as TRX and holds a passed result for every self-test
             Assert.Equal(0, exitCode);
             Assert.True(File.Exists(resultsFile), "Results file was not created");
-
-            var trxContent = File.ReadAllText(resultsFile);
-            Assert.Contains("<TestRun", trxContent);
-            Assert.Contains("</TestRun>", trxContent);
+            ResultsFileAssert.AssertTrx(resultsFile);
         }
         finally
         {
@@ -644,12 +641,10 @@ public class IntegrationTests
                 "--results",
                 resultsFile);
 
-            // Assert: results file is created with valid JUnit structure
+            // Assert: the results file parses as JUnit XML and holds a passed test case for every self-test
             Assert.Equal(0, exitCode);
             Assert.True(File.Exists(resultsFile), "Results file was not created");
-
-            var xmlContent = File.ReadAllText(resultsFile);
-            Assert.Contains("<testsuites", xmlContent);
+            ResultsFileAssert.AssertJUnit(resultsFile);
         }
         finally
         {
@@ -698,9 +693,278 @@ public class IntegrationTests
             "--depth",
             "3");
 
-        // Assert: output contains level-3 markdown headings
+        // Assert: every heading is exactly level 3, and no other level appears
         Assert.Equal(0, exitCode);
-        Assert.Contains("###", output);
+        var headings = output.ReplaceLineEndings("\n").Split('\n').Where(line => line.StartsWith('#')).ToList();
+        Assert.Equal(["### DEMA Consulting YamlLint Tool"], headings);
+    }
+
+    /// <summary>
+    ///     Test that a missing path is a failure that does not stop the other paths from being linted.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_LintFailures_MissingPath_ReportsFailureAndLintsOtherPaths()
+    {
+        // Arrange: a file with a problem, and a path that does not exist, in that order
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        sandbox.Write("a.yaml", LintSandbox.TrailingSpacesYaml);
+
+        // Act: run the tool on the missing path and then on the file
+        var exitCode = Program.Main(["missing.yaml", "a.yaml"]);
+
+        // Assert: the failure is on stderr, the problem of the other file is reported, and the exit code is 1
+        Assert.Equal(1, exitCode);
+        Assert.Contains("missing.yaml", sandbox.Error);
+        Assert.Contains("(trailing-spaces)", sandbox.Output);
+    }
+
+    /// <summary>
+    ///     Test that a file that cannot be read as text is a failure that does not stop the other files.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_LintFailures_UnreadableFile_ReportsFailureAndLintsOtherFiles()
+    {
+        // Arrange: a file with invalid UTF-8, and a file with a problem
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        File.WriteAllBytes(Path.Combine(sandbox.Root, "binary.yaml"), [0x61, 0x3A, 0x20, 0xFF, 0xFE, 0x80, 0x0A]);
+        sandbox.Write("good.yaml", LintSandbox.TrailingSpacesYaml);
+
+        // Act: run the tool on both files
+        var exitCode = Program.Main(["binary.yaml", "good.yaml"]);
+
+        // Assert: the unreadable file is a failure on stderr, and the other file is still linted
+        Assert.Equal(1, exitCode);
+        Assert.Contains("binary.yaml", sandbox.Error);
+        Assert.Contains("good.yaml", sandbox.Output);
+    }
+
+    /// <summary>
+    ///     Test that a directory without YAML files gives a note and exit code 0.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_LintNoFiles_EmptyDirectory_WritesNoteAndExitsZero()
+    {
+        // Arrange: a directory with a text file only
+        using var sandbox = new LintSandbox();
+        sandbox.Write("notes.txt", "text\n");
+
+        // Act: run the tool without arguments
+        var exitCode = Program.Main([]);
+
+        // Assert: nothing is reported on stdout, the note is on stderr, and the run did not fail
+        Assert.Equal(0, exitCode);
+        Assert.Equal(string.Empty, sandbox.Output);
+        Assert.Contains("No YAML files were found", sandbox.Error);
+    }
+
+    /// <summary>
+    ///     Test that a canceled run is reported as a failure with exit code 1, through the dispatch of the program.
+    /// </summary>
+    /// <remarks>
+    ///     A process cannot be sent Ctrl+C portably, so the cancellation request of the console handler is
+    ///     raised through the program's own handler logic and the program is run in-process.
+    /// </remarks>
+    [Fact]
+    public void YamlLintTool_LintCancellation_CanceledRun_ReportsFailureAndExitsOne()
+    {
+        // Arrange: a file to lint, and the cancellation request that Ctrl+C makes
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        sandbox.Write("a.yaml", LintSandbox.CleanYaml);
+        using var context = Context.Create(["a.yaml"]);
+        using var cancellation = new CancellationTokenSource();
+        var processCancel = false;
+        Program.RequestCancellation(cancellation, cancel => processCancel = cancel);
+
+        // Act: run the program with the canceled token
+        Program.RunWithCancellation(context, cancellation.Token);
+
+        // Assert: the process is kept alive for a clean end, the cancellation is reported, and the run failed
+        Assert.True(processCancel);
+        Assert.Equal(1, context.ExitCode);
+        Assert.Contains("canceled", sandbox.Error);
+    }
+
+    /// <summary>
+    ///     Test that the configuration file option overrides the discovered configuration.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_ConfigFile_Provided_OverridesDiscoveredConfig()
+    {
+        // Arrange: a discovered configuration that reports the problem, and a file that switches the rule off
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        sandbox.Write("off.yamllint", "extends: default\nrules:\n  trailing-spaces: disable\n");
+        sandbox.Write("a.yaml", LintSandbox.TrailingSpacesYaml);
+
+        // Act: run the tool without and with the configuration file option
+        var discovered = Program.Main(["a.yaml"]);
+        var explicitFile = Program.Main(["-c", "off.yamllint", "a.yaml"]);
+
+        // Assert: the discovered file reports the problem, the explicit file does not
+        Assert.Equal(1, discovered);
+        Assert.Equal(0, explicitFile);
+    }
+
+    /// <summary>
+    ///     Test that the default settings apply when there is no configuration.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_ConfigDefaults_NoConfiguration_UsesDefaultSettings()
+    {
+        // Arrange: a file with a problem and no configuration file anywhere below the sandbox
+        using var sandbox = new LintSandbox();
+        sandbox.Write("a.yaml", LintSandbox.TrailingSpacesYaml);
+
+        // Act: run the tool on the file
+        var exitCode = Program.Main(["a.yaml"]);
+
+        // Assert: the default settings find the problem
+        Assert.Equal(1, exitCode);
+        Assert.Contains("(trailing-spaces)", sandbox.Output);
+    }
+
+    /// <summary>
+    ///     Test that the configuration file and configuration data options are rejected together.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_ConfigConflict_ConfigAndConfigData_ReportsErrorAndExitsOne()
+    {
+        // Arrange: a file and two conflicting ways to give the configuration
+        using var sandbox = new LintSandbox();
+        sandbox.Write("a.yaml", LintSandbox.CleanYaml);
+        sandbox.Write("c.yamllint", "extends: default\n");
+
+        // Act: run the tool with both options
+        var exitCode = Program.Main(["-c", "c.yamllint", "-d", "relaxed", "a.yaml"]);
+
+        // Assert: the usage error is reported and nothing is linted
+        Assert.Equal(1, exitCode);
+        Assert.Contains("cannot be used together", sandbox.Error);
+        Assert.Equal(string.Empty, sandbox.Output);
+    }
+
+    /// <summary>
+    ///     Test that an option in the place of the value of an option is a usage error, not a changed behavior.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_OptionValue_OptionInPlaceOfValue_ReportsErrorAndExitsOne()
+    {
+        // Arrange: a file and a command line whose format value is another option
+        using var sandbox = new LintSandbox();
+        sandbox.Write("a.yaml", LintSandbox.TrailingSpacesYaml);
+
+        // Act: run the tool with --strict where the format name belongs
+        var exitCode = Program.Main(["-f", "--strict", "a.yaml"]);
+
+        // Assert: the error names the option, and nothing was linted
+        Assert.Equal(1, exitCode);
+        Assert.Contains("--strict", sandbox.Error);
+        Assert.Equal(string.Empty, sandbox.Output);
+    }
+
+    /// <summary>
+    ///     Test that silent mode hides the lint report and the lint errors but keeps the exit code.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_SilentFlag_LintRun_SuppressesReportAndErrors()
+    {
+        // Arrange: a directory with a file with a problem
+        var directory = Directory.CreateTempSubdirectory("yamllint-tool-silent-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(directory, "a.yaml"), LintSandbox.TrailingSpacesYaml);
+
+            // Act: run the tool silently on the file and on a missing path
+            var exitCode = Runner.RunInDirectory(
+                out var output, directory, "dotnet", _dllPath, "--silent", "a.yaml", "missing.yaml");
+
+            // Assert: no output at all, but the run failed
+            Assert.Equal(1, exitCode);
+            Assert.True(string.IsNullOrWhiteSpace(output), $"Expected no output in silent mode but got: {output}");
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///     Test that the log file receives the lint report and the lint errors.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_LogFlag_LintRun_WritesReportAndErrorsToFile()
+    {
+        // Arrange: a directory with a file with a problem, and a log file in another directory
+        var directory = Directory.CreateTempSubdirectory("yamllint-tool-log-").FullName;
+        var logFile = Path.Combine(Path.GetTempPath(), $"integration_test_{Guid.NewGuid()}.log");
+        try
+        {
+            File.WriteAllText(Path.Combine(directory, "a.yaml"), LintSandbox.TrailingSpacesYaml);
+
+            // Act: run the tool with a log on the file and on a missing path
+            var exitCode = Runner.RunInDirectory(
+                out var output, directory, "dotnet", _dllPath, "--log", logFile, "a.yaml", "missing.yaml");
+
+            // Assert: the console and the log both hold the report and the failure
+            Assert.Equal(1, exitCode);
+            var log = File.ReadAllText(logFile);
+            Assert.Contains("(trailing-spaces)", output);
+            Assert.Contains("missing.yaml", output);
+            Assert.Contains("(trailing-spaces)", log);
+            Assert.Contains("missing.yaml", log);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+            if (File.Exists(logFile))
+            {
+                File.Delete(logFile);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Test that a results file that cannot be written makes the run fail.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_ValidateWithUnwritableResults_DirectoryMissing_ReturnsNonZero()
+    {
+        // Arrange: a results path in a directory that does not exist
+        var resultsFile = Path.Combine(Path.GetTempPath(), $"missing_{Guid.NewGuid()}", "results.trx");
+
+        // Act: run validation with that results file
+        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "--validate", "--results", resultsFile);
+
+        // Assert: the write failure is reported and the exit code is non-zero
+        Assert.NotEqual(0, exitCode);
+        Assert.Contains("Failed to write results file", output);
+        Assert.False(File.Exists(resultsFile), "No results file can exist in a missing directory");
+    }
+
+    /// <summary>
+    ///     Test that self-validation leaves no file in the working directory.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_Validate_Run_LeavesNoFilesInWorkingDirectory()
+    {
+        // Arrange: an empty working directory
+        var directory = Directory.CreateTempSubdirectory("yamllint-tool-validate-").FullName;
+        try
+        {
+            // Act: run self-validation in it
+            var exitCode = Runner.RunInDirectory(out _, directory, "dotnet", _dllPath, "--validate");
+
+            // Assert: validation succeeded and created nothing in the working directory
+            Assert.Equal(0, exitCode);
+            Assert.Empty(Directory.EnumerateFileSystemEntries(directory));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
     }
 
     /// <summary>

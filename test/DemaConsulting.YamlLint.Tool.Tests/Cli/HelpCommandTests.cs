@@ -342,6 +342,29 @@ public class HelpCommandTests
     }
 
     /// <summary>
+    ///     Test that the getting-started card tells the reader that the library package and Python's `yamllint` are
+    ///     different programs from the tool.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_TryRun_GettingStartedCard_WarnsAboutLibraryPackageAndPythonTool()
+    {
+        // Arrange: a help command that writes to memory
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var command = HelpCommand.Create(output, error);
+
+        // Act: print the getting-started card
+        var answered = command.TryRun(["help", "getting-started"], out var exitCode);
+
+        // Assert: both look-alikes are named, and each is said to be something else
+        Assert.True(answered);
+        Assert.Equal(0, exitCode);
+        var text = string.Join(' ', output.ToString().Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        Assert.Contains("Do not install `DemaConsulting.YamlLint` (that is the library for programs)", text);
+        Assert.Contains("do not run `pip install yamllint` (that is Python's yamllint, a different program", text);
+    }
+
+    /// <summary>
     ///     Test that every command of the getting-started card installs the tool package, never the library or the
     ///     Python tool.
     /// </summary>

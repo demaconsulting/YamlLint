@@ -137,23 +137,33 @@ internal static class ProblemFormatter
     /// </summary>
     /// <param name="ruleId">The rule identifier, such as <c>line-length</c> or <c>syntax</c>.</param>
     /// <returns>The command, such as <c>yamllint help line-length</c>.</returns>
-    public static string RuleHelpCommand(string ruleId) => $"{HelpCommand.ToolName} help {ruleId}";
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="ruleId"/> is <see langword="null"/>.</exception>
+    public static string RuleHelpCommand(string ruleId)
+    {
+        ArgumentNullException.ThrowIfNull(ruleId);
+        return $"{HelpCommand.ToolName} help {ruleId}";
+    }
 
     /// <summary>
     ///     Escapes the data (the message) of a GitHub Actions workflow command.
     /// </summary>
     /// <param name="value">The text to escape.</param>
     /// <returns>The text with <c>%</c>, carriage returns, and line feeds replaced by their <c>%XX</c> forms.</returns>
-    public static string EscapeData(string value) =>
-        value.Replace("%", "%25", StringComparison.Ordinal)
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="value"/> is <see langword="null"/>.</exception>
+    public static string EscapeData(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        return value.Replace("%", "%25", StringComparison.Ordinal)
             .Replace("\r", "%0D", StringComparison.Ordinal)
             .Replace("\n", "%0A", StringComparison.Ordinal);
+    }
 
     /// <summary>
     ///     Escapes a property value of a GitHub Actions workflow command.
     /// </summary>
     /// <param name="value">The text to escape.</param>
     /// <returns>The text escaped as data, and with <c>:</c> and <c>,</c> replaced by their <c>%XX</c> forms.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="value"/> is <see langword="null"/>.</exception>
     public static string EscapeProperty(string value) =>
         EscapeData(value)
             .Replace(":", "%3A", StringComparison.Ordinal)

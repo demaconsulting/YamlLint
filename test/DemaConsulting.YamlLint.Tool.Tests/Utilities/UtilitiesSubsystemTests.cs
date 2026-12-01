@@ -43,22 +43,20 @@ public class UtilitiesSubsystemTests
             "nested/dir/test.txt"
         };
 
-        // Act & Assert: combine each test path with base path and verify results are valid absolute paths
+        // Act & Assert: combine each test path with base path and verify the exact result
+        var fullBasePath = Path.GetFullPath(basePath);
         foreach (var testPath in testPaths)
         {
             var combinedPath = PathHelpers.SafePathCombine(basePath, testPath);
-            var fullBasePath = Path.GetFullPath(basePath);
-            var fullCombinedPath = Path.GetFullPath(combinedPath);
-            var relativePath = Path.GetRelativePath(fullBasePath, fullCombinedPath);
+            var expected = Path.GetFullPath(
+                Path.Combine(fullBasePath, testPath.Replace('/', Path.DirectorySeparatorChar)));
 
+            // The result is the unmodified combination of the base and the relative path, and it resolves to
+            // exactly the file below the base directory
+            Assert.Equal(Path.Combine(basePath, testPath), combinedPath);
             Assert.True(Path.IsPathFullyQualified(combinedPath),
-                $"SafePathCombine should return absolute path for {testPath}");
-            Assert.False(
-                Path.IsPathRooted(relativePath) ||
-                relativePath.Equals("..", StringComparison.Ordinal) ||
-                relativePath.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal) ||
-                relativePath.StartsWith(".." + Path.AltDirectorySeparatorChar, StringComparison.Ordinal),
-                $"Combined path should be within base directory for {testPath}");
+                $"SafePathCombine should return an absolute path for an absolute base: {testPath}");
+            Assert.Equal(expected, Path.GetFullPath(combinedPath));
         }
     }
 
@@ -93,7 +91,7 @@ public class UtilitiesSubsystemTests
     {
         // Arrange: setup base path and absolute path injection attempts
         var basePath = Path.GetTempPath();
-        var absolutePaths = new List<string> { "/etc/passwd" };
+        var absolutePaths = new List<string> { "/etc/passwd", Path.Combine(Path.GetFullPath(basePath), "inside.txt") };
         if (OperatingSystem.IsWindows())
         {
             absolutePaths.Add(@"C:\Windows\System32\file.txt");
@@ -105,6 +103,17 @@ public class UtilitiesSubsystemTests
             Assert.Throws<ArgumentException>(() =>
                 PathHelpers.SafePathCombine(basePath, absolutePath));
         }
+    }
+
+    /// <summary>
+    ///     Test that utilities subsystem rejects null inputs.
+    /// </summary>
+    [Fact]
+    public void UtilitiesSubsystem_NullInputs_ThrowsArgumentNullException()
+    {
+        // Act & Assert: both the base path and the relative path are required
+        Assert.Throws<ArgumentNullException>(() => PathHelpers.SafePathCombine(null!, "file.txt"));
+        Assert.Throws<ArgumentNullException>(() => PathHelpers.SafePathCombine(Path.GetTempPath(), null!));
     }
 
     /// <summary>

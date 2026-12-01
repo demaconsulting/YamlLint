@@ -190,6 +190,78 @@ public class PathHelpersTests
         Assert.Throws<ArgumentNullException>(() =>
             PathHelpers.SafePathCombine("/home/user", null!));
     }
+
+    /// <summary>
+    ///     Test that a double-dot segment that stays inside the base directory is accepted and left as given.
+    /// </summary>
+    [Fact]
+    public void PathHelpers_SafePathCombine_DoubleDotsStayingInsideBase_CombinesWithoutNormalizing()
+    {
+        // Arrange: a path that goes down one level and back up again, ending inside the base
+        var basePath = "/home/user/project";
+        var relativePath = "subfolder/../file.txt";
+
+        // Act: execute the operation being tested
+        var result = PathHelpers.SafePathCombine(basePath, relativePath);
+
+        // Assert: the result is the unmodified combination, which resolves inside the base
+        Assert.Equal(Path.Combine(basePath, relativePath), result);
+        Assert.Equal(
+            Path.GetFullPath(Path.Combine(basePath, "file.txt")),
+            Path.GetFullPath(result));
+    }
+
+    /// <summary>
+    ///     Test that a rooted relative path is rejected even when it points inside the base directory.
+    /// </summary>
+    [Fact]
+    public void PathHelpers_SafePathCombine_RootedPathInsideBase_ThrowsArgumentException()
+    {
+        // Arrange: an absolute path that lies below the base directory
+        var basePath = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "base"));
+        var rooted = Path.Combine(basePath, "file.txt");
+
+        // Act & Assert: rooted paths are never relative components
+        var exception = Assert.Throws<ArgumentException>(() => PathHelpers.SafePathCombine(basePath, rooted));
+        Assert.Contains("Invalid path component", exception.Message);
+    }
+
+    /// <summary>
+    ///     Test that the check is lexical: a link inside the base directory is not resolved, which is why callers
+    ///     must pass a base directory that they trust.
+    /// </summary>
+    [Fact]
+    public void PathHelpers_SafePathCombine_LinkInsideBase_IsNotResolved()
+    {
+        // Arrange: a directory with a link inside it that points to a directory outside it
+        var root = Directory.CreateTempSubdirectory("pathhelpers-link-").FullName;
+        try
+        {
+            var inside = Path.Combine(root, "inside");
+            var outside = Path.Combine(root, "outside");
+            Directory.CreateDirectory(inside);
+            Directory.CreateDirectory(outside);
+            try
+            {
+                Directory.CreateSymbolicLink(Path.Combine(inside, "link"), outside);
+            }
+            catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or PlatformNotSupportedException)
+            {
+                // Creating symbolic links needs a privilege that this environment does not grant
+                return;
+            }
+
+            // Act: combine the base with a path through the link
+            var result = PathHelpers.SafePathCombine(inside, Path.Combine("link", "file.txt"));
+
+            // Assert: the lexical result is accepted, although it leads outside once the link is followed
+            Assert.Equal(Path.Combine(inside, "link", "file.txt"), result);
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
 }
 
 

@@ -85,11 +85,8 @@ internal static class Program
 
             // Ctrl+C cancels the run instead of ending the process, so that output is flushed and a message is printed
             using var cancellation = new CancellationTokenSource();
-            void OnCancelKeyPress(object? sender, ConsoleCancelEventArgs e)
-            {
-                e.Cancel = true;
-                cancellation.Cancel();
-            }
+            void OnCancelKeyPress(object? sender, ConsoleCancelEventArgs e) =>
+                RequestCancellation(cancellation, cancel => e.Cancel = cancel);
 
             Console.CancelKeyPress += OnCancelKeyPress;
             try
@@ -123,6 +120,27 @@ internal static class Program
             Console.Error.WriteLine($"Unexpected error: {ex.Message}");
             throw;
         }
+    }
+
+    /// <summary>
+    ///     Handles a Ctrl+C request: keeps the process alive and cancels the run.
+    /// </summary>
+    /// <param name="cancellation">The source of the token that the run observes.</param>
+    /// <param name="setProcessCancel">
+    ///     Receives <see langword="true"/> so that the console does not end the process; the handler of
+    ///     <see cref="Console.CancelKeyPress"/> passes <see cref="ConsoleCancelEventArgs.Cancel"/> here.
+    /// </param>
+    /// <remarks>
+    ///     A separate method so that the cancellation path can be verified without raising a console event.
+    /// </remarks>
+    internal static void RequestCancellation(CancellationTokenSource cancellation, Action<bool> setProcessCancel)
+    {
+        ArgumentNullException.ThrowIfNull(cancellation);
+        ArgumentNullException.ThrowIfNull(setProcessCancel);
+
+        // End the run through the token so that output is flushed and the cancellation is reported
+        setProcessCancel(true);
+        cancellation.Cancel();
     }
 
     /// <summary>
@@ -205,7 +223,7 @@ internal static class Program
         context.WriteLine("  -?, -h, --help             Display this help message");
         context.WriteLine("  --silent                   Suppress console output");
         context.WriteLine("  --validate                 Run self-validation");
-        context.WriteLine("  --results <file>           Write validation results to file (.trx or .xml)");
+        context.WriteLine("  --results, --result <file> Write validation results to file (.trx or .xml)");
         context.WriteLine("  --depth <#>                Set heading depth for markdown output (default: 1)");
         context.WriteLine("  --log <file>               Write output to log file");
         context.WriteLine("  --                         End of options; the arguments that follow are paths");
