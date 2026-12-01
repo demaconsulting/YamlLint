@@ -1,0 +1,55 @@
+---
+# Software Unit Requirements for the TrailingSpacesRule Unit
+#
+# The TrailingSpacesRule unit implements the trailing-spaces rule: a line must not end with spaces or tabs.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        sections:
+          - title: TrailingSpacesRule Unit Requirements
+            requirements:
+              - id: YamlLint-TrailingSpacesRule-Detect
+                title: >-
+                  The TrailingSpacesRule shall report the message "trailing spaces" for every line that ends
+                  with spaces or tabs, including a line that consists only of them and a last line without a
+                  terminator, and shall not report the carriage return of a carriage return and line feed
+                  terminator.
+                justification: |
+                  Trailing whitespace is invisible, produces noisy differences, and is the most common
+                  formatting defect in YAML files. The rule must find all of it, including on files that
+                  use Windows line endings, without flagging the line ending itself.
+                tests:
+                  - TrailingSpacesRule_Check_NoTrailingSpaces_ReportsNothing
+                  - TrailingSpacesRule_Check_TrailingSpace_ReportsColumnOfFirstTrailingCharacter
+                  - TrailingSpacesRule_Check_TrailingTab_IsReported
+                  - TrailingSpacesRule_Check_WhitespaceOnlyLine_ReportsColumnOne
+                  - TrailingSpacesRule_Check_LastLineWithoutTerminator_IsChecked
+                  - TrailingSpacesRule_Check_CrlfLines_CarriageReturnIsNotTrailing
+                  - TrailingSpacesRule_Check_SeveralLines_ReportsEachInOrder
+                  - TrailingSpacesRule_Check_FormFeedInRun_FollowsYamllintRule
+                  - TrailingSpacesRule_Check_EmptyText_ReportsNothing
+                  - TrailingSpacesRule_Check_NullDocument_ThrowsArgumentNullException
+
+              - id: YamlLint-TrailingSpacesRule-Position
+                title: >-
+                  The TrailingSpacesRule shall report a line once, at the column of the first space or tab of
+                  the run of whitespace that ends the line, counting columns in Unicode code points.
+                justification: |
+                  The reported position tells the user where to cut. Reporting the start of the run, once per
+                  line, and counting characters rather than UTF-16 units gives the same position as yamllint.
+                tests:
+                  - TrailingSpacesRule_Check_TrailingSpace_ReportsColumnOfFirstTrailingCharacter
+                  - TrailingSpacesRule_Check_MixedRun_ReportsOnceAtStartOfRun
+                  - TrailingSpacesRule_Check_WhitespaceOnlyLine_ReportsColumnOne
+                  - TrailingSpacesRule_Check_AstralCharacterBeforeSpaces_ColumnCountsCodePoints
+
+              - id: YamlLint-TrailingSpacesRule-Options
+                title: >-
+                  The TrailingSpacesRule shall accept no options and shall report any option as unknown.
+                justification: |
+                  The rule has no options, and a misspelled or invented option must be reported instead of
+                  silently ignored.
+                tests:
+                  - TrailingSpacesRule_Create_Options_AcceptsNoneAndRejectsAny

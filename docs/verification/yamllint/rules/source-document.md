@@ -18,6 +18,8 @@ N/A - standard test environment.
   last line without a terminator is a line with an empty terminator.
 - Line feed and carriage return plus line feed are terminators; a lone carriage return stays in the text.
 - The length counts code points, with a surrogate pair counted once and an unpaired surrogate counted as one.
+- The column of a position counts code points, may point just after the last character, and rejects an index
+  outside the line.
 
 #### Test Scenarios
 
@@ -53,3 +55,12 @@ by `SourceLine_Length_UnpairedSurrogate_CountsAsOne`.
 
 **SourceLine_Constructor_NullArguments_ThrowsArgumentNullException**: A `null` text or terminator is rejected.
 This scenario is tested by `SourceLine_Constructor_NullArguments_ThrowsArgumentNullException`.
+
+**SourceLine_ColumnOf_AstralCharacter_CountsCodePointsBeforeIndex**: Columns count a surrogate pair once, and the end
+of the line is allowed. This scenario is tested by `SourceLine_ColumnOf_AstralCharacter_CountsCodePointsBeforeIndex`.
+
+**SourceLine_ColumnOf_PlainText_IsIndexPlusOne**: Without surrogate pairs the column is the index plus one. This
+scenario is tested by `SourceLine_ColumnOf_PlainText_IsIndexPlusOne`.
+
+**SourceLine_ColumnOf_IndexOutOfRange_ThrowsArgumentOutOfRangeException**: A negative index or one beyond the end
+is rejected. This scenario is tested by `SourceLine_ColumnOf_IndexOutOfRange_ThrowsArgumentOutOfRangeException`.

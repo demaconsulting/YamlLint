@@ -50,3 +50,15 @@ sections:
                   - SourceLine_Length_AstralCharacter_CountsCodePoints
                   - SourceLine_Length_UnpairedSurrogate_CountsAsOne
                   - SourceLine_Constructor_NullArguments_ThrowsArgumentNullException
+
+              - id: YamlLint-SourceDocument-Columns
+                title: >-
+                  The SourceDocument shall give the 1-based column, counted in Unicode code points, of a
+                  position in a line, including the position just after the last character.
+                justification: |
+                  Rules report the column of a violation, and yamllint counts columns in characters, so a
+                  character outside the Basic Multilingual Plane must count once in every reported column.
+                tests:
+                  - SourceLine_ColumnOf_AstralCharacter_CountsCodePointsBeforeIndex
+                  - SourceLine_ColumnOf_PlainText_IsIndexPlusOne
+                  - SourceLine_ColumnOf_IndexOutOfRange_ThrowsArgumentOutOfRangeException

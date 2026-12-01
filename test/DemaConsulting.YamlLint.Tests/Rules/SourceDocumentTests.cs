@@ -188,4 +188,51 @@ public class SourceDocumentTests
         Assert.Throws<ArgumentNullException>(() => new SourceLine(1, null!, "\n"));
         Assert.Throws<ArgumentNullException>(() => new SourceLine(1, "a", null!));
     }
+
+    /// <summary>
+    ///     Validates that the column counts code points before the index and allows the end of the line.
+    /// </summary>
+    [Fact]
+    public void SourceLine_ColumnOf_AstralCharacter_CountsCodePointsBeforeIndex()
+    {
+        // Arrange: "a", one code point made of two UTF-16 units, and "b"
+        var line = new SourceLine(1, "a" + char.ConvertFromUtf32(0x1F600) + "b", "\n");
+
+        // Act: ask for the columns of the start, of "b", and of the end of the line
+        var start = line.ColumnOf(0);
+        var afterAstral = line.ColumnOf(3);
+        var end = line.ColumnOf(line.Text.Length);
+
+        // Assert: columns are 1-based and count the astral character once
+        Assert.Equal(1, start);
+        Assert.Equal(3, afterAstral);
+        Assert.Equal(4, end);
+    }
+
+    /// <summary>
+    ///     Validates that a line without surrogate pairs has the column index plus one.
+    /// </summary>
+    [Fact]
+    public void SourceLine_ColumnOf_PlainText_IsIndexPlusOne()
+    {
+        // Arrange: a line of ordinary characters
+        var line = new SourceLine(1, "abc", string.Empty);
+
+        // Act and assert: each index maps to the next number
+        Assert.Equal([1, 2, 3, 4], Enumerable.Range(0, 4).Select(line.ColumnOf));
+    }
+
+    /// <summary>
+    ///     Validates that an index outside the line is rejected.
+    /// </summary>
+    [Fact]
+    public void SourceLine_ColumnOf_IndexOutOfRange_ThrowsArgumentOutOfRangeException()
+    {
+        // Arrange: a line of three characters
+        var line = new SourceLine(1, "abc", "\n");
+
+        // Act and assert: negative and too large indexes are rejected
+        Assert.Throws<ArgumentOutOfRangeException>(() => line.ColumnOf(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => line.ColumnOf(4));
+    }
 }

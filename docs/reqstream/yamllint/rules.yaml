@@ -46,6 +46,42 @@ sections:
               - YamlLint-SourceDocument-Lines
               - YamlLint-SourceDocument-Terminators
               - YamlLint-SourceDocument-Length
+              - YamlLint-SourceDocument-Columns
             tests:
               - RulesSubsystem_CatalogToRules_OptionsAndDocument_ProduceFindings
               - RulesSubsystem_CatalogToRules_TwoRulesFromOneCatalog_AreIndependent
+
+          - id: YamlLint-Rules-ImplementedRules
+            title: >-
+              The Rules subsystem shall check the line-based rules that this version implements, each with the
+              yamllint message and the line and column of the violation, independently of the other rules.
+            justification: |
+              The implemented rules are what a user gets from the linter. Each must report the same finding at
+              the same position as yamllint, and a document that violates one rule must not produce findings of
+              another, so that users can enable, disable, and fix rules one at a time.
+            children:
+              - YamlLint-RuleCatalog-Implemented
+              - YamlLint-TrailingSpacesRule-Detect
+              - YamlLint-TrailingSpacesRule-Position
+              - YamlLint-NewLineAtEndOfFileRule-Detect
+              - YamlLint-NewLinesRule-Detect
+              - YamlLint-NewLinesRule-Platform
+            tests:
+              - RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings
+              - RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports
+
+          - id: YamlLint-Rules-RuleOptions
+            title: >-
+              The Rules subsystem shall create every implemented rule through the catalog with its defaults
+              when no option is set, and shall validate the options of each implemented rule, reporting an
+              unknown option or an invalid value.
+            justification: |
+              Rule options come from configuration files written by hand. Defaults must make a rule usable
+              without any option, and every mistake in an option must be reported where it was made, together
+              with the other mistakes, before any file is checked.
+            children:
+              - YamlLint-TrailingSpacesRule-Options
+              - YamlLint-NewLineAtEndOfFileRule-Options
+              - YamlLint-NewLinesRule-Options
+            tests:
+              - RulesSubsystem_ImplementedRules_CreateFromCatalog_AcceptDefaultsAndRejectUnknownOption

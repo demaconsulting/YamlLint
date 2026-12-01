@@ -38,6 +38,12 @@ the empty text has none at all. No newline normalization is applied.
 as one, except a low surrogate that directly follows a high surrogate, which completes a pair and adds nothing.
 An unpaired surrogate counts as one.
 
+**SourceLine.ColumnOf(index)**: Converts a 0-based UTF-16 index into the line text to the 1-based column that rules
+report, counted in code points like `Length`. A line whose length in code points equals the length of its text has
+no surrogate pairs, so the column is the index plus one; otherwise the code points before the index are counted. The
+index may equal the length of the text, which gives the column just after the last character. An index outside that
+range throws `ArgumentOutOfRangeException`.
+
 #### Error Handling
 
 A `null` text, or a `null` line text or terminator, throws `ArgumentNullException`. There is no other failure

@@ -23,4 +23,8 @@ package YamlLint_RuleCatalog {
     dependency RuleCatalog to YamlLint_RuleOptions::RuleOptions;
     // The rule contract takes the document that the rules check
     dependency RuleCatalog to YamlLint_SourceDocument::SourceDocument;
+    // The catalog lists and creates each implemented rule
+    dependency RuleCatalog to YamlLint_TrailingSpacesRule::TrailingSpacesRule;
+    dependency RuleCatalog to YamlLint_NewLineAtEndOfFileRule::NewLineAtEndOfFileRule;
+    dependency RuleCatalog to YamlLint_NewLinesRule::NewLinesRule;
 }

@@ -26,6 +26,9 @@ This document covers the verification design for the following software items:
     - **RuleCatalog** — rule catalog, rule contract, and rule creation
     - **RuleOptions** — typed rule option values and the option reader
     - **SourceDocument** — line and terminator view of a document
+    - **TrailingSpacesRule** — the trailing-spaces rule
+    - **NewLineAtEndOfFileRule** — the new-line-at-end-of-file rule
+    - **NewLinesRule** — the new-lines rule
 - **YamlLintTool** — system, subsystem, and unit verification:
   - **Program** — entry point and execution orchestrator
   - **Cli** subsystem

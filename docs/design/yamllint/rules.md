@@ -11,10 +11,10 @@ rules check. Rules know nothing about severity levels, files, configuration, or 
 document and report findings with a line, a column, and a message. The linting engine adds the level, the file,
 and the rule identifier.
 
-The subsystem contains three units: `RuleCatalog` (the catalog, the rule contract, and the creation of rules
-from options), `RuleOptions` (the option values and the option reader), and `SourceDocument` (the line view of
-a text). The rules that this version checks are added to the subsystem as further units; each one is a class that
-implements the rule contract plus one entry in the catalog, so adding a rule is a local change.
+The subsystem contains the units `RuleCatalog` (the catalog, the rule contract, and the creation of rules from
+options), `RuleOptions` (the option values and the option reader), and `SourceDocument` (the line view of a text),
+and one unit for each implemented rule: `TrailingSpacesRule`, `NewLineAtEndOfFileRule`, and `NewLinesRule`. Each rule
+is a class that implements the rule contract plus one entry in the catalog, so adding a rule is a local change.
 
 ### Interfaces
 
@@ -61,13 +61,22 @@ configuration loader and the linting engine.
 flowchart TD
     RuleCatalog --> RuleOptions
     RuleCatalog --> SourceDocument
+    RuleCatalog --> TrailingSpacesRule
+    RuleCatalog --> NewLineAtEndOfFileRule
+    RuleCatalog --> NewLinesRule
+    TrailingSpacesRule --> RuleOptions
+    TrailingSpacesRule --> SourceDocument
+    NewLineAtEndOfFileRule --> RuleOptions
+    NewLineAtEndOfFileRule --> SourceDocument
+    NewLinesRule --> RuleOptions
+    NewLinesRule --> SourceDocument
 ```
 
 `RuleCatalog` is the only unit that other subsystems use to obtain rules. It depends on `RuleOptions` (the
-creation result carries option problems, and rules are created from option values) and on `SourceDocument` (the
-rule contract takes a document). `RuleOptions` and `SourceDocument` do not depend on any other unit of the
-subsystem. Each rule unit that is added later depends on all three: it implements the contract of `RuleCatalog`,
-reads its options through `RuleOptions`, and checks a `SourceDocument`.
+creation result carries option problems, and rules are created from option values), on `SourceDocument` (the
+rule contract takes a document), and on the descriptor of each implemented rule. `RuleOptions` and
+`SourceDocument` do not depend on any other unit of the subsystem. Each rule unit implements the contract of
+`RuleCatalog`, reads its options through `RuleOptions`, and checks a `SourceDocument`.
 
 A rule is created once for a set of options and then checks many documents, so rule instances are immutable. All
 units of the subsystem are stateless or immutable and safe for concurrent use. The rules are synchronous, CPU

@@ -201,6 +201,48 @@ reviews:
       - "src/**/Rules/SourceLine.cs"
       - "test/**/Rules/SourceDocumentTests.cs"
 
+  - id: YamlLint-Rules-TrailingSpacesRule
+    title: Review that YamlLint Rules TrailingSpacesRule Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/trailing-spaces-rule.yaml"
+      - "docs/design/yamllint/rules/trailing-spaces-rule.md"
+      - "docs/verification/yamllint/rules/trailing-spaces-rule.md"
+      - "src/**/Rules/TrailingSpacesRule.cs"
+      - "test/**/Rules/TrailingSpacesRuleTests.cs"
+
+  - id: YamlLint-Rules-NewLineAtEndOfFileRule
+    title: Review that YamlLint Rules NewLineAtEndOfFileRule Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/new-line-at-end-of-file-rule.yaml"
+      - "docs/design/yamllint/rules/new-line-at-end-of-file-rule.md"
+      - "docs/verification/yamllint/rules/new-line-at-end-of-file-rule.md"
+      - "src/**/Rules/NewLineAtEndOfFileRule.cs"
+      - "test/**/Rules/NewLineAtEndOfFileRuleTests.cs"
+
+  - id: YamlLint-Rules-NewLinesRule
+    title: Review that YamlLint Rules NewLinesRule Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/new-lines-rule.yaml"
+      - "docs/design/yamllint/rules/new-lines-rule.md"
+      - "docs/verification/yamllint/rules/new-lines-rule.md"
+      - "src/**/Rules/NewLinesRule.cs"
+      - "test/**/Rules/NewLinesRuleTests.cs"
+
   # YamlLintTool - Specials
   - id: YamlLintTool-Architecture
     title: Review that YamlLintTool Architecture Satisfies Requirements

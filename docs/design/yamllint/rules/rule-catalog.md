@@ -15,7 +15,7 @@ rule.
 `RuleCatalog` is a `public static` class with no mutable state:
 
 - the 23 rule names that yamllint defines, as a fixed array in ordinal order;
-- the descriptors of the implemented rules, as a fixed array that is empty until a rule is added, and the
+- the descriptors of the implemented rules, as a fixed array (one entry per rule unit), and the
   ordinal-ordered list of their identifiers;
 - `RuleDescriptor` (internal record): the rule identifier and a factory
   `Func<IReadOnlyDictionary<string, OptionValue>, RuleCreation>`;

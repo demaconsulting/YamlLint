@@ -72,6 +72,24 @@ internal sealed class SourceLine
     public int Length { get; }
 
     /// <summary>
+    ///     Gets the 1-based column, counted in Unicode code points, of a position in <see cref="Text"/>.
+    /// </summary>
+    /// <param name="index">
+    ///     The 0-based UTF-16 index into <see cref="Text"/>; <c>Text.Length</c> is allowed and gives the column
+    ///     just after the last character.
+    /// </param>
+    /// <returns>The column: the number of code points before the index, plus one.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="index"/> is negative or greater than the length of <see cref="Text"/>.</exception>
+    public int ColumnOf(int index)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(index);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(index, Text.Length);
+
+        // A line whose length in code points equals its length in UTF-16 units has no surrogate pairs
+        return (Length == Text.Length ? index : CountCodePoints(Text[..index])) + 1;
+    }
+
+    /// <summary>
     ///     Counts the Unicode code points of a text, counting a valid surrogate pair once.
     /// </summary>
     /// <param name="text">The text to measure.</param>

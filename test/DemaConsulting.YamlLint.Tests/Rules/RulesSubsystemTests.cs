@@ -170,4 +170,86 @@ public class RulesSubsystemTests
         Assert.Equal(2, narrowFindings.Count);
         Assert.Empty(wideFindings);
     }
+
+    /// <summary>
+    ///     Creates every implemented rule from the real catalog without options and checks a text with each.
+    /// </summary>
+    /// <param name="text">The text of the document.</param>
+    /// <returns>The findings of each implemented rule, by rule identifier.</returns>
+    private static Dictionary<string, List<RuleFinding>> CheckWithImplementedRules(string text)
+    {
+        var document = SourceDocument.Create(text);
+        var noOptions = new Dictionary<string, OptionValue>();
+        return RuleCatalog.ImplementedRuleIds.ToDictionary(
+            id => id,
+            id => RuleCatalog.Create(id, noOptions).Rule!.Check(document).ToList());
+    }
+
+    /// <summary>
+    ///     Validates that every implemented rule can be created through the catalog and rejects an option that
+    ///     it does not have, naming the option.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_ImplementedRules_CreateFromCatalog_AcceptDefaultsAndRejectUnknownOption()
+    {
+        // Arrange: no options, and an option that no rule has
+        var none = new Dictionary<string, OptionValue>();
+        var unknown = new Dictionary<string, OptionValue> { ["no-such-option"] = OptionValue.Boolean(true) };
+
+        // Act: create each implemented rule both ways
+        var created = RuleCatalog.ImplementedRuleIds.Select(id => (Id: id, Creation: RuleCatalog.Create(id, none))).ToList();
+        var rejected = RuleCatalog.ImplementedRuleIds.Select(id => RuleCatalog.Create(id, unknown)).ToList();
+
+        // Assert: each rule is created with its identifier; each rejection names the unknown option
+        Assert.NotEmpty(created);
+        Assert.All(created, c => Assert.Equal(c.Id, c.Creation.Rule?.Id));
+        Assert.All(created, c => Assert.Empty(c.Creation.Problems));
+        Assert.All(rejected, r => Assert.Null(r.Rule));
+        Assert.All(rejected, r => Assert.Contains(r.Problems, p => p.OptionName == "no-such-option"));
+    }
+
+    /// <summary>
+    ///     Validates that the implemented rules report the expected findings on one document that violates
+    ///     several of them.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings()
+    {
+        // Arrange: a first line with a trailing space and a carriage return and line feed, and a last line without
+        // any terminator
+        var text = "a: 1 \r\nb: 2";
+
+        // Act: check with every implemented rule created from the catalog
+        var findings = CheckWithImplementedRules(text);
+
+        // Assert: each rule reports its own finding at its own position
+        Assert.Equal([new RuleFinding(1, 5, "trailing spaces")], findings["trailing-spaces"]);
+        Assert.Equal([new RuleFinding(1, 6, "wrong new line character: expected \\n")], findings["new-lines"]);
+        Assert.Equal([new RuleFinding(2, 5, "no new line character at the end of file")], findings["new-line-at-end-of-file"]);
+    }
+
+    /// <summary>
+    ///     Validates that the implemented rules are independent of each other: a document that violates one
+    ///     rule is clean for all the others.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports()
+    {
+        // Arrange: three documents, each with exactly one kind of violation
+        var documents = new Dictionary<string, string>
+        {
+            ["trailing-spaces"] = Yaml.Lines("a: 1 ", "b: 2"),
+            ["new-line-at-end-of-file"] = Yaml.LinesWithoutFinalNewline("a: 1", "b: 2"),
+            ["new-lines"] = Yaml.LinesCrlf("a: 1", "b: 2")
+        };
+
+        // Act: check each document with every implemented rule
+        var results = documents.ToDictionary(d => d.Key, d => CheckWithImplementedRules(d.Value));
+
+        // Assert: exactly the rule of the document reports
+        foreach (var (violated, byRule) in results)
+        {
+            Assert.All(byRule, r => Assert.Equal(r.Key == violated, r.Value.Count > 0));
+        }
+    }
 }

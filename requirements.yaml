@@ -17,6 +17,9 @@ includes:
   - docs/reqstream/yamllint/rules/rule-catalog.yaml
   - docs/reqstream/yamllint/rules/rule-options.yaml
   - docs/reqstream/yamllint/rules/source-document.yaml
+  - docs/reqstream/yamllint/rules/trailing-spaces-rule.yaml
+  - docs/reqstream/yamllint/rules/new-line-at-end-of-file-rule.yaml
+  - docs/reqstream/yamllint/rules/new-lines-rule.yaml
   - docs/reqstream/yamllint-tool.yaml
   - docs/reqstream/yamllint-tool/program.yaml
   - docs/reqstream/yamllint-tool/cli.yaml

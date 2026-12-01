@@ -5,9 +5,10 @@
 The `Rules` subsystem is verified by integration tests in `RulesSubsystemTests.cs`. The tests create rules
 through the real `RuleCatalog`, read options through the real `OptionReader`, and check documents built by the
 real `SourceDocument`. The tests of the individual rules are unit tests; the subsystem tests prove that the
-units fit together. Because this version registers rules one unit at a time, the tests define a small rule of
-their own and register it through the catalog's descriptor-list overload, so the proof of the collaboration
-does not depend on which rules are implemented. No mocking is used.
+units fit together. The tests of the catalog contract define a small rule of their own and register it through the
+catalog's descriptor-list overload, so the proof of that collaboration does not depend on which rules are
+implemented; the tests of the implemented rules go through the real catalog and are written over the list of
+implemented rules, so a rule that is added later is covered by them without a change. No mocking is used.
 
 ### Test Environment
 
@@ -22,6 +23,10 @@ N/A - standard test environment.
 - A rule created through the catalog from validated options reports findings with the line and column of the
   violation in a document made by `SourceDocument`.
 - Rules created from one catalog with different options do not influence each other.
+- Every implemented rule is created through the catalog with its defaults and rejects an option that it does not
+  have.
+- On a document that violates several implemented rules, each rule reports its own findings at the right
+  positions, and a document that violates one rule produces findings of that rule only.
 
 ### Test Scenarios
 
@@ -42,3 +47,17 @@ is tested by `RulesSubsystem_CatalogToRules_InvalidOptions_ReportedBeforeCheckin
 **RulesSubsystem_CatalogToRules_TwoRulesFromOneCatalog_AreIndependent**: The same rule type is created twice with
 different limits and both check the same document; each applies its own limit. This scenario is tested by
 `RulesSubsystem_CatalogToRules_TwoRulesFromOneCatalog_AreIndependent`.
+
+**RulesSubsystem_ImplementedRules_CreateFromCatalog_AcceptDefaultsAndRejectUnknownOption**: Every implemented rule is
+created through the real catalog without options, with its own identifier and without problems, and is rejected with
+a problem that names an option that no rule has. This scenario is tested by
+`RulesSubsystem_ImplementedRules_CreateFromCatalog_AcceptDefaultsAndRejectUnknownOption`.
+
+**RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings**: A document with a trailing space, a
+carriage return and line feed on its first line, and no final terminator is checked with every implemented rule; each
+rule reports its own finding at its own line and column. This scenario is tested by
+`RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings`.
+
+**RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports**: Three documents, each with exactly one kind of
+violation, are checked with every implemented rule; only the rule that the document violates reports. This scenario is
+tested by `RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports`.

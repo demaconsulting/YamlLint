@@ -68,7 +68,12 @@ public static class RuleCatalog
     /// <summary>
     ///     The descriptors of the implemented rules. Add one entry per rule when it is implemented.
     /// </summary>
-    private static readonly RuleDescriptor[] ImplementedDescriptors = [];
+    private static readonly RuleDescriptor[] ImplementedDescriptors =
+    [
+        NewLineAtEndOfFileRule.Descriptor,
+        NewLinesRule.Descriptor,
+        TrailingSpacesRule.Descriptor
+    ];
 
     /// <summary>
     ///     The identifiers of the implemented rules, in ordinal order.

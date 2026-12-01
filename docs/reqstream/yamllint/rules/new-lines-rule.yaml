@@ -1,0 +1,56 @@
+---
+# Software Unit Requirements for the NewLinesRule Unit
+#
+# The NewLinesRule unit implements the new-lines rule: every line must end with the line terminator that the
+# type option names (unix, dos, or platform).
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        sections:
+          - title: NewLinesRule Unit Requirements
+            requirements:
+              - id: YamlLint-NewLinesRule-Detect
+                title: >-
+                  The NewLinesRule shall report the message "wrong new line character: expected" followed by
+                  the expected terminator written with backslashes, once per document, on the first line whose
+                  terminator differs from the expected one, in the column just after its last character, and
+                  shall not treat a last line without a terminator or a document without terminators as a
+                  mismatch.
+                justification: |
+                  A repository that mixes line endings produces unreadable differences. One finding at the
+                  first offending line is enough to find the problem, and a missing final terminator belongs
+                  to the new-line-at-end-of-file rule.
+                tests:
+                  - NewLinesRule_Check_UnixWithLineFeeds_ReportsNothing
+                  - NewLinesRule_Check_UnixWithCrlf_ReportsFirstMismatch
+                  - NewLinesRule_Check_DosWithCrlf_ReportsNothing
+                  - NewLinesRule_Check_DosWithLineFeed_ReportsMismatch
+                  - NewLinesRule_Check_MixedTerminators_ReportsOnlyFirstMismatch
+                  - NewLinesRule_Check_NoTerminatorAtAll_ReportsNothing
+                  - NewLinesRule_Check_UnterminatedLastLine_IsNotMismatch
+                  - NewLinesRule_Check_AstralCharacter_ColumnCountsCodePoints
+
+              - id: YamlLint-NewLinesRule-Platform
+                title: >-
+                  The NewLinesRule shall expect the line terminator of the machine that runs the check when
+                  the option type is platform.
+                justification: |
+                  Teams that check files out with native line endings need the rule to follow the operating
+                  system instead of fixing one style.
+                tests:
+                  - NewLinesRule_Check_Platform_ExpectsEnvironmentNewLine
+
+              - id: YamlLint-NewLinesRule-Options
+                title: >-
+                  The NewLinesRule shall accept the option type with the values unix (the default), dos, and
+                  platform, shall report an unknown value, a value of the wrong kind, and any other option, all
+                  together, and shall match the values case-sensitively.
+                justification: |
+                  A misspelled style must be reported when the configuration is loaded, with the allowed
+                  values, instead of silently using another style.
+                tests:
+                  - NewLinesRule_Check_UnixWithLineFeeds_ReportsNothing
+                  - NewLinesRule_Create_InvalidOptions_ReportsEveryProblem
+                  - NewLinesRule_Create_IdentifierCaseAndNullDocument_AreChecked
