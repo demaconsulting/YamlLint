@@ -44,15 +44,26 @@ namespace DemaConsulting.YamlLint.Rules;
 ///     </para>
 ///     <list type="table">
 ///         <listheader><term>Rule id</term><description>Options (default) and what is reported</description></listheader>
-///         <item><term><c>line-length</c></term><description>Options <c>max</c> (integer, 80), <c>allow-non-breakable-words</c> (boolean, true), and <c>allow-non-breakable-inline-mappings</c> (boolean, false). A line longer than <c>max</c> characters.</description></item>
+///         <item><term><c>line-length</c></term><description>Options <c>max</c> (whole number from 0 to 2147483647, default 80), <c>allow-non-breakable-words</c> (boolean, default true), and <c>allow-non-breakable-inline-mappings</c> (boolean, default false). A line longer than <c>max</c> characters.</description></item>
 ///         <item><term><c>trailing-spaces</c></term><description>No options. Spaces at the end of a line.</description></item>
 ///         <item><term><c>new-line-at-end-of-file</c></term><description>No options. A non-empty file that does not end with a line break.</description></item>
-///         <item><term><c>new-lines</c></term><description>Option <c>type</c> (text, <c>unix</c>; or <c>dos</c> or <c>platform</c>). A line break that is not the required kind.</description></item>
-///         <item><term><c>empty-lines</c></term><description>Options <c>max</c> (integer, 2), <c>max-start</c> (integer, 0), and <c>max-end</c> (integer, 0). Too many blank lines in a row, at the start, or at the end.</description></item>
+///         <item><term><c>new-lines</c></term><description>Option <c>type</c> (text, exactly one of <c>unix</c>, <c>dos</c>, or <c>platform</c>, lower case; default <c>unix</c>). A line break that is not the required kind.</description></item>
+///         <item><term><c>empty-lines</c></term><description>Options <c>max</c> (whole number from 0 to 2147483647, default 2), <c>max-start</c> (whole number from 0 to 2147483647, default 0), and <c>max-end</c> (whole number from 0 to 2147483647, default 0). Too many blank lines in a row, at the start, or at the end.</description></item>
 ///     </list>
 ///     <para>
-///         Besides these, the pseudo-rule <c>syntax</c> reports YAML that does not parse. It is not in the catalog and
-///         is not configurable.
+///         <b>Valid option values.</b> Every option of an implemented rule is checked when settings are loaded or when
+///         the rule is created: a whole number must be an <c>OptionValue.Integer</c> (in a configuration file an
+///         unquoted number; a quoted number is text) inside the range above, so a negative number, a fraction, or text
+///         is an error such as <c>option "max" must be a whole number at least 0</c>; a boolean must be an
+///         <c>OptionValue.Boolean</c> (an unquoted <c>true</c> or <c>false</c> in a file); a choice must be one of the
+///         listed words, compared case-sensitively (<c>option "type" must be one of: unix, dos, platform</c>); and the
+///         name of an option is case-sensitive, an unknown name is an error that lists the allowed names, and a rule
+///         without options rejects every option. A rule that is not implemented accepts any option unchecked.
+///     </para>
+///     <para>
+///         Besides these, the pseudo-rule <c>syntax</c> reports YAML that does not parse, with the reason that the YAML
+///         parser gives (<c>syntax error: while parsing a block mapping, did not find expected key</c>). It is not in
+///         the catalog, is always on, and is not configurable.
 ///     </para>
 ///     <para>
 ///         <b>Option values.</b> An option is a name and an <c>OptionValue</c>, which has a <c>Kind</c> (<c>OptionKind.Boolean</c>,

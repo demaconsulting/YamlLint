@@ -58,16 +58,26 @@ The project currently provides:
 
 ## Installation
 
-Install the tool globally using the .NET CLI:
+The command-line tool is the NuGet package **`DemaConsulting.YamlLint.Tool`** (the command is `yamllint`). Install it in
+a local tool manifest, which is the recommended way for a repository, and run it with `dotnet yamllint`:
 
 ```bash
-dotnet tool install -g DemaConsulting.YamlLint.Tool
+dotnet new tool-manifest
+dotnet tool install DemaConsulting.YamlLint.Tool
+dotnet yamllint --version
 ```
 
-> **Note**: Python's `yamllint` uses the same command name. If both are installed globally, the one earlier on
-> `PATH` runs. To avoid ambiguity, install this tool in a local tool manifest
-> (`dotnet new tool-manifest`, then `dotnet tool install DemaConsulting.YamlLint.Tool`) and run it with
-> `dotnet yamllint`, or install it with `--tool-path <dir>` and run it by full path.
+For CI or for one machine, install it globally and run it as `yamllint`:
+
+```bash
+dotnet tool install --global DemaConsulting.YamlLint.Tool
+yamllint --version
+```
+
+> **Do not install the wrong package.** `DemaConsulting.YamlLint` (without `.Tool`) is the library, which cannot be
+> installed as a tool, and `pip install yamllint` installs Python's yamllint, a different program with the same command
+> name. If both Python's tool and this tool are installed globally, the one earlier on `PATH` runs, so prefer the local
+> tool manifest and `dotnet yamllint`, or install this tool with `--tool-path <dir>` and run it by full path.
 
 The reusable library is published separately as the `DemaConsulting.YamlLint` NuGet package, for applications
 that want to embed YamlLint rather than run the command-line tool (see Using the Library below):
@@ -220,48 +230,69 @@ a `helpCommand` such as `yamllint help line-length`, which explains the rule and
 
 ## Using the Library
 
-The `DemaConsulting.YamlLint` package performs the same linting without the command line. Load the settings, then
-lint; configuration errors and unreadable files are returned in the results rather than thrown:
+The `DemaConsulting.YamlLint` package performs the same linting without the command line. `YamlLinter` is the entry
+point. `SettingsResolver` finds and loads the configuration that applies to a directory exactly as the tool does (an
+explicit file or data, else the nearest `.yamllint`, `.yamllint.yaml`, or `.yamllint.yml` of the directory or its
+parents, else the defaults) and gives the `SettingsRoot` that the ignore patterns are relative to. Configuration errors
+and unreadable files are returned in the results rather than thrown:
 
 ```csharp
 using DemaConsulting.YamlLint.Configuration;
 using DemaConsulting.YamlLint.Linting;
 
-var load = await SettingsLoader.LoadFileAsync(".yamllint.yaml", cancellationToken);
-if (!load.Succeeded)
+var workingDirectory = Directory.GetCurrentDirectory();
+var resolved = await SettingsResolver.ResolveAsync(workingDirectory, cancellationToken: cancellationToken);
+if (!resolved.Succeeded)
 {
-    foreach (var diagnostic in load.Diagnostics)
+    foreach (var diagnostic in resolved.Diagnostics)
     {
         Console.Error.WriteLine(diagnostic);
     }
 
-    return;
+    return 1;
 }
 
 var result = await YamlLinter.LintFilesAsync(
-    new LintFilesRequest { Settings = load.Settings!, Paths = ["src"] },
+    new LintFilesRequest
+    {
+        Settings = resolved.Settings!,
+        Paths = ["src"],
+        WorkingDirectory = workingDirectory,
+        SettingsRoot = resolved.SettingsRoot
+    },
     cancellationToken);
 
 foreach (var problem in result.Problems)
 {
     Console.WriteLine($"{problem.FilePath}:{problem.Line}:{problem.Column}: {problem.RuleId}: {problem.Message}");
 }
+
+foreach (var failure in result.Failures)
+{
+    Console.Error.WriteLine($"{failure.Path}: {failure.Message}");
+}
+
+return result.ErrorCount > 0 || result.Failures.Count > 0 ? 1 : 0;
 ```
 
 `YamlLinter.LintText` lints a string. The settings, results, and the linter are immutable or stateless, so one
 settings instance can be used from many threads at once, and `LintFilesAsync` honors its `CancellationToken` by
-throwing `OperationCanceledException`.
+throwing `OperationCanceledException` (it may be a `TaskCanceledException`); a token that is already canceled cancels
+the run before any file is checked. Files are linted in a deterministic order: the paths in the order given, and the
+files below a folder in ordinal order of their relative path.
 
 ### API Reference
 
-The `DemaConsulting.YamlLint` package ships its API reference as Markdown in the package's `api/` folder, generated
-from the XML doc comments by [ApiMark][link-apimark] and organized for gradual disclosure, so a developer or a coding
-agent can read one small page at a time. Start at `api/api.md` (the index, one row per namespace), open a namespace
-page for an overview, the common usage steps, and a complete example, then follow the links to type and member pages.
-For example, `DemaConsulting.YamlLint.Linting` shows how to lint text or files and read the problems, and
-`DemaConsulting.YamlLint.Configuration` shows how to load, find, and change settings. To read it from a restored
-package, open the package folder in the NuGet global-packages cache, or unzip the `.nupkg`. When building from source,
-the same files are written to `src/DemaConsulting.YamlLint/api/`.
+The API reference ships **inside the `DemaConsulting.YamlLint` NuGet package**, in the package's `api/` folder, as
+Markdown generated from the XML doc comments by [ApiMark][link-apimark] and organized for gradual disclosure, so a
+developer or a coding agent can read one small page at a time. Start at `api/api.md` (the index, one row per
+namespace), open a namespace page for an overview, the common usage steps, and a complete example, then follow the
+links to type and member pages. For example, `DemaConsulting.YamlLint.Linting` shows the whole path from configuration
+discovery to an exit code, and `DemaConsulting.YamlLint.Configuration` shows how to resolve, load, and change
+settings. To read it from a restored package, open the package folder in the NuGet global-packages cache (for example
+`~/.nuget/packages/demaconsulting.yamllint/<version>/api/api.md`), or unzip the `.nupkg`. The same files are in the
+repository's source tree at `src/DemaConsulting.YamlLint/api/` after a build, and the XML documentation file that
+IntelliSense uses ships next to the assembly.
 
 ## Error Handling
 

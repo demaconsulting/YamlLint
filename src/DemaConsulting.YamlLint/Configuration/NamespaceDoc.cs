@@ -22,16 +22,26 @@ namespace DemaConsulting.YamlLint.Configuration;
 
 /// <summary>
 ///     How a lint run is configured: <c>YamlLintSettings</c>, the settings of a whole run, <c>RuleSettings</c>, the
-///     settings of one rule, and <c>SettingsLoader</c> and <c>SettingsLocator</c>, which read yamllint-format
-///     configuration files. Start at <c>YamlLintSettings.Default</c> to lint with yamllint's usual rules, or at
-///     <c>SettingsLoader.LoadFileAsync</c> to use a project's <c>.yamllint.yaml</c>.
+///     settings of one rule, and <c>SettingsResolver</c>, <c>SettingsLoader</c>, and <c>SettingsLocator</c>, which
+///     find and read yamllint-format configuration files. Start at <c>SettingsResolver.ResolveAsync</c> to get the
+///     configuration that applies to a directory, exactly as the <c>yamllint</c> tool does and ready for
+///     <c>YamlLinter</c>; at <c>YamlLintSettings.Default</c> to lint with yamllint's usual rules; or at
+///     <c>SettingsLoader.LoadFileAsync</c> to use one named file.
 /// </summary>
 /// <remarks>
 ///     <para>
-///         There are three ways to get a <c>YamlLintSettings</c>, and all of them give an immutable, thread-safe value
-///         that you hand to <c>YamlLinter</c> (in <c>DemaConsulting.YamlLint.Linting</c>):
+///         There are four ways to get a <c>YamlLintSettings</c>, and all of them give an immutable, thread-safe value
+///         that you hand to <c>YamlLinter</c> (in <c>DemaConsulting.YamlLint.Linting</c>, the entry point of the
+///         library):
 ///     </para>
 ///     <list type="number">
+///         <item><description>
+///             <b>The configuration that applies to a directory.</b> <c>SettingsResolver.ResolveAsync(workingDirectory,
+///             configFile, configData, cancellationToken)</c> picks the configuration the way the tool does and returns
+///             a <c>SettingsResolveResult</c> with the settings, the <c>SettingsRoot</c> directory for
+///             <c>LintFilesRequest.SettingsRoot</c>, and the diagnostics. This is the right choice for most
+///             programs; see the end-to-end example in <c>DemaConsulting.YamlLint.Linting</c>.
+///         </description></item>
 ///         <item><description>
 ///             <b>A preset.</b> <c>YamlLintSettings.Default</c> and <c>YamlLintSettings.Relaxed</c> are yamllint's
 ///             <c>default</c> and <c>relaxed</c> configurations. A new <c>YamlLintSettings</c> has <em>no</em> rule
@@ -49,17 +59,22 @@ namespace DemaConsulting.YamlLint.Configuration;
 ///             <b>A configuration file or text.</b> <c>SettingsLoader.LoadFileAsync</c> reads a file,
 ///             <c>SettingsLoader.Parse</c> maps YAML text, and <c>SettingsLoader.ParseConfigData</c> accepts what
 ///             yamllint's <c>--config-data</c> accepts: a preset name or YAML text. The result is a
-///             <c>SettingsLoadResult</c>.
+///             <c>SettingsLoadResult</c>, which does not know the directory of the file; use the resolver when you
+///             need that.
 ///         </description></item>
 ///     </list>
 ///     <para>
 ///         <b>Errors are data, not exceptions.</b> A configuration problem (invalid YAML, an unknown key or rule name,
 ///         an invalid option, a missing file, an <c>extends</c> cycle) never throws. Check
-///         <c>SettingsLoadResult.Succeeded</c>: when it is <see langword="false"/>, <c>Settings</c> is
+///         <c>Succeeded</c> on the <c>SettingsResolveResult</c> or the <c>SettingsLoadResult</c>: when it is
+///         <see langword="false"/>, <c>Settings</c> is
 ///         <see langword="null"/> (a configuration with an error is never partly applied) and <c>Diagnostics</c>
 ///         lists <em>every</em> error, each a <c>SettingsDiagnostic</c> with the file, the 1-based line and column when
 ///         known, and the message. <c>SettingsDiagnostic.ToString()</c> prints <c>file(line,column): error: message</c>,
-///         which editors and CI log parsers make clickable. Only null or empty arguments and cancellation throw.
+///         which editors and CI log parsers make clickable. <c>SettingsDiagnostic.FilePath</c> is the path as it was
+///         passed in, not a full path: the string given to <c>LoadFileAsync</c> or as <c>configFile</c>, the full path
+///         of a file that the search found, and <c>&lt;config-data&gt;</c> for inline data. Only null or empty
+///         arguments and cancellation throw.
 ///     </para>
 ///     <para>
 ///         <b>The configuration format</b> is yamllint's: a YAML mapping with the keys <c>extends</c> (<c>default</c>,
@@ -72,32 +87,33 @@ namespace DemaConsulting.YamlLint.Configuration;
 ///         configurations load.
 ///     </para>
 ///     <para>
-///         <b>Finding and applying a configuration file, as the <c>yamllint</c> tool does.</b> The library does not
-///         decide for you which configuration applies; the tool uses this order, which you can copy: an explicit file
-///         (<c>LoadFileAsync</c>), else explicit data (<c>ParseConfigData</c>), else
-///         <c>SettingsLocator.Find(directory)</c>, which returns the full path of the nearest
-///         <c>.yamllint</c>, <c>.yamllint.yaml</c>, or <c>.yamllint.yml</c> in the directory or one of its parents (or
-///         <see langword="null"/>), else <c>YamlLintSettings.Default</c>. The patterns in <c>ignore</c> are relative to
-///         the directory of the configuration file, so pass that directory as <c>LintFilesRequest.SettingsRoot</c>
-///         (see <c>DemaConsulting.YamlLint.Linting</c>); for settings that did not come from a file, the working
-///         directory is the root. <c>SettingsLoadResult</c> does not tell you the file's directory, so keep it from the
-///         path you loaded. Unlike yamllint, the search does not stop at the home directory and ignores the
-///         <c>YAMLLINT_CONFIG_FILE</c> environment variable and user-level configuration.
+///         <b>Finding and applying a configuration file.</b> <c>SettingsResolver.ResolveAsync</c> uses this order, which
+///         is the order of the <c>yamllint</c> tool: an explicit file (<c>configFile</c>, as with <c>-c</c>), else explicit
+///         data (<c>configData</c>, as with <c>-d</c>), else <c>SettingsLocator.Find(directory)</c>, which returns the
+///         full path of the nearest <c>.yamllint</c>, <c>.yamllint.yaml</c>, or <c>.yamllint.yml</c> in the directory or
+///         one of its parents (or <see langword="null"/>), else <c>YamlLintSettings.Default</c>. The patterns in
+///         <c>ignore</c> are relative to the directory of the configuration file, and the result's
+///         <c>SettingsRoot</c> is that directory (the full path of the working directory for data and defaults), so
+///         pass it as <c>LintFilesRequest.SettingsRoot</c> (see <c>DemaConsulting.YamlLint.Linting</c>). Unlike
+///         yamllint, the search does not stop at the home directory and ignores the <c>YAMLLINT_CONFIG_FILE</c>
+///         environment variable and user-level configuration.
 ///     </para>
 ///     <para>
 ///         <b>Key rules.</b> Everything here is immutable: a <c>with</c> expression, <c>WithRule</c>, and
 ///         <c>WithRules</c> return copies, and collections assigned to the settings are copied. All members are safe to
 ///         call from many threads at once. <c>Parse</c> and <c>ParseConfigData</c> are synchronous and read files only
 ///         when the configuration names one (<c>extends</c> with a path, <c>ignore-from-file</c>);
-///         <c>LoadFileAsync</c> and <c>SettingsLocator.Find</c> read the file system and write nothing, and only
-///         <c>LoadFileAsync</c> accepts a <c>CancellationToken</c>. The settings are the input of
-///         <c>YamlLinter.LintText</c> and <c>YamlLinter.LintFilesAsync</c>; the options that each implemented rule
-///         accepts are listed in the remarks of <c>DemaConsulting.YamlLint.Rules</c>.
+///         <c>ResolveAsync</c>, <c>LoadFileAsync</c>, and <c>SettingsLocator.Find</c> read the file system and write
+///         nothing, and only <c>ResolveAsync</c> and <c>LoadFileAsync</c> accept a <c>CancellationToken</c>. The
+///         settings are the input of <c>YamlLinter.LintText</c> and <c>YamlLinter.LintFilesAsync</c>; the options that
+///         each implemented rule accepts, and their valid ranges, are listed in the remarks of
+///         <c>DemaConsulting.YamlLint.Rules</c>.
 ///     </para>
 /// </remarks>
 /// <example>
-///     Load the nearest configuration file, report every error, and otherwise tighten one rule in code. A project
-///     without a configuration file gets yamllint's default rules.
+///     Resolve the configuration that applies to the current directory, report every error, and otherwise tighten one
+///     rule in code. A project without a configuration file gets yamllint's default rules. To lint with the result,
+///     see the example in <c>DemaConsulting.YamlLint.Linting</c>.
 ///     <code language="csharp">
 /// using System;
 /// using System.IO;
@@ -106,41 +122,27 @@ namespace DemaConsulting.YamlLint.Configuration;
 /// using DemaConsulting.YamlLint.Configuration;
 /// using DemaConsulting.YamlLint.Rules;
 ///
-/// string directory = Directory.GetCurrentDirectory();
-///
-/// // The nearest .yamllint, .yamllint.yaml or .yamllint.yml of the directory or its parents, or null
-/// string? path = SettingsLocator.Find(directory);
-///
-/// YamlLintSettings settings;
-/// string root = directory; // the directory that the ignore patterns are relative to
-/// if (path is null)
+/// // The nearest .yamllint, .yamllint.yaml or .yamllint.yml of the directory or its parents, else the defaults
+/// SettingsResolveResult resolved = await SettingsResolver.ResolveAsync(
+///     Directory.GetCurrentDirectory(),
+///     cancellationToken: CancellationToken.None);
+/// if (!resolved.Succeeded)
 /// {
-///     settings = YamlLintSettings.Default;
-/// }
-/// else
-/// {
-///     SettingsLoadResult load = await SettingsLoader.LoadFileAsync(path, CancellationToken.None);
-///     if (!load.Succeeded)
+///     // Every error of the configuration, as file(line,column): error: message
+///     foreach (SettingsDiagnostic diagnostic in resolved.Diagnostics)
 ///     {
-///         // Every error of the configuration, as file(line,column): error: message
-///         foreach (SettingsDiagnostic diagnostic in load.Diagnostics)
-///         {
-///             Console.Error.WriteLine(diagnostic);
-///         }
-///
-///         return 1;
+///         Console.Error.WriteLine(diagnostic);
 ///     }
 ///
-///     settings = load.Settings!;
-///     root = Path.GetDirectoryName(Path.GetFullPath(path))!;
+///     return 1;
 /// }
 ///
 /// // Settings are immutable: this is a copy with line-length reporting warnings at 120 characters
-/// settings = settings.WithRule(
+/// YamlLintSettings settings = resolved.Settings!.WithRule(
 ///     "line-length",
 ///     RuleSettings.Enable(RuleLevel.Warning, ("max", OptionValue.Integer(120))));
 ///
-/// Console.WriteLine($"root: {root}; line-length enabled: {settings.GetRule("line-length").Enabled}");
+/// Console.WriteLine($"root: {resolved.SettingsRoot}; file: {resolved.ConfigFile ?? "(none)"}; line-length enabled: {settings.GetRule("line-length").Enabled}");
 /// return 0;
 /// </code>
 /// </example>

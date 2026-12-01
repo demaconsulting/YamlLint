@@ -58,6 +58,13 @@ public sealed class SettingsDiagnostic
     ///     Gets the path or source name of the configuration the problem was found in, or <see langword="null"/>
     ///     when no name was supplied.
     /// </summary>
+    /// <remarks>
+    ///     The name is exactly the one that was passed in, not a full path: the <c>path</c> given to
+    ///     <c>SettingsLoader.LoadFileAsync</c> (so a relative path stays relative), the <c>sourceName</c> given to
+    ///     <c>SettingsLoader.Parse</c>, <c>&lt;config-data&gt;</c> for <c>SettingsLoader.ParseConfigData</c>, and, with
+    ///     <c>SettingsResolver</c>, the explicit <c>configFile</c> as given or the full path of the file that the
+    ///     search found. A problem in a file that the configuration extends names that file by its full path.
+    /// </remarks>
     public string? FilePath { get; }
 
     /// <summary>

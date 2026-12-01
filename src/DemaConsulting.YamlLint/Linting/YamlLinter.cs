@@ -25,7 +25,7 @@ using DemaConsulting.YamlLint.Rules;
 namespace DemaConsulting.YamlLint.Linting;
 
 /// <summary>
-///     The entry point of the linter: lints a text or a set of files with a set of settings.
+///     The entry point of the linter, and the type to start with: lints a text or a set of files with a set of settings.
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -34,20 +34,26 @@ namespace DemaConsulting.YamlLint.Linting;
 ///         settings), reads and decodes each one, and lints it. Both create the enabled rules from the
 ///         settings first and throw an <see cref="ArgumentException"/> that lists every invalid option, so a
 ///         bad configuration is reported before anything is checked. A rule that is enabled but not yet
-///         implemented is accepted and not checked.
+///         implemented is accepted and not checked. Get the settings from
+///         <c>SettingsResolver.ResolveAsync</c>, which also gives the <c>SettingsRoot</c> that the request needs; the
+///         example in <c>DemaConsulting.YamlLint.Linting</c> (the namespace documentation) shows the whole path
+///         from configuration discovery to an exit code.
 ///     </para>
 ///     <para>
 ///         A file that is missing, cannot be read, or is not valid text does not stop the run: it is
-///         reported as a failure in the result and the other files are still linted. Files are linted one
-///         after another in selection order, so the result is deterministic.
+///         reported as a failure in the result (a <c>FileFailure</c>, which lives in the
+///         <c>DemaConsulting.YamlLint.FileSelection</c> namespace) and the other files are still linted. Files are
+///         linted one after another in a deterministic order: the paths of the request in the order given, and
+///         the files found below a folder in ordinal order of their path relative to that folder, each file once.
 ///     </para>
 ///     <para>
 ///         The methods are stateless and safe for concurrent use, also with the same settings: settings,
 ///         requests, and results are immutable and the rules hold no state. <see cref="LintText"/> is
 ///         synchronous, CPU bound, and cannot be canceled. <see cref="LintFilesAsync"/> checks its
 ///         cancellation token before each file and while it reads a file, and throws
-///         <see cref="OperationCanceledException"/>; the file selection before it is synchronous and also
-///         observes the token.
+///         <see cref="OperationCanceledException"/> (the instance may be a <see cref="TaskCanceledException"/>); a
+///         token that is already canceled cancels the run before any file is checked. The file selection before
+///         the first file is synchronous and also observes the token.
 ///     </para>
 /// </remarks>
 public static class YamlLinter
@@ -92,7 +98,7 @@ public static class YamlLinter
     /// </returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="request"/> or a value in it is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">Thrown when the options of an enabled rule are invalid; the message lists every problem. It is thrown by the call, not by the returned task.</exception>
-    /// <exception cref="OperationCanceledException">Thrown, by the returned task, when <paramref name="cancellationToken"/> is canceled.</exception>
+    /// <exception cref="OperationCanceledException">Thrown, by the returned task, when <paramref name="cancellationToken"/> is canceled, also when it was canceled before the call (the instance may be a <see cref="TaskCanceledException"/>).</exception>
     public static Task<LintResult> LintFilesAsync(LintFilesRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);

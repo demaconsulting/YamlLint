@@ -74,7 +74,7 @@ foreach (LintProblem problem in result.Problems)
 }
 ```
 
-Where to start: load or build settings (presets, configuration files, errors as diagnostics): [Configuration](DemaConsulting.YamlLint.Configuration.md). Lint a text or files and read the result (problems, failures, cancellation, thread-safety): [Linting](DemaConsulting.YamlLint.Linting.md). List the files that would be linted and use ignore patterns: [FileSelection](DemaConsulting.YamlLint.FileSelection.md). Find the rules and their options: [Rules](DemaConsulting.YamlLint.Rules.md).</ApiMarkLibraryDescription>
+Where to start: `YamlLinter` (in [Linting](DemaConsulting.YamlLint.Linting.md)) is the entry point; that page has a complete example from configuration discovery to an exit code. Resolve, load, or build settings (the configuration that applies to a directory as the tool does with `SettingsResolver`, presets, configuration files, errors as diagnostics): [Configuration](DemaConsulting.YamlLint.Configuration.md). Lint a text or files and read the result (problems, failures, cancellation, thread-safety): [Linting](DemaConsulting.YamlLint.Linting.md). List the files that would be linted and use ignore patterns: [FileSelection](DemaConsulting.YamlLint.FileSelection.md). Find the rules and their options and valid ranges: [Rules](DemaConsulting.YamlLint.Rules.md).</ApiMarkLibraryDescription>
     <ApiMarkEnforceDocs>Public</ApiMarkEnforceDocs>
     <ApiMarkEnforceDocsSeverity>Error</ApiMarkEnforceDocsSeverity>
 

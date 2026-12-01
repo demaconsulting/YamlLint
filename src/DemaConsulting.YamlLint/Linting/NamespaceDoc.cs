@@ -21,19 +21,26 @@
 namespace DemaConsulting.YamlLint.Linting;
 
 /// <summary>
-///     Linting itself: <c>YamlLinter</c>, the entry point that lints a text (<c>LintText</c>) or a set of files
-///     (<c>LintFilesAsync</c>) with a <c>YamlLintSettings</c>, and the types that carry the answer: <c>LintResult</c>
-///     and its <c>LintProblem</c> values. <c>LintFilesRequest</c> is the input of <c>LintFilesAsync</c>. Start at
-///     <c>YamlLinter</c>.
+///     Linting itself. <c>YamlLinter</c> is THE entry point of the library: it lints a text (<c>LintText</c>) or a set
+///     of files (<c>LintFilesAsync</c>) with a <c>YamlLintSettings</c>. The other types carry the input and the answer:
+///     <c>LintFilesRequest</c> is the input of <c>LintFilesAsync</c>, and <c>LintResult</c> with its <c>LintProblem</c>
+///     values is the answer. Start at <c>YamlLinter</c>; get its settings from
+///     <c>SettingsResolver.ResolveAsync</c> (see <c>DemaConsulting.YamlLint.Configuration</c>). Note that
+///     <c>FileFailure</c>, which <c>LintResult.Failures</c> contains, lives in the <c>DemaConsulting.YamlLint.FileSelection</c>
+///     namespace.
 /// </summary>
 /// <remarks>
 ///     <para>
-///         The common pattern is three steps:
+///         The common pattern is three steps, shown in full in the example below:
 ///     </para>
 ///     <list type="number">
 ///         <item><description>
-///             Get the settings: <c>YamlLintSettings.Default</c>, a copy of it with changed rules, or a configuration
-///             file loaded with <c>SettingsLoader</c> (see <c>DemaConsulting.YamlLint.Configuration</c>).
+///             Get the settings and the settings root: <c>SettingsResolver.ResolveAsync</c> finds and loads the
+///             configuration that applies to a directory, as the <c>yamllint</c> tool does (an explicit file or data,
+///             else the nearest <c>.yamllint</c> file, else the defaults), and gives <c>Settings</c>,
+///             <c>SettingsRoot</c>, and the <c>Diagnostics</c> of a bad configuration. Alternatively use
+///             <c>YamlLintSettings.Default</c>, a copy of it with changed rules, or a file loaded with
+///             <c>SettingsLoader</c> (see <c>DemaConsulting.YamlLint.Configuration</c>).
 ///         </description></item>
 ///         <item><description>
 ///             Lint. <c>YamlLinter.LintText(text, displayPath, settings)</c> lints text that you already have and
@@ -54,7 +61,9 @@ namespace DemaConsulting.YamlLint.Linting;
 ///         (<c>RuleLevel.Error</c> or <c>RuleLevel.Warning</c>, the level the settings give the rule), <c>RuleId</c>
 ///         (for example <c>line-length</c>; it is one of <c>RuleCatalog.ImplementedRuleIds</c> or the pseudo-rule
 ///         <c>syntax</c> for YAML that does not parse, which is always checked and always reports an error), and
-///         <c>Message</c> (yamllint's wording). A <c>LintResult</c> orders its problems by file (in the order they
+///         <c>Message</c> (yamllint's wording for the implemented rules; for <c>syntax</c> it is <c>syntax error: </c>
+///         followed by the reason that the YAML parser gives, such as <c>while parsing a block mapping, did not find
+///         expected key</c>, reported at the line and column where the parser stopped). A <c>LintResult</c> orders its problems by file (in the order they
 ///         were checked), then line, column, and rule id, so the same input always gives the same output.
 ///         <b>The help command:</b> the <c>yamllint</c> command-line tool (package
 ///         <c>DemaConsulting.YamlLint.Tool</c>) explains each rule with <c>yamllint help &lt;RuleId&gt;</c>, for
@@ -85,60 +94,62 @@ namespace DemaConsulting.YamlLint.Linting;
 ///         <c>LintFilesAsync</c> throw one <c>ArgumentException</c> that lists every problem (<c>LintFilesAsync</c>
 ///         throws it from the call itself, not from the returned task), before anything is checked. Null arguments throw
 ///         <c>ArgumentNullException</c>. Cancellation is the only exception that the returned task throws:
-///         <c>OperationCanceledException</c>, observed between files and while a file is read; <c>LintText</c> is
+///         <c>OperationCanceledException</c> (catch that type; the instance may be a <c>TaskCanceledException</c>). A
+///         token that is already canceled when you call <c>LintFilesAsync</c> cancels the run before any file is
+///         checked; otherwise the token is observed between files and while a file is read. <c>LintText</c> is
 ///         synchronous, CPU bound, and cannot be canceled. A byte order mark is ignored, and files are decoded as UTF-8
 ///         (or UTF-16 and UTF-32 with a byte order mark); text that cannot be decoded is a failure. Files are linted
-///         one after another, so a run is deterministic but not parallel; to lint in parallel, split the paths and call
+///         one after another in a deterministic order: the paths of the request in the order given, and the files
+///         found below a folder in ordinal order of their path relative to that folder, each file once (the problems
+///         of a file then follow in line, column, and rule order). The run is therefore not parallel; to lint in
+///         parallel, split the paths and call
 ///         <c>LintFilesAsync</c> once per part. Everything is thread-safe: <c>YamlLinter</c> keeps no state, and the
 ///         settings, requests, and results are immutable, so one settings instance can be shared by any number of
 ///         concurrent calls. <c>LintFilesAsync</c> reads files and writes nothing.
 ///     </para>
 /// </remarks>
 /// <example>
-///     Lint a folder with the nearest configuration (or the defaults), print every problem in the
-///     <c>file:line:column: level: message [rule]</c> style, and compute an exit code. Lint a single string the same
-///     way with <c>YamlLinter.LintText</c>.
+///     The whole path, end to end: resolve the configuration that applies to the working directory (a configuration
+///     file, or the defaults), lint some paths with it, print every problem and failure, and compute an exit code. Lint
+///     a single string the same way with <c>YamlLinter.LintText</c>.
 ///     <code language="csharp">
 /// using System;
 /// using System.IO;
 /// using System.Threading;
 /// using DemaConsulting.YamlLint.Configuration;
+/// using DemaConsulting.YamlLint.FileSelection;
 /// using DemaConsulting.YamlLint.Linting;
 ///
-/// // 1. Settings: the nearest configuration file, else yamllint's defaults
+/// // 1. Discover and load the configuration: the nearest .yamllint, .yamllint.yaml or .yamllint.yml of the
+/// //    working directory or its parents, else yamllint's defaults. Pass a file or data to override the search.
 /// string workingDirectory = Directory.GetCurrentDirectory();
-/// string? configPath = SettingsLocator.Find(workingDirectory);
-/// YamlLintSettings settings = YamlLintSettings.Default;
-/// string settingsRoot = workingDirectory;
-/// if (configPath is not null)
+/// using var cancellation = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+/// SettingsResolveResult resolved = await SettingsResolver.ResolveAsync(
+///     workingDirectory,
+///     cancellationToken: cancellation.Token);
+/// if (!resolved.Succeeded)
 /// {
-///     SettingsLoadResult load = await SettingsLoader.LoadFileAsync(configPath);
-///     if (!load.Succeeded)
+///     // A bad configuration is data, not an exception: every error, as file(line,column): error: message
+///     foreach (SettingsDiagnostic diagnostic in resolved.Diagnostics)
 ///     {
-///         foreach (SettingsDiagnostic diagnostic in load.Diagnostics)
-///         {
-///             Console.Error.WriteLine(diagnostic);
-///         }
-///
-///         return 1;
+///         Console.Error.WriteLine(diagnostic);
 ///     }
 ///
-///     settings = load.Settings!;
-///     settingsRoot = Path.GetDirectoryName(Path.GetFullPath(configPath))!;
+///     return 1;
 /// }
 ///
-/// // 2. Lint. Paths are files or folders; none means the working directory.
-/// using var cancellation = new CancellationTokenSource(TimeSpan.FromMinutes(1));
+/// // 2. Lint. Paths are files or folders; none means the working directory. SettingsRoot is the directory that
+/// //    the ignore patterns of the configuration are relative to.
 /// LintResult result;
 /// try
 /// {
 ///     result = await YamlLinter.LintFilesAsync(
 ///         new LintFilesRequest
 ///         {
-///             Settings = settings,
+///             Settings = resolved.Settings!,
 ///             Paths = ["src", "config.yaml"],
 ///             WorkingDirectory = workingDirectory,
-///             SettingsRoot = settingsRoot,
+///             SettingsRoot = resolved.SettingsRoot,
 ///         },
 ///         cancellation.Token);
 /// }
@@ -149,18 +160,21 @@ namespace DemaConsulting.YamlLint.Linting;
 ///     return 1;
 /// }
 ///
-/// // 3. Read the result
+/// // 3. Read the result: problems (the file was checked and does not comply) ...
 /// foreach (LintProblem problem in result.Problems)
 /// {
 ///     Console.WriteLine($"{problem.FilePath}:{problem.Line}:{problem.Column}: {problem.Level} {problem.Message} [{problem.RuleId}]");
 /// }
 ///
-/// foreach (var failure in result.Failures)
+/// // ... and failures (a path that could not be checked at all; FileFailure is in DemaConsulting.YamlLint.FileSelection)
+/// foreach (FileFailure failure in result.Failures)
 /// {
 ///     Console.Error.WriteLine($"{failure.Path}: {failure.Message}");
 /// }
 ///
 /// Console.WriteLine($"{result.FilesChecked} files checked, {result.ErrorCount} errors, {result.WarningCount} warnings");
+///
+/// // 4. The exit code, as the tool does it: 1 for errors or failures (and, in a strict mode, also for warnings)
 /// return result.ErrorCount > 0 || result.Failures.Count > 0 ? 1 : 0;
 /// </code>
 ///     Lint a string that has no file:
