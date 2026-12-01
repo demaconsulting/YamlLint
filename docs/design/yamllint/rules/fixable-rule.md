@@ -1,0 +1,66 @@
+### FixableRule
+
+![Rules Structure](RulesView.svg)
+
+#### Purpose
+
+`FixableRule` is the contract that lets a rule repair the problems it reports. A rule opts in by implementing
+`IFixableRule`; the fixing engine of the `Fixing` subsystem knows nothing about a rule except this contract and the
+fixability in its descriptor. The contract keeps the report and the fix of a rule together, so that they cannot disagree
+about what is wrong.
+
+#### Data Model
+
+- `IFixableRule` (internal interface, extends `ILintRule`): `Phase` (the `FixPhase` of its fixes), `Relaxation` (the
+  `DataRelaxation` that its fixes may cause), and `Analyze(document, context)`, which yields one `RuleFix` for every
+  finding that `Check` reports, in document order. `Check` of a fixable rule returns the findings of `Analyze`.
+- `RuleFix` (internal readonly record struct): the `RuleFinding` and the read-only list of `TextEdit`; `IsFixable` is
+  true when the list is not empty. `Unfixable(finding)` and `Of(finding, edits)` create fixes.
+- `TextEdit` (internal readonly record struct): `Start` (a UTF-16 offset into `SourceDocument.Text`), `Length`, and
+  `Replacement`; `End` is `Start + Length`; `Insert`, `Delete`, and `Replace` create edits; `ConflictsWith` tells
+  whether two edits cannot be applied together. An edit always refers to the text that the rule checked.
+- `FixContext` (internal sealed record): the line terminator `NewLine` that a fix writes when it adds a line.
+  `Default` has a line feed; `For(document)` takes the terminator of the first line that has one.
+- `FixPhase` (internal enumeration): `Content`, `Layout`, `Wrapping`, in the order in which a pass applies them.
+- `DataRelaxation` (internal flags enumeration): `None`, `KeyOrder`, and `DuplicateKeys`.
+- `RuleFixability` (public enumeration): `None`, `Partial`, and `Full`, which the help card of a rule states as
+  `Fixable: no`, `partial`, or `yes`.
+- The `Fixability` of the `RuleDescriptor` (see *RuleCatalog*): none by default; a rule that implements `IFixableRule`
+  must state partial or full.
+
+#### Key Methods
+
+**Analyze(document, context)**: Yields the fixes of a document.
+
+- *Returns*: one `RuleFix` per finding, in line and column order; a finding that cannot be fixed has no edits.
+- *Preconditions*: `document` and `context` are not `null`. The sequence may be lazily evaluated, so callers enumerate
+  it once.
+- *Postconditions*: the edits of one fix belong together, refer to the text that was checked, and do not conflict with
+  each other; applying them removes the finding and keeps the loaded data, or the engine refuses the fix.
+
+**TextEdit.ConflictsWith(other)**: Two insertions at one offset conflict, because their order would be arbitrary; an
+insertion conflicts with a replacement only when it lies strictly inside it, so touching is fine; two replacements
+conflict when their ranges intersect.
+
+**FixContext.For(document)**: The terminator of the first line that has one, because a document of mixed endings is
+normalized by the `new-lines` rule, and a line feed when there is none (also for a lone carriage return, which is not a
+line terminator).
+
+How a rule becomes fixable: see the checklist in the design of the `Fixing` subsystem.
+
+#### Error Handling
+
+`Analyze` throws `ArgumentNullException` for null arguments, from the call and not from the enumeration. A finding that
+cannot be fixed is data (a fix without edits), not an error. The data types perform no I/O and have no failure mode.
+
+#### Dependencies
+
+- **SourceDocument**, **RuleFinding**, **ILintRule** (rules subsystem) — the document that is analyzed and the finding
+  that a fix removes.
+
+#### Callers
+
+- **Fixable rules** — implement the contract and build fixes.
+- **DocumentLinter** (linting subsystem) — runs `Analyze` for the fixable rules and marks the problems that have a fix.
+- **DocumentFixer**, **TextEditor**, and **DataSnapshot** (fixing subsystem) — read the phase, the relaxation, the
+  edits, and the conflicts.
