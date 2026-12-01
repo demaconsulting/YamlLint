@@ -503,6 +503,42 @@ public class FileSelectorTests
     }
 
     /// <summary>
+    ///     Validates that a directory that is named explicitly is walked even when it is a symbolic link,
+    ///     while a symbolic link that is found inside it is not followed, when the platform allows creating
+    ///     links.
+    /// </summary>
+    [Fact]
+    public void FileSelector_Select_ExplicitSymbolicLinkToDirectory_IsWalkedButLinksInsideAreNot()
+    {
+        // Arrange: a real directory with a file and a link to another real directory, and a link to the
+        // first one that is named explicitly; skip when links cannot be created
+        using var directory = new TempDirectory();
+        directory.WriteFile("real/a.yaml");
+        directory.WriteFile("other/b.yaml");
+        try
+        {
+            Directory.CreateSymbolicLink(directory.Combine("real/inner-link"), directory.Combine("other"));
+            Directory.CreateSymbolicLink(directory.Combine("link"), directory.Combine("real"));
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        {
+            Assert.Skip("Symbolic links cannot be created on this machine: " + exception.Message);
+        }
+
+        // Act: select from the link that is named explicitly
+        var result = Select(new FileSelectionRequest
+        {
+            WorkingDirectory = directory.Path,
+            Paths = ["link"],
+            YamlFiles = YamlPatterns
+        });
+
+        // Assert: the named link is walked and the link inside it is not followed
+        Assert.Empty(result.Failures);
+        Assert.Equal(["link/a.yaml"], result.Files.Select(f => f.DisplayPath));
+    }
+
+    /// <summary>
     ///     Validates that a missing request is rejected.
     /// </summary>
     [Fact]

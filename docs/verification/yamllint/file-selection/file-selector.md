@@ -6,8 +6,9 @@
 build small directory trees in a unique temporary folder (the `TempDirectory` test helper) and select from them with
 the real `IgnorePatternSet`; the file system is not mocked because its behavior (hidden directories, ordering,
 relative paths) is part of what is verified. Every test passes the working directory explicitly, so the tests do not
-depend on the current directory. The test of symbolic links creates a link when the platform allows it and is
-skipped otherwise (Windows without the privilege); it is supplementary evidence and is not linked to a requirement.
+depend on the current directory. The tests of symbolic links create a link when the platform allows it and are
+skipped otherwise (Windows without the privilege); they are supplementary evidence and are not linked to a
+requirement, because a skipped test must not be what proves one.
 
 #### Test Environment
 
@@ -125,8 +126,14 @@ and skips when listing still works, for example for a privileged user). This sce
 **FileSelector_Select_CanceledToken_ThrowsOperationCanceledException**: A canceled token stops the selection. This
 scenario is tested by `FileSelector_Select_CanceledToken_ThrowsOperationCanceledException`.
 
-**FileSelector_Select_SymbolicLinkToDirectory_IsNotFollowed**: A link to a directory is not followed (skipped where
-links cannot be created). This scenario is tested by `FileSelector_Select_SymbolicLinkToDirectory_IsNotFollowed`.
+**FileSelector_Select_SymbolicLinkToDirectory_IsNotFollowed**: A link to a directory that is found during the walk is
+not followed (skipped where links cannot be created). This scenario is tested by
+`FileSelector_Select_SymbolicLinkToDirectory_IsNotFollowed`.
+
+**FileSelector_Select_ExplicitSymbolicLinkToDirectory_IsWalkedButLinksInsideAreNot**: A link to a directory that is
+named explicitly is walked, while a link to a directory inside the walked directory is not followed (skipped where
+links cannot be created). This scenario is tested by
+`FileSelector_Select_ExplicitSymbolicLinkToDirectory_IsWalkedButLinksInsideAreNot`.
 
 **FileSelector_Select_NullRequest_ThrowsArgumentNullException**: A `null` request is rejected. This
 scenario is tested by `FileSelector_Select_NullRequest_ThrowsArgumentNullException`.

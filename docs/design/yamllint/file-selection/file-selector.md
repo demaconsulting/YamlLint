@@ -40,7 +40,10 @@ not ignored (the ignore patterns apply to the path relative to the root, and not
 or not it matches the YAML file patterns; (5) a directory is walked recursively.
 
 Walking: entries are enumerated per directory; a directory that cannot be read becomes a failure and the walk
-continues; a subdirectory that is a symbolic link is not followed; a subdirectory that the ignore patterns ignore is
+continues; a subdirectory that is a symbolic link is not followed (this applies to links found during the walk only: a
+directory that the user named explicitly is walked even when it is itself a symbolic link, because the user chose it,
+as with `find -H`; a link below it is still not followed, so a walk cannot leave the tree or loop); a subdirectory that
+the ignore patterns ignore is
 skipped without being walked, except when the ignore set has a negation, because a negation could re-include a file
 inside it. With a negation in the set no directory is skipped, and the decision for each file below an ignored
 directory is the last pattern that matches that file: a negation that matches it re-includes it, a negation that

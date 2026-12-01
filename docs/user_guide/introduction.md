@@ -100,7 +100,9 @@ yamllint
 
 Pass files or folders to lint them instead. A folder is searched for the files that match `yaml-files`
 (`*.yaml`, `*.yml`, and `.yamllint` unless the configuration says otherwise); a file that is named explicitly is
-always linted unless an `ignore` pattern matches it. Use `--` before paths that start with a dash:
+always linted unless an `ignore` pattern matches it. A folder that is named explicitly is searched even when it is a
+symbolic link, but a symbolic link to a folder that is found during the search is not followed. Use `--` before paths
+that start with a dash:
 
 ```bash
 yamllint src/ config.yaml

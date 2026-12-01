@@ -18,6 +18,11 @@ sections:
                   The FileSelector shall walk a named directory recursively, including hidden directories.
                 justification: |
                   A project folder holds YAML files at any depth, including hidden folders such as .github.
+                  A directory that the user names explicitly is walked even when it is a symbolic link,
+                  because the user chose it; a symbolic link to a directory that is found during the walk is
+                  not followed, so that a walk cannot leave the tree or loop. The symbolic link behavior is
+                  verified by supplementary tests that are skipped where links cannot be created, so they are
+                  not linked here.
                 tests:
                   - FileSelector_Select_Directory_SelectsMatchingFilesRecursively
                   - FileSelector_Select_HiddenDirectory_IsWalked

@@ -27,8 +27,10 @@ namespace DemaConsulting.YamlLint.FileSelection;
 ///     <para>
 ///         A path that names a file selects that file whether or not it matches the YAML file patterns, but
 ///         the ignore patterns still apply. A path that names a directory is walked recursively, including
-///         hidden directories (so that <c>.github</c> is linted); directories that are symbolic links are
-///         not followed. A directory that the ignore patterns ignore is not entered; but when the ignore
+///         hidden directories (so that <c>.github</c> is linted). A directory that is named explicitly is
+///         walked even when it is itself a symbolic link, because the user chose it; a symbolic link to a
+///         directory that is found while walking is not followed, so that a walk cannot leave the tree or
+///         loop. A directory that the ignore patterns ignore is not entered; but when the ignore
 ///         patterns contain a negation, no directory is skipped, so that a negation can re-include a file
 ///         below an ignored directory. A file found by walking is selected when its path relative to the root matches the
 ///         YAML file patterns and is not ignored. A path that does not exist, or is not valid, is reported as a

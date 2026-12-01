@@ -72,7 +72,8 @@ examples:
 ---
 Usage: `yamllint [options] [paths...]`. Each path is a file or a folder; a
 folder is searched for YAML files, including hidden folders such as
-`.github`. With no path the tool lints the current folder. A path that follows
+`.github`. A folder that you name is searched even when it is a symbolic link; a symbolic link to a folder that is
+found during the search is not followed. With no path the tool lints the current folder. A path that follows
 `--` is always a path, even if it starts with `-`. Options may come in any
 order.
 

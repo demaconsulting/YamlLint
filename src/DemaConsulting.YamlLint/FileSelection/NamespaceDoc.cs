@@ -48,7 +48,8 @@ namespace DemaConsulting.YamlLint.FileSelection;
 ///     <para>
 ///         <b>The rules of selection.</b> A path that names a <em>file</em> is selected whether or not it matches
 ///         <c>YamlFiles</c>, unless an ignore pattern excludes it. A path that names a <em>folder</em> is searched
-///         recursively, including hidden folders such as <c>.github</c>, without following symbolic links to folders;
+///         recursively, including hidden folders such as <c>.github</c>. A folder that is named explicitly is searched even
+///         when it is a symbolic link, but a symbolic link to a folder that is found during the search is not followed;
 ///         a file in it is selected when its path relative to <c>Root</c> matches <c>YamlFiles</c> and is not ignored.
 ///         A file outside <c>Root</c> is never ignored. The order is deterministic on every operating system: paths in
 ///         the order given, the files below a folder by their relative path with ordinal comparison, and a file
