@@ -963,22 +963,27 @@ public class IntegrationTests
         {
             ["TMP"] = temporaryRoot,
             ["TEMP"] = temporaryRoot,
-            ["TMPDIR"] = temporaryRoot,
-
-            // The .NET runtime itself creates diagnostic IPC sockets and debugger pipes in the temporary directory on
-            // Unix platforms (macOS in particular); disable them so that only files created by the tool are observed
-            ["DOTNET_EnableDiagnostics"] = "0"
+            ["TMPDIR"] = temporaryRoot
         };
+
+        // Entries that the .NET runtime itself (not the tool) creates in the temporary directory on Unix platforms:
+        // ".dotnet" is created by the host/runtime on macOS, and the debugger pipes and diagnostic IPC sockets are
+        // created by the runtime. Anything else left behind is treated as a file of the tool.
+        string[] runtimeOwnedPatterns = [".dotnet", "clr-debug-pipe-*", "dotnet-diagnostic-*"];
         try
         {
             // Act: run self-validation in the working directory with the redirected temporary directory
             var exitCode = Runner.RunWithEnvironment(out _, directory, environment, "dotnet", _dllPath, "--validate");
 
             // Assert: validation succeeded, the temporary directory was used (the tool created it as the parent of
-            // its own directories) and was cleaned up, and nothing is in the working directory
+            // its own directories) and was cleaned up apart from runtime-owned entries, and nothing is in the
+            // working directory
             Assert.Equal(0, exitCode);
             Assert.True(Directory.Exists(temporaryRoot), "The tool did not create its files below the temporary directory");
-            var leftovers = Directory.EnumerateFileSystemEntries(temporaryRoot).Select(Path.GetFileName).ToArray();
+            var leftovers = Directory.EnumerateFileSystemEntries(temporaryRoot)
+                .Select(entry => Path.GetFileName(entry))
+                .Where(name => !runtimeOwnedPatterns.Any(pattern => IsRuntimeOwned(name, pattern)))
+                .ToArray();
             Assert.True(leftovers.Length == 0, $"Left in the temporary directory: {string.Join(", ", leftovers)}");
             Assert.Empty(Directory.EnumerateFileSystemEntries(directory));
         }
@@ -991,6 +996,18 @@ public class IntegrationTests
             }
         }
     }
+
+    /// <summary>
+    ///     Determines whether a directory entry name matches a runtime-owned name pattern.
+    /// </summary>
+    /// <param name="name">The entry name.</param>
+    /// <param name="pattern">The exact name, or a prefix followed by a trailing '*'.</param>
+    /// <returns><c>true</c> if the name matches the pattern.</returns>
+    private static bool IsRuntimeOwned(string? name, string pattern) =>
+        name is not null &&
+        (pattern.EndsWith('*')
+            ? name.StartsWith(pattern[..^1], StringComparison.Ordinal)
+            : string.Equals(name, pattern, StringComparison.Ordinal));
 
     /// <summary>
     ///     Test that self-validation leaves no file in the working directory.
