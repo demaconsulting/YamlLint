@@ -202,11 +202,12 @@ public class DirectiveMapTests
     }
 
     /// <summary>
-    ///     Validates that disable-file on the first line disables the file, with spacing variants.
+    ///     Validates that disable-file on the first line disables the file, with the spacing that yamllint accepts.
     /// </summary>
     [Theory]
     [InlineData("# yamllint disable-file")]
-    [InlineData("#   yamllint   disable-file   ")]
+    [InlineData("#yamllint disable-file")]
+    [InlineData("#   yamllint disable-file   ")]
     public void DirectiveMap_FileDisabled_DisableFileOnFirstLine_IsTrue(string firstLine)
     {
         // Arrange: a document whose first line is the disable-file comment
@@ -217,12 +218,14 @@ public class DirectiveMapTests
     }
 
     /// <summary>
-    ///     Validates that disable-file anywhere but the whole first line has no effect.
+    ///     Validates that disable-file anywhere but the whole first line, or with other spacing, has no effect.
     /// </summary>
     [Theory]
     [InlineData("a: 1\n# yamllint disable-file\n")]
     [InlineData("a: 1  # yamllint disable-file\n")]
     [InlineData("  # yamllint disable-file\n")]
+    [InlineData("# yamllint  disable-file\n")]
+    [InlineData("# yamllint disable-file rule:line-length\n")]
     public void DirectiveMap_FileDisabled_DisableFileNotOnFirstLine_IsFalse(string text)
     {
         // Arrange: a disable-file comment that is not the whole first line
@@ -261,6 +264,12 @@ public class DirectiveMapTests
     [InlineData("# YAMLLINT disable")]
     [InlineData("# yamllint disable # why")]
     [InlineData("# note: yamllint disable")]
+    [InlineData("#  yamllint disable")]
+    [InlineData("#\tyamllint disable")]
+    [InlineData("# yamllint  disable")]
+    [InlineData("# yamllint disable  rule:line-length")]
+    [InlineData("# yamllint disable rule:line-length  rule:empty-lines")]
+    [InlineData("# yamllint disable-line  rule:line-length")]
     public void DirectiveMap_IsDisabled_NearMissComment_IsNotADirective(string comment)
     {
         // Arrange: a comment that resembles a directive

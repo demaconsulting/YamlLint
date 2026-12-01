@@ -280,7 +280,9 @@ changing the configuration.
 | `# yamllint disable-file` | Skip the whole file; it must be the first line |
 
 Add `rule:<id>` words to name rules, for example `# yamllint disable rule:line-length rule:trailing-spaces`;
-without them the directive covers all rules. A directive works only in a real comment, not in a quoted string or a
+without them the directive covers all rules. Write directives exactly as shown, with one space after `#` and one
+space between the words, as in Python's yamllint; any other spelling is a plain comment. A directive works only in
+a real comment, not in a quoted string or a
 block scalar, and a rule name that does not exist is ignored. The `syntax` problem is suppressed only by
 `disable-file`.
 

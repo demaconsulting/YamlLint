@@ -105,8 +105,9 @@ other: <a long line, still reported>
   block scalar, put `disable` and `enable` comments around the whole key.
 - `disable` covers its own line and the lines after it. `enable` takes effect on
   its own line, so that line and the lines after it are checked again.
-- The word after `#` must be separated by a space: `#yamllint` and
-  `# yamllint-disable` are plain comments.
+- The spelling is exact: one space after `#`, one space between the words
+  and `rule:` items. `#yamllint`, `#  yamllint disable` and
+  `# yamllint-disable` are plain comments, as in the Python tool.
 - A rule id that does not exist is ignored without a message. Check the
   spelling against [[rules]].
 - The `syntax` problem is not hidden by `disable`, `disable-line`, or

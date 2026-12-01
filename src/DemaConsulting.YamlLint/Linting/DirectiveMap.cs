@@ -33,7 +33,9 @@ namespace DemaConsulting.YamlLint.Linting;
 ///     <para>
 ///         A directive is a comment of the form <c># yamllint disable</c>, <c># yamllint enable</c>,
 ///         <c># yamllint disable-line</c>, or <c># yamllint disable-file</c>, optionally followed by
-///         <c>rule:id</c> items. Without a rule list the directive applies to all rules; ids that are not
+///         <c>rule:id</c> items. The spelling is exactly that of yamllint: one space after the number sign
+///         and one space between the words and the items (only <c>disable-file</c> accepts any amount of
+///         white space after the number sign, and none). Without a rule list the directive applies to all rules; ids that are not
 ///         rule names are ignored. Directives are recognized only in real comments: the YamlDotNet scanner
 ///         finds the comments, so a <c>#</c> inside a quoted or block scalar is never a directive. When the
 ///         scanner fails (the text is not well-formed YAML), by an exception or by an error token, the
@@ -66,10 +68,7 @@ internal sealed partial class DirectiveMap
         Enable,
 
         /// <summary>The <c>disable-line</c> directive.</summary>
-        DisableLine,
-
-        /// <summary>The <c>disable-file</c> directive.</summary>
-        DisableFile
+        DisableLine
     }
 
     /// <summary>
@@ -118,7 +117,7 @@ internal sealed partial class DirectiveMap
         var map = new DirectiveMap();
 
         // The disable-file directive is the whole first line, which is a comment whatever follows
-        if (document.Lines.Count > 0 && Parse(document.Lines[0].Text) is { Kind: DirectiveKind.DisableFile })
+        if (document.Lines.Count > 0 && DisableFilePattern().IsMatch(document.Lines[0].Text))
         {
             map.FileDisabled = true;
             return map;
@@ -164,8 +163,15 @@ internal sealed partial class DirectiveMap
     ///     The pattern of a directive comment, read from the <c>#</c> to the end of the line.
     /// </summary>
     /// <returns>The pattern; the <c>kind</c> group names the directive and the <c>rules</c> group holds the rule items.</returns>
-    [GeneratedRegex(@"^#\s+yamllint\s+(?<kind>disable-line|disable-file|disable|enable)(?<rules>(\s+rule:\S+)*)\s*$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^# yamllint (?<kind>disable-line|disable|enable)(?<rules>( rule:\S+)*)\s*$", RegexOptions.CultureInvariant)]
     private static partial Regex DirectivePattern();
+
+    /// <summary>
+    ///     The pattern of the first line of a file that disables the whole file, as yamllint matches it.
+    /// </summary>
+    /// <returns>The pattern.</returns>
+    [GeneratedRegex(@"^#\s*yamllint disable-file\s*$", RegexOptions.CultureInvariant)]
+    private static partial Regex DisableFilePattern();
 
     /// <summary>
     ///     Reads the comments of a text with the YamlDotNet scanner, keeping those read before a failure.
@@ -230,7 +236,7 @@ internal sealed partial class DirectiveMap
         }
 
         var parsed = Parse(text[start..]);
-        if (parsed is null || parsed.Kind == DirectiveKind.DisableFile)
+        if (parsed is null)
         {
             return null;
         }
@@ -255,7 +261,6 @@ internal sealed partial class DirectiveMap
         var kind = match.Groups["kind"].Value switch
         {
             "disable-line" => DirectiveKind.DisableLine,
-            "disable-file" => DirectiveKind.DisableFile,
             "disable" => DirectiveKind.Disable,
             _ => DirectiveKind.Enable
         };

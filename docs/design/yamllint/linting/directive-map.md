@@ -23,18 +23,19 @@ The map is built once and is immutable afterwards.
 - *Preconditions*: `document` is not `null`.
 - *Postconditions*: the map answers for every line of the document.
 
-Algorithm: (1) when the first line matches the directive form with `disable-file`, the file is disabled and nothing
-else is read. (2) Otherwise scan the text with a YamlDotNet `Scanner` created with comment reporting; the scanner
-reports comments only where a comment is written, so a `#` in a quoted, plain, or block scalar is never seen. The
-scan stops at the first exception or the first error token, keeping the comments read so far (on some invalid
-input the scanner reports error tokens forever instead of throwing). (3) For each comment, take the text of its
-line from the `#` on and match it against `# yamllint (disable-line|disable-file|disable|enable)` followed by
-optional `rule:id` items and optional trailing white space. A comment that does not match, or that is a
-`disable-file` below the first line, is ignored. (4) Apply the directive in order. `disable` adds the listed rules
-(all 23 rule names when none are listed) to the disabled set; `enable` removes the listed rules (the whole set when
-none are listed); each records the new set from the line of the comment on, so the comment's own line is already
-affected. `disable-line` adds the rules to the set of its target line: its own line when the comment trails other
-content on the line, the next line when the comment is alone on its line.
+Algorithm: (1) when the first line matches `#`, optional white space, `yamllint disable-file`, and optional trailing
+white space (the form that yamllint accepts), the file is disabled and nothing else is read. (2) Otherwise scan the text
+with a YamlDotNet `Scanner` created with comment reporting; the scanner reports comments only where a comment is
+written, so a `#` in a quoted, plain, or block scalar is never seen. The scan stops at the first exception or the first
+error token, keeping the comments read so far (on some invalid input the scanner reports error tokens forever instead of
+throwing). (3) For each comment, take the text of its line from the `#` on and match it against
+`# yamllint (disable-line|disable|enable)` followed by optional `rule:id` items and optional trailing white space, with
+the exact spacing of yamllint: one space after the number sign, one space before each word and item. A comment that does
+not match is ignored. (4) Apply the directive in order. `disable` adds the listed rules (all 23 rule names when none are
+listed) to the disabled set; `enable` removes the listed rules (the whole set when none are listed); each records the
+new set from the line of the comment on, so the comment's own line is already affected. `disable-line` adds the rules to
+the set of its target line: its own line when the comment trails other content on the line, the next line when the
+comment is alone on its line.
 
 **IsDisabled(ruleId, line)**: Answers for a rule and a 1-based line. It is disabled when the `disable-line` set of
 the line holds the rule, or when the set of the last change at or before the line (found by binary search) holds

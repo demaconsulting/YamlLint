@@ -60,19 +60,21 @@ disables the next line only. This scenario is tested by
 **DirectiveMap_IsDisabled_DisableLineWithRules_DisablesOnlyListedRules**: A `disable-line` with a rule list disables
 that rule only. This scenario is tested by `DirectiveMap_IsDisabled_DisableLineWithRules_DisablesOnlyListedRules`.
 
-**DirectiveMap_FileDisabled_DisableFileOnFirstLine_IsTrue**: A first line `# yamllint disable-file`, also with
-unusual spacing, disables the file. This scenario is tested by
+**DirectiveMap_FileDisabled_DisableFileOnFirstLine_IsTrue**: A first line `# yamllint disable-file`, also with no
+space after the number sign or with extra spaces around it, disables the file. This scenario is tested by
 `DirectiveMap_FileDisabled_DisableFileOnFirstLine_IsTrue`.
 
-**DirectiveMap_FileDisabled_DisableFileNotOnFirstLine_IsFalse**: The same comment on line 2, trailing content, or
-indented does nothing. This scenario is tested by `DirectiveMap_FileDisabled_DisableFileNotOnFirstLine_IsFalse`.
+**DirectiveMap_FileDisabled_DisableFileNotOnFirstLine_IsFalse**: The same comment on line 2, trailing content,
+indented, with two spaces before the word, or with a rule list does nothing. This scenario is tested by
+`DirectiveMap_FileDisabled_DisableFileNotOnFirstLine_IsFalse`.
 
 **DirectiveMap_IsDisabled_UnknownRuleId_DoesNotDisableKnownRules**: A `rule:` item that is not a rule disables no
 rule. This scenario is tested by `DirectiveMap_IsDisabled_UnknownRuleId_DoesNotDisableKnownRules`.
 
-**DirectiveMap_IsDisabled_NearMissComment_IsNotADirective**: Nine comments that resemble a directive (a hyphen,
-no space after the number sign, an unknown word, a longer word, an upper-case word, a trailing note, and others)
-are not directives. This scenario is tested by `DirectiveMap_IsDisabled_NearMissComment_IsNotADirective`.
+**DirectiveMap_IsDisabled_NearMissComment_IsNotADirective**: Sixteen comments that resemble a directive (a hyphen,
+no space or more than one space after the number sign or between the words and items, an unknown word, a longer
+word, an upper-case word, a trailing note, and others) are not directives, as in yamllint. This scenario is tested
+by `DirectiveMap_IsDisabled_NearMissComment_IsNotADirective`.
 
 **DirectiveMap_IsDisabled_HashInsideScalars_IsNotADirective**: Directive-like text in a double-quoted scalar, a block
 scalar, and a plain scalar disables nothing. This scenario is tested by
