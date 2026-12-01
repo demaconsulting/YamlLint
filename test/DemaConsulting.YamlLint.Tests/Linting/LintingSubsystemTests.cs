@@ -541,6 +541,55 @@ public class LintingSubsystemTests
     ];
 
     /// <summary>
+    ///     Validates that a text that was decoded from a file is encoded back to the bytes of the file, with its encoding and
+    ///     byte order mark.
+    /// </summary>
+    /// <param name="encoding">The encoding of the file.</param>
+    [Theory]
+    [MemberData(nameof(EncodingsWithMark))]
+    public void LintingSubsystem_EncodedFile_EncodesBackToTheSameEncodingAndMark(Encoding encoding)
+    {
+        // Arrange: the bytes of a file in the encoding, behind its byte order mark
+        var bytes = (byte[])[.. encoding.GetPreamble(), .. encoding.GetBytes("a: \u00E9\n")];
+
+        // Act: decode the file and encode the text again
+        var decoded = SourceReader.TryDecode(bytes, out var text, out var error);
+        var encoded = SourceReader.Encode(text, bytes);
+
+        // Assert: the bytes are the same, so a file that is fixed keeps its encoding and mark
+        Assert.Multiple(
+            () => Assert.True(decoded, error),
+            () => Assert.Equal("a: \u00E9\n", text),
+            () => Assert.Equal(bytes, encoded));
+    }
+
+    /// <summary>
+    ///     Validates that a problem is marked fixable when its rule has a fix and not when it has none, and that the
+    ///     problem of a syntax error is never fixable.
+    /// </summary>
+    [Fact]
+    public void LintingSubsystem_Problems_AreMarkedFixableOnlyWhenARuleCanFixThem()
+    {
+        // Arrange: a trailing space, a trailing space inside a block scalar, a forbidden flow mapping, and later a syntax error
+        var settings = TestSettings.LineRules
+            .WithRule("braces", RuleSettings.Enable(RuleLevel.Error, ("forbid", OptionValue.Boolean(true))));
+        var text = Yaml.Lines("a: 1" + Yaml.Spaces(1), "b: {c: 1}", "d: |", "  e" + Yaml.Spaces(1));
+        var invalid = Yaml.Lines("a: 1" + Yaml.Spaces(1), "b: [1");
+
+        // Act: lint both texts
+        var problems = YamlLinter.LintText(text, "a.yaml", settings).Problems;
+        var invalidProblems = YamlLinter.LintText(invalid, "a.yaml", settings).Problems;
+
+        // Assert: only the first trailing space has a fix, and nothing in a text with a syntax error has one
+        Assert.Multiple(
+            () => Assert.Equal(
+                [("trailing-spaces", 1, true), ("braces", 2, false), ("trailing-spaces", 4, false)],
+                problems.Select(problem => (problem.RuleId, problem.Line, problem.Fixable))),
+            () => Assert.Contains(invalidProblems, problem => problem.RuleId == "syntax"),
+            () => Assert.All(invalidProblems, problem => Assert.False(problem.Fixable)));
+    }
+
+    /// <summary>
     ///     Validates that one settings instance can be used by many concurrent runs, of text and of files,
     ///     with independent and identical results.
     /// </summary>

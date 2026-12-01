@@ -20,6 +20,7 @@
 
 using System.Text;
 using DemaConsulting.YamlLint.Configuration;
+using DemaConsulting.YamlLint.FileSelection;
 using DemaConsulting.YamlLint.Fixing;
 using DemaConsulting.YamlLint.Linting;
 using DemaConsulting.YamlLint.Rules;
@@ -435,5 +436,169 @@ public class FixingSubsystemTests
             () => Assert.Equal(lintResult.Problems, fixResult.RemainingProblems),
             () => Assert.Equal(1, fixResult.WarningCount),
             () => Assert.Equal(0, fixResult.ErrorCount));
+    }
+
+    /// <summary>
+    ///     Validates that only the rules that the settings enable fix, with their options, and not for the paths that the ignore
+    ///     patterns of a rule match.
+    /// </summary>
+    [Fact]
+    public void FixingSubsystem_RuleSettingsAndIgnorePatterns_SelectWhatIsFixed()
+    {
+        // Arrange: a text with a trailing space and a wide gap after a colon, and settings that enable colons with a wider limit
+        var text = Yaml.Lines("a:" + Yaml.Spaces(3) + "1" + Yaml.Spaces(1));
+        var wide = FixSupport.Only("colons", ("max-spaces-after", OptionValue.Integer(3)));
+        var narrow = FixSupport.Only("colons", ("max-spaces-after", OptionValue.Integer(1)));
+        var ignoring = FixSupport.Only("trailing-spaces")
+            .WithRule("colons", RuleSettings.Enable(RuleLevel.Error, ("max-spaces-after", OptionValue.Integer(1))) with { Ignore = IgnorePatternSet.Parse("generated/") });
+
+        // Act: fix with each set of settings, and with the ignored path
+        var withWideLimit = YamlFixer.FixText(text, "a.yaml", wide);
+        var withNarrowLimit = YamlFixer.FixText(text, "a.yaml", narrow);
+        var ignored = YamlFixer.FixText(text, "generated/a.yaml", ignoring);
+        var notIgnored = YamlFixer.FixText(text, "src/a.yaml", ignoring);
+
+        // Assert: trailing spaces are never fixed without their rule, the limit decides the gap, and the pattern skips one rule only
+        Assert.Multiple(
+            () => Assert.Equal(text, withWideLimit.FixedText),
+            () => Assert.Equal(Yaml.Lines("a: 1" + Yaml.Spaces(1)), withNarrowLimit.FixedText),
+            () => Assert.Equal(Yaml.Lines("a:" + Yaml.Spaces(3) + "1"), ignored.FixedText),
+            () => Assert.Equal(Yaml.Lines("a: 1"), notIgnored.FixedText));
+    }
+
+    /// <summary>
+    ///     Validates that a path that does not exist is a failure of the result while the other files are fixed.
+    /// </summary>
+    [Fact]
+    public async Task FixingSubsystem_MissingPath_IsFailureAndOtherFilesAreFixed()
+    {
+        // Arrange: a missing path and a file with a problem
+        using var temp = new TempDirectory();
+        var path = temp.WriteFile("a.yaml", Yaml.Lines("a: 1" + Yaml.Spaces(1)));
+        var request = new FixFilesRequest { Settings = FixSupport.Only("trailing-spaces"), WorkingDirectory = temp.Path, Paths = ["missing.yaml", "a.yaml"] };
+
+        // Act: fix
+        var result = await YamlFixer.FixFilesAsync(request, TestContext.Current.CancellationToken);
+
+        // Assert: the failure is reported and the file is fixed
+        var failure = Assert.Single(result.Failures);
+        Assert.Multiple(
+            () => Assert.Equal("missing.yaml", failure.Path),
+            () => Assert.Equal(["a.yaml"], result.Files.Select(file => file.DisplayPath)),
+            () => Assert.Equal(Yaml.Lines("a: 1"), File.ReadAllText(path)));
+    }
+
+    /// <summary>
+    ///     Validates that a canceled token stops the run before a file is changed.
+    /// </summary>
+    [Fact]
+    public async Task FixingSubsystem_CanceledToken_ThrowsOperationCanceledException()
+    {
+        // Arrange: a file with a problem and a token that is already canceled
+        using var temp = new TempDirectory();
+        var content = Yaml.Lines("a: 1" + Yaml.Spaces(1));
+        var path = temp.WriteFile("a.yaml", content);
+        using var source = new CancellationTokenSource();
+        await source.CancelAsync();
+        var request = new FixFilesRequest { Settings = FixSupport.Only("trailing-spaces"), WorkingDirectory = temp.Path };
+
+        // Act and assert: the run is canceled and the file is as it was
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => YamlFixer.FixFilesAsync(request, source.Token));
+        Assert.Equal(content, await File.ReadAllTextAsync(path, TestContext.Current.CancellationToken));
+    }
+
+    /// <summary>
+    ///     Validates that invalid rule options are reported together before a text or file is changed.
+    /// </summary>
+    [Fact]
+    public void FixingSubsystem_InvalidRuleOptions_AreReportedBeforeAnyFileIsChanged()
+    {
+        // Arrange: settings with two invalid options
+        var settings = FixSupport.Only("empty-lines", ("max", OptionValue.Integer(-5)))
+            .WithRule("colons", RuleSettings.Enable(RuleLevel.Error, ("max-spaces-after", OptionValue.Text("many"))));
+
+        // Act: fix a text and a request for files
+        var textException = Assert.Throws<ArgumentException>(() => YamlFixer.FixText("a: 1\n", "a.yaml", settings));
+        var filesException = Assert.Throws<ArgumentException>(
+            () =>
+            {
+                _ = YamlFixer.FixFilesAsync(new FixFilesRequest { Settings = settings }, TestContext.Current.CancellationToken);
+            });
+
+        // Assert: both messages name every rule and option that is wrong
+        Assert.Multiple(
+            () => Assert.Contains("empty-lines", textException.Message, StringComparison.Ordinal),
+            () => Assert.Contains("max-spaces-after", textException.Message, StringComparison.Ordinal),
+            () => Assert.Equal(textException.Message, filesException.Message));
+    }
+
+    /// <summary>
+    ///     Validates that the lists of a result cannot be changed by the caller of the run or by a consumer.
+    /// </summary>
+    [Fact]
+    public async Task FixingSubsystem_Result_ListsCannotBeChanged()
+    {
+        // Arrange: the result of a run that has an applied fix and a remaining problem, and the paths of its request
+        using var temp = new TempDirectory();
+        temp.WriteFile("a.yaml", Yaml.Lines("a: {b: 1}" + Yaml.Spaces(1)));
+        var settings = FixSupport.Only("trailing-spaces")
+            .WithRule("braces", RuleSettings.Enable(RuleLevel.Error, ("forbid", OptionValue.Boolean(true))));
+        var paths = new List<string> { "a.yaml" };
+        var request = new FixFilesRequest { Settings = settings, WorkingDirectory = temp.Path, Paths = paths };
+        paths.Add("other.yaml");
+
+        // Act: fix, and cast the lists of the result to mutable collections
+        var result = await YamlFixer.FixFilesAsync(request, TestContext.Current.CancellationToken);
+        var file = Assert.Single(result.Files);
+
+        // Assert: the request kept its paths and no list of the result accepts a change
+        Assert.Multiple(
+            () => Assert.Equal(["a.yaml"], request.Paths),
+            () => Assert.Throws<NotSupportedException>(() => ((IList<FixedFile>)result.Files).Clear()),
+            () => Assert.Throws<NotSupportedException>(() => ((IList<LintProblem>)result.RemainingProblems).Clear()),
+            () => Assert.Throws<NotSupportedException>(() => ((IList<AppliedFix>)file.AppliedFixes).Clear()),
+            () => Assert.Throws<NotSupportedException>(() => ((IList<RefusedFix>)file.RefusedFixes).Clear()),
+            () => Assert.Throws<NotSupportedException>(() => ((IList<LintProblem>)file.RemainingProblems).Clear()));
+    }
+
+    /// <summary>
+    ///     Validates that a rule that declares a relaxation may put the keys in order or remove an earlier duplicate key, that
+    ///     a rule that does not is refused, and that a change of a value is refused whatever the rule declares.
+    /// </summary>
+    [Fact]
+    public void FixingSubsystem_RuleRelaxations_AllowOnlyWhatTheRuleDeclares()
+    {
+        // Arrange: rules that rewrite a whole text, with and without the relaxation that the rewrite needs
+        static FixOutcome Fix(string text, string replacement, DataRelaxation relaxation) =>
+            DocumentFixer.Fix(
+                "a.yaml",
+                text,
+                null,
+                [FakeFixableRule.Configure(new FakeFixableRule(
+                    "rewrite",
+                    FixPhase.Layout,
+                    relaxation,
+                    (document, _) => document.Text == text
+                        ? [RuleFix.Of(new RuleFinding(1, 1, "rewrite"), TextEdit.Replace(0, text.Length, replacement))]
+                        : []))],
+                FixOptions.Default,
+                CancellationToken.None);
+
+        // Act: reorder keys, remove an earlier duplicate key, remove a later duplicate key, and change a value
+        var reordered = Fix("b: 2\na: 1\n", "a: 1\nb: 2\n", DataRelaxation.KeyOrder);
+        var notDeclared = Fix("b: 2\na: 1\n", "a: 1\nb: 2\n", DataRelaxation.None);
+        var deduplicated = Fix("a: 1\na: 2\n", "a: 2\n", DataRelaxation.DuplicateKeys);
+        var firstKept = Fix("a: 1\na: 2\n", "a: 1\n", DataRelaxation.DuplicateKeys | DataRelaxation.KeyOrder);
+        var changed = Fix("a: 1\n", "a: 2\n", DataRelaxation.DuplicateKeys | DataRelaxation.KeyOrder);
+
+        // Assert: only the declared differences are accepted
+        Assert.Multiple(
+            () => Assert.Equal("a: 1\nb: 2\n", reordered.Text),
+            () => Assert.Equal("b: 2\na: 1\n", notDeclared.Text),
+            () => Assert.Single(notDeclared.Refused),
+            () => Assert.Equal("a: 2\n", deduplicated.Text),
+            () => Assert.Equal("a: 1\na: 2\n", firstKept.Text),
+            () => Assert.Equal("a: 1\n", changed.Text),
+            () => Assert.Single(changed.Refused));
     }
 }

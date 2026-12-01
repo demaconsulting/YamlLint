@@ -53,6 +53,35 @@ words:
   - ncipollo
   - nestings
   - netstandard
+  - fixabilities
+  - fixability
+  - Fixability
+  - reindent
+  - Reindent
+  - reindentation
+  - reindented
+  - Reindented
+  - reindents
+  - Reindents
+  - misindented
+  - Misindented
+  - Retargeted
+  - Wrappable
+  - requoted
+  - formfeed
+  - singleword
+  - ufeff
+  - FEFF
+  - nfff
+  - njjj
+  - héllo
+  - wörld
+  - averylongkeynameherexxxxxx
+  - averyveryverylongaliasnamethatiswaytoolong
+  - averyveryverylongkeyname
+  - averyveryverylongkeynamethatiswaytoolongforline
+  - averyveryverylongtagnamethatiswaytoolong
+  - abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrstuvwxyz
   - punct
   - Sensmetry
   - Syside

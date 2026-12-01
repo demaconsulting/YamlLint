@@ -692,6 +692,7 @@ public class LineLengthRuleTests
         // Act and assert: phase, relaxation, and the named null arguments
         Assert.Equal(FixPhase.Wrapping, rule.Phase);
         Assert.Equal(DataRelaxation.None, rule.Relaxation);
+        Assert.Equal(RuleFixability.Partial, LineLengthRule.Descriptor.Fixability);
         Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!, FixContext.Default)).ParamName);
         Assert.Equal("context", Assert.Throws<ArgumentNullException>(() => rule.Analyze(document, null!)).ParamName);
     }

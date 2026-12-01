@@ -23,7 +23,7 @@ using DemaConsulting.YamlLint.Rules;
 namespace DemaConsulting.YamlLint.Tests.Rules;
 
 /// <summary>
-///     Unit tests for <see cref="RuleFix"/>.
+///     Unit tests for <see cref="RuleFix"/> and for the enumerations of the fixable rule contract.
 /// </summary>
 public class RuleFixTests
 {
@@ -108,5 +108,54 @@ public class RuleFixTests
         // Assert: the fix has no edits and is not fixable
         Assert.Empty(fix.Edits);
         Assert.False(fix.IsFixable);
+    }
+
+    /// <summary>
+    ///     Validates that the phases are ordered content, layout, wrapping, which is the order in which the engine applies them.
+    /// </summary>
+    [Fact]
+    public void FixPhase_Order_ContentBeforeLayoutBeforeWrapping()
+    {
+        // Arrange: the phases in the order of their declaration
+        var phases = new[] { FixPhase.Wrapping, FixPhase.Content, FixPhase.Layout };
+
+        // Act: sort them
+        var sorted = phases.Order().ToList();
+
+        // Assert: content comes first and wrapping last
+        Assert.Equal([FixPhase.Content, FixPhase.Layout, FixPhase.Wrapping], sorted);
+    }
+
+    /// <summary>
+    ///     Validates that the data relaxations are distinct flags that combine, and that none means no relaxation.
+    /// </summary>
+    [Fact]
+    public void DataRelaxation_Flags_AreDistinctAndCombine()
+    {
+        // Arrange: both relaxations combined
+        var both = DataRelaxation.KeyOrder | DataRelaxation.DuplicateKeys;
+
+        // Act and assert: each flag is in the combination, none is in neither, and the two differ
+        Assert.Multiple(
+            () => Assert.NotEqual(DataRelaxation.KeyOrder, DataRelaxation.DuplicateKeys),
+            () => Assert.True(both.HasFlag(DataRelaxation.KeyOrder)),
+            () => Assert.True(both.HasFlag(DataRelaxation.DuplicateKeys)),
+            () => Assert.Equal(DataRelaxation.None, default),
+            () => Assert.False(DataRelaxation.None.HasFlag(DataRelaxation.KeyOrder)));
+    }
+
+    /// <summary>
+    ///     Validates that a rule without a fix is the default fixability and that the fixabilities grow with their coverage.
+    /// </summary>
+    [Fact]
+    public void RuleFixability_Values_DefaultIsNoneAndCoverageGrows()
+    {
+        // Arrange: the three values
+
+        // Act and assert: none is the default, and partial lies between none and full
+        Assert.Multiple(
+            () => Assert.Equal(RuleFixability.None, default),
+            () => Assert.True(RuleFixability.None < RuleFixability.Partial),
+            () => Assert.True(RuleFixability.Partial < RuleFixability.Full));
     }
 }

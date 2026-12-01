@@ -424,6 +424,7 @@ public class TrailingSpacesRuleTests
         // Act and assert: the phase and the relaxation, and the null checks that fire when the method is called
         Assert.Equal(FixPhase.Layout, rule.Phase);
         Assert.Equal(DataRelaxation.None, rule.Relaxation);
+        Assert.Equal(RuleFixability.Partial, TrailingSpacesRule.Descriptor.Fixability);
         Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!, FixContext.Default)).ParamName);
         Assert.Equal("context", Assert.Throws<ArgumentNullException>(() => rule.Analyze(document, null!)).ParamName);
     }

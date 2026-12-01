@@ -612,6 +612,7 @@ public class EmptyLinesRuleTests
         // Act and assert: phase, relaxation, and the named null arguments
         Assert.Equal(FixPhase.Layout, rule.Phase);
         Assert.Equal(DataRelaxation.None, rule.Relaxation);
+        Assert.Equal(RuleFixability.Partial, EmptyLinesRule.Descriptor.Fixability);
         Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!, FixContext.Default)).ParamName);
         Assert.Equal("context", Assert.Throws<ArgumentNullException>(() => rule.Analyze(document, null!)).ParamName);
     }

@@ -22,6 +22,7 @@ using System.Reflection;
 using System.Runtime.Versioning;
 using DemaConsulting.YamlLint.Configuration;
 using DemaConsulting.YamlLint.FileSelection;
+using DemaConsulting.YamlLint.Fixing;
 using DemaConsulting.YamlLint.Linting;
 using DemaConsulting.YamlLint.Rules;
 using DemaConsulting.YamlLint.Tests.TestSupport;
@@ -866,5 +867,310 @@ public class YamlLintTests
             () => Assert.Equal(
                 [("braces", RuleLevel.Warning), ("brackets", RuleLevel.Warning)],
                 twoRelaxed.Select(p => (p.RuleId, p.Level))));
+    }
+
+    /// <summary>
+    ///     Test that a text with problems of several rules is fixed into a text that lints clean with the same settings.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Fix_ProblemsOfSeveralRules_AreFixedAndLintClean()
+    {
+        // Arrange: a text with trailing spaces, spacing, blank lines, a missing start marker, and a missing final line feed
+        var text = Yaml.LinesWithoutFinalNewline(
+            "a:" + Yaml.Spaces(3) + "1" + Yaml.Spaces(3),
+            "b :" + Yaml.Spaces(2) + "[ 1 ,2 ]",
+            "list:",
+            "-" + Yaml.Spaces(4) + "one",
+            string.Empty,
+            string.Empty,
+            string.Empty,
+            string.Empty,
+            "# a very long comment that goes on and on and on and on and on and on and on and on and on and on",
+            "z: last");
+
+        // Act: fix with the default settings
+        var fixedFile = YamlFixer.FixText(text, "a.yaml", YamlLintSettings.Default);
+
+        // Assert: the text lints clean, nothing was refused, and what changed is what the rules asked for
+        Assert.Multiple(
+            () => Assert.Empty(YamlLinter.LintText(fixedFile.FixedText, "a.yaml", YamlLintSettings.Default).Problems),
+            () => Assert.Empty(fixedFile.RefusedFixes),
+            () => Assert.Empty(fixedFile.RemainingProblems),
+            () => Assert.StartsWith("---\na: 1\nb: [1, 2]\nlist:\n- one\n\n\n# a very long comment", fixedFile.FixedText, StringComparison.Ordinal),
+            () => Assert.EndsWith("\nz: last\n", fixedFile.FixedText, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Test that a fix keeps the data that the YAML loads to: spellings that mean something in YAML 1.1, quoted values,
+    ///     anchors and aliases, and the content of block scalars stay as they are.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Fix_ValuesAndStructure_AreKeptAsTheyAre()
+    {
+        // Arrange: values that YAML 1.1 reads as a boolean and as an octal number, a quoted value, an anchor and its alias, and a
+        // block scalar with a trailing space, in a document with spacing problems around them
+        var text = Yaml.Lines(
+            "---",
+            "flag:" + Yaml.Spaces(3) + "yes",
+            "mode:" + Yaml.Spaces(2) + "010",
+            "quoted: '010'",
+            "base: &b {x: 1}",
+            "copy:" + Yaml.Spaces(2) + "*b",
+            "text: |",
+            "  keep" + Yaml.Spaces(2),
+            "  me");
+
+        // Act: fix with the default settings
+        var fixedFile = YamlFixer.FixText(text, "a.yaml", YamlLintSettings.Default);
+
+        // Assert: only the spacing changed, and the trailing space inside the block scalar is a problem that stays
+        var remaining = Assert.Single(fixedFile.RemainingProblems);
+        Assert.Multiple(
+            () => Assert.Equal(
+                Yaml.Lines("---", "flag: yes", "mode: 010", "quoted: '010'", "base: &b {x: 1}", "copy: *b", "text: |", "  keep" + Yaml.Spaces(2), "  me"),
+                fixedFile.FixedText),
+            () => Assert.Equal(("trailing-spaces", 8, false), (remaining.RuleId, remaining.Line, remaining.Fixable)));
+    }
+
+    /// <summary>
+    ///     Test that a fix that would change the data is refused and reported, while the other fixes are applied.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Fix_ChangeOfData_IsRefusedAndReported()
+    {
+        // Arrange: two documents with a trailing space, and settings that forbid the marker that separates them
+        var text = Yaml.Lines("a: 1" + Yaml.Spaces(1), "---", "b: 2");
+        var settings = new YamlLintSettings()
+            .WithRule("trailing-spaces", RuleSettings.Enable())
+            .WithRule("document-start", RuleSettings.Enable(RuleLevel.Error, ("present", OptionValue.Boolean(false))));
+
+        // Act: fix
+        var fixedFile = YamlFixer.FixText(text, "a.yaml", settings);
+
+        // Assert: the space is fixed, the separating marker stays, and the refusal is reported with its reason
+        var refused = Assert.Single(fixedFile.RefusedFixes);
+        Assert.Multiple(
+            () => Assert.Equal(Yaml.Lines("a: 1", "---", "b: 2"), fixedFile.FixedText),
+            () => Assert.Equal("document-start", refused.RuleId),
+            () => Assert.False(string.IsNullOrWhiteSpace(refused.Reason)),
+            () => Assert.Equal(["document-start"], fixedFile.RemainingProblems.Select(problem => problem.RuleId)));
+    }
+
+    /// <summary>
+    ///     Test that a file that does not parse is not modified and reports its syntax problem.
+    /// </summary>
+    [Fact]
+    public async Task YamlLint_Fix_FileThatDoesNotParse_IsNotModifiedAndReported()
+    {
+        // Arrange: a file with an unclosed flow sequence and a trailing space
+        using var temp = new TempDirectory();
+        var content = "a: [1" + Yaml.Spaces(1) + "\nb: 2\n";
+        var path = temp.WriteFile("a.yaml", content);
+
+        // Act: fix the folder
+        var result = await YamlFixer.FixFilesAsync(
+            new FixFilesRequest { Settings = YamlLintSettings.Default, WorkingDirectory = temp.Path },
+            TestContext.Current.CancellationToken);
+
+        // Assert: the file is as it was and the syntax problem is reported
+        var file = Assert.Single(result.Files);
+        Assert.Multiple(
+            () => Assert.Equal(content, File.ReadAllText(path)),
+            () => Assert.False(file.WasWritten),
+            () => Assert.Contains(file.RemainingProblems, problem => problem.RuleId == "syntax"));
+    }
+
+    /// <summary>
+    ///     Test that a fixed file keeps its encoding, its byte order mark, and its line endings.
+    /// </summary>
+    [Fact]
+    public async Task YamlLint_Fix_Files_KeepEncodingByteOrderMarkAndLineEndings()
+    {
+        // Arrange: a UTF-16 file with a byte order mark and carriage return and line feed endings, with a trailing space
+        using var temp = new TempDirectory();
+        var encoding = new System.Text.UnicodeEncoding(false, true);
+        await File.WriteAllBytesAsync(
+            temp.Combine("a.yaml"),
+            [.. encoding.GetPreamble(), .. encoding.GetBytes(Yaml.LinesCrlf("---", "a: \u00E9" + Yaml.Spaces(2), "b: 2"))],
+            TestContext.Current.CancellationToken);
+
+        // Act: fix the folder with the settings that do not ask for another line ending
+        var settings = YamlLintSettings.Default.WithRule("new-lines", RuleSettings.Disable());
+        await YamlFixer.FixFilesAsync(
+            new FixFilesRequest { Settings = settings, WorkingDirectory = temp.Path },
+            TestContext.Current.CancellationToken);
+
+        // Assert: the bytes are those of the fixed text in the same encoding, with the mark and the line endings
+        var written = await File.ReadAllBytesAsync(temp.Combine("a.yaml"), TestContext.Current.CancellationToken);
+        byte[] expected = [.. encoding.GetPreamble(), .. encoding.GetBytes(Yaml.LinesCrlf("---", "a: \u00E9", "b: 2"))];
+        Assert.Equal(expected, written);
+    }
+
+    /// <summary>
+    ///     Test that only the files that changed are written.
+    /// </summary>
+    [Fact]
+    public async Task YamlLint_Fix_Files_AreWrittenOnlyWhenChanged()
+    {
+        // Arrange: a clean file with an old time stamp and a file with a problem
+        using var temp = new TempDirectory();
+        var clean = temp.WriteFile("clean.yaml", Yaml.Lines("---", "a: 1"));
+        var stamp = new DateTime(2001, 2, 3, 4, 5, 6, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(clean, stamp);
+        var bad = temp.WriteFile("bad.yaml", Yaml.Lines("---", "a: 1" + Yaml.Spaces(1)));
+
+        // Act: fix the folder
+        var result = await YamlFixer.FixFilesAsync(
+            new FixFilesRequest { Settings = YamlLintSettings.Default, WorkingDirectory = temp.Path },
+            TestContext.Current.CancellationToken);
+
+        // Assert: the clean file was not touched, the other was written, and the result counts them
+        Assert.Multiple(
+            () => Assert.Equal(stamp, File.GetLastWriteTimeUtc(clean)),
+            () => Assert.Equal(Yaml.Lines("---", "a: 1"), File.ReadAllText(bad)),
+            () => Assert.Equal((2, 1), (result.FilesChecked, result.FilesChanged)),
+            () => Assert.Equal([true, false], result.Files.OrderBy(file => file.DisplayPath, StringComparer.Ordinal).Select(file => file.WasWritten)));
+    }
+
+    /// <summary>
+    ///     Test that the rule settings, the directive comments, and the ignore patterns of a rule decide what is fixed.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Fix_RuleSettingsDirectivesAndIgnorePatterns_AreHonored()
+    {
+        // Arrange: a text with a trailing space and a wide gap, and a directive that disables the colons rule on its second line
+        var text = Yaml.Lines("a:" + Yaml.Spaces(3) + "1" + Yaml.Spaces(1), "b:" + Yaml.Spaces(3) + "2" + Yaml.Spaces(1) + "# yamllint disable-line rule:colons");
+        var onlyTrailing = new YamlLintSettings().WithRule("trailing-spaces", RuleSettings.Enable());
+        var both = onlyTrailing.WithRule("colons", RuleSettings.Enable());
+        var ignored = onlyTrailing.WithRule("colons", RuleSettings.Enable() with { Ignore = IgnorePatternSet.Parse("generated/") });
+
+        // Act: fix with each set of settings and with an ignored and a not ignored path
+        var withTrailing = YamlFixer.FixText(text, "a.yaml", onlyTrailing);
+        var withBoth = YamlFixer.FixText(text, "a.yaml", both);
+        var inIgnoredPath = YamlFixer.FixText(text, "generated/a.yaml", ignored);
+
+        // Assert: a rule that is not enabled, a line that a directive names, and a path that the ignore patterns match are not fixed
+        Assert.Multiple(
+            () => Assert.Equal(
+                Yaml.Lines("a:" + Yaml.Spaces(3) + "1", "b:" + Yaml.Spaces(3) + "2" + Yaml.Spaces(1) + "# yamllint disable-line rule:colons"),
+                withTrailing.FixedText),
+            () => Assert.Equal(
+                Yaml.Lines("a: 1", "b:" + Yaml.Spaces(3) + "2" + Yaml.Spaces(1) + "# yamllint disable-line rule:colons"),
+                withBoth.FixedText),
+            () => Assert.Equal(withTrailing.FixedText, inIgnoredPath.FixedText));
+    }
+
+    /// <summary>
+    ///     Test that a lint run says for each problem whether a fix run repairs it.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_Problems_ReportWhetherTheyAreFixable()
+    {
+        // Arrange: a trailing space, a forbidden flow mapping, and trailing spaces inside a block scalar
+        var settings = new YamlLintSettings()
+            .WithRule("trailing-spaces", RuleSettings.Enable())
+            .WithRule("braces", RuleSettings.Enable(RuleLevel.Error, ("forbid", OptionValue.Boolean(true))));
+        var text = Yaml.Lines("a: 1" + Yaml.Spaces(1), "b: {c: 1}", "d: |", "  e" + Yaml.Spaces(1));
+
+        // Act: lint the text and a text that does not parse
+        var problems = YamlLinter.LintText(text, "a.yaml", settings).Problems;
+        var invalid = YamlLinter.LintText("a: [1\n", "a.yaml", settings).Problems;
+
+        // Assert: only the first trailing space can be fixed, and no problem of a text that does not parse can
+        Assert.Multiple(
+            () => Assert.Equal(
+                [("trailing-spaces", 1, true), ("braces", 2, false), ("trailing-spaces", 4, false)],
+                problems.Select(problem => (problem.RuleId, problem.Line, problem.Fixable))),
+            () => Assert.NotEmpty(invalid),
+            () => Assert.All(invalid, problem => Assert.False(problem.Fixable)));
+    }
+
+    /// <summary>
+    ///     Test that the problems that a fix leaves are those that a lint of the fixed text reports.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Fix_RemainingProblems_AreThoseOfTheFixedText()
+    {
+        // Arrange: a text with a problem that is fixed and one that cannot be, with the second at warning level
+        var settings = new YamlLintSettings()
+            .WithRule("trailing-spaces", RuleSettings.Enable())
+            .WithRule("braces", RuleSettings.Enable(RuleLevel.Warning, ("forbid", OptionValue.Boolean(true))));
+        var text = Yaml.Lines("a: {b: 1}" + Yaml.Spaces(1));
+
+        // Act: fix, and lint the fixed text
+        var fixedFile = YamlFixer.FixText(text, "a.yaml", settings);
+        var linted = YamlLinter.LintText(fixedFile.FixedText, "a.yaml", settings);
+
+        // Assert: the same problems, with their level and flag, and the counts of the result
+        var result = new FixResult([fixedFile], []);
+        Assert.Multiple(
+            () => Assert.Equal(linted.Problems, fixedFile.RemainingProblems),
+            () => Assert.Equal(["braces"], fixedFile.RemainingProblems.Select(problem => problem.RuleId)),
+            () => Assert.Equal((0, 1), (result.ErrorCount, result.WarningCount)));
+    }
+
+    /// <summary>
+    ///     Test that a dry run leaves the files as they are and reports the fixed text and its diff.
+    /// </summary>
+    [Fact]
+    public async Task YamlLint_Fix_DryRun_WritesNothingAndReportsTheFix()
+    {
+        // Arrange: a file with a problem
+        using var temp = new TempDirectory();
+        var content = Yaml.Lines("---", "a: 1" + Yaml.Spaces(2), "b: 2");
+        var path = temp.WriteFile("a.yaml", content);
+
+        // Act: fix without writing
+        var result = await YamlFixer.FixFilesAsync(
+            new FixFilesRequest { Settings = YamlLintSettings.Default, WorkingDirectory = temp.Path, WriteChanges = false },
+            TestContext.Current.CancellationToken);
+
+        // Assert: the file is as it was, and the result has the fixed text and the unified diff
+        var file = Assert.Single(result.Files);
+        Assert.Multiple(
+            () => Assert.Equal(content, File.ReadAllText(path)),
+            () => Assert.False(file.WasWritten),
+            () => Assert.Equal(Yaml.Lines("---", "a: 1", "b: 2"), file.FixedText),
+            () => Assert.Equal("--- a/a.yaml\n+++ b/a.yaml\n@@ -1,3 +1,3 @@\n ---\n-a: 1  \n+a: 1\n b: 2\n", file.ToUnifiedDiff()),
+            () => Assert.Equal(1, result.FilesChanged));
+    }
+
+    /// <summary>
+    ///     Test that a path that does not exist is a failure of the result while the other files are fixed.
+    /// </summary>
+    [Fact]
+    public async Task YamlLint_FixFiles_MissingPath_IsFailureAndOthersAreFixed()
+    {
+        // Arrange: a path that does not exist and a file with a problem
+        using var temp = new TempDirectory();
+        var path = temp.WriteFile("a.yaml", Yaml.Lines("---", "a: 1" + Yaml.Spaces(1)));
+
+        // Act: fix both paths
+        var result = await YamlFixer.FixFilesAsync(
+            new FixFilesRequest { Settings = YamlLintSettings.Default, WorkingDirectory = temp.Path, Paths = ["missing.yaml", "a.yaml"] },
+            TestContext.Current.CancellationToken);
+
+        // Assert: the missing path is a failure and the file was fixed
+        Assert.Multiple(
+            () => Assert.Equal(["missing.yaml"], result.Failures.Select(failure => failure.Path)),
+            () => Assert.Equal(Yaml.Lines("---", "a: 1"), File.ReadAllText(path)));
+    }
+
+    /// <summary>
+    ///     Test that a canceled token stops the fixing of files.
+    /// </summary>
+    [Fact]
+    public async Task YamlLint_FixFiles_CanceledToken_ThrowsOperationCanceled()
+    {
+        // Arrange: a file and a token that is already canceled
+        using var temp = new TempDirectory();
+        temp.WriteFile("a.yaml", "a: 1\n");
+        using var source = new CancellationTokenSource();
+        await source.CancelAsync();
+
+        // Act and assert: fixing is canceled
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => YamlFixer.FixFilesAsync(
+            new FixFilesRequest { Settings = YamlLintSettings.Default, WorkingDirectory = temp.Path },
+            source.Token));
     }
 }

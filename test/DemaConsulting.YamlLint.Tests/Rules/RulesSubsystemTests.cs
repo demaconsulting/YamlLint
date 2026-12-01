@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using DemaConsulting.YamlLint.Fixing;
 using DemaConsulting.YamlLint.Rules;
 using DemaConsulting.YamlLint.Tests.TestSupport;
 
@@ -911,5 +912,92 @@ public class RulesSubsystemTests
         // Assert: only the tokens that are followed by two more tokens may be checked, and the comment before them is kept
         Assert.Equal(stream.Tokens.Count - 2, stream.CheckedCount);
         Assert.Equal(["# top"], stream.Comments.Select(c => c.Text));
+    }
+
+    /// <summary>
+    ///     Validates that the fix of every fixable rule, created through the catalog, has the findings of the rule, edits that
+    ///     remove them, and keeps the data that the text loads to.
+    /// </summary>
+    /// <param name="ruleId">The rule.</param>
+    /// <param name="text">A text that the rule reports and fixes with its default options.</param>
+    [Theory]
+    [InlineData("trailing-spaces", "a: 1   \nb: 2\t\n")]
+    [InlineData("new-line-at-end-of-file", "a: 1")]
+    [InlineData("new-lines", "a: 1\r\nb: 2\r\n")]
+    [InlineData("empty-lines", "a: 1\n\n\n\n\nb: 2\n")]
+    [InlineData("line-length", "# word word word word word word word word word word word word word word word word word word word word\n")]
+    [InlineData("document-start", "a: 1\n")]
+    [InlineData("document-end", "a: 1\n")]
+    [InlineData("colons", "a  :   1\n")]
+    [InlineData("commas", "a: [1 ,2]\n")]
+    [InlineData("hyphens", "-    a\n-   b\n")]
+    [InlineData("braces", "a: {  b: 1  }\n")]
+    [InlineData("brackets", "a: [  1, 2  ]\n")]
+    [InlineData("comments", "a: 1 # c\n#bad\n")]
+    [InlineData("comments-indentation", "a: 1\n  # indented\nb: 2\n")]
+    public void RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData(string ruleId, string text)
+    {
+        // Arrange: the rule created through the catalog and the document that it reports
+        var rule = Assert.IsAssignableFrom<IFixableRule>(RuleCatalog.Create(ruleId, new Dictionary<string, OptionValue>()).Rule);
+        var document = SourceDocument.Create(text);
+
+        // Act: analyze the document and apply the edits of all fixes
+        var fixes = rule.Analyze(document, FixContext.For(document)).ToList();
+        var fixedText = TextEditor.Apply(text, fixes.SelectMany(fix => fix.Edits));
+
+        // Assert: every finding of the rule has a fix, the rule reports nothing after the fix, and the data is the same
+        var before = DataSnapshot.TryRead(text);
+        var after = DataSnapshot.TryRead(fixedText);
+        var sameData = before is not null && after is not null && before.IsEquivalentTo(after, rule.Relaxation);
+        Assert.NotEmpty(fixes);
+        Assert.Multiple(
+            () => Assert.Equal(rule.Check(document), fixes.Select(fix => fix.Finding)),
+            () => Assert.All(fixes, fix => Assert.True(fix.IsFixable)),
+            () => Assert.Empty(rule.Check(SourceDocument.Create(fixedText))),
+            () => Assert.True(sameData));
+    }
+
+    /// <summary>
+    ///     Validates that a finding that a fixable rule leaves to the user, such as a forbidden flow collection, is reported
+    ///     without edits.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_FixableRules_ForbiddenFlowCollection_IsReportedWithoutFix()
+    {
+        // Arrange: the rules for braces and brackets created through the catalog with the option that forbids them
+        var options = new Dictionary<string, OptionValue> { ["forbid"] = OptionValue.Boolean(true) };
+        var document = SourceDocument.Create("a: {b: 1}\nc: [1, 2]\n");
+
+        // Act: analyze the document with both rules
+        var braces = Assert.IsAssignableFrom<IFixableRule>(RuleCatalog.Create("braces", options).Rule).Analyze(document, FixContext.For(document)).ToList();
+        var brackets = Assert.IsAssignableFrom<IFixableRule>(RuleCatalog.Create("brackets", options).Rule).Analyze(document, FixContext.For(document)).ToList();
+
+        // Assert: each rule reports its collection and has no fix for it
+        Assert.Multiple(
+            () => Assert.Equal(1, Assert.Single(braces).Finding.Line),
+            () => Assert.Equal(2, Assert.Single(brackets).Finding.Line),
+            () => Assert.All(braces.Concat(brackets), fix => Assert.False(fix.IsFixable)));
+    }
+
+    /// <summary>
+    ///     Validates that every implemented rule states a fixability exactly when it implements the fixable contract, and that
+    ///     the catalog reports the same value.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_ImplementedRules_FixabilityMatchesTheContract()
+    {
+        // Arrange: every implemented rule, created through the catalog with its defaults
+        var rules = RuleCatalog.ImplementedRuleIds
+            .Select(id => (Id: id, Rule: RuleCatalog.Create(id, new Dictionary<string, OptionValue>()).Rule))
+            .ToList();
+
+        // Act: ask the catalog for the fixability of each
+        var fixabilities = rules.Select(r => (r.Id, r.Rule, Fixability: RuleCatalog.GetFixability(r.Id))).ToList();
+
+        // Assert: a rule that has a fix says partial or full, every other rule says none
+        Assert.Multiple(
+            () => Assert.NotEmpty(fixabilities),
+            () => Assert.All(fixabilities, f => Assert.Equal(f.Rule is IFixableRule, f.Fixability != RuleFixability.None)),
+            () => Assert.Equal(RuleFixability.None, RuleCatalog.GetFixability("syntax")));
     }
 }
