@@ -3,7 +3,9 @@
 #
 # The DirectiveMap unit finds the `# yamllint` directive comments of a document with the YamlDotNet scanner and
 # answers which rules are disabled on which lines and whether the whole file is disabled. YamlDotNet is a runtime
-# OTS item, so its requirements are children of the unit requirements that rely on them.
+# OTS item, so its requirements are children of the unit requirements that rely on them. The supported line
+# endings are a line feed and a carriage return followed by a line feed, as in SourceDocument. Each requirement
+# states one observable behavior.
 
 sections:
   - title: YamlLint Requirements
@@ -14,76 +16,175 @@ sections:
             requirements:
               - id: YamlLint-DirectiveMap-DisableEnable
                 title: >-
-                  The DirectiveMap shall treat `# yamllint disable` as disabling the rules from its own line on
-                  and `# yamllint enable` as enabling them again from its own line on, in a comment on a line
-                  of its own or trailing other content, with later directives adding to or removing from the
-                  set of disabled rules.
+                  The DirectiveMap shall treat `# yamllint disable` as disabling the rules from its own line
+                  on.
                 justification: |
-                  This is how yamllint ranges work: a user wraps lines that are allowed to break a rule between
-                  a disable and an enable comment, and the line of the comment itself belongs to the range it
-                  starts.
+                  This is how yamllint ranges start: a user wraps lines that are allowed to break a rule
+                  between a disable and an enable comment, and the line of the comment itself belongs to the
+                  range it starts.
                 tests:
                   - DirectiveMap_IsDisabled_DisableWithoutRules_DisablesAllRulesFromItsLine
+
+              - id: YamlLint-DirectiveMap-Enable
+                title: >-
+                  The DirectiveMap shall treat `# yamllint enable` as enabling the rules again from its own
+                  line on.
+                justification: |
+                  This is how yamllint ranges end; the line of the comment itself is already enabled.
+                tests:
                   - DirectiveMap_IsDisabled_EnableAfterDisable_EndsRangeOnItsOwnLine
+
+              - id: YamlLint-DirectiveMap-Accumulation
+                title: >-
+                  The DirectiveMap shall let later `disable` and `enable` comments add rules to, and remove
+                  rules from, the set of disabled rules.
+                justification: |
+                  Ranges for different rules overlap in practice, and each directive changes only the rules
+                  that it names.
+                tests:
                   - DirectiveMap_IsDisabled_SeveralDisables_AddUp
+                  - DirectiveMap_IsDisabled_EnableWithRules_ReEnablesOnlyListedRules
+
+              - id: YamlLint-DirectiveMap-DisablePlacement
+                title: >-
+                  The DirectiveMap shall treat a `disable` or `enable` comment the same whether it is on a line
+                  of its own or trails other content.
+                justification: |
+                  yamllint applies a range directive from the line of the comment, wherever on the line it is.
+                tests:
                   - DirectiveMap_IsDisabled_TrailingDisable_AppliesFromItsLine
 
               - id: YamlLint-DirectiveMap-DisableLine
                 title: >-
-                  The DirectiveMap shall treat `# yamllint disable-line` as disabling the rules on its own line
-                  when it trails other content and on the next line when it is on a line of its own.
+                  The DirectiveMap shall treat `# yamllint disable-line` that trails other content as
+                  disabling the rules on its own line only.
                 justification: |
-                  This is how yamllint silences a single line: a trailing comment for the line it is on, and a
-                  comment above for the line below.
+                  This is how yamllint silences a single line with a trailing comment.
                 tests:
                   - DirectiveMap_IsDisabled_TrailingDisableLine_AppliesToItsOwnLine
+
+              - id: YamlLint-DirectiveMap-DisableLineNext
+                title: >-
+                  The DirectiveMap shall treat `# yamllint disable-line` on a line of its own as disabling the
+                  rules on the next line only.
+                justification: |
+                  This is how yamllint silences a single line with a comment above it.
+                tests:
                   - DirectiveMap_IsDisabled_OwnLineDisableLine_AppliesToNextLine
 
               - id: YamlLint-DirectiveMap-DisableFile
                 title: >-
-                  The DirectiveMap shall treat a first line that consists of `# yamllint disable-file` as
-                  disabling the whole file, and shall not treat that comment as a directive anywhere else.
+                  The DirectiveMap shall report the whole file as disabled when its first line consists of
+                  `# yamllint disable-file`.
                 justification: |
-                  yamllint skips a file only when its first line is this comment; anywhere else it has no
-                  effect, which keeps a file from being skipped by accident.
+                  yamllint skips a file when its first line is this comment.
                 tests:
                   - DirectiveMap_FileDisabled_DisableFileOnFirstLine_IsTrue
+
+              - id: YamlLint-DirectiveMap-DisableFileOnlyFirstLine
+                title: >-
+                  The DirectiveMap shall not treat `# yamllint disable-file` as a directive anywhere but on
+                  the first line.
+                justification: |
+                  Anywhere else the comment has no effect in yamllint, which keeps a file from being skipped by
+                  accident.
+                tests:
                   - DirectiveMap_FileDisabled_DisableFileNotOnFirstLine_IsFalse
 
               - id: YamlLint-DirectiveMap-RuleLists
                 title: >-
-                  The DirectiveMap shall apply a directive to the rules that are listed with `rule:` items, or
-                  to all rules when none is listed, and shall give names that are not rules no effect on the
-                  rules.
+                  The DirectiveMap shall apply a directive only to the rules that are listed with `rule:`
+                  items.
                 justification: |
-                  Directives usually name the one rule that a line breaks on purpose, so that other findings
-                  on the line are still reported.
+                  Directives usually name the one rule that a line breaks on purpose, so that other findings on
+                  the line are still reported.
                 tests:
                   - DirectiveMap_IsDisabled_DisableWithRules_DisablesOnlyListedRules
                   - DirectiveMap_IsDisabled_EnableWithRules_ReEnablesOnlyListedRules
                   - DirectiveMap_IsDisabled_DisableLineWithRules_DisablesOnlyListedRules
+
+              - id: YamlLint-DirectiveMap-RuleListsAll
+                title: >-
+                  The DirectiveMap shall apply a directive without `rule:` items to all rules.
+                justification: |
+                  yamllint disables or enables every rule when no rule is named.
+                tests:
+                  - DirectiveMap_IsDisabled_DisableWithoutRules_DisablesAllRulesFromItsLine
+
+              - id: YamlLint-DirectiveMap-RuleListsUnknown
+                title: >-
+                  The DirectiveMap shall give a name that is not a rule no effect on the rules.
+                justification: |
+                  A misspelled rule name must not switch other rules off.
+                tests:
                   - DirectiveMap_IsDisabled_UnknownRuleId_DoesNotDisableKnownRules
 
               - id: YamlLint-DirectiveMap-CommentsOnly
                 title: >-
-                  The DirectiveMap shall recognize directives only in real comments of the exact form, never in
-                  quoted, plain, or block scalars and never in text that only resembles a directive, shall keep
-                  the directives that were read before the text stops being well-formed YAML, and shall work
-                  with any line ending and with a last line that has no terminator.
+                  The DirectiveMap shall recognize directives only in real comments, never in quoted, plain,
+                  or block scalars.
                 justification: |
                   A value such as a quoted string or a block of embedded text must not switch rules off by
-                  accident. A file with a syntax error still has the directives above the error, and the
-                  scanner must never keep the engine from finishing.
+                  accident.
                 children:
                   - YamlLint-OTS-YamlDotNet-Comments
                   - YamlLint-OTS-YamlDotNet-Positions
                 tests:
                   - DirectiveMap_Create_NoDirectives_DisablesNothing
-                  - DirectiveMap_IsDisabled_NearMissComment_IsNotADirective
                   - DirectiveMap_IsDisabled_HashInsideScalars_IsNotADirective
+
+              - id: YamlLint-DirectiveMap-ExactForm
+                title: >-
+                  The DirectiveMap shall not treat a comment that only resembles a directive as a directive.
+                justification: |
+                  yamllint requires the exact spelling, so a near miss must not suppress anything.
+                tests:
+                  - DirectiveMap_IsDisabled_NearMissComment_IsNotADirective
+
+              - id: YamlLint-DirectiveMap-ScannerFailure
+                title: >-
+                  The DirectiveMap shall keep the directives that were read before the text stops being
+                  well-formed YAML, and shall finish when the scanner fails.
+                justification: |
+                  A file with a syntax error still has the directives above the error, and the scanner must
+                  never keep the engine from finishing.
+                tests:
                   - DirectiveMap_IsDisabled_ScannerFailureAfterDirective_KeepsEarlierDirectives
                   - DirectiveMap_Create_ScannerErrorTokens_EndsAndKeepsEarlierDirectives
+
+              - id: YamlLint-DirectiveMap-LineEndings
+                title: >-
+                  The DirectiveMap shall find directives in documents whose lines end with a line feed or with
+                  a carriage return and a line feed, and shall not treat a lone carriage return as a line
+                  ending.
+                justification: |
+                  These are the line endings that the line model of the rules supports, so the directives and
+                  the findings must agree on which line is which.
+                tests:
+                  - DirectiveMap_IsDisabled_SupportedLineEndings_GiveSameDisabledLines
                   - DirectiveMap_IsDisabled_CrlfDocument_FindsDirectives
+                  - DirectiveMap_IsDisabled_LoneCarriageReturn_IsNotALineEnding
+
+              - id: YamlLint-DirectiveMap-LastLine
+                title: >-
+                  The DirectiveMap shall find a directive on a last line that has no line terminator.
+                justification: |
+                  Files often lack a final newline.
+                tests:
                   - DirectiveMap_IsDisabled_DirectiveOnLastLineWithoutTerminator_IsFound
+
+              - id: YamlLint-DirectiveMap-EmptyText
+                title: >-
+                  The DirectiveMap shall disable nothing for the empty text.
+                justification: |
+                  An empty file has no directives.
+                tests:
                   - DirectiveMap_Create_EmptyText_DisablesNothing
+
+              - id: YamlLint-DirectiveMap-NullDocument
+                title: >-
+                  The DirectiveMap shall reject a null document with an argument null exception.
+                justification: |
+                  A missing value is a caller error that must be reported at the call.
+                tests:
                   - DirectiveMap_Create_NullDocument_ThrowsArgumentNullException

@@ -154,6 +154,88 @@ public class DocumentLinterTests
     }
 
     /// <summary>
+    ///     For each implemented rule, a text that violates it and the problem that is expected.
+    /// </summary>
+    private static readonly (string RuleId, string Text, int Line, int Column, string Message)[] Samples =
+    [
+        ("trailing-spaces", "a: 1 \n", 1, 5, "trailing spaces"),
+        ("line-length", "a: " + new string('x', 40) + " " + new string('y', 40) + "\n", 1, 81, "line too long (84 > 80 characters)"),
+        ("empty-lines", "a: 1\n\n\n\nb: 2\n", 4, 1, "too many blank lines (3 > 2)"),
+        ("new-line-at-end-of-file", "a: 1", 1, 5, "no new line character at the end of file"),
+        ("new-lines", "a: 1\r\n", 1, 5, "wrong new line character: expected \\n")
+    ];
+
+    /// <summary>
+    ///     Gets, for each implemented rule, a text that violates it and the problem that is expected.
+    /// </summary>
+    /// <returns>Rows of rule, text, line, column, and message.</returns>
+    public static TheoryData<string, string, int, int, string> RuleSamples()
+    {
+        var data = new TheoryData<string, string, int, int, string>();
+        foreach (var (ruleId, text, line, column, message) in Samples)
+        {
+            data.Add(ruleId, text, line, column, message);
+        }
+
+        return data;
+    }
+    /// <summary>
+    ///     Validates that every implemented rule is created, run, and reported with all fields of its
+    ///     problem when it is enabled.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(RuleSamples))]
+    public void DocumentLinter_Lint_EachImplementedRule_ReportsProblemWithAllFields(
+        string ruleId,
+        string text,
+        int line,
+        int column,
+        string message)
+    {
+        // Arrange: only the rule under test is enabled
+
+        // Act: lint the sample that violates it
+        var problems = Lint(text, Enabling(ruleId));
+
+        // Assert: exactly one problem with every field set
+        Assert.Equal([new LintProblem("a.yaml", line, column, RuleLevel.Error, ruleId, message)], problems);
+    }
+
+    /// <summary>
+    ///     Validates that the samples cover every implemented rule, so that a new rule needs a sample.
+    /// </summary>
+    [Fact]
+    public void DocumentLinter_Lint_RuleSamples_CoverEveryImplementedRule()
+    {
+        // Arrange: the rules with a sample
+
+        // Act: read the identifiers of the samples
+        var sampled = Samples.Select(sample => sample.RuleId).Order(StringComparer.Ordinal);
+
+        // Assert: they are the implemented rules
+        Assert.Equal([.. RuleCatalog.ImplementedRuleIds.Order(StringComparer.Ordinal)], sampled);
+    }
+
+    /// <summary>
+    ///     Validates that a rule that is enabled together with all others is run with the others, in one pass.
+    /// </summary>
+    [Fact]
+    public void DocumentLinter_Lint_AllImplementedRulesEnabled_EachReportsItsOwnProblem()
+    {
+        // Arrange: a text that breaks every implemented rule once
+        var text = "a: 1 \r\n" + "b: " + new string('x', 40) + " " + new string('y', 40) + "\r\n\r\n\r\n\r\nc: 3";
+        var settings = Enabling([.. RuleCatalog.ImplementedRuleIds]);
+
+        // Act: lint
+        var problems = Lint(text, settings);
+
+        // Assert: the problems of all five rules are present
+        Assert.Equal(
+            [.. RuleCatalog.ImplementedRuleIds.Order(StringComparer.Ordinal)],
+            problems.Select(p => p.RuleId).Distinct().Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>
     ///     Validates that a rule that is not enabled reports nothing.
     /// </summary>
     [Fact]

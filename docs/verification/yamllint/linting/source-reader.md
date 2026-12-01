@@ -16,8 +16,11 @@ N/A - standard test environment.
 - UTF-8 without a mark, with non-ASCII characters and a character outside the basic plane, is decoded unchanged.
 - The marks of UTF-8, UTF-16 in both byte orders, and UTF-32 in both byte orders select the encoding, are removed,
   and leave carriage return and line feed endings alone.
-- Invalid UTF-8 and a truncated UTF-16 text are reported with a message that names the encoding.
-- The empty file gives the empty text; a doubled mark is removed completely; a `null` array is rejected.
+- Invalid UTF-8, a truncated UTF-16 text, and invalid bytes behind the marks of UTF-16 and UTF-32 in both byte orders
+  (a lone surrogate, a value above the last code point, an incomplete value) are reported with a message that names
+  the encoding and with an empty text.
+- The empty file gives the empty text; a doubled mark is removed completely for every encoding; the UTF-32 little
+  endian mark alone gives the empty text, not a null character; a `null` array is rejected.
 
 #### Test Scenarios
 
@@ -33,6 +36,19 @@ names UTF-8 and an empty text. This scenario is tested by `SourceReader_TryDecod
 
 **SourceReader_TryDecode_TruncatedUtf16_ReportsError**: A UTF-16 mark followed by one byte makes decoding fail with
 an error that names UTF-16. This scenario is tested by `SourceReader_TryDecode_TruncatedUtf16_ReportsError`.
+
+**SourceReader_TryDecode_InvalidBytesBehindMark_ReportsErrorNamingEncoding**: For UTF-8, UTF-16 in both byte orders,
+and UTF-32 in both byte orders, bytes that the encoding rejects (a lone continuation byte, a lone surrogate, an odd
+number of bytes, a value above the last code point, an incomplete value) make decoding fail with an empty text and
+a message that names the encoding. This scenario is tested by
+`SourceReader_TryDecode_InvalidBytesBehindMark_ReportsErrorNamingEncoding`.
+
+**SourceReader_TryDecode_DoubledMark_RemovesBothMarks**: For each of the five marked encodings, two marks before the
+text are both removed. This scenario is tested by `SourceReader_TryDecode_DoubledMark_RemovesBothMarks`.
+
+**SourceReader_TryDecode_Utf32LittleEndianMarkOnly_IsEmptyText**: The four bytes of the UTF-32 little endian mark,
+which start like the UTF-16 little endian mark, give the empty text. This scenario is tested by
+`SourceReader_TryDecode_Utf32LittleEndianMarkOnly_IsEmptyText`.
 
 **SourceReader_TryDecode_EmptyBytes_ReturnsEmptyText**: No bytes decode to the empty text. This scenario is tested by
 `SourceReader_TryDecode_EmptyBytes_ReturnsEmptyText`.

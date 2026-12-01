@@ -60,7 +60,8 @@ namespace DemaConsulting.YamlLint.Linting;
 ///         <c>Line</c> and <c>Column</c> (both 1-based; the column counts characters), <c>Level</c>
 ///         (<c>RuleLevel.Error</c> or <c>RuleLevel.Warning</c>, the level the settings give the rule), <c>RuleId</c>
 ///         (for example <c>line-length</c>; it is one of <c>RuleCatalog.ImplementedRuleIds</c> or the pseudo-rule
-///         <c>syntax</c> for YAML that does not parse, which is always checked and always reports an error), and
+///         <c>syntax</c> for YAML that does not parse, which is always checked (except in a file that
+///         <c># yamllint disable-file</c> skips) and always reports an error), and
 ///         <c>Message</c> (yamllint's wording for the implemented rules; for <c>syntax</c> it is <c>syntax error: </c>
 ///         followed by the reason that the YAML parser gives, such as <c>while parsing a block mapping, did not find
 ///         expected key</c>, reported at the line and column where the parser stopped). A <c>LintResult</c> orders its problems by file (in the order they
@@ -85,7 +86,8 @@ namespace DemaConsulting.YamlLint.Linting;
 ///         <c>displayPath</c> of <c>LintText</c>. Comment directives in the YAML (<c># yamllint disable</c>,
 ///         <c># yamllint enable</c>, <c># yamllint disable-line</c>, <c># yamllint disable-file</c>, each optionally
 ///         followed by <c>rule:name</c> items) switch rules off for a range of lines, as in yamllint; <c>disable-file</c>
-///         counts only when it is the whole first line of the file. A rule that is
+///         counts only when it is the whole first line of the file, and then skips the file entirely, so that not even
+///         a <c>syntax</c> problem is reported for it (the other directives never suppress <c>syntax</c>). A rule that is
 ///         enabled but not implemented by this version is accepted and silently not checked; the implemented rules are
 ///         listed in <c>DemaConsulting.YamlLint.Rules</c>.
 ///     </para>

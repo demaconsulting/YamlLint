@@ -32,9 +32,15 @@ and `FileSelector` (the walk, the ordering, and the failure reporting).
 - *Role*: Provider.
 - *Contract*: Takes the paths a user gave (or the working directory), the working directory, the root for the
   patterns, the YAML file patterns, and the ignore patterns. Returns the selected files in a deterministic order
-  with a display path for each, and a failure for each path that does not exist or cannot be read.
+  with a display path for each, and a failure for each path that does not exist or is not valid and for each
+  directory whose entries cannot be listed.
+- *Responsibility boundary*: The selector never opens a file. Whether a selected file can be read, or decoded as
+  text, is found by the caller that reads it (`YamlLinter`), which reports that failure itself. The selector's
+  failures therefore only concern paths and directories.
 - *Constraints*: Stateless and safe for concurrent use. Synchronous; it reads the file system and checks the
-  cancellation token between directories and files, throwing `OperationCanceledException`.
+  cancellation token between directories and files, and again before each file that it adds after a walk, throwing
+  `OperationCanceledException`. The request and the result are immutable: they copy the lists that they are given,
+  expose them read-only, and a null list, element, or ignore set is rejected when it is assigned.
 
 ### Design
 
@@ -49,7 +55,9 @@ once for the ignore patterns. `IgnorePatternSet` depends on no other unit of the
 All paths are matched as relative paths with `/` as the only separator, and matching is ordinal and case-sensitive on
 every operating system, so the same configuration selects the same files everywhere. The decision to follow the matching
 of the library that yamllint uses for negation, so that a later pattern can re-include a file below an ignored
-directory, is documented in `IgnorePatternSet`.
+directory, is documented in `IgnorePatternSet`. Consequently the selector skips an ignored directory without looking
+inside it only when the ignore set has no negation; when it has one, every directory is walked and the last pattern
+that matches each file decides.
 
 The subsystem uses only .NET base class library types and has no dependency on other subsystems. Its public types
 are `IgnorePatternSet`, `FileSelector`, `FileSelectionRequest`, `FileSelectionResult`, `SelectedFile`, and

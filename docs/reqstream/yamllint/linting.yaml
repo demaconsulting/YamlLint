@@ -7,8 +7,8 @@
 #   runs the configured rules on it, honors the `# yamllint` directive comments, the levels, and the per-rule
 #   ignore patterns, and returns the problems in a deterministic order; it combines file selection, settings,
 #   and rules into the library's entry points, linting a text and linting files
-# - These subsystem requirements are linked from the system-level requirements in
-#   docs/reqstream/yamllint.yaml
+# - Each requirement states one observable behavior; these subsystem requirements are linked from the
+#   system-level requirements in docs/reqstream/yamllint.yaml
 
 sections:
   - title: YamlLint Requirements
@@ -17,113 +17,343 @@ sections:
         requirements:
           - id: YamlLint-Linting-RunRules
             title: >-
-              The Linting subsystem shall create the rules that the settings enable once, reporting every
-              invalid option together before any file is checked, and shall run them on each document.
+              The Linting subsystem shall check each document with every enabled rule that this version
+              implements.
             justification: |
-              The enabled rules and their options are the description of what a run checks. A mistake in an
-              option must stop the run with the full list of what to correct, not show up as a problem in the
-              middle of the output or be ignored.
+              The enabled rules are the description of what a run checks. A rule that is enabled and
+              implemented must report its findings, and a rule that is enabled but not implemented yet must
+              not make a configuration fail.
             children:
               - YamlLint-DocumentLinter-RunsEnabledRules
-              - YamlLint-DocumentLinter-InvalidOptions
-              - YamlLint-DocumentLinter-LineRulesDespiteSyntaxErrors
+              - YamlLint-DocumentLinter-CatalogOrder
+              - YamlLint-DocumentLinter-NotImplementedRules
+              - YamlLint-DocumentLinter-NullArguments
             tests:
               - LintingSubsystem_ImplementedRules_EachReportsThroughEngine
 
+          - id: YamlLint-Linting-OptionPreflight
+            title: >-
+              The Linting subsystem shall reject settings that contain invalid rule options with an exception
+              that lists every invalid option, before it checks any text or file.
+            justification: |
+              A mistake in an option must stop the run with the full list of what to correct, not show up as a
+              problem in the middle of the output or be ignored.
+            children:
+              - YamlLint-DocumentLinter-InvalidOptions
+              - YamlLint-YamlLinter-TextInvalidOptions
+              - YamlLint-YamlLinter-FilesInvalidOptions
+            tests:
+              - LintingSubsystem_InvalidOptions_AreReportedTogetherBeforeAnyFileIsChecked
+
           - id: YamlLint-Linting-SyntaxProblems
             title: >-
-              The Linting subsystem shall report YAML that does not parse as a `syntax` problem at error
-              level with the position of the error, regardless of the rule settings, and shall still run the
-              line-based rules on that document.
+              The Linting subsystem shall report YAML that does not parse as a `syntax` problem at error level
+              with the position of the error, regardless of the rule settings.
             justification: |
-              A syntax error is always worth reporting and cannot be configured away by rule settings or
-              directives (only a whole file can be disabled). The line-based rules do not need valid YAML,
-              so their findings are reported as well, which shows everything that is wrong in one run.
+              A syntax error is always worth reporting and cannot be configured away by rule settings or by
+              the rule directives. Only a file that a `disable-file` directive skips is not checked at all, as
+              in yamllint.
             children:
               - YamlLint-SyntaxChecker-ReportsSyntaxError
               - YamlLint-SyntaxChecker-AcceptsValidYaml
               - YamlLint-DocumentLinter-SyntaxAlwaysOn
+              - YamlLint-DocumentLinter-SyntaxNotSuppressed
+              - YamlLint-YamlLinter-TextSyntax
+            tests:
+              - LintingSubsystem_InvalidYaml_ReportsSyntaxProblemAndLineRulesStillRun
+              - LintingSubsystem_Directives_SuppressByRuleLineAndFile
+
+          - id: YamlLint-Linting-SyntaxWithLineRules
+            title: >-
+              The Linting subsystem shall run the line-based rules on a document that has a syntax error.
+            justification: |
+              The line-based rules do not need valid YAML, so their findings are reported as well, which shows
+              everything that is wrong in one run.
+            children:
+              - YamlLint-DocumentLinter-LineRulesDespiteSyntaxErrors
             tests:
               - LintingSubsystem_InvalidYaml_ReportsSyntaxProblemAndLineRulesStillRun
 
           - id: YamlLint-Linting-Directives
             title: >-
-              The Linting subsystem shall honor `# yamllint` directive comments that disable and enable rules
-              from a line on, disable rules for one line, and disable a whole file, optionally for listed
-              rules, and shall recognize them only in real comments.
+              The Linting subsystem shall honor `# yamllint disable` and `# yamllint enable` comments, which
+              disable and enable rules from their own line on.
             justification: |
               Projects silence individual findings with directive comments in the YAML. They must work as they
-              do in yamllint, including that text in a quoted or block scalar is never a directive.
+              do in yamllint.
             children:
               - YamlLint-DirectiveMap-DisableEnable
+              - YamlLint-DirectiveMap-Enable
+              - YamlLint-DirectiveMap-Accumulation
+              - YamlLint-DirectiveMap-DisablePlacement
+              - YamlLint-DocumentLinter-DirectiveSuppression
+              - YamlLint-YamlLinter-TextDirectives
+            tests:
+              - LintingSubsystem_Directives_SuppressByRuleLineAndFile
+              - LintingSubsystem_DirectiveRangesAndScalarText_SuppressOnlyInRealComments
+
+          - id: YamlLint-Linting-DirectiveLine
+            title: >-
+              The Linting subsystem shall honor `# yamllint disable-line` comments, which disable rules for
+              their own line when they trail other content and for the next line when they are alone on a line.
+            justification: |
+              This is how yamllint silences a single line.
+            children:
               - YamlLint-DirectiveMap-DisableLine
-              - YamlLint-DirectiveMap-DisableFile
-              - YamlLint-DirectiveMap-RuleLists
-              - YamlLint-DirectiveMap-CommentsOnly
+              - YamlLint-DirectiveMap-DisableLineNext
             tests:
               - LintingSubsystem_Directives_SuppressByRuleLineAndFile
 
+          - id: YamlLint-Linting-DisableFile
+            title: >-
+              The Linting subsystem shall report no problem at all, a syntax problem included, for a file whose
+              first line is `# yamllint disable-file`.
+            justification: |
+              yamllint skips such a file entirely, which is also how a template that is not valid YAML is
+              excluded from the check. The comment has no effect anywhere else.
+            children:
+              - YamlLint-DirectiveMap-DisableFile
+              - YamlLint-DirectiveMap-DisableFileOnlyFirstLine
+              - YamlLint-DocumentLinter-DisableFile
+            tests:
+              - LintingSubsystem_Directives_SuppressByRuleLineAndFile
+
+          - id: YamlLint-Linting-DirectiveRuleLists
+            title: >-
+              The Linting subsystem shall apply a directive comment to the rules that are listed with `rule:`
+              items, or to all rules when none is listed, and shall give names that are not rules no effect.
+            justification: |
+              Directives usually name the one rule that a line breaks on purpose, so that other findings on the
+              line are still reported.
+            children:
+              - YamlLint-DirectiveMap-RuleLists
+              - YamlLint-DirectiveMap-RuleListsAll
+              - YamlLint-DirectiveMap-RuleListsUnknown
+            tests:
+              - LintingSubsystem_Directives_SuppressByRuleLineAndFile
+
+          - id: YamlLint-Linting-DirectiveCommentsOnly
+            title: >-
+              The Linting subsystem shall recognize directives only in real comments of the exact form, never
+              in quoted, plain, or block scalars.
+            justification: |
+              A value such as a quoted string or a block of embedded text must not switch rules off by
+              accident.
+            children:
+              - YamlLint-DirectiveMap-CommentsOnly
+              - YamlLint-DirectiveMap-ExactForm
+              - YamlLint-DirectiveMap-ScannerFailure
+              - YamlLint-DirectiveMap-LineEndings
+              - YamlLint-DirectiveMap-LastLine
+              - YamlLint-DirectiveMap-EmptyText
+              - YamlLint-DirectiveMap-NullDocument
+            tests:
+              - LintingSubsystem_DirectiveRangesAndScalarText_SuppressOnlyInRealComments
+
           - id: YamlLint-Linting-Levels
             title: >-
-              The Linting subsystem shall report the problems of a rule at the level of its settings, shall
-              not run rules that the settings disable, and shall not run a rule on the files that its ignore
-              patterns match.
+              The Linting subsystem shall report the problems of a rule at the level of its settings.
             justification: |
-              Projects adopt rules gradually; the configuration states which rules are errors, which are
-              warnings, which are off, and which do not apply to some files, and the results must follow it.
+              Projects adopt rules gradually; the configuration states which rules are errors and which are
+              warnings, and the results must follow it.
             children:
               - YamlLint-DocumentLinter-Levels
+              - YamlLint-YamlLinter-TextSettings
+            tests:
+              - LintingSubsystem_LevelsDisabledRulesAndRuleIgnore_AreHonored
+
+          - id: YamlLint-Linting-DisabledRules
+            title: >-
+              The Linting subsystem shall not report problems of a rule that the settings disable.
+            justification: |
+              A disabled rule is off.
+            children:
               - YamlLint-DocumentLinter-DisabledRules
+            tests:
+              - LintingSubsystem_LevelsDisabledRulesAndRuleIgnore_AreHonored
+
+          - id: YamlLint-Linting-RuleIgnore
+            title: >-
+              The Linting subsystem shall not report problems of a rule for a file that matches the ignore
+              patterns of that rule.
+            justification: |
+              A rule may not apply to generated or vendored files; the decision is per rule and relative to
+              the configuration, as in yamllint.
+            children:
               - YamlLint-DocumentLinter-RuleIgnore
+              - YamlLint-DocumentLinter-RuleIgnoreIsolated
+              - YamlLint-DocumentLinter-RuleIgnoreOutsideRoot
+              - YamlLint-YamlLinter-TextRuleIgnore
+              - YamlLint-YamlLinter-FilesRuleIgnore
             tests:
               - LintingSubsystem_LevelsDisabledRulesAndRuleIgnore_AreHonored
 
           - id: YamlLint-Linting-ProblemModel
             title: >-
               The Linting subsystem shall describe each problem with its file, line, column, level, rule, and
-              message, count the problems by level, and order them by line, column, and rule.
+              message.
             justification: |
-              Consumers format and filter problems by these fields and by level counts. A deterministic order
-              makes reports reproducible and comparable.
+              Consumers format and filter problems by these fields.
             children:
               - YamlLint-YamlLinter-ProblemFields
-              - YamlLint-DocumentLinter-Ordering
+              - YamlLint-YamlLinter-ResultArguments
+            tests:
+              - LintingSubsystem_ProblemsOfSeveralFiles_AreOrderedWithCompleteFields
+              - LintingSubsystem_Problems_AreOrderedAndCounted
+
+          - id: YamlLint-Linting-ProblemCounts
+            title: >-
+              The Linting subsystem shall count the problems of a result by level.
+            justification: |
+              Consumers decide the exit status of a run from the number of errors and warnings.
+            children:
+              - YamlLint-YamlLinter-ResultCounts
             tests:
               - LintingSubsystem_Problems_AreOrderedAndCounted
+
+          - id: YamlLint-Linting-ProblemOrdering
+            title: >-
+              The Linting subsystem shall order the problems by file in the order the files were checked, then
+              by line, column, and rule.
+            justification: |
+              A deterministic order makes reports reproducible and comparable.
+            children:
+              - YamlLint-DocumentLinter-Ordering
+            tests:
+              - LintingSubsystem_ProblemsOfSeveralFiles_AreOrderedWithCompleteFields
+              - LintingSubsystem_Problems_AreOrderedAndCounted
+
+          - id: YamlLint-Linting-Immutable
+            title: >-
+              The Linting subsystem shall provide results and requests whose lists neither the caller that
+              created them nor a consumer can change afterwards.
+            justification: |
+              Results and requests are shared between threads and passed between components, so they must not
+              change after they are created.
+            children:
+              - YamlLint-YamlLinter-ResultImmutable
+              - YamlLint-YamlLinter-RequestImmutable
+            tests:
+              - LintingSubsystem_Result_ListsCannotBeChanged
 
           - id: YamlLint-Linting-LintFiles
             title: >-
               The Linting subsystem shall select, read, and lint the files of a request with the settings, in
-              selection order, decoding each file from UTF-8, UTF-16, or UTF-32 and removing a byte order
-              mark, and shall report a file that cannot be read or decoded as a failure without stopping the
-              run.
+              selection order.
             justification: |
-              Applications and the tool lint a tree of files in one call. The files come in many encodings,
-              some may be unreadable, and a problem with one file must not hide the results of the others.
+              Applications and the tool lint a tree of files in one call.
             children:
               - YamlLint-YamlLinter-LintFiles
-              - YamlLint-YamlLinter-FileFailures
-              - YamlLint-SourceReader-Utf8
-              - YamlLint-SourceReader-ByteOrderMark
-              - YamlLint-SourceReader-InvalidEncoding
+              - YamlLint-YamlLinter-FilesDisplayPaths
+              - YamlLint-YamlLinter-FilesExplicit
+              - YamlLint-YamlLinter-FilesNullArguments
+            tests:
+              - LintingSubsystem_ConfigurationFile_LintsSelectedFiles
+
+          - id: YamlLint-Linting-FilesChecked
+            title: >-
+              The Linting subsystem shall count in a result the files that it read and checked, whether or not
+              they have problems, and not the files that are failures.
+            justification: |
+              A caller reports how many files were checked, and a run that checked nothing must not look like
+              a run that checked everything.
+            children:
+              - YamlLint-YamlLinter-FilesChecked
             tests:
               - LintingSubsystem_ConfigurationFile_LintsSelectedFiles
               - LintingSubsystem_MissingAndInvalidFiles_DoNotStopRun
 
+          - id: YamlLint-Linting-Encodings
+            title: >-
+              The Linting subsystem shall decode a file as UTF-8, or as UTF-16 or UTF-32 in either byte order
+              when the file starts with the byte order mark of that encoding.
+            justification: |
+              The files come in many encodings, and the text that is linted must be the text that the file
+              holds.
+            children:
+              - YamlLint-SourceReader-Utf8
+              - YamlLint-SourceReader-KeepsText
+              - YamlLint-SourceReader-EmptyFile
+              - YamlLint-SourceReader-NullBytes
+              - YamlLint-SourceReader-Utf16
+              - YamlLint-SourceReader-Utf32
+              - YamlLint-YamlLinter-FilesEncodings
+            tests:
+              - LintingSubsystem_EncodedFile_IsDecodedAndLinted
+
+          - id: YamlLint-Linting-ByteOrderMark
+            title: >-
+              The Linting subsystem shall not include a byte order mark in the text that it lints, so that the
+              positions of problems are those of the text.
+            justification: |
+              A mark that stayed in the text would shift the columns of the first line and confuse the YAML
+              parser.
+            children:
+              - YamlLint-SourceReader-ByteOrderMark
+              - YamlLint-SourceReader-DoubledMark
+              - YamlLint-YamlLinter-FilesByteOrderMark
+            tests:
+              - LintingSubsystem_EncodedFile_IsDecodedAndLinted
+
+          - id: YamlLint-Linting-DecodingFailures
+            title: >-
+              The Linting subsystem shall report a file whose bytes are not valid in its encoding as a failure
+              that names the encoding.
+            justification: |
+              Replacement characters would make line lengths and columns wrong without telling the user, and
+              a file that is not text must not make a run look clean.
+            children:
+              - YamlLint-SourceReader-InvalidEncoding
+              - YamlLint-YamlLinter-DecodeFailures
+            tests:
+              - LintingSubsystem_MissingAndInvalidFiles_DoNotStopRun
+
+          - id: YamlLint-Linting-FileFailures
+            title: >-
+              The Linting subsystem shall report a path that does not exist and a file that cannot be read as
+              failures, those of the selection first.
+            justification: |
+              A run that could not check everything must say so.
+            children:
+              - YamlLint-YamlLinter-FileFailures
+              - YamlLint-YamlLinter-FailureOrder
+            tests:
+              - LintingSubsystem_MissingAndInvalidFiles_DoNotStopRun
+
+          - id: YamlLint-Linting-FailuresContinue
+            title: >-
+              The Linting subsystem shall still lint the other files after it reported a failure.
+            justification: |
+              One bad path or file must not hide the results for the others.
+            children:
+              - YamlLint-YamlLinter-FailuresContinue
+            tests:
+              - LintingSubsystem_MissingAndInvalidFiles_DoNotStopRun
+
           - id: YamlLint-Linting-LintText
             title: >-
-              The Linting subsystem shall lint a text that the caller holds with a set of settings, report
-              invalid rule options as an exception that lists all of them, and be safe for concurrent use
-              with shared settings.
+              The Linting subsystem shall lint a text that the caller holds with a set of settings.
             justification: |
-              Editors, services, and tests lint text that is not in a file, from several threads, with the
-              settings of the project.
+              Editors, services, and tests lint text that is not in a file, with the settings of the project.
             children:
               - YamlLint-YamlLinter-LintText
-              - YamlLint-YamlLinter-ConcurrentUse
+              - YamlLint-YamlLinter-TextByteOrderMark
+              - YamlLint-YamlLinter-TextNullArguments
             tests:
               - LintingSubsystem_ImplementedRules_EachReportsThroughEngine
               - LintingSubsystem_Problems_AreOrderedAndCounted
+
+          - id: YamlLint-Linting-ConcurrentUse
+            title: >-
+              The Linting subsystem shall give identical results when texts and files are linted from many
+              threads with the same settings.
+            justification: |
+              Editors, services, and build tasks lint from several threads with the settings of one project, so
+              any hidden state would corrupt results.
+            children:
+              - YamlLint-YamlLinter-ConcurrentUse
+            tests:
+              - LintingSubsystem_SharedSettings_ConcurrentRuns_GiveIdenticalResults
 
           - id: YamlLint-Linting-Cancellation
             title: >-

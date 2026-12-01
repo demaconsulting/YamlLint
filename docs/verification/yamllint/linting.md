@@ -20,9 +20,18 @@ working directory explicitly, so the tests do not depend on the current director
   that rule; a rule that is added to the catalog fails the test until its sample is added.
 - A syntax error is reported as an error-level `syntax` problem, together with the problems of the line-based rules
   of the same file.
-- Directive comments suppress by rule, by line, and by file, and do not suppress the syntax problem.
+- Directive comments suppress by rule, by line, and by file, and do not suppress the syntax problem, except that a
+  `disable-file` first line skips the whole file, as yamllint does, so that nothing is reported for it.
+- Ranges that are disabled and enabled again suppress only the lines in between, and directive-like text inside
+  quoted and block scalars suppresses nothing.
 - The levels, the disabled rules, and the per-rule ignore patterns of loaded settings are honored.
-- Problems are in line order and the counts of errors and warnings follow their levels.
+- Problems are in file order and then in line, column, and rule order, with every field of each problem, and the
+  counts of errors and warnings follow their levels.
+- Invalid options of several rules are reported together, by the call, before any file is checked.
+- Files in UTF-8, UTF-16, and UTF-32 with a byte order mark are decoded and their problems are at the columns of
+  the text.
+- Many concurrent runs with one settings instance give the results of a sequential run.
+- The lists of a result cannot be changed by a consumer.
 - A loaded configuration with an ignore block, a file pattern, and a rule level selects and lints the expected files.
 - A missing path and a file with invalid bytes are failures and the other files are still linted.
 - A canceled token stops the run with an operation canceled exception.
@@ -59,5 +68,33 @@ scenario is tested by `LintingSubsystem_ConfigurationFile_LintsSelectedFiles`.
 a problem are linted together; two failures, one checked file, and one problem result. This scenario is tested by
 `LintingSubsystem_MissingAndInvalidFiles_DoNotStopRun`.
 
+**LintingSubsystem_InvalidOptions_AreReportedTogetherBeforeAnyFileIsChecked**: Settings with invalid options for
+three rules are given to `LintText` and `LintFilesAsync`; both throw an exception whose message names all three
+rules, and `LintFilesAsync` throws from the call itself, so that no run is started and no file is read. This
+scenario is tested by `LintingSubsystem_InvalidOptions_AreReportedTogetherBeforeAnyFileIsChecked`.
+
+**LintingSubsystem_EncodedFile_IsDecodedAndLinted**: For each of UTF-8, UTF-16 in both byte orders, and UTF-32 in
+both byte orders, a file behind its byte order mark is linted; the one problem is at the line and column of the
+text, and no failure is reported. This scenario is tested by `LintingSubsystem_EncodedFile_IsDecodedAndLinted`.
+
+**LintingSubsystem_SharedSettings_ConcurrentRuns_GiveIdenticalResults**: Many file runs and text runs that share one
+settings instance run at the same time; each gives the problems and counts of the sequential run. This scenario is
+tested by `LintingSubsystem_SharedSettings_ConcurrentRuns_GiveIdenticalResults`.
+
+**LintingSubsystem_DirectiveRangesAndScalarText_SuppressOnlyInRealComments**: A range that disables a rule and
+enables it again suppresses only the lines between its comments, and directive-like text in a quoted scalar and in
+a block scalar suppresses nothing. This scenario is tested by
+`LintingSubsystem_DirectiveRangesAndScalarText_SuppressOnlyInRealComments`.
+
+**LintingSubsystem_ProblemsOfSeveralFiles_AreOrderedWithCompleteFields**: Three files, two of which have two problems
+at the same line and column, give every problem with its file, line, column, level, rule, and message, in file
+order, with the rule identifiers breaking the tie. This scenario is tested by
+`LintingSubsystem_ProblemsOfSeveralFiles_AreOrderedWithCompleteFields`.
+
+**LintingSubsystem_Result_ListsCannotBeChanged**: The lists of a result refuse changes through their collection
+interfaces. This scenario is tested by `LintingSubsystem_Result_ListsCannotBeChanged`.
+
 **LintingSubsystem_CanceledToken_ThrowsOperationCanceledException**: A token that is already canceled stops the run.
-This scenario is tested by `LintingSubsystem_CanceledToken_ThrowsOperationCanceledException`.
+Cancellation between two files or during a read cannot be triggered at a deterministic moment from a test, so only
+the already-canceled case is tested; the check of the token before each file and while a file is read is a design
+and review item. This scenario is tested by `LintingSubsystem_CanceledToken_ThrowsOperationCanceledException`.

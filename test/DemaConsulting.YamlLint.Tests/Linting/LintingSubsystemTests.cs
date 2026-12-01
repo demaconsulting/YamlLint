@@ -18,7 +18,9 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Text;
 using DemaConsulting.YamlLint.Configuration;
+using DemaConsulting.YamlLint.FileSelection;
 using DemaConsulting.YamlLint.Linting;
 using DemaConsulting.YamlLint.Rules;
 using DemaConsulting.YamlLint.Tests.TestSupport;
@@ -236,6 +238,195 @@ public class LintingSubsystemTests
             () => Assert.Equal(["missing.yaml", "binary.yaml"], result.Failures.Select(f => f.Path)),
             () => Assert.Equal(1, result.FilesChecked),
             () => Assert.Equal(["bad.yaml"], result.Problems.Select(p => p.FilePath)));
+    }
+
+    /// <summary>
+    ///     Validates that invalid options of several rules are all reported by the call, before any file is
+    ///     checked.
+    /// </summary>
+    [Fact]
+    public void LintingSubsystem_InvalidOptions_AreReportedTogetherBeforeAnyFileIsChecked()
+    {
+        // Arrange: a file that would have problems, and settings with invalid options for three rules
+        using var temp = new TempDirectory();
+        temp.WriteFile("a.yaml", "a: 1 \n");
+        var settings = YamlLintSettings.Default
+            .WithRule("line-length", RuleSettings.Enable(RuleLevel.Error, ("max", OptionValue.Text("wide"))))
+            .WithRule("empty-lines", RuleSettings.Enable(RuleLevel.Error, ("max", OptionValue.Integer(-1))))
+            .WithRule("new-lines", RuleSettings.Enable(RuleLevel.Error, ("type", OptionValue.Text("mac"))));
+        var request = new LintFilesRequest { Settings = settings, WorkingDirectory = temp.Path };
+
+        // Act: lint a text and the files; the files call must throw itself, not return a task
+        var textException = Assert.Throws<ArgumentException>(() => YamlLinter.LintText("a: 1\n", "a.yaml", settings));
+        Task<LintResult>? started = null;
+        var filesException = Assert.Throws<ArgumentException>(() =>
+        {
+            started = YamlLinter.LintFilesAsync(request, TestContext.Current.CancellationToken);
+        });
+
+        // Assert: both messages name all three rules, and no run was started
+        Assert.Multiple(
+            () => Assert.Null(started),
+            () => Assert.All(
+                new[] { textException, filesException },
+                exception => Assert.All(
+                    new[] { "\"line-length\"", "\"empty-lines\"", "\"new-lines\"" },
+                    rule => Assert.Contains(rule, exception.Message))));
+    }
+
+    /// <summary>
+    ///     Validates that files in every supported encoding are decoded and linted with the byte order mark
+    ///     removed, so that positions are those of the text.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(EncodingsWithMark))]
+    public async Task LintingSubsystem_EncodedFile_IsDecodedAndLinted(Encoding encoding)
+    {
+        // Arrange: a file in the encoding, behind its byte order mark, with a trailing space on line 2
+        using var temp = new TempDirectory();
+        var bytes = (byte[])[.. encoding.GetPreamble(), .. encoding.GetBytes("a: 1\nb: 2 \n")];
+        await File.WriteAllBytesAsync(temp.Combine("a.yaml"), bytes, TestContext.Current.CancellationToken);
+
+        // Act: lint the file
+        var result = await YamlLinter.LintFilesAsync(
+            new LintFilesRequest { Settings = YamlLintSettings.Default, WorkingDirectory = temp.Path },
+            TestContext.Current.CancellationToken);
+
+        // Assert: the file was checked and the problem is where the text puts it
+        Assert.Multiple(
+            () => Assert.Empty(result.Failures),
+            () => Assert.Equal(1, result.FilesChecked),
+            () => Assert.Equal(
+                [new LintProblem("a.yaml", 2, 5, RuleLevel.Error, "trailing-spaces", "trailing spaces")],
+                result.Problems));
+    }
+
+    /// <summary>
+    ///     Gets the encodings that have a byte order mark.
+    /// </summary>
+    /// <returns>One row for each of UTF-8, UTF-16 in both byte orders, and UTF-32 in both byte orders.</returns>
+    public static TheoryData<Encoding> EncodingsWithMark() =>
+    [
+        new UTF8Encoding(true),
+        new UnicodeEncoding(false, true),
+        new UnicodeEncoding(true, true),
+        new UTF32Encoding(false, true),
+        new UTF32Encoding(true, true)
+    ];
+
+    /// <summary>
+    ///     Validates that one settings instance can be used by many concurrent runs, of text and of files,
+    ///     with independent and identical results.
+    /// </summary>
+    [Fact]
+    public async Task LintingSubsystem_SharedSettings_ConcurrentRuns_GiveIdenticalResults()
+    {
+        // Arrange: shared settings, a tree with several problems, and the sequential results
+        using var temp = new TempDirectory();
+        temp.WriteFile("a.yaml", "a: 1 \n\n\n\nb: [1,\n");
+        temp.WriteFile("sub/b.yaml", "b: 2 \n");
+        var settings = YamlLintSettings.Default;
+        var request = new LintFilesRequest { Settings = settings, WorkingDirectory = temp.Path };
+        var expectedFiles = await YamlLinter.LintFilesAsync(request, TestContext.Current.CancellationToken);
+        var expectedText = YamlLinter.LintText("a: 1 \n", "t.yaml", settings);
+
+        // Act: run many file lints and text lints at the same time with the same settings
+        var fileRuns = Enumerable.Range(0, 24)
+            .Select(_ => Task.Run(() => YamlLinter.LintFilesAsync(request, TestContext.Current.CancellationToken), TestContext.Current.CancellationToken))
+            .ToArray();
+        var textRuns = Enumerable.Range(0, 24)
+            .Select(_ => Task.Run(() => YamlLinter.LintText("a: 1 \n", "t.yaml", settings), TestContext.Current.CancellationToken))
+            .ToArray();
+        var files = await Task.WhenAll(fileRuns);
+        var texts = await Task.WhenAll(textRuns);
+
+        // Assert: every run equals the sequential one, in order, with the same counts
+        Assert.Multiple(
+            () => Assert.NotEmpty(expectedFiles.Problems),
+            () => Assert.All(files, run => Assert.Equal(expectedFiles.Problems, run.Problems)),
+            () => Assert.All(files, run => Assert.Equal(
+                (expectedFiles.FilesChecked, expectedFiles.ErrorCount, expectedFiles.WarningCount),
+                (run.FilesChecked, run.ErrorCount, run.WarningCount))),
+            () => Assert.All(texts, run => Assert.Equal(expectedText.Problems, run.Problems)));
+    }
+
+    /// <summary>
+    ///     Validates that ranges that are disabled and enabled again suppress only the lines in between, and
+    ///     that directive-like text in scalars suppresses nothing.
+    /// </summary>
+    [Fact]
+    public void LintingSubsystem_DirectiveRangesAndScalarText_SuppressOnlyInRealComments()
+    {
+        // Arrange: a range for one rule, then text that resembles directives in a quoted and a block scalar
+        var text = Yaml.Lines(
+            "a: 1" + Yaml.Spaces(1),
+            "# yamllint disable rule:trailing-spaces",
+            "b: 2" + Yaml.Spaces(1),
+            "# yamllint enable rule:trailing-spaces",
+            "c: 3" + Yaml.Spaces(1),
+            "d: \"# yamllint disable-line\"" + Yaml.Spaces(1),
+            "e: |",
+            "  # yamllint disable",
+            "  text" + Yaml.Spaces(1),
+            "f: 4" + Yaml.Spaces(1));
+
+        // Act: lint
+        var problems = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Default).Problems;
+
+        // Assert: only the lines inside the range are suppressed
+        Assert.Equal([1, 5, 6, 9, 10], problems.Select(p => p.Line));
+    }
+
+    /// <summary>
+    ///     Validates that problems of several files are in file order and, within a file, ordered by line,
+    ///     column, and rule, with every field of each problem.
+    /// </summary>
+    [Fact]
+    public async Task LintingSubsystem_ProblemsOfSeveralFiles_AreOrderedWithCompleteFields()
+    {
+        // Arrange: two files that each have two problems at the same position, and one file after them
+        using var temp = new TempDirectory();
+        var tied = "k: " + new string('x', 77) + " \n";
+        temp.WriteFile("b.yaml", tied);
+        temp.WriteFile("a.yaml", tied);
+        temp.WriteFile("c.yaml", "c: 1 \n");
+
+        // Act: lint the directory
+        var result = await YamlLinter.LintFilesAsync(
+            new LintFilesRequest { Settings = YamlLintSettings.Default, WorkingDirectory = temp.Path },
+            TestContext.Current.CancellationToken);
+
+        // Assert: files in ordinal order; line-length before trailing-spaces at the same line and column
+        Assert.Equal(
+            [
+                new LintProblem("a.yaml", 1, 81, RuleLevel.Error, "line-length", "line too long (81 > 80 characters)"),
+                new LintProblem("a.yaml", 1, 81, RuleLevel.Error, "trailing-spaces", "trailing spaces"),
+                new LintProblem("b.yaml", 1, 81, RuleLevel.Error, "line-length", "line too long (81 > 80 characters)"),
+                new LintProblem("b.yaml", 1, 81, RuleLevel.Error, "trailing-spaces", "trailing spaces"),
+                new LintProblem("c.yaml", 1, 5, RuleLevel.Error, "trailing-spaces", "trailing spaces")
+            ],
+            result.Problems);
+    }
+
+    /// <summary>
+    ///     Validates that the lists of a result cannot be changed by a consumer, also through a cast.
+    /// </summary>
+    [Fact]
+    public void LintingSubsystem_Result_ListsCannotBeChanged()
+    {
+        // Arrange: a result with a problem
+        var result = YamlLinter.LintText("a: 1 \n", "a.yaml", YamlLintSettings.Default);
+
+        // Act: try to change the lists through their collection interfaces
+        var problems = (ICollection<LintProblem>)result.Problems;
+        var failures = (ICollection<FileFailure>)result.Failures;
+
+        // Assert: both refuse and the result is unchanged
+        Assert.Multiple(
+            () => Assert.Throws<NotSupportedException>(() => problems.Clear()),
+            () => Assert.Throws<NotSupportedException>(() => failures.Add(new FileFailure("x", "y"))),
+            () => Assert.Single(result.Problems),
+            () => Assert.Empty(result.Failures));
     }
 
     /// <summary>

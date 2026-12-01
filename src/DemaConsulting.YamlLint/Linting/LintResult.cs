@@ -37,8 +37,8 @@ namespace DemaConsulting.YamlLint.Linting;
 ///         not comply.
 ///     </para>
 ///     <para>
-///         The result is immutable: the lists are copied when the result is created. It is safe for
-///         concurrent use.
+///         The result is immutable: the lists are copied when the result is created and are read-only, so
+///         neither the creator nor a consumer can change them. It is safe for concurrent use.
 ///     </para>
 /// </remarks>
 public sealed class LintResult
@@ -58,17 +58,20 @@ public sealed class LintResult
         ArgumentOutOfRangeException.ThrowIfNegative(filesChecked);
 
         // Copy the lists so that the caller cannot change the result later, and reject null elements here
-        // rather than in a consumer that enumerates the result
-        Problems = [.. problems];
-        Failures = [.. failures];
-        if (Problems.Any(problem => problem is null) || Failures.Any(failure => failure is null))
+        // rather than in a consumer that enumerates the result. The copies are read-only wrappers of private
+        // arrays, so a consumer cannot change them by casting either.
+        var problemArray = problems.ToArray();
+        var failureArray = failures.ToArray();
+        if (Array.IndexOf(problemArray, null) >= 0 || Array.IndexOf(failureArray, null) >= 0)
         {
             throw new ArgumentNullException(nameof(problems), "A problem or failure must not be null.");
         }
 
+        Problems = Array.AsReadOnly(problemArray);
+        Failures = Array.AsReadOnly(failureArray);
         FilesChecked = filesChecked;
-        ErrorCount = Problems.Count(problem => problem.Level == RuleLevel.Error);
-        WarningCount = Problems.Count(problem => problem.Level == RuleLevel.Warning);
+        ErrorCount = problemArray.Count(problem => problem.Level == RuleLevel.Error);
+        WarningCount = problemArray.Count(problem => problem.Level == RuleLevel.Warning);
     }
 
     /// <summary>
@@ -84,7 +87,9 @@ public sealed class LintResult
     public IReadOnlyList<FileFailure> Failures { get; }
 
     /// <summary>
-    ///     Gets the number of files that were read and checked, whether or not they have problems.
+    ///     Gets the number of files that were read and checked, whether or not they have problems; a file
+    ///     that could not be selected, read, or decoded is a failure and is not counted. For
+    ///     <see cref="YamlLinter.LintText"/> the number is 1.
     /// </summary>
     public int FilesChecked { get; }
 

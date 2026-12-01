@@ -145,6 +145,92 @@ public class SourceReaderTests
     }
 
     /// <summary>
+    ///     Validates that bytes that are not valid in the encoding that a byte order mark selects are
+    ///     reported with a message that names the encoding, instead of being replaced.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(InvalidMarkedBytes))]
+    public void SourceReader_TryDecode_InvalidBytesBehindMark_ReportsErrorNamingEncoding(byte[] bytes, string encodingName)
+    {
+        // Arrange: bytes behind a byte order mark that the encoding rejects
+
+        // Act: decode
+        var succeeded = SourceReader.TryDecode(bytes, out var text, out var error);
+
+        // Assert: decoding failed, the text is empty, and the message names the encoding
+        Assert.Multiple(
+            () => Assert.False(succeeded),
+            () => Assert.Equal(string.Empty, text),
+            () => Assert.Contains(encodingName, error));
+    }
+
+    /// <summary>
+    ///     Gets bytes that are invalid in each encoding that has a byte order mark.
+    /// </summary>
+    /// <returns>Rows of bytes and the name that the message must contain.</returns>
+    public static TheoryData<byte[], string> InvalidMarkedBytes() => new()
+    {
+        // UTF-8 mark, then a lone continuation byte
+        { [0xEF, 0xBB, 0xBF, 0x61, 0x80], "UTF-8" },
+
+        // UTF-16 little endian: a high surrogate without a low one, and an odd number of bytes
+        { [0xFF, 0xFE, 0x00, 0xD8, 0x61, 0x00], "UTF-16" },
+        { [0xFF, 0xFE, 0x61], "UTF-16" },
+
+        // UTF-16 big endian: a high surrogate without a low one, and an odd number of bytes
+        { [0xFE, 0xFF, 0xD8, 0x00, 0x00, 0x61], "UTF-16BE" },
+        { [0xFE, 0xFF, 0x00], "UTF-16BE" },
+
+        // UTF-32 little endian: a value above the last code point, and an incomplete value
+        { [0xFF, 0xFE, 0x00, 0x00, 0x00, 0x00, 0x11, 0x00], "UTF-32" },
+        { [0xFF, 0xFE, 0x00, 0x00, 0x61], "UTF-32" },
+
+        // UTF-32 big endian: a value above the last code point, and an incomplete value
+        { [0x00, 0x00, 0xFE, 0xFF, 0x00, 0x11, 0x00, 0x00], "UTF-32BE" },
+        { [0x00, 0x00, 0xFE, 0xFF, 0x00, 0x00], "UTF-32BE" }
+    };
+
+    /// <summary>
+    ///     Validates that a doubled byte order mark is removed completely for every encoding.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(MarkedEncodings))]
+    public void SourceReader_TryDecode_DoubledMark_RemovesBothMarks(Encoding encoding)
+    {
+        // Arrange: the mark of the encoding, an encoded mark character, and the text
+        byte[] bytes = [.. encoding.GetPreamble(), .. encoding.GetPreamble(), .. encoding.GetBytes("a: 1\n")];
+
+        // Act: decode
+        var succeeded = SourceReader.TryDecode(bytes, out var text, out var error);
+
+        // Assert: only the text remains
+        Assert.Multiple(
+            () => Assert.True(succeeded),
+            () => Assert.Equal("a: 1\n", text),
+            () => Assert.Null(error));
+    }
+
+    /// <summary>
+    ///     Validates that the UTF-32 little endian mark, which starts like the UTF-16 little endian mark, is
+    ///     recognized as UTF-32 and not as UTF-16 with a leading null character.
+    /// </summary>
+    [Fact]
+    public void SourceReader_TryDecode_Utf32LittleEndianMarkOnly_IsEmptyText()
+    {
+        // Arrange: the four bytes of the UTF-32 little endian mark and nothing else
+        byte[] bytes = [0xFF, 0xFE, 0x00, 0x00];
+
+        // Act: decode
+        var succeeded = SourceReader.TryDecode(bytes, out var text, out var error);
+
+        // Assert: the text is empty, not a null character
+        Assert.Multiple(
+            () => Assert.True(succeeded),
+            () => Assert.Equal(string.Empty, text),
+            () => Assert.Null(error));
+    }
+
+    /// <summary>
     ///     Validates that a doubled byte order mark is removed completely.
     /// </summary>
     [Fact]

@@ -509,6 +509,51 @@ public class YamlLinterTests
     }
 
     /// <summary>
+    ///     Validates that the lists of a result are read-only even when a consumer casts them.
+    /// </summary>
+    [Fact]
+    public void LintResult_Lists_AreReadOnlyWhenCast()
+    {
+        // Arrange: a result that was created from mutable lists
+        var result = new LintResult(
+            [new LintProblem("a.yaml", 1, 1, RuleLevel.Error, "line-length", "m")],
+            [new FileFailure("b.yaml", "missing")],
+            1);
+
+        // Act: look at the lists through their collection interfaces
+        var problems = (ICollection<LintProblem>)result.Problems;
+        var failures = (ICollection<FileFailure>)result.Failures;
+
+        // Assert: both are read-only and refuse changes
+        Assert.Multiple(
+            () => Assert.IsNotType<List<LintProblem>>(result.Problems),
+            () => Assert.IsNotType<List<FileFailure>>(result.Failures),
+            () => Assert.True(problems.IsReadOnly),
+            () => Assert.True(failures.IsReadOnly),
+            () => Assert.Throws<NotSupportedException>(() => problems.Clear()),
+            () => Assert.Throws<NotSupportedException>(() => failures.Add(new FileFailure("c.yaml", "x"))));
+    }
+
+    /// <summary>
+    ///     Validates that linting a text counts the text as one checked file, with or without problems.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 1\n")]
+    [InlineData("a: 1 \n")]
+    public void YamlLinter_LintText_AnyText_CountsOneCheckedFile(string text)
+    {
+        // Arrange: a clean text and a text with a problem
+
+        // Act: lint
+        var result = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Default);
+
+        // Assert: one file was checked and there are no failures
+        Assert.Multiple(
+            () => Assert.Equal(1, result.FilesChecked),
+            () => Assert.Empty(result.Failures));
+    }
+
+    /// <summary>
     ///     Validates that a result rejects invalid arguments.
     /// </summary>
     [Fact]

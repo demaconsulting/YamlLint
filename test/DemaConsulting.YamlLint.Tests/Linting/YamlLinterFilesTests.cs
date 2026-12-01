@@ -334,13 +334,66 @@ public class YamlLinterFilesTests
     [Fact]
     public void YamlLinter_LintFilesAsync_NullArguments_ThrowArgumentNullException()
     {
-        // Arrange: a request with null paths
-        var request = new LintFilesRequest { Settings = YamlLintSettings.Default, Paths = null! };
+        // Arrange: a request without settings
+        var request = new LintFilesRequest { Settings = null! };
 
-        // Act and assert: a null request and a null path list are rejected
+        // Act and assert: a null request and null settings are rejected by the call, and a null path list
+        // or a null path is rejected when it is assigned to the request
         Assert.Multiple(
             () => Assert.Throws<ArgumentNullException>(() => StartLint(null!)),
-            () => Assert.Throws<ArgumentNullException>(() => StartLint(request)));
+            () => Assert.Throws<ArgumentNullException>(() => StartLint(request)),
+            () => Assert.Throws<ArgumentNullException>(() => new LintFilesRequest { Settings = YamlLintSettings.Default, Paths = null! }),
+            () => Assert.Throws<ArgumentNullException>(() => new LintFilesRequest { Settings = YamlLintSettings.Default, Paths = [null!] }));
+    }
+
+    /// <summary>
+    ///     Validates that a request copies the list of paths that is assigned to it, so that changing the
+    ///     caller's list later does not change the run, and that the list of the request is read-only.
+    /// </summary>
+    [Fact]
+    public async Task YamlLinter_LintFilesAsync_RequestPaths_AreCopiedAndReadOnly()
+    {
+        // Arrange: two files, and a caller-owned list that names the first
+        using var temp = new TempDirectory();
+        temp.WriteFile("a.yaml", BadContent);
+        temp.WriteFile("b.yaml", BadContent);
+        var paths = new List<string> { "a.yaml" };
+        var request = new LintFilesRequest { Settings = YamlLintSettings.Default, WorkingDirectory = temp.Path, Paths = paths };
+
+        // Act: change the caller's list, try to change the request's list, and lint
+        paths.Add("b.yaml");
+        var requestPaths = (ICollection<string>)request.Paths;
+        var result = await LintAsync(request);
+
+        // Assert: the run used the list as it was assigned, and the list refuses changes
+        Assert.Multiple(
+            () => Assert.Equal(["a.yaml"], request.Paths),
+            () => Assert.True(requestPaths.IsReadOnly),
+            () => Assert.Throws<NotSupportedException>(() => requestPaths.Add("c.yaml")),
+            () => Assert.Equal(["a.yaml"], result.Problems.Select(p => p.FilePath)));
+    }
+
+    /// <summary>
+    ///     Validates that problems and failures of a run are ordered as the files were selected and that
+    ///     failures that selection found come before failures that reading found.
+    /// </summary>
+    [Fact]
+    public async Task YamlLinter_LintFilesAsync_Failures_ListSelectionFailuresBeforeReadFailures()
+    {
+        // Arrange: a file that cannot be decoded named before a path that does not exist
+        using var temp = new TempDirectory();
+        await File.WriteAllBytesAsync(temp.Combine("binary.yaml"), [0x80, 0x81, 0x0A], TestContext.Current.CancellationToken);
+
+        // Act: lint both
+        var result = await LintAsync(new LintFilesRequest
+        {
+            Settings = YamlLintSettings.Default,
+            WorkingDirectory = temp.Path,
+            Paths = ["binary.yaml", "missing.yaml"]
+        });
+
+        // Assert: the selection failure comes first even though its path was named second
+        Assert.Equal(["missing.yaml", "binary.yaml"], result.Failures.Select(f => f.Path));
     }
 
     /// <summary>

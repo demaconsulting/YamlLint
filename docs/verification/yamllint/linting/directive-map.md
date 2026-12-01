@@ -23,7 +23,9 @@ N/A - standard test environment.
   plain, and block scalars is never a directive.
 - Directives before a scanner failure, and before error tokens that the scanner reports forever, still apply, and
   creating the map ends.
-- Carriage return line endings, a last line without a terminator, the empty text, and a `null` document are handled.
+- The supported line endings are the line feed and the carriage return followed by a line feed, which give the same
+  disabled lines; a lone carriage return is not a line ending; a last line without a terminator, the empty text, and
+  a `null` document are handled.
 
 #### Test Scenarios
 
@@ -88,8 +90,16 @@ sequence still applies. This scenario is tested by
 followed by a mapping key, on which the scanner reports error tokens without end, still applies, and the creation
 returns. This scenario is tested by `DirectiveMap_Create_ScannerErrorTokens_EndsAndKeepsEarlierDirectives`.
 
-**DirectiveMap_IsDisabled_CrlfDocument_FindsDirectives**: Directives are found with carriage return line endings.
-This scenario is tested by `DirectiveMap_IsDisabled_CrlfDocument_FindsDirectives`.
+**DirectiveMap_IsDisabled_CrlfDocument_FindsDirectives**: Directives are found with carriage return and line feed
+line endings. This scenario is tested by `DirectiveMap_IsDisabled_CrlfDocument_FindsDirectives`.
+
+**DirectiveMap_IsDisabled_SupportedLineEndings_GiveSameDisabledLines**: The same range, `enable`, and own-line
+`disable-line` directives disable the same lines with line feed endings and with carriage return and line feed
+endings. This scenario is tested by `DirectiveMap_IsDisabled_SupportedLineEndings_GiveSameDisabledLines`.
+
+**DirectiveMap_IsDisabled_LoneCarriageReturn_IsNotALineEnding**: A `disable` comment that follows a lone carriage
+return is not on a line of the document and disables nothing. This scenario is tested by
+`DirectiveMap_IsDisabled_LoneCarriageReturn_IsNotALineEnding`.
 
 **DirectiveMap_IsDisabled_DirectiveOnLastLineWithoutTerminator_IsFound**: A trailing `disable-line` on a last line
 without a terminator is found. This scenario is tested by

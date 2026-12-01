@@ -26,7 +26,10 @@ Algorithm: compare the start of the bytes with the byte order marks, longest fir
 starts like UTF-16 little endian, is tried before it): UTF-32 in either byte order, UTF-8, and UTF-16 in either
 byte order. The match selects the encoding and the number of bytes to skip; without a match the encoding is UTF-8.
 All encodings reject invalid bytes with an exception instead of substituting a replacement character. Decode the
-bytes after the mark. If the text still starts with a byte order mark character (a doubled mark), remove it.
+bytes after the mark. If the text still starts with a byte order mark character (a doubled mark), remove it; this
+holds for every supported encoding. Invalid bytes include a lone surrogate or an odd number of bytes in UTF-16, and
+a value above the last code point or an incomplete value in UTF-32. The name in the message is the web name of the
+encoding in upper case: `UTF-8`, `UTF-16`, `UTF-16BE`, `UTF-32`, or `UTF-32BE`.
 
 #### Error Handling
 

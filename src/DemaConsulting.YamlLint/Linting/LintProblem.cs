@@ -34,7 +34,11 @@ namespace DemaConsulting.YamlLint.Linting;
 ///     at <see cref="RuleLevel.Error"/>, and is not part of the rule catalog. The record is immutable and
 ///     safe for concurrent use.
 /// </remarks>
-/// <param name="FilePath">The path of the file as it is shown to users, with <c>/</c> as separator.</param>
+/// <param name="FilePath">
+///     The path of the file as it is shown to users: with <c>/</c> as separator when the problem comes from
+///     <see cref="YamlLinter.LintFilesAsync"/>, and exactly the display path that the caller gave to
+///     <see cref="YamlLinter.LintText"/> otherwise.
+/// </param>
 /// <param name="Line">The 1-based line number of the problem.</param>
 /// <param name="Column">The 1-based column number of the problem, counted in characters of the line.</param>
 /// <param name="Level">The level at which the problem is reported.</param>

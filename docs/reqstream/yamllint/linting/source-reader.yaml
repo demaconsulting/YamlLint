@@ -1,8 +1,9 @@
 ---
 # Software Unit Requirements for the SourceReader Unit
 #
-# The SourceReader unit turns the bytes of a file into the text that is linted: it detects the encoding from a
-# byte order mark, requires valid UTF-8 otherwise, and removes the byte order mark.
+# The SourceReader unit turns the bytes of a file into the text that is linted: it decodes UTF-8, UTF-16, and
+# UTF-32, never replaces invalid bytes, and leaves a byte order mark out of the text. The requirements state what
+# the returned text and the failure are, not how the encoding is detected.
 
 sections:
   - title: YamlLint Requirements
@@ -13,36 +14,90 @@ sections:
             requirements:
               - id: YamlLint-SourceReader-Utf8
                 title: >-
-                  The SourceReader shall decode bytes without a byte order mark as UTF-8 and keep the text
-                  exactly as it is, line endings included, with the empty file giving the empty text.
+                  The SourceReader shall decode bytes that start with no byte order mark as UTF-8 text.
                 justification: |
-                  UTF-8 is the encoding of YAML files in practice. The rules that check line endings, line
-                  lengths, and trailing spaces need the exact characters of the file, so nothing may be
-                  normalized or replaced.
+                  UTF-8 is the encoding of YAML files in practice.
                 tests:
                   - SourceReader_TryDecode_Utf8WithoutMark_DecodesText
+
+              - id: YamlLint-SourceReader-KeepsText
+                title: >-
+                  The SourceReader shall return the characters of a file exactly as they are, line endings
+                  included, without normalizing or replacing any.
+                justification: |
+                  The rules that check line endings, line lengths, and trailing spaces need the exact
+                  characters of the file.
+                tests:
+                  - SourceReader_TryDecode_Utf8WithoutMark_DecodesText
+                  - SourceReader_TryDecode_ByteOrderMark_SelectsEncodingAndRemovesMark
+
+              - id: YamlLint-SourceReader-EmptyFile
+                title: >-
+                  The SourceReader shall return the empty text for a file without bytes.
+                justification: |
+                  An empty file is valid text.
+                tests:
                   - SourceReader_TryDecode_EmptyBytes_ReturnsEmptyText
+
+              - id: YamlLint-SourceReader-NullBytes
+                title: >-
+                  The SourceReader shall reject a null array of bytes with an argument null exception.
+                justification: |
+                  A missing value is a caller error that must be reported at the call.
+                tests:
                   - SourceReader_TryDecode_NullBytes_ThrowsArgumentNullException
 
               - id: YamlLint-SourceReader-ByteOrderMark
                 title: >-
-                  The SourceReader shall use a byte order mark to select UTF-8, UTF-16 (either byte order), or
-                  UTF-32 (either byte order) and shall remove the mark from the text.
+                  The SourceReader shall return text without the byte order mark for bytes that start with the
+                  mark of UTF-8.
                 justification: |
-                  Files written by some editors and platforms carry a mark. The mark must select the encoding
-                  and must not appear in the text, or it would shift the columns of the first line and
-                  confuse the YAML parser.
+                  A mark that stayed in the text would shift the columns of the first line and confuse the YAML
+                  parser.
                 tests:
                   - SourceReader_TryDecode_ByteOrderMark_SelectsEncodingAndRemovesMark
+
+              - id: YamlLint-SourceReader-Utf16
+                title: >-
+                  The SourceReader shall decode bytes that start with the byte order mark of UTF-16 in either
+                  byte order as UTF-16 text, without the mark.
+                justification: |
+                  Files written by some editors and platforms are UTF-16 with a mark.
+                tests:
+                  - SourceReader_TryDecode_ByteOrderMark_SelectsEncodingAndRemovesMark
+
+              - id: YamlLint-SourceReader-Utf32
+                title: >-
+                  The SourceReader shall decode bytes that start with the byte order mark of UTF-32 in either
+                  byte order as UTF-32 text, without the mark, and shall not take the mark of UTF-32 little
+                  endian for that of UTF-16.
+                justification: |
+                  The mark of UTF-32 little endian starts with the two bytes of the mark of UTF-16 little
+                  endian, and confusing them would give a text that starts with a null character.
+                tests:
+                  - SourceReader_TryDecode_ByteOrderMark_SelectsEncodingAndRemovesMark
+                  - SourceReader_TryDecode_Utf32LittleEndianMarkOnly_IsEmptyText
+
+              - id: YamlLint-SourceReader-DoubledMark
+                title: >-
+                  The SourceReader shall also leave out a second byte order mark that directly follows the
+                  first, in every supported encoding.
+                justification: |
+                  Tools that add a mark to a file that has one produce a doubled mark, which must not reach the
+                  text.
+                tests:
                   - SourceReader_TryDecode_DoubledUtf8Mark_RemovesBoth
+                  - SourceReader_TryDecode_DoubledMark_RemovesBothMarks
 
               - id: YamlLint-SourceReader-InvalidEncoding
                 title: >-
-                  The SourceReader shall report bytes that are not valid in the detected encoding with a
-                  message that names the encoding, instead of replacing them.
+                  The SourceReader shall report bytes that are not valid in their encoding, for UTF-8, UTF-16,
+                  and UTF-32 in every byte order, as a decoding failure whose message names the encoding, and
+                  shall return no replacement characters.
                 justification: |
                   Replacement characters would make line lengths and columns wrong without telling the user.
                   A file that is not text must be reported as a failure so that the run cannot look clean.
                 tests:
                   - SourceReader_TryDecode_InvalidUtf8_ReportsError
                   - SourceReader_TryDecode_TruncatedUtf16_ReportsError
+                  - SourceReader_TryDecode_InvalidBytesBehindMark_ReportsErrorNamingEncoding

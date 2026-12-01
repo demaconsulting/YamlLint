@@ -64,7 +64,9 @@ namespace DemaConsulting.YamlLint.FileSelection;
 ///     <para>
 ///         <b>Key rules.</b> <c>Select</c> is synchronous, reads the file system (it reads no file contents and writes
 ///         nothing), and checks its <c>CancellationToken</c> between folders and files, throwing
-///         <c>OperationCanceledException</c>. A null request or list throws <c>ArgumentNullException</c>. All types are
+///         <c>OperationCanceledException</c>. A null request throws <c>ArgumentNullException</c> from <c>Select</c>; a
+///         null list or a null element throws it when it is assigned to the request. The request and the result copy
+///         the lists that they are given and expose them read-only. All types are
 ///         immutable and everything is safe for concurrent use.
 ///     </para>
 /// </remarks>

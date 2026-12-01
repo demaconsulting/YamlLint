@@ -2,7 +2,8 @@
 # Software Unit Requirements for the IgnorePatternSet Unit
 #
 # The IgnorePatternSet unit is the gitignore-style matcher: it parses a block or list of patterns and tells
-# whether a path, relative to a root, is ignored. It performs no file system access.
+# whether a path, relative to a root, is ignored. It performs no file system access. Each requirement states
+# one observable behavior.
 
 sections:
   - title: YamlLint Requirements
@@ -13,21 +14,53 @@ sections:
             requirements:
               - id: YamlLint-IgnorePatternSet-Syntax
                 title: >-
-                  The IgnorePatternSet shall skip blank lines and comments, remove trailing spaces that are
-                  not escaped, accept lines ended by line feed or carriage return and line feed, treat a
-                  backslash-escaped leading hash or exclamation mark as an ordinary character, and parse the
-                  same patterns from a block of text and from a list.
+                  The IgnorePatternSet shall skip blank lines and comment lines when it parses patterns.
                 justification: |
-                  Ignore patterns are written by hand in configuration files, where comments, blank lines,
-                  and editor-dependent line endings are common. The documented gitignore grammar must be
-                  followed exactly so that the same file has the same meaning here as in gitignore.
+                  Ignore patterns are written by hand in configuration files, where comments and blank lines
+                  are common.
                 tests:
                   - IgnorePatternSet_IsIgnored_Syntax_MatchesExpected
                   - IgnorePatternSet_Empty_IgnoresNothing
                   - IgnorePatternSet_Parse_OnlyBlankAndComments_IsEmpty
                   - IgnorePatternSet_Patterns_ListsEffectiveLinesInOrder
+
+              - id: YamlLint-IgnorePatternSet-TrailingSpaces
+                title: >-
+                  The IgnorePatternSet shall remove trailing spaces of a pattern that are not escaped with a
+                  backslash.
+                justification: |
+                  Editors leave trailing spaces that gitignore ignores, and an escaped space is the way to
+                  match a name that ends in a space.
+                tests:
+                  - IgnorePatternSet_IsIgnored_Syntax_MatchesExpected
+
+              - id: YamlLint-IgnorePatternSet-LineEndings
+                title: >-
+                  The IgnorePatternSet shall accept pattern lines that are ended by a line feed or by a
+                  carriage return and a line feed.
+                justification: |
+                  Configuration files are written on every operating system, so both endings are common.
+                tests:
+                  - IgnorePatternSet_IsIgnored_Syntax_MatchesExpected
+
+              - id: YamlLint-IgnorePatternSet-ListAndBlock
+                title: >-
+                  The IgnorePatternSet shall parse the same patterns from a block of text and from a list of
+                  pattern lines.
+                justification: |
+                  The configuration gives patterns as a block or as a list, and both must mean the same.
+                tests:
                   - IgnorePatternSet_Parse_ListAndBlock_BehaveTheSame
-                  - IgnorePatternSet_NullArguments_ThrowArgumentNullException
+
+              - id: YamlLint-IgnorePatternSet-Escapes
+                title: >-
+                  The IgnorePatternSet shall treat the character after a backslash, including a leading
+                  number sign or exclamation mark, as an ordinary character.
+                justification: |
+                  Without escapes, a name that starts like a comment or a negation could not be matched.
+                tests:
+                  - IgnorePatternSet_IsIgnored_Syntax_MatchesExpected
+                  - IgnorePatternSet_IsIgnored_Escapes_MakeNextCharacterOrdinary
 
               - id: YamlLint-IgnorePatternSet-Negation
                 title: >-
@@ -66,18 +99,32 @@ sections:
 
               - id: YamlLint-IgnorePatternSet-Wildcards
                 title: >-
-                  The IgnorePatternSet shall support the wildcards star, question mark, and double star,
-                  character classes with ranges, negation, and POSIX names, and backslash escapes, where star
-                  and question mark never match a slash, matching shall be case-sensitive, and an
-                  unterminated bracket shall be an ordinary character.
+                  The IgnorePatternSet shall support the wildcards star, question mark, and double star, where
+                  star and question mark never match a slash.
                 justification: |
                   These are the pattern elements of gitignore that configuration files use. Matching them
                   exactly, including their limits, avoids linting files that are meant to be skipped and
                   skipping files that are meant to be linted.
                 tests:
                   - IgnorePatternSet_IsIgnored_Wildcards_MatchExpected
+
+              - id: YamlLint-IgnorePatternSet-CharacterClasses
+                title: >-
+                  The IgnorePatternSet shall support character classes with lists, ranges, negation, and POSIX
+                  names, and shall treat an unterminated bracket as an ordinary character.
+                justification: |
+                  Character classes are the way to match a set of names, as in gitignore, and a stray bracket
+                  must not make a pattern invalid.
+                tests:
                   - IgnorePatternSet_IsIgnored_CharacterClasses_MatchExpected
-                  - IgnorePatternSet_IsIgnored_Escapes_MakeNextCharacterOrdinary
+
+              - id: YamlLint-IgnorePatternSet-CaseSensitive
+                title: >-
+                  The IgnorePatternSet shall match names case-sensitively on every operating system.
+                justification: |
+                  The same configuration must select the same files everywhere.
+                tests:
+                  - IgnorePatternSet_IsIgnored_Wildcards_MatchExpected
 
               - id: YamlLint-IgnorePatternSet-Immutable
                 title: >-
@@ -87,3 +134,12 @@ sections:
                   concurrently by embedding applications.
                 tests:
                   - IgnorePatternSet_IsIgnored_ConcurrentUse_GivesSameDecisions
+
+              - id: YamlLint-IgnorePatternSet-NullArguments
+                title: >-
+                  The IgnorePatternSet shall reject a null block, a null list, a null element, and a null
+                  path with an argument null exception.
+                justification: |
+                  A missing value is a caller error that must be reported at the call.
+                tests:
+                  - IgnorePatternSet_NullArguments_ThrowArgumentNullException
