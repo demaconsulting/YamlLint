@@ -37,6 +37,10 @@ package YamlLintDesignViews {
         expose UtilitiesSubsystem;
     }
 
+    view ConfigurationView {
+        expose ConfigurationSubsystem;
+    }
+
     view FileSelectionView {
         expose FileSelectionSubsystem;
     }

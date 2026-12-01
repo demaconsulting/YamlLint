@@ -90,6 +90,73 @@ reviews:
     paths:
       - "docs/reqstream/yamllint/**/*.yaml"
 
+  # YamlLint - Configuration
+  - id: YamlLint-Configuration
+    title: Review that YamlLint Configuration Satisfies Subsystem Requirements
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+    paths:
+      - "docs/reqstream/yamllint/configuration.yaml"
+      - "docs/design/yamllint/configuration.md"
+      - "docs/verification/yamllint/configuration.md"
+      - "test/**/Configuration/ConfigurationSubsystemTests.cs"
+      - "test/**/TestSupport/TempDirectory.cs"
+
+  - id: YamlLint-Configuration-SettingsModel
+    title: Review that YamlLint Configuration SettingsModel Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/configuration.md
+      - docs/reqstream/yamllint/configuration.yaml
+    paths:
+      - "docs/reqstream/yamllint/configuration/settings-model.yaml"
+      - "docs/design/yamllint/configuration/settings-model.md"
+      - "docs/verification/yamllint/configuration/settings-model.md"
+      - "src/**/Configuration/YamlLintSettings.cs"
+      - "src/**/Configuration/RuleSettings.cs"
+      - "src/**/Configuration/RuleLevel.cs"
+      - "src/**/Configuration/Presets.cs"
+      - "src/**/Configuration/ConfigLayer.cs"
+      - "src/**/Configuration/RuleOverride.cs"
+      - "src/**/Configuration/SettingsOverlay.cs"
+      - "test/**/Configuration/SettingsModelTests.cs"
+
+  - id: YamlLint-Configuration-SettingsLoader
+    title: Review that YamlLint Configuration SettingsLoader Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/configuration.md
+      - docs/reqstream/yamllint/configuration.yaml
+    paths:
+      - "docs/reqstream/yamllint/configuration/settings-loader.yaml"
+      - "docs/design/yamllint/configuration/settings-loader.md"
+      - "docs/verification/yamllint/configuration/settings-loader.md"
+      - "src/**/Configuration/SettingsLoader.cs"
+      - "src/**/Configuration/SettingsLoader.Rules.cs"
+      - "src/**/Configuration/SettingsLoader.Ignore.cs"
+      - "src/**/Configuration/PositionTrackingParser.cs"
+      - "src/**/Configuration/SettingsDiagnostic.cs"
+      - "src/**/Configuration/SettingsLoadResult.cs"
+      - "test/**/Configuration/SettingsLoaderTests.cs"
+      - "test/**/Configuration/SettingsLoaderFileTests.cs"
+
+  - id: YamlLint-Configuration-SettingsLocator
+    title: Review that YamlLint Configuration SettingsLocator Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/configuration.md
+      - docs/reqstream/yamllint/configuration.yaml
+    paths:
+      - "docs/reqstream/yamllint/configuration/settings-locator.yaml"
+      - "docs/design/yamllint/configuration/settings-locator.md"
+      - "docs/verification/yamllint/configuration/settings-locator.md"
+      - "src/**/Configuration/SettingsLocator.cs"
+      - "test/**/Configuration/SettingsLocatorTests.cs"
+
   # YamlLint - FileSelection
   - id: YamlLint-FileSelection
     title: Review that YamlLint FileSelection Satisfies Subsystem Requirements

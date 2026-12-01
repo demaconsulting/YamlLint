@@ -1,0 +1,41 @@
+---
+# Software Unit Requirements for the SettingsLocator Unit
+#
+# The SettingsLocator unit finds the configuration file that applies to a directory by searching the directory and
+# its parents for the file names that yamllint uses.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Configuration Subsystem Requirements
+        sections:
+          - title: SettingsLocator Unit Requirements
+            requirements:
+              - id: YamlLint-SettingsLocator-FindFile
+                title: >-
+                  The SettingsLocator shall return the full path of the configuration file in the start directory
+                  or, when there is none, in the nearest parent directory that has one, and shall return nothing
+                  when no directory up to the root has one, when the start directory does not exist, or when the
+                  path is not valid.
+                justification: |
+                  A project's configuration applies to every folder below it, so the search must climb, and a
+                  missing configuration must be distinguishable from a found one so that the defaults apply.
+                tests:
+                  - SettingsLocator_Find_FileInStartDirectory_ReturnsFullPath
+                  - SettingsLocator_Find_FileInParent_ReturnsParentFile
+                  - SettingsLocator_Find_DirectoryWithConfigurationName_IsNotAFile
+                  - SettingsLocator_Find_NoConfiguration_ReturnsNull
+                  - SettingsLocator_Find_MissingStartDirectory_ReturnsNull
+                  - SettingsLocator_Find_InvalidArguments_ThrowsOrReturnsNull
+
+              - id: YamlLint-SettingsLocator-Precedence
+                title: >-
+                  The SettingsLocator shall try the names `.yamllint`, `.yamllint.yaml`, and `.yamllint.yml` in that
+                  order within one directory and prefer the nearest directory that has any of them.
+                justification: |
+                  Precedence must be fixed so that a project with more than one file, or with files at several
+                  levels, always gets the same configuration.
+                tests:
+                  - SettingsLocator_FileNames_AreTheThreeYamllintNamesInOrder
+                  - SettingsLocator_Find_SeveralNamesInOneDirectory_PrefersDocumentedOrder
+                  - SettingsLocator_Find_NestedConfigurations_NearestWins

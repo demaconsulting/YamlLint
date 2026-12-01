@@ -1,0 +1,84 @@
+## Configuration
+
+![Configuration Structure](ConfigurationView.svg)
+
+### Overview
+
+The `Configuration` subsystem is the part of the YamlLint library that turns a yamllint-format configuration into
+settings. It finds the configuration file that applies to a directory, loads it (including the files and built-in
+configurations that it extends), reports every error together with the file, line, and column where it is
+written, and offers the result as an immutable settings model that applications can also build in code. The
+settings describe a lint run completely: the settings of each of the 23 rules that yamllint defines (whether the
+rule runs, its level, its explicitly set options, and the paths it ignores), the paths that no rule checks, the
+patterns that decide which files in a directory are YAML files, and the locale.
+
+The subsystem contains three units: `SettingsModel` (the immutable model, the built-in `default` and `relaxed`
+configurations, and the overlay that applies a configuration on top of the one it extends), `SettingsLoader` (the
+reading of the configuration with YamlDotNet, its validation, and its error reporting), and `SettingsLocator` (the
+search for the configuration file). The subsystem knows nothing about linting a document: it does not run rules,
+it only checks that a configuration is valid by asking the rule catalog to validate the options of the rules.
+
+### Interfaces
+
+**SettingsLoader.Parse, ParseConfigData, LoadFileAsync**: The public loading of a configuration.
+
+- *Type*: In-process .NET public static class (`SettingsLoader`) with the public result types
+  `SettingsLoadResult` and `SettingsDiagnostic`.
+- *Role*: Provider.
+- *Contract*: `Parse(yaml, sourceName, baseDirectory)` loads configuration text; `ParseConfigData(data,
+  baseDirectory)` loads the data of a `--config-data` option (a preset name or inline YAML);
+  `LoadFileAsync(path, cancellationToken)` reads and loads a file. Each returns a `SettingsLoadResult` that holds
+  either the settings or every error as a `SettingsDiagnostic` with message, file, line, and column; there is
+  never both. A diagnostic prints as `file(line,column): error: message`.
+- *Constraints*: Stateless and safe for concurrent use. `Parse` and `ParseConfigData` are synchronous and not
+  cancelable and read files only for `extends` with a file and `ignore-from-file`. `LoadFileAsync` observes the
+  token before it reads the file and throws `OperationCanceledException`. Configuration errors are never thrown.
+
+**YamlLintSettings, RuleSettings, RuleLevel**: The public settings model.
+
+- *Type*: In-process .NET public sealed records and an enumeration.
+- *Role*: Provider.
+- *Contract*: `YamlLintSettings.Default` and `Relaxed` are the built-in configurations; the settings are changed
+  with a `with` expression, `WithRule`, or `WithRules`, which return new settings. `GetRule(id)` and `Rules`
+  give the `RuleSettings` of every rule. `RuleSettings.Enable(level, options)` and `Disable()` create rule
+  settings.
+- *Constraints*: Immutable: assigned collections are copied. Safe for concurrent use. Methods that take a rule
+  name throw `ArgumentException` for a name that yamllint does not define.
+
+**SettingsLocator.Find, FileNames**: The public search for a configuration file.
+
+- *Type*: In-process .NET public static class (`SettingsLocator`).
+- *Role*: Provider.
+- *Contract*: `Find(startDirectory)` returns the full path of the nearest configuration file, trying `.yamllint`,
+  `.yamllint.yaml`, and `.yamllint.yml` in each directory from the start directory up to the file system root, or
+  `null`.
+- *Constraints*: Stateless and safe for concurrent use. Synchronous; only checks that files exist.
+
+### Design
+
+```mermaid
+flowchart TD
+    SettingsLoader --> SettingsModel
+```
+
+`SettingsLoader` uses `SettingsModel` for the presets and the overlay and for the settings that it returns.
+`SettingsModel` and `SettingsLocator` depend on no other unit of the subsystem; the locator is independent of
+the loader because the caller decides which file to load (an explicit file, a discovered file, or none).
+
+The subsystem uses the `Rules` and `FileSelection` subsystems: the loader creates rules through the rule catalog to
+validate the options of the implemented rules, and stores the option values as the `OptionValue` of the `Rules`
+subsystem, so a configuration that loads is a configuration whose rules can be created. Ignore sets are
+`IgnorePatternSet` values of the `FileSelection` subsystem. The Rules subsystem is the only place that knows which
+options a rule has; a rule that becomes implemented is validated here without a change to this subsystem.
+
+The loader reads a configuration through the YamlDotNet node model, which is why the subsystem depends on the
+YamlDotNet OTS item. The use is confined to the loader: no YamlDotNet type appears in a public signature.
+
+Settings are applied in layers. A file's own rules, ignore sets, file patterns, and locale are collected first
+without regard to what it extends; the settings that it extends are resolved (a built-in configuration or another
+file, loaded the same way), and the overlay applies the file's layer on top. A configuration that extends nothing
+starts from settings with no rule enabled, as in yamllint.
+
+The subsystem uses .NET base class library types and YamlDotNet. Its public types are `SettingsLoader`,
+`SettingsLoadResult`, `SettingsDiagnostic`, `SettingsLocator`, `YamlLintSettings`, `RuleSettings`, and
+`RuleLevel`; everything else is internal.

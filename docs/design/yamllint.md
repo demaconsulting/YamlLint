@@ -10,10 +10,13 @@ and any other .NET application may reference it directly.
 
 The library is built up subsystem by subsystem. It currently contains the `Rules` subsystem (the lint rule
 contract and catalog, the typed rule options, and the line view of a document that the line-based rules
-check) and the `FileSelection` subsystem (the gitignore-style pattern matcher and the selection of the files
-to lint); further subsystems for configuration and the linting engine are added in later changes. Its public
-API is correspondingly small: `RuleCatalog`, `OptionValue`, and `OptionKind` for the rules, and
-`IgnorePatternSet`, `FileSelector`, and their request and result records for file selection.
+check), the `FileSelection` subsystem (the gitignore-style pattern matcher and the selection of the files
+to lint), and the `Configuration` subsystem (the yamllint-format configuration loader with the built-in
+`default` and `relaxed` configurations, the search for the configuration file, and the immutable settings
+model); the linting engine is added in a later change. Its public API is correspondingly small:
+`RuleCatalog`, `OptionValue`, and `OptionKind` for the rules, `IgnorePatternSet`, `FileSelector`, and their
+request and result records for file selection, and `YamlLintSettings`, `RuleSettings`, `RuleLevel`,
+`SettingsLoader`, `SettingsLocator`, `SettingsLoadResult`, and `SettingsDiagnostic` for configuration.
 
 **Layering.** The library owns **all linting and fixing logic**: loading of the yamllint-compatible
 `.yamllint.yaml` configuration, file discovery, YAML parsing, the lint rules, the fixes, and the
@@ -42,7 +45,10 @@ its own.
 - *Contract*: `RuleCatalog` (the rule names that yamllint defines and the ones this version implements),
   `OptionValue` (the typed value of a rule option), and `OptionKind`; `IgnorePatternSet` (the gitignore-style
   matcher) and `FileSelector` with `FileSelectionRequest`, `FileSelectionResult`, `SelectedFile`, and
-  `FileFailure` (the selection of the files to lint). All other types are internal.
+  `FileFailure` (the selection of the files to lint); `YamlLintSettings`, `RuleSettings`, and `RuleLevel` (the
+  settings model with the built-in `Default` and `Relaxed` configurations), `SettingsLoader` with
+  `SettingsLoadResult` and `SettingsDiagnostic` (loading a yamllint-format configuration), and `SettingsLocator`
+  (finding the configuration file). All other types are internal.
 - *Constraints*: Every public type added later must be trim and AOT safe, so that applications
   can be published with trimming or Native AOT.
 

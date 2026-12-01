@@ -19,8 +19,8 @@ requirements; it explains how they are realized.
 Local items:
 
 - **YamlLint**: system, subsystem, and unit design for the `DemaConsulting.YamlLint` library. The
-  library is built up subsystem by subsystem; it currently contains the `Rules` and `FileSelection`
-  subsystems.
+  library is built up subsystem by subsystem; it currently contains the `Configuration`, `Rules`, and
+  `FileSelection` subsystems.
 - **YamlLintTool**: system, subsystem, and unit design for all local components of the
   command-line tool.
 
@@ -84,6 +84,7 @@ subsystems, support units, dependencies, inputs, and outputs with the real ones]
 
 - **src/** - source files and projects
   - **DemaConsulting.YamlLint/** - library source
+    - **Configuration/** - settings model, configuration loader, and configuration file search
     - **FileSelection/** - gitignore-style pattern matcher and the selection of the files to lint
     - **Rules/** - lint rule contract and catalog, rule options, and the line view of a document
   - **DemaConsulting.YamlLint.Tool/** - main application source

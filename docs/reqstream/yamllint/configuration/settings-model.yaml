@@ -1,0 +1,71 @@
+---
+# Software Unit Requirements for the SettingsModel Unit
+#
+# The SettingsModel unit is the immutable description of a lint run: the settings of every rule, the file
+# patterns, the ignored paths, and the locale; the built-in default and relaxed configurations; and the overlay
+# that applies a configuration on top of the one it extends.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Configuration Subsystem Requirements
+        sections:
+          - title: SettingsModel Unit Requirements
+            requirements:
+              - id: YamlLint-SettingsModel-Presets
+                title: >-
+                  The SettingsModel shall provide the yamllint default and relaxed configurations as built-in
+                  settings with the rules, levels, options, and file patterns that the yamllint documentation
+                  lists, accepted by the rules they configure.
+                justification: |
+                  Configurations are written as extensions of these two, so a difference from yamllint would
+                  silently change which problems a project sees.
+                tests:
+                  - YamlLintSettings_Default_RulesMatchDocumentedTable
+                  - YamlLintSettings_Default_UsesYamllintFilePatternsAndNoIgnore
+                  - YamlLintSettings_Relaxed_MatchesDocumentedTable
+                  - YamlLintSettings_Relaxed_KeepsDefaultForOtherRules
+                  - YamlLintSettings_Presets_OptionsAreAcceptedByRules
+                  - YamlLintSettings_Presets_HoldAllRulesAndDiffer
+
+              - id: YamlLint-SettingsModel-Overlay
+                title: >-
+                  The SettingsModel shall apply a configuration on top of the settings it extends: disabling a
+                  rule replaces it, an enabled rule keeps its inherited level, options, and ignored paths except
+                  for what the configuration states, a rule that was disabled starts again from nothing, and the
+                  file patterns, ignored paths, and locale that the configuration states replace the inherited ones.
+                justification: |
+                  Extending is the main way that configurations are written, and the result must be predictable
+                  option by option so that a user can adjust one option of a preset without restating the rest.
+                tests:
+                  - SettingsOverlay_Apply_DisableReplacesBaseRule
+                  - SettingsOverlay_Apply_EnableKeepsBaseLevelAndOptions
+                  - SettingsOverlay_Apply_MappingMergesOptionsAndReplacesStatedParts
+                  - SettingsOverlay_Apply_BaseDisabledRule_StartsFresh
+                  - SettingsOverlay_Apply_TopLevelValuesReplaceWhenStatedAndInheritOtherwise
+
+              - id: YamlLint-SettingsModel-Immutable
+                title: >-
+                  The SettingsModel shall be immutable: the collections that are assigned to settings are copied,
+                  every setting has settings for all rules that yamllint defines, and a new instance enables no rule.
+                justification: |
+                  Settings are shared between runs and threads, so no later change to a collection that the
+                  caller still holds may change them, and a rule that was not mentioned must have a defined state.
+                tests:
+                  - YamlLintSettings_Immutable_AssignedCollectionsAreCopied
+                  - YamlLintSettings_New_EnablesNoRuleAndUsesDefaultFilePatterns
+                  - YamlLintSettings_RulesInit_MissingRulesAreDisabledAndUnknownIsRejected
+                  - RuleSettings_Factories_BuildEnabledAndDisabledSettings
+
+              - id: YamlLint-SettingsModel-RuleAccess
+                title: >-
+                  The SettingsModel shall read and replace the settings of one rule, or of every rule, by rule
+                  name, returning new settings without changing the original and rejecting names that yamllint
+                  does not define.
+                justification: |
+                  Applications adjust a preset in code, and a misspelled rule name must fail loudly instead of
+                  adding a setting that no rule reads.
+                tests:
+                  - YamlLintSettings_WithRule_ReplacesOneRuleAndKeepsOriginal
+                  - YamlLintSettings_RuleAccess_UnknownId_ThrowsArgumentException
+                  - YamlLintSettings_WithRules_MapsEveryRuleInCatalogOrder

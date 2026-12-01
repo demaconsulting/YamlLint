@@ -19,6 +19,10 @@ This document covers the verification design for the following software items:
 **Local items:**
 
 - **YamlLint** — system, subsystem, and unit verification for the `DemaConsulting.YamlLint` library:
+  - **Configuration** subsystem
+    - **SettingsModel** — immutable settings, built-in configurations, and the extends overlay
+    - **SettingsLoader** — loading of yamllint-format configuration with positioned errors
+    - **SettingsLocator** — search for the configuration file
   - **FileSelection** subsystem
     - **IgnorePatternSet** — gitignore-style pattern matcher
     - **FileSelector** — selection of the files to lint

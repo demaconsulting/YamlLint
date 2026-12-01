@@ -13,6 +13,10 @@ includes:
   - docs/reqstream/yamllint/file-selection.yaml
   - docs/reqstream/yamllint/file-selection/ignore-pattern-set.yaml
   - docs/reqstream/yamllint/file-selection/file-selector.yaml
+  - docs/reqstream/yamllint/configuration.yaml
+  - docs/reqstream/yamllint/configuration/settings-model.yaml
+  - docs/reqstream/yamllint/configuration/settings-loader.yaml
+  - docs/reqstream/yamllint/configuration/settings-locator.yaml
   - docs/reqstream/yamllint/rules.yaml
   - docs/reqstream/yamllint/rules/rule-catalog.yaml
   - docs/reqstream/yamllint/rules/rule-options.yaml

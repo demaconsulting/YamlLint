@@ -1,0 +1,109 @@
+---
+# Configuration Subsystem Requirements
+#
+# PURPOSE:
+# - Define requirements for the YamlLint library Configuration subsystem
+# - The Configuration subsystem turns a yamllint-format configuration into settings: it finds the
+#   configuration file, loads it (including `extends`), reports every error with its file, line, and
+#   column, and offers the settings as an immutable model that can also be built in code
+# - These subsystem requirements are linked from a system-level requirement when the linting
+#   engine that uses the settings is added
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Configuration Subsystem Requirements
+        requirements:
+          - id: YamlLint-Configuration-LoadFile
+            title: >-
+              The Configuration subsystem shall load a yamllint-format configuration, from a file, from text, or
+              from inline configuration data, into settings that hold the rules with their levels, options, and
+              ignored paths, the ignored paths of the configuration, the YAML file patterns, and the locale.
+            justification: |
+              YamlLint is a yamllint-compatible linter, so the configuration files that users already have must
+              load. The settings that come out are the single description of a lint run that the rest of the
+              library consumes.
+            children:
+              - YamlLint-SettingsLoader-ParseRules
+              - YamlLint-SettingsLoader-ParseIgnore
+              - YamlLint-SettingsLoader-ParseYamlFiles
+              - YamlLint-SettingsLoader-ReadFile
+              - YamlLint-SettingsLoader-ConfigData
+            tests:
+              - ConfigurationSubsystem_FileToSettings_LoadsDemaStyleConfig
+              - ConfigurationSubsystem_LoadedIgnoreAndYamlFiles_DriveFileSelection
+
+          - id: YamlLint-Configuration-Extends
+            title: >-
+              The Configuration subsystem shall let a configuration extend the built-in default or relaxed
+              configuration, or another configuration file, and shall apply the extending configuration on top of
+              the one it extends.
+            justification: |
+              Almost every yamllint configuration starts from `extends: default`, and teams share a base
+              configuration between projects. The built-in configurations must therefore be available and
+              adjustable option by option.
+            children:
+              - YamlLint-SettingsLoader-Extends
+              - YamlLint-SettingsModel-Presets
+              - YamlLint-SettingsModel-Overlay
+            tests:
+              - ConfigurationSubsystem_DiscoveredConfigurationExtendsSibling_Loads
+              - ConfigurationSubsystem_InCodeSettings_MatchLoadedSettings
+
+          - id: YamlLint-Configuration-KnownRules
+            title: >-
+              The Configuration subsystem shall accept the names of all rules that yamllint defines, shall report
+              an unknown rule name and an invalid option of an implemented rule as errors, and shall accept the
+              options of a rule that is not implemented without checking them.
+            justification: |
+              Existing yamllint configurations name rules that this version does not check yet, and they must
+              still load. A typo in a rule name or an option must never be silently ignored, because it would
+              switch off a check that the user believes is active.
+            children:
+              - YamlLint-SettingsLoader-RuleNames
+              - YamlLint-SettingsLoader-RuleOptions
+              - YamlLint-Rules-KnownRules
+            tests:
+              - ConfigurationSubsystem_LoadedSettings_CreateRulesThroughCatalog
+
+          - id: YamlLint-Configuration-ReportErrors
+            title: >-
+              The Configuration subsystem shall report every error of a configuration together, each with the
+              file, line, and column where it is written, and shall not produce settings from a configuration
+              that has an error.
+            justification: |
+              A user fixes a configuration in one pass when all errors are listed with a position that an editor
+              can open. Applying a configuration with an error only in part would run a different lint than the
+              user asked for.
+            children:
+              - YamlLint-SettingsLoader-PositionedErrors
+              - YamlLint-SettingsLoader-AllErrors
+              - YamlLint-SettingsLoader-SyntaxErrors
+            tests:
+              - ConfigurationSubsystem_ErrorsInSeveralFiles_AreReportedTogether
+
+          - id: YamlLint-Configuration-Discovery
+            title: >-
+              The Configuration subsystem shall find the configuration file that applies to a directory by
+              searching the directory and then its parents for the file names that yamllint uses.
+            justification: |
+              Users run the linter from anywhere in a project and expect the project's configuration to apply, as
+              it does for yamllint.
+            children:
+              - YamlLint-SettingsLocator-FindFile
+              - YamlLint-SettingsLocator-Precedence
+            tests:
+              - ConfigurationSubsystem_FileToSettings_LoadsDemaStyleConfig
+
+          - id: YamlLint-Configuration-InCodeSettings
+            title: >-
+              The Configuration subsystem shall offer settings as an immutable model that applications can build
+              from the built-in configurations and change in code, with settings for every rule at all times.
+            justification: |
+              Applications that embed the library must be able to describe a lint run without a configuration
+              file, and settings that are shared between runs and threads must not change under them.
+            children:
+              - YamlLint-SettingsModel-Immutable
+              - YamlLint-SettingsModel-RuleAccess
+            tests:
+              - ConfigurationSubsystem_InCodeSettings_MatchLoadedSettings

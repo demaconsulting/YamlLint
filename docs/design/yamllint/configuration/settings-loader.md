@@ -1,0 +1,94 @@
+### SettingsLoader
+
+![Configuration Structure](ConfigurationView.svg)
+
+#### Purpose
+
+`SettingsLoader` reads a yamllint-format configuration with the YamlDotNet node model, maps it to
+`YamlLintSettings`, and reports every error with its file, line, and column. It resolves `extends`, reads the
+ignore files, converts the options of every rule to `OptionValue` and has the implemented rules validate them.
+It is the only unit of the subsystem that uses YamlDotNet.
+
+#### Data Model
+
+- `SettingsLoadResult` (public sealed immutable class): `Settings` (or `null`), `Diagnostics`, and `Succeeded`.
+  Settings are present exactly when there are no diagnostics.
+- `SettingsDiagnostic` (public sealed immutable class): `Message`, `FilePath`, `Line`, `Column` (1-based, `null`
+  when the problem has no position), and a `ToString` in the form `file(line,column): error: message`.
+- `LoadContext` (private record): the source name, the base directory for relative paths, and the chain of full
+  paths of the files being loaded, for cycle detection.
+- `PositionTrackingParser` (internal sealed class): a YamlDotNet parser wrapper that remembers where the last
+  event ended.
+- `SettingsLoader` is a static partial class in three files: the entry points, the document mapping, and `extends`;
+  the rules (`SettingsLoader.Rules.cs`); the ignored paths, file patterns, and locale (`SettingsLoader.Ignore.cs`).
+
+#### Key Methods
+
+**Parse(yaml, sourceName, baseDirectory)**, **ParseConfigData(data, baseDirectory)**, and
+**LoadFileAsync(path, cancellationToken)**: The entry points. `ParseConfigData` returns a preset for the text
+`default` or `relaxed` (ignoring surrounding white space) and otherwise parses the data with the source name
+`<config-data>`. `LoadFileAsync` reads the file, with byte order marks honored, and uses the directory of the file
+for relative paths. A file that cannot be read is a diagnostic with the file name and no position.
+
+**Document mapping** (algorithm): (1) drop a leading byte order mark; (2) load the text through
+`YamlStream.Load` over a `PositionTrackingParser`; a `YamlException` (bad syntax or a duplicate key) is reported
+at the start that the exception carries, and an `InvalidOperationException` (a scanner failure without a
+position) at the end of the last event that was read, or at 1:1; (3) no document, or a null document, is an empty
+configuration; more than one document, or a root that is not a mapping, is an error; (4) resolve `extends` first;
+(5) map the other keys in document order: `rules`, `ignore`, `ignore-from-file`, `yaml-files`, `locale`; any other
+key is an error that lists the valid keys; (6) apply the resulting layer on top of the extended settings with
+`SettingsOverlay`. The settings of a file that extends nothing are those of a new `YamlLintSettings`: no rule is
+enabled. An empty file is valid and enables nothing.
+
+**Extends**: the value must be non-empty text. The names `default` and `relaxed` select the presets (even when a
+file of that name exists). Anything else is a path, resolved against the directory of the file that extends it
+(for text without a file, against the base directory or the current directory). A path that is already in the
+chain is a cycle and an error at the `extends` value; a file that cannot be read is an error at the value. The
+extended file is loaded the same way, with its own errors collected separately and returned after those of the
+extending file.
+
+**Rules**: `rules` must be a mapping (an empty `rules:` is accepted). Each key must be one of the 23 rule names; an
+unknown name is an error at the key whose message suggests the closest name within an edit distance of two and
+points to `yamllint help rules`. A value is `enable`, `disable`, or a mapping; anything else is an error at the
+value. In a mapping, `level` must be `error` or `warning`, `ignore` and `ignore-from-file` are the rule's ignored
+paths (never both), and every other key is an option. An option value is converted by style and spelling: a
+quoted scalar is text; an unquoted `true` or `false` is a boolean; an unquoted whole number is an integer
+(a number outside the range of an integer stays text, so the rule reports it); another unquoted scalar is text; a
+sequence of scalars is a list; null, a mapping, and a sequence with a non-scalar are errors. Each converted value
+records the line and column where it was written.
+
+**Option validation**: after the mapping of a rule is read, `RuleCatalog.Create(id, options)` is called. For an
+implemented rule it returns every option problem (unknown option, wrong type, out of range, wrong choice), and the
+loader reports each as an error at the position of the option's value, prefixed with the rule name and followed by
+a pointer to `yamllint help <rule>`. For a rule that is not implemented, creation accepts the options unchecked.
+Only the options of the file being read are validated, so the position of an error is always in that file.
+
+**Ignored paths**: `ignore` is a block string (one pattern per line) or a list of strings; `ignore-from-file` is a
+path or a list of paths, read relative to the base directory of the file, each file contributing its lines. Every
+unreadable file is reported at its own item. `yaml-files` must be a list of strings. `locale` must be text.
+
+**Error order**: the errors of a file are sorted by line and column (stably), followed by the errors of the files
+that it extends in the order in which they were reached. A configuration with any error returns no settings.
+
+#### Error Handling
+
+Configuration problems are data (`SettingsDiagnostic`), never exceptions. Programming errors throw:
+`ArgumentNullException` for `null` text or data, and `ArgumentNullException` or `ArgumentException` for a `null` or
+empty path. `LoadFileAsync` throws `OperationCanceledException` when its token is canceled; the other entry points
+are synchronous and not cancelable. I/O errors while reading a file (`IOException`, `UnauthorizedAccessException`,
+`NotSupportedException`, and invalid paths) become diagnostics.
+
+#### Dependencies
+
+- **YamlDotNet** (OTS) — `Parser`, `YamlStream`, the node classes, `Mark`, and `YamlException`.
+- **SettingsModel** — the presets, the overlay, and the model that is returned.
+- **RuleCatalog** (Rules subsystem) — rule names, rule creation, and option validation.
+- **OptionValue** (Rules subsystem) — the converted option values.
+- **IgnorePatternSet** (FileSelection subsystem) — the ignored paths.
+- **.NET BCL** — file reading and paths.
+
+#### Callers
+
+- **LintCommand** (tool, added with the tool changes) — loads the configuration that the user named or that was
+  discovered.
+- Applications that embed the library.
