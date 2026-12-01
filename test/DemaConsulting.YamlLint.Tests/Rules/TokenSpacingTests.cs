@@ -234,4 +234,200 @@ public class TokenSpacingTests
             () => Assert.Throws<ArgumentOutOfRangeException>(() => TokenSpacing.Previous(stream, count)),
             () => Assert.Throws<ArgumentOutOfRangeException>(() => TokenSpacing.Next(stream, count)));
     }
+
+    /// <summary>
+    ///     Validates that a gap within the limits has no fix.
+    /// </summary>
+    [Theory]
+    [InlineData("[a, b]\n", 0, 1)]
+    [InlineData("[a, b]\n", 1, 1)]
+    [InlineData("[a,  b]\n", 1, 2)]
+    [InlineData("[a,\tb]\n", 1, 1)]
+    [InlineData("[a,b]\n", TokenSpacing.Off, TokenSpacing.Off)]
+    public void TokenSpacing_Evaluate_GapWithinLimits_ReturnsNull(string text, int minimum, int maximum)
+    {
+        // Arrange: a comma and the entry after it
+        var document = SourceDocument.Create(text);
+        var (first, second) = Pair(text, TokenKind.FlowEntry);
+
+        // Act: evaluate the gap
+        var fix = TokenSpacing.Evaluate(document, first, second, minimum, maximum, TooFew, TooMany);
+
+        // Assert: nothing to report
+        Assert.Null(fix);
+    }
+
+    /// <summary>
+    ///     Validates that a gap that is too wide is replaced by exactly the maximum number of spaces, and that the
+    ///     finding is the one of <see cref="TokenSpacing.Between"/>.
+    /// </summary>
+    [Theory]
+    [InlineData("[a,  b]\n", 1, "[a, b]\n")]
+    [InlineData("[a,     b]\n", 1, "[a, b]\n")]
+    [InlineData("[a,  b]\n", 0, "[a,b]\n")]
+    [InlineData("[a,    b]\n", 2, "[a,  b]\n")]
+    [InlineData("[a,\t b]\n", 1, "[a, b]\n")]
+    public void TokenSpacing_Evaluate_MoreThanMaximum_ReplacesTheGapByTheMaximum(string text, int maximum, string expected)
+    {
+        // Arrange: a comma and the entry after it, with a gap that is wider than the maximum
+        var document = SourceDocument.Create(text);
+        var (first, second) = Pair(text, TokenKind.FlowEntry);
+
+        // Act: evaluate the gap
+        var fix = TokenSpacing.Evaluate(document, first, second, TokenSpacing.Off, maximum, TooFew, TooMany);
+
+        // Assert: one edit that leaves the maximum, with the finding of Between
+        Assert.NotNull(fix);
+        Assert.Equal(TokenSpacing.Between(first, second, TokenSpacing.Off, maximum, TooFew, TooMany), fix.Value.Finding);
+        Assert.Equal(expected, RuleFixing.Apply(text, [fix.Value]));
+        Assert.Single(fix.Value.Edits);
+    }
+
+    /// <summary>
+    ///     Validates that a gap that is too narrow is widened to exactly the minimum, that is, exactly the missing
+    ///     spaces are added.
+    /// </summary>
+    [Theory]
+    [InlineData("[a,b]\n", 1, "[a, b]\n")]
+    [InlineData("[a,b]\n", 3, "[a,   b]\n")]
+    [InlineData("[a, b]\n", 3, "[a,   b]\n")]
+    [InlineData("[a,  b]\n", 3, "[a,   b]\n")]
+    public void TokenSpacing_Evaluate_FewerThanMinimum_WidensTheGapToTheMinimum(string text, int minimum, string expected)
+    {
+        // Arrange: a comma and the entry after it, with a gap that is narrower than the minimum
+        var document = SourceDocument.Create(text);
+        var (first, second) = Pair(text, TokenKind.FlowEntry);
+
+        // Act: evaluate the gap
+        var fix = TokenSpacing.Evaluate(document, first, second, minimum, TokenSpacing.Off, TooFew, TooMany);
+
+        // Assert: the finding of Between and an edit that leaves the minimum
+        Assert.NotNull(fix);
+        Assert.Equal(TokenSpacing.Between(first, second, minimum, TokenSpacing.Off, TooFew, TooMany), fix.Value.Finding);
+        Assert.Equal(expected, RuleFixing.Apply(text, [fix.Value]));
+    }
+
+    /// <summary>
+    ///     Validates that, when both limits are given, a gap above the maximum goes to the maximum and a gap below
+    ///     the minimum goes to the minimum.
+    /// </summary>
+    [Theory]
+    [InlineData("[a,    b]\n", "[a,  b]\n")]
+    [InlineData("[a,b]\n", "[a, b]\n")]
+    public void TokenSpacing_Evaluate_BothLimits_TargetsTheViolatedLimit(string text, string expected)
+    {
+        // Arrange: limits of one to two spaces
+        var document = SourceDocument.Create(text);
+        var (first, second) = Pair(text, TokenKind.FlowEntry);
+
+        // Act: evaluate the gap with a minimum of one and a maximum of two
+        var fix = TokenSpacing.Evaluate(document, first, second, 1, 2, TooFew, TooMany);
+
+        // Assert: the nearest allowed gap
+        Assert.NotNull(fix);
+        Assert.Equal(expected, RuleFixing.Apply(text, [fix.Value]));
+    }
+
+    /// <summary>
+    ///     Validates that a gap that contains something other than spaces and tabs gets a finding but no edit, so
+    ///     that a fix can never delete content.
+    /// </summary>
+    [Fact]
+    public void TokenSpacing_Evaluate_GapThatIsNotBlank_ReturnsFindingWithoutEdits()
+    {
+        // Arrange: the opening and the closing bracket, with entries between them
+        const string text = "[a, b]\n";
+        var document = SourceDocument.Create(text);
+        var tokens = document.Tokens.Tokens;
+        var first = tokens.First(t => t.Kind == TokenKind.FlowSequenceStart);
+        var second = tokens.First(t => t.Kind == TokenKind.FlowSequenceEnd);
+
+        // Act: evaluate the gap with a maximum of zero
+        var fix = TokenSpacing.Evaluate(document, first, second, TokenSpacing.Off, 0, TooFew, TooMany);
+
+        // Assert: the finding is reported and cannot be fixed
+        Assert.NotNull(fix);
+        Assert.Equal(TokenSpacing.Between(first, second, TokenSpacing.Off, 0, TooFew, TooMany), fix.Value.Finding);
+        Assert.False(fix.Value.IsFixable);
+    }
+
+    /// <summary>
+    ///     Validates that tokens in the wrong order get a finding but no edit.
+    /// </summary>
+    [Fact]
+    public void TokenSpacing_Evaluate_SecondTokenBeforeFirst_ReturnsFindingWithoutEdits()
+    {
+        // Arrange: the closing bracket given as first and the opening bracket as second token
+        const string text = "[a]\n";
+        var document = SourceDocument.Create(text);
+        var tokens = document.Tokens.Tokens;
+        var first = tokens.First(t => t.Kind == TokenKind.FlowSequenceEnd);
+        var second = tokens.First(t => t.Kind == TokenKind.FlowSequenceStart);
+
+        // Act: evaluate with a minimum of one
+        var fix = TokenSpacing.Evaluate(document, first, second, 1, TokenSpacing.Off, TooFew, TooMany);
+
+        // Assert: reported, not fixable
+        Assert.NotNull(fix);
+        Assert.False(fix.Value.IsFixable);
+    }
+
+    /// <summary>
+    ///     Validates that tokens on different lines are not evaluated: a line break is not a gap.
+    /// </summary>
+    [Fact]
+    public void TokenSpacing_Evaluate_TokensOnDifferentLines_ReturnsNull()
+    {
+        // Arrange: a comma at the end of a line and the entry on the next line
+        const string text = "[a,\n b]\n";
+        var document = SourceDocument.Create(text);
+        var (first, second) = Pair(text, TokenKind.FlowEntry);
+
+        // Act: evaluate with strict limits
+        var fix = TokenSpacing.Evaluate(document, first, second, 3, 0, TooFew, TooMany);
+
+        // Assert: nothing
+        Assert.Null(fix);
+    }
+
+    /// <summary>
+    ///     Validates that the offsets of the edit are those of a text with carriage returns, and that a
+    ///     character outside the basic plane before the gap shifts them by two units.
+    /// </summary>
+    [Theory]
+    [InlineData("[a,   b]\r\n", "[a, b]\r\n")]
+    [InlineData("[\U0001F600,   b]\n", "[\U0001F600, b]\n")]
+    public void TokenSpacing_Evaluate_CarriageReturnsAndSurrogatePairs_KeepOffsetsRight(string text, string expected)
+    {
+        // Arrange: a document with a line terminator of two characters or a surrogate pair before the gap
+        var document = SourceDocument.Create(text);
+        var (first, second) = Pair(text, TokenKind.FlowEntry);
+
+        // Act: evaluate with a maximum of one
+        var fix = TokenSpacing.Evaluate(document, first, second, TokenSpacing.Off, 1, TooFew, TooMany);
+
+        // Assert: the edit is at the UTF-16 offsets of the gap
+        Assert.NotNull(fix);
+        Assert.Equal(expected, RuleFixing.Apply(text, [fix.Value]));
+    }
+
+    /// <summary>
+    ///     Validates that null arguments are rejected.
+    /// </summary>
+    [Fact]
+    public void TokenSpacing_Evaluate_NullArguments_ThrowArgumentNullException()
+    {
+        // Arrange: a document and two tokens
+        const string text = "[a, b]\n";
+        var document = SourceDocument.Create(text);
+        var (first, second) = Pair(text, TokenKind.FlowEntry);
+
+        // Act and assert: every null argument is rejected
+        Assert.Multiple(
+            () => Assert.Throws<ArgumentNullException>(() => TokenSpacing.Evaluate(null!, first, second, 0, 1, TooFew, TooMany)),
+            () => Assert.Throws<ArgumentNullException>(() => TokenSpacing.Evaluate(document, null!, second, 0, 1, TooFew, TooMany)),
+            () => Assert.Throws<ArgumentNullException>(() => TokenSpacing.Evaluate(document, first, null!, 0, 1, TooFew, TooMany)),
+            () => Assert.Throws<ArgumentNullException>(() => TokenSpacing.Evaluate(document, first, second, 0, 1, null!, TooMany)),
+            () => Assert.Throws<ArgumentNullException>(() => TokenSpacing.Evaluate(document, first, second, 0, 1, TooFew, null!)));
+    }
 }
