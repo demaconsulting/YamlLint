@@ -24,8 +24,8 @@ explicitly, so the tests do not depend on the current directory.
 - A configuration found by searching from a nested folder loads, with its preset, options, level overrides, and ignore
   patterns.
 - A configuration that extends a file next to it loads and applies both files.
-- A configuration with mistakes in several files reports all of them together, each with its file, line, and column,
-  in the editor-friendly format, and produces no settings.
+- A configuration with mistakes in several files reports all of them together, each with its file, and with its line
+  and column when it has a position, in the editor-friendly format, and produces no settings.
 - The ignore patterns and file patterns of loaded settings select the expected files with the file selector.
 - A configuration resolved from a nested folder gives the root that makes its ignore patterns apply to the files
   that are named relative to that folder.

@@ -6,11 +6,11 @@
 
 The `Configuration` subsystem is the part of the YamlLint library that turns a yamllint-format configuration into
 settings. It finds the configuration file that applies to a directory, loads it (including the files and built-in
-configurations that it extends), reports every error together with the file, line, and column where it is
-written, and offers the result as an immutable settings model that applications can also build in code. The
-settings describe a lint run completely: the settings of each of the 23 rules that yamllint defines (whether the
-rule runs, its level, its explicitly set options, and the paths it ignores), the paths that no rule checks, the
-patterns that decide which files in a directory are YAML files, and the locale.
+configurations that it extends), reports every error together with the file, and the line and column where it is written
+when it has a position, and offers the result as an immutable settings model that applications can also build in code.
+The settings describe a lint run completely: the settings of each of the 23 rules that yamllint defines (whether the
+rule runs, its level, its explicitly set options, and the paths it ignores), the paths that no rule checks, the patterns
+that decide which files in a directory are YAML files, and the locale.
 
 The subsystem contains four units: `SettingsModel` (the immutable model, the built-in `default` and `relaxed`
 configurations, and the overlay that applies a configuration on top of the one it extends), `SettingsLoader` (the
@@ -29,8 +29,10 @@ run rules, it only checks that a configuration is valid by asking the rule catal
 - *Contract*: `Parse(yaml, sourceName, baseDirectory)` loads configuration text; `ParseConfigData(data,
   baseDirectory)` loads the data of a `--config-data` option (a preset name or inline YAML);
   `LoadFileAsync(path, cancellationToken)` reads and loads a file. Each returns a `SettingsLoadResult` that holds
-  either the settings or every error as a `SettingsDiagnostic` with message, file, line, and column; there is
-  never both. A diagnostic prints as `file(line,column): error: message`.
+  either the settings or every error as a `SettingsDiagnostic` with message and file, and with line and column when
+  the error has a position (an error without a position, such as a file that cannot be read, has a `null` line and
+  column and prints as `file: error: message`); there is
+  never both. A diagnostic with a position prints as `file(line,column): error: message`.
 - *Constraints*: Stateless and safe for concurrent use. `Parse` and `ParseConfigData` are synchronous and not
   cancelable and read files only for `extends` with a file and `ignore-from-file`. `LoadFileAsync` observes the
   token before it reads the file and throws `OperationCanceledException`. Configuration errors are never thrown.

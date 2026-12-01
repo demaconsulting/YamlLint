@@ -75,7 +75,8 @@ of its own.
 - *Contract*: `YamlLintSettings` (with the built-in `Default` and `Relaxed` configurations), `RuleSettings`, and
   `RuleLevel` form the immutable settings model, which is changed with `with` expressions, `WithRule`, and
   `WithRules`. `SettingsLoader` (`Parse`, `ParseConfigData`, `LoadFileAsync`) loads a yamllint-format configuration
-  into a `SettingsLoadResult` that holds the settings or every `SettingsDiagnostic` with file, line, and column.
+  into a `SettingsLoadResult` that holds the settings or every `SettingsDiagnostic` with file, and with line and column
+  when the error has a position.
   `SettingsLocator` finds the configuration file that applies to a directory. `SettingsResolver.ResolveAsync`
   applies the precedence of the tool (an explicit file, else explicit data, else the nearest file, else the default
   settings) and returns a `SettingsResolveResult` with the settings, the root directory of their ignore patterns,
