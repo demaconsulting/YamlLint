@@ -46,9 +46,11 @@ sections:
         children:
           - YamlLintTool-Program-HelpCommand
           - YamlLintTool-Program-HelpFooter
+          - YamlLintTool-Program-HelpInstall
           - YamlLintTool-Cli-HelpTopics
         tests:
           - YamlLintTool_HelpTopics_HelpVerb_ListsTopics
+          - YamlLintTool_HelpTopics_InstallGuidance_NamesToolPackage
 
       - id: YamlLintTool-System-HelpUnknownTopic
         title: The tool shall exit with code 2 when the `help` command names an unknown topic.

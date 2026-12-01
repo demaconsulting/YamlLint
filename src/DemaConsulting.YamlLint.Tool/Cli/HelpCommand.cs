@@ -49,6 +49,26 @@ internal sealed class HelpCommand
     ];
 
     /// <summary>
+    ///     The install instructions, as lines of the usage text and of the help index: the package id of the tool
+    ///     (not of the library, and not Python's tool of the same name), the local-manifest and the global install.
+    /// </summary>
+    internal static readonly string[] InstallLines =
+    [
+        "dotnet new tool-manifest",
+        "dotnet tool install DemaConsulting.YamlLint.Tool",
+        "dotnet yamllint [options] [paths...]",
+        "In CI, or for one machine, install it globally and run 'yamllint':",
+        "dotnet tool install --global DemaConsulting.YamlLint.Tool",
+        "DemaConsulting.YamlLint is the library, not the tool.",
+        "'pip install yamllint' is Python's yamllint, a different program."
+    ];
+
+    /// <summary>
+    ///     The heading of the install instructions.
+    /// </summary>
+    internal const string InstallHeading = "Install (NuGet package DemaConsulting.YamlLint.Tool):";
+
+    /// <summary>
     ///     The purpose tags: every card carries at least one of these.
     /// </summary>
     private static readonly string[] PurposeTags = ["tutorial", "reference", "troubleshooting"];
@@ -106,6 +126,7 @@ internal sealed class HelpCommand
                 .ExpectedRoots(RootCardIds),
             UsageLines = [$"{ToolName} help [topic]", $"{ToolName} help --search <words>"],
             IndexPreamble = $"Start with '{ToolName} help getting-started'.",
+            IndexSections = [new HelpCliSection(InstallHeading, InstallLines)],
             Output = output,
             Error = error
         };

@@ -34,6 +34,11 @@ from `["--help"]`; the output contains "Usage:", "Options:", "--version", "--hel
 `help [topic]` usage line, ends with the pointer to the help command, and exit code is 0. This
 scenario is tested by `Program_Run_WithHelpFlag_DisplaysUsageInformation`.
 
+**Program_Run_WithHelpFlag_NamesToolPackageAndInstallCommands**: `Program.Run` is called with a context from
+`["--help"]`; the output has the banner line with the package `DemaConsulting.YamlLint.Tool`, the commands of the
+local tool manifest and of the global install, and the notes that the library and Python's `yamllint` are different
+programs. This scenario is tested by `Program_Run_WithHelpFlag_NamesToolPackageAndInstallCommands`.
+
 **Program_Run_WithValidateFlag_RunsValidation**: `Program.Run` is called with a context from
 `["--validate"]`; the output contains "Total Tests:" and exit code is 0, confirming the
 self-validation suite is invoked and completes successfully. This scenario is tested by

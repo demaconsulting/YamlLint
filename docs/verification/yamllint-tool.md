@@ -166,6 +166,11 @@ sole argument; the combined output lists every root topic with its command, cont
 the tool exits with code 0. This scenario is tested by
 `YamlLintTool_HelpTopics_HelpVerb_ListsTopics`.
 
+**YamlLintTool_HelpTopics_InstallGuidance_NamesToolPackage**: The tool is run as a process with `--help` and with
+`help`; both outputs name `DemaConsulting.YamlLint.Tool`, the tool manifest, the local and the global install
+commands, and `pip install yamllint`, and both exit with code 0. This scenario is tested by
+`YamlLintTool_HelpTopics_InstallGuidance_NamesToolPackage`.
+
 **YamlLintTool_HelpTopics_UnknownTopic_ReturnsUsageError**: The arguments
 `help no-such-topic` name a topic that does not exist; the tool exits with code 2 and the
 combined output names the topic. This scenario is tested by

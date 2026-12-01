@@ -178,6 +178,7 @@ internal static class Program
     private static void PrintBanner(Context context)
     {
         context.WriteLine($"YamlLint Tool version {Version}");
+        context.WriteLine("NuGet package: DemaConsulting.YamlLint.Tool (command: yamllint)");
         context.WriteLine("Copyright (c) DEMA Consulting");
         context.WriteLine("");
     }
@@ -210,6 +211,13 @@ internal static class Program
         context.WriteLine("  --                         End of options; the arguments that follow are paths");
         context.WriteLine("");
         context.WriteLine("Exit codes: 0 no errors, 1 errors or failures, 2 warnings only with --strict.");
+        context.WriteLine("");
+        context.WriteLine(HelpCommand.InstallHeading);
+        foreach (var line in HelpCommand.InstallLines)
+        {
+            context.WriteLine($"  {line}");
+        }
+
         context.WriteLine("");
         context.WriteLine(HelpCommand.Default.Footer);
     }

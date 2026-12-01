@@ -30,6 +30,18 @@ rule` lists them.
 **Cards**: `HelpSource` (private, static) — the cards embedded in the tool assembly. Creating the
 source reads nothing.
 
+**InstallHeading**, **InstallLines**: `string` constant and `string[]` — the install instructions that the help index
+(as an index section) and the usage text of `--help` (written by `Program`) both show: the NuGet package
+`DemaConsulting.YamlLint.Tool`, the commands of the local tool manifest and of the global install, and the warnings
+that `DemaConsulting.YamlLint` is the library and that `pip install yamllint` is Python's different tool. They are
+defined once so that the two places cannot differ.
+
+**Topic names**: a card lists the likely names of its topic as `aliases` (for example `format`, `output`, and `report`
+for `output-formats`; `install`, `setup`, `ci`, and `pip` for `getting-started`; `config` and `presets` for
+`configuration`). HelpCards resolves an alias like an id and suggests only ids and aliases, so every suggestion
+resolves. An alias is never the name of a rule or the id of a card, so that `yamllint help comments` can only mean
+the rule; a test enforces that.
+
 **Default**: `HelpCommand` (static) — the instance used by the tool; it writes to the console.
 
 **_cli**: `HelpCli` — the command-line helper of HelpCards, created from `CreateOptions`. It is
@@ -71,7 +83,7 @@ building the catalog.
 - *Returns*: `HelpCliOptions` — the tool name, the version from `Program.Version`, the catalog
   configuration (the embedded cards, `AllowedTags` with `PurposeTags` required, and `RootCardIds`),
   the usage lines, the
-  index preamble, and the writers.
+  index preamble, the index section with the install instructions, and the writers.
 - *Preconditions*: None.
 - *Postconditions*: `GetCatalogConfiguration` of the options gives the tests the composition that
   the tool ships.
@@ -98,4 +110,5 @@ parsing the options a second time just for help.
 #### Callers
 
 - **Program** — `Program.Main` calls `HelpCommand.Default.TryRun` before `Context.Create`, and
-  `Program.PrintHelp` ends the usage text with `HelpCommand.Default.Footer`.
+  `Program.PrintHelp` ends the usage text with `HelpCommand.Default.Footer` and shows
+  `InstallHeading` and `InstallLines`.

@@ -5,6 +5,11 @@ aliases:
   - start
   - quickstart
   - examples
+  - install
+  - installation
+  - setup
+  - ci
+  - pip
 tags:
   - tutorial
 order: 1
@@ -19,15 +24,24 @@ examples:
     kind: snippet
     language: shell
     save-as: install-local.sh
-    description: Add the tool to the tool manifest of a repository.
+    description: Add the tool to the tool manifest of a repository, then run it as dotnet yamllint.
     content: |
       dotnet new tool-manifest
-      dotnet tool install --local DemaConsulting.YamlLint.Tool
+      dotnet tool install DemaConsulting.YamlLint.Tool
+      dotnet yamllint --version
+  - name: install-global
+    kind: snippet
+    language: shell
+    save-as: install-global.sh
+    description: Install the tool for one machine or a CI job, then run it as yamllint.
+    content: |
+      dotnet tool install --global DemaConsulting.YamlLint.Tool
+      yamllint --version
   - name: ci-steps
     kind: snippet
     language: yaml
     save-as: ci-steps.yaml
-    description: GitHub Actions steps that set up .NET and lint the repository.
+    description: GitHub Actions steps that set up .NET, install the tool package, and lint the repository.
     content: |
       - name: Check out the repository
         uses: actions/checkout@v4
@@ -35,10 +49,10 @@ examples:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.x
-      - name: Restore the local .NET tools
-        run: dotnet tool restore
+      - name: Install the YamlLint tool
+        run: dotnet tool install --global DemaConsulting.YamlLint.Tool
       - name: Lint the YAML files
-        run: dotnet {{tool}} --format github .
+        run: yamllint --format github .
   - name: version
     kind: command
     language: shell
@@ -84,20 +98,24 @@ examples:
     content: '{{tool}} help command-line'
     expect: '--validate'
 ---
-{{tool}} {{version}} is a .NET tool. It lints YAML files and reports
+{{tool}} {{version}} is a .NET tool (the NuGet package
+`DemaConsulting.YamlLint.Tool`). It lints YAML files and reports
 problems; it changes no file. Apart from the files it lints, it uses only
 a temporary folder, for `--validate`.
 
-1. **Install it.** The tool needs the .NET 10 SDK or later. For a
-   repository or CI, install it as a local tool: run the commands that
+1. **Install it.** The tool needs the .NET 10 SDK or later. The package is
+   **`DemaConsulting.YamlLint.Tool`** and the command is `yamllint`. Do not
+   install `DemaConsulting.YamlLint` (that is the library for programs), and
+   do not run `pip install yamllint` (that is Python's yamllint, a different
+   program with the same command name). For a repository, install it as a
+   local tool: run the commands that
    [[#install-local]]
    prints (skip `dotnet new tool-manifest` when `.config/dotnet-tools.json`
-   exists), and commit that file. For one machine, install it globally and
-   run it as `yamllint`:
-
-   ```bash
-   dotnet tool install -g DemaConsulting.YamlLint.Tool
-   ```
+   exists), commit that file, and run `dotnet yamllint` (a CI job then needs
+   `dotnet tool restore` first). For CI without a manifest, or for one
+   machine, install it globally, as
+   [[#install-global]]
+   shows, and run it as `yamllint`.
 
 2. **Lint.** Run `yamllint` to lint every YAML file below the current
    folder, or `yamllint path/to/file.yaml`. A clean run prints nothing and
@@ -137,7 +155,8 @@ a temporary folder, for `--validate`.
 5. **Use it in CI or from a program.** `--format github` marks the lines
    in a pull request, as in the steps that
    [[#ci-steps]]
-   prints. `-f json` gives a report with a `helpCommand` for each problem;
+   prints (they install the tool package and run `yamllint`).
+   `-f json` gives a report with a `helpCommand` for each problem;
    see `yamllint help output-formats`. Exit code 0 means no errors, 1 means
    errors or a failure, 2 means only warnings with `--strict`.
 6. **Check the tool.** The command that

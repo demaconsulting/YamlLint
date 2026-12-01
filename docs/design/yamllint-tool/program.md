@@ -53,13 +53,16 @@ Inspects flags in priority order: (1) if `context.Version` is true, calls
 `Validation.Run(context)`; (4) otherwise calls `LintCommand.RunWithCancellation(context, token)`.
 A lint run prints no banner, so that its output can be parsed.
 
-**PrintBanner**: Writes the tool name, version, and copyright line to `context`.
+**PrintBanner**: Writes the tool name, version, the NuGet package name (`DemaConsulting.YamlLint.Tool`) with the
+command name, and the copyright line to `context`.
 
 - *Parameters*: `Context context` — output target.
 - *Returns*: `void`.
 
 **PrintHelp**: Writes the usage synopsis (`yamllint [options] [paths...]` and
-`yamllint help [topic]`), the options table including the lint options, and the exit codes to
+`yamllint help [topic]`), the options table including the lint options, the exit codes, and the install
+instructions (`HelpCommand.InstallHeading` and `HelpCommand.InstallLines`: the package id, the local-manifest and the
+global install, and the notes that the library and Python's `yamllint` are different programs) to
 `context`, and ends with `HelpCommand.Default.Footer`, the pointer to the help command.
 
 - *Parameters*: `Context context` — output target.

@@ -95,9 +95,12 @@ blank line of the run, column 1.
 | `max-start` | `0` | Most blank lines at the beginning of the file. |
 | `max-end` | `0` | Most blank lines at the end of the file. |
 
-All three are whole numbers of 0 or more. A run at the start uses `max-start`
-and a run at the end uses `max-end`, not `max`. A file of only blank lines
-uses both limits.
+**Valid values.** All three are unquoted whole numbers from 0 to 2147483647;
+a negative number, a fraction, a quoted number, or text is an error (`option
+"max-end" must be a whole number at least 0`). Option names are
+case-sensitive, and an unknown name is an error. A run at the start uses
+`max-start` and a run at the end uses `max-end`, not `max`. A file of only
+blank lines uses both limits.
 
 **Failing YAML.** Three blank lines in a row (from `bad`; the problem is at
 line 4):

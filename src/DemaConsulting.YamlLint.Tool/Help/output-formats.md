@@ -3,8 +3,12 @@ title: Output formats and exit codes
 summary: The four report formats, the JSON fields, and what each exit code means.
 aliases:
   - formats
+  - format
+  - output
+  - report
   - json
   - exit-codes
+  - exit-code
 tags:
   - reference
 order: 5
@@ -102,7 +106,7 @@ marks the line in the pull request:
 ```json
 {
   "tool": "yamllint",
-  "version": "1.0.0",
+  "version": "<tool version>",
   "summary": { "filesChecked": 1, "errors": 1, "warnings": 0, "failures": 0, "exitCode": 1, "strict": false },
   "problems": [
     { "file": "bad.yaml", "line": 1, "column": 81, "level": "error", "rule": "line-length",
@@ -123,7 +127,10 @@ marks the line in the pull request:
 | `summary.exitCode` | The exit code of this run. |
 
 The JSON object is written even when the configuration is wrong, so you can
-always parse the standard output. The version differs for each release.
+always parse the standard output. `version` is the version of the tool that
+wrote the report, the same text that `yamllint --version` prints (a
+placeholder is shown above, because it changes with each release). The shape
+of the other fields does not depend on it.
 
 **Exit codes.**
 

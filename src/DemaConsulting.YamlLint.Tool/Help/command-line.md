@@ -112,7 +112,8 @@ run prints nothing in the `standard` format.
 - `yamllint -f json .` gives a report that a program can read.
 - `yamllint -d relaxed .` uses the relaxed preset; `--strict` and
   `--no-warnings` then change how warnings count (`strict`, `no-warnings`).
-- `yamllint --list-files` shows what is selected before you lint.
+- `yamllint --list-files` shows what is selected before you lint. The configuration file `.yamllint.yaml` is a
+  YAML file too, so it is listed and linted like the others; see [[configuration]].
 
 **Errors.** An unknown argument, or an option without its value, prints
 `Error: ...` and exits 1 ([[#unknown-option]]). These errors are found

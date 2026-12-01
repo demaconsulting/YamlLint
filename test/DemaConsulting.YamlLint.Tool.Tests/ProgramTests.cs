@@ -93,6 +93,40 @@ public class ProgramTests
     }
 
     /// <summary>
+    ///     Test that Run with help flag names the tool package, the local and the global install, and the packages
+    ///     and tools that must not be installed instead.
+    /// </summary>
+    [Fact]
+    public void Program_Run_WithHelpFlag_NamesToolPackageAndInstallCommands()
+    {
+        // Arrange: setup test conditions
+        var originalOut = Console.Out;
+        try
+        {
+            using var outWriter = new StringWriter();
+            Console.SetOut(outWriter);
+            using var context = Context.Create(["--help"]);
+
+            // Act: execute the operation being tested
+            Program.Run(context);
+
+            // Assert: the banner and the usage name the package, and the usage has the install commands
+            var output = outWriter.ToString();
+            Assert.Contains("NuGet package: DemaConsulting.YamlLint.Tool (command: yamllint)", output);
+            Assert.Contains("dotnet new tool-manifest", output);
+            Assert.Contains("dotnet tool install DemaConsulting.YamlLint.Tool", output);
+            Assert.Contains("dotnet tool install --global DemaConsulting.YamlLint.Tool", output);
+            Assert.Contains("DemaConsulting.YamlLint is the library, not the tool.", output);
+            Assert.Contains("'pip install yamllint' is Python's yamllint", output);
+            Assert.Equal(0, context.ExitCode);
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+        }
+    }
+
+    /// <summary>
     ///     Test that Run with validate flag runs validation.
     /// </summary>
     [Fact]

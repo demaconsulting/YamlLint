@@ -70,3 +70,31 @@ sections:
                   - HelpCommand_CreateOptions_EveryImplementedRule_HasRuleCard
                   - HelpCommand_TryRun_RuleCardId_PrintsTheCard
                   - HelpCommand_CreateOptions_RulesCard_ListsEveryRuleWithItsStatus
+
+              - id: YamlLintTool-HelpCommand-InstallInstructions
+                title: >-
+                  The HelpCommand class shall name the NuGet package of the tool, `DemaConsulting.YamlLint.Tool`,
+                  and give the commands that install it as a local and as a global tool in the help index and in
+                  the getting-started card, and shall say that the library package and Python's `yamllint` are
+                  different programs.
+                justification: |
+                  Users and AI agents that have not installed the tool yet install the wrong program when the
+                  package name is not obvious: the library package has a similar name, and the Python tool has
+                  the same command name. The correct installation must therefore be impossible to miss.
+                tests:
+                  - HelpCommand_TryRun_HelpVerb_NamesToolPackageAndInstallCommands
+                  - HelpCommand_CreateOptions_GettingStartedCard_InstallsTheToolPackage
+
+              - id: YamlLintTool-HelpCommand-TopicLookup
+                title: >-
+                  The HelpCommand class shall print the card of a topic for the likely names of that topic,
+                  shall not give an alias to a topic that is the name of a rule or the id of another card, and
+                  shall suggest only names that print a card when a topic name is wrong.
+                justification: |
+                  People and AI agents guess topic names, such as `format`, `install`, or `config`. A guess that
+                  fails, or a suggestion that does not work, wastes their time, and an alias that is also a rule
+                  name would make `yamllint help <rule>` answer with the wrong card.
+                tests:
+                  - HelpCommand_TryRun_LikelyTopicName_PrintsTheCard
+                  - HelpCommand_CreateOptions_Aliases_DoNotShadowRuleNamesOrCardIds
+                  - HelpCommand_TryRun_WrongTopicName_SuggestsOnlyTopicsThatResolve

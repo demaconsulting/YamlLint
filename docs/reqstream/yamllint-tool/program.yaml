@@ -56,6 +56,18 @@ sections:
             tests:
               - Program_Run_WithHelpFlag_DisplaysUsageInformation
 
+          - id: YamlLintTool-Program-HelpInstall
+            title: >-
+              The Program class shall name the NuGet package `DemaConsulting.YamlLint.Tool` in its banner and give
+              the commands that install it as a local and as a global tool in its usage information, with a
+              note that the library package and Python's `yamllint` are different programs.
+            justification: |
+              The usage text is the first thing that a person or an AI agent reads. It must make the correct
+              installation obvious, because the library package and the Python tool are easy to install by
+              mistake.
+            tests:
+              - Program_Run_WithHelpFlag_NamesToolPackageAndInstallCommands
+
           - id: YamlLintTool-Program-ExitCode
             title: The Program class shall return a non-zero exit code on failure.
             justification: |

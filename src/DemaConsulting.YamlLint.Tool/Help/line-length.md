@@ -96,9 +96,16 @@ characters passes. It is an error in the `default` preset and a warning in the
 
 | Option | Default | Meaning |
 | --- | --- | --- |
-| `max` | `80` | Longest allowed line, a whole number of 0 or more. |
+| `max` | `80` | Longest allowed line, a whole number from 0 to 2147483647. |
 | `allow-non-breakable-words` | `true` | Allow a long line whose text is one word. |
 | `allow-non-breakable-inline-mappings` | `false` | Also allow `key: value` with one word as value. |
+
+**Valid values.** `max` is an unquoted whole number from 0 to 2147483647; a
+negative number, a fraction, a quoted number, or text is an error (`option
+"max" must be a whole number at least 0`). The two `allow-...` options are
+`true` or `false` (unquoted). Option names are case-sensitive, and an unknown
+name is an error. A configuration with a bad option is rejected with its
+position, and nothing is linted.
 
 A line is one word when it has no space after any leading spaces, one leading
 `#` or `-`, and the spaces that follow it. That lets a URL or a long path in a

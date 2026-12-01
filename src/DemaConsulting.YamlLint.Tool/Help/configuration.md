@@ -3,8 +3,11 @@ title: Configuration
 summary: Where the configuration file goes, its keys, presets, and error messages.
 aliases:
   - config
+  - configuration-file
   - settings
   - yamllint-yaml
+  - presets
+  - ignore
 tags:
   - reference
 order: 3
@@ -75,6 +78,12 @@ examples:
     language: shell
     description: Give the configuration on the command line instead of a file. Exits 0.
     content: "{{tool}} -d '{extends: default, rules: {line-length: {max: 120}}}' long.yaml"
+  - name: list-files
+    kind: command
+    language: shell
+    description: In a folder that has a .yamllint.yaml, the configuration file is listed with the others.
+    content: '{{tool}} --list-files'
+    expect: '.yamllint.yaml'
 ---
 `yamllint` reads a configuration in the format of the Python tool `yamllint`.
 Without any configuration the preset `default` applies. A configuration is a
@@ -90,8 +99,13 @@ search: `-c <file>` uses that file (the examples use `-c project.yaml`), and
 `-d <preset-or-yaml>` takes a preset name (`default`, `relaxed`) or the YAML
 text of a configuration, as in `check-data`. Do not give both. Patterns in
 `ignore` and `yaml-files` are relative to the folder of the configuration
-file (the working directory for `-d`). The configuration file is a YAML file
-too, so `yamllint .` lints it with the same rules.
+file (the working directory for `-d`).
+
+**The configuration file is itself a YAML file.** The default `yaml-files`
+patterns (`*.yaml`, `*.yml`, `.yamllint`) match `.yamllint.yaml` and
+`.yamllint.yml` too, so a folder search lints the configuration file with the
+same rules, and `yamllint --list-files` lists it (see `list-files`).
+Add it to `ignore` if you want it skipped.
 
 **Keys.** Any other top-level key is an error.
 
@@ -121,6 +135,12 @@ the setting, and your `ignore` or `yaml-files` replaces the base value.
 A warning problem exits 0, unless you run with `--strict` (exit 2). Use
 `yamllint help <rule>` to see the options and defaults of a rule.
 
+**Option values are checked.** An option name is case-sensitive, and an unknown
+name is an error. A whole number must be unquoted and in range (for example
+`max: 0` or more), a boolean is `true` or `false`, and a choice such as
+`type: unix` must be one of the listed words. The card of each rule has a
+"Valid values" paragraph, or says that the rule has no options.
+
 **Rules not checked yet.** The names of all 23 rules are accepted, and so
 are their options, but only the rules that [[rules]] marks as checked report
 problems now. The others are enabled and do nothing until a later version.
@@ -132,6 +152,9 @@ an unknown rule name (with a "did you mean" hint), an unknown key, a wrong
 type or range for an option of a checked rule, a bad `level`, and invalid
 YAML in the configuration. Fix them all, then run again.
 
-**In code.** The NuGet library `DemaConsulting.YamlLint` offers the same
-configuration: `SettingsLoader.LoadFileAsync` reads a file, and
-`YamlLinter.LintFilesAsync` lints with it.
+**In code.** The NuGet library `DemaConsulting.YamlLint` (a different package
+from this tool) resolves the configuration the same way:
+`SettingsResolver.ResolveAsync` applies the order of this card (a file, then
+data, then the nearest configuration file, then `default`) and returns the
+settings with the directory that `ignore` is relative to;
+`YamlLinter.LintFilesAsync` lints with them.

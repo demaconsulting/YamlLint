@@ -156,6 +156,8 @@ sections:
               - YamlLintTool-HelpCommand-ValidCards
               - YamlLintTool-HelpCommand-LineWidth
               - YamlLintTool-HelpCommand-RuleTopics
+              - YamlLintTool-HelpCommand-InstallInstructions
+              - YamlLintTool-HelpCommand-TopicLookup
             tests:
               - CliSubsystem_HelpCommand_TopicRequested_PrintsTopic
 

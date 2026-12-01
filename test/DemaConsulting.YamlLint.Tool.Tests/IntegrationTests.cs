@@ -404,6 +404,10 @@ public class IntegrationTests
 
         // Assert: all six ids were reported, and each command prints the card of exactly that rule
         Assert.Equal(1, exitCode);
+        var syntaxMessage = problems
+            .Single(problem => problem.GetProperty("rule").GetString() == "syntax")
+            .GetProperty("message").GetString();
+        Assert.Equal("syntax error: while parsing a block mapping, did not find expected key", syntaxMessage);
         Assert.Equal(
             RuleCatalog.ImplementedRuleIds.Append("syntax").Order(StringComparer.Ordinal),
             helps.Select(entry => entry.Rule).Order(StringComparer.Ordinal));
@@ -722,6 +726,32 @@ public class IntegrationTests
         }
 
         Assert.DoesNotContain("Copyright", output);
+    }
+
+    /// <summary>
+    ///     Test that the usage text and the help index of the installed tool name the tool package and the install
+    ///     commands, and warn about the library package and Python's tool.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_HelpTopics_InstallGuidance_NamesToolPackage()
+    {
+        // Arrange: (none — constructor initializes _dllPath)
+
+        // Act: run the tool for its usage text and for its help index
+        var usageExitCode = Runner.Run(out var usage, "dotnet", _dllPath, "--help");
+        var indexExitCode = Runner.Run(out var index, "dotnet", _dllPath, "help");
+
+        // Assert: both name the package, the manifest and global installs, and the programs not to install
+        Assert.Equal(0, usageExitCode);
+        Assert.Equal(0, indexExitCode);
+        Assert.All(new[] { usage, index }, text =>
+        {
+            Assert.Contains("DemaConsulting.YamlLint.Tool", text);
+            Assert.Contains("dotnet new tool-manifest", text);
+            Assert.Contains("dotnet tool install DemaConsulting.YamlLint.Tool", text);
+            Assert.Contains("dotnet tool install --global DemaConsulting.YamlLint.Tool", text);
+            Assert.Contains("pip install yamllint", text);
+        });
     }
 
     /// <summary>

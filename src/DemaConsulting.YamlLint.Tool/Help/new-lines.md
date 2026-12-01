@@ -75,6 +75,11 @@ break at all passes.
 `platform` wants `\r\n` on Windows and `\n` on Linux and macOS, so a result
 can differ between machines; prefer `unix` or `dos` in shared projects.
 
+**Valid values.** `type` must be exactly `unix`, `dos`, or `platform`
+(lower case). Any other value, such as `windows`, `CRLF`, or a number, is an
+error (`option "type" must be one of: unix, dos, platform`). Option names are
+case-sensitive, and an unknown name is an error.
+
 **Failing YAML.** Any file whose line breaks differ from `type`. With
 `type: dos` (the config of `config-dos`) a normal LF file such as this one
 fails:

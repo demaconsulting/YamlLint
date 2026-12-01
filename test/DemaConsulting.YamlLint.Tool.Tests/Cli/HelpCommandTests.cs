@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Text.RegularExpressions;
 using DemaConsulting.HelpCards.Catalog;
 using DemaConsulting.HelpCards.Integration;
 using DemaConsulting.HelpCards.Testing;
@@ -207,6 +208,162 @@ public class HelpCommandTests
             Assert.Equal(RuleCatalog.IsImplemented(entry.Id), status.StartsWith("yes", StringComparison.Ordinal));
             Assert.Equal(!RuleCatalog.IsImplemented(entry.Id), status.StartsWith("not yet", StringComparison.Ordinal));
         });
+    }
+
+    /// <summary>
+    ///     Test that likely names of a topic, such as <c>format</c> for the output formats and <c>install</c> for
+    ///     getting started, print the card of that topic.
+    /// </summary>
+    /// <param name="name">The name that a user or an agent may try.</param>
+    /// <param name="cardId">The id of the card that must be printed.</param>
+    [Theory]
+    [InlineData("format", "output-formats")]
+    [InlineData("formats", "output-formats")]
+    [InlineData("output", "output-formats")]
+    [InlineData("report", "output-formats")]
+    [InlineData("exit-code", "output-formats")]
+    [InlineData("install", "getting-started")]
+    [InlineData("installation", "getting-started")]
+    [InlineData("setup", "getting-started")]
+    [InlineData("ci", "getting-started")]
+    [InlineData("pip", "getting-started")]
+    [InlineData("config", "configuration")]
+    [InlineData("presets", "configuration")]
+    [InlineData("disable", "directives")]
+    public void HelpCommand_TryRun_LikelyTopicName_PrintsTheCard(string name, string cardId)
+    {
+        // Arrange: a help command that writes to memory, and the title of the expected card
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var command = HelpCommand.Create(output, error);
+        var catalog = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration());
+        var expected = catalog.Find(cardId);
+        Assert.NotNull(expected);
+
+        // Act: ask for the card by the likely name
+        var answered = command.TryRun(["help", name], out var exitCode);
+
+        // Assert: the card of the topic was printed
+        Assert.True(answered);
+        Assert.Equal(0, exitCode);
+        Assert.StartsWith($"# {expected.Title}", output.ToString());
+    }
+
+    /// <summary>
+    ///     Test that the aliases of the topic cards never shadow the name of a yamllint rule or the id of another
+    ///     card, so that <c>yamllint help comments</c> can only mean the rule.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_CreateOptions_Aliases_DoNotShadowRuleNamesOrCardIds()
+    {
+        // Arrange: the cards the tool ships, the names of the 23 rules, and the ids of the cards
+        var catalog = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration());
+        var reserved = RuleCatalog.RuleIds.Concat(catalog.Cards.Select(card => card.Id)).ToHashSet(StringComparer.Ordinal);
+
+        // Act: collect the aliases that equal a reserved name
+        var clashes = catalog.Cards
+            .SelectMany(card => card.Aliases.Select(alias => (card.Id, Alias: alias)))
+            .Where(entry => reserved.Contains(entry.Alias))
+            .ToList();
+
+        // Assert: no alias is a rule name or a card id
+        Assert.Empty(clashes);
+    }
+
+    /// <summary>
+    ///     Test that when a topic name is wrong, every name in the "Did you mean" suggestion is a name that
+    ///     <c>yamllint help</c> accepts.
+    /// </summary>
+    /// <param name="topic">A topic or alias that the tool accepts; an extra letter makes it a wrong name.</param>
+    [Theory]
+    [InlineData("output-formats")]
+    [InlineData("getting-started")]
+    [InlineData("configuration")]
+    [InlineData("syntax")]
+    [InlineData("line-length")]
+    [InlineData("directives")]
+    [InlineData("self-validation")]
+    [InlineData("command-line")]
+    [InlineData("format")]
+    [InlineData("install")]
+    [InlineData("config")]
+    public void HelpCommand_TryRun_WrongTopicName_SuggestsOnlyTopicsThatResolve(string topic)
+    {
+        // Arrange: a help command that writes to memory, and a name that is one letter off
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var command = HelpCommand.Create(output, error);
+        var wrong = topic + "x";
+
+        // Act: ask for a topic that does not exist
+        var answered = command.TryRun(["help", wrong], out var exitCode);
+        var text = output.ToString() + error.ToString();
+        var suggestions = Regex.Matches(text, "Did you mean '([^']+)'").Select(match => match.Groups[1].Value).ToList();
+
+        // Assert: the command answered with a failure, there is a suggestion, and each suggestion prints a card
+        Assert.True(answered);
+        Assert.NotEqual(0, exitCode);
+        Assert.NotEmpty(suggestions);
+        Assert.All(suggestions, suggestion =>
+        {
+            using var suggestedOutput = new StringWriter();
+            using var suggestedError = new StringWriter();
+            var suggested = HelpCommand.Create(suggestedOutput, suggestedError);
+            Assert.True(suggested.TryRun(["help", suggestion], out var suggestedExitCode));
+            Assert.Equal(0, suggestedExitCode);
+        });
+    }
+
+    /// <summary>
+    ///     Test that the help index and the usage text name the package of the tool and say how to install it, and
+    ///     that they warn about the library package and the Python tool of the same name.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_TryRun_HelpVerb_NamesToolPackageAndInstallCommands()
+    {
+        // Arrange: a help command that writes to memory
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var command = HelpCommand.Create(output, error);
+
+        // Act: print the index
+        var answered = command.TryRun(["help"], out var exitCode);
+
+        // Assert: the index has the install commands and the warnings
+        Assert.True(answered);
+        Assert.Equal(0, exitCode);
+        var text = output.ToString();
+        Assert.Contains("DemaConsulting.YamlLint.Tool", text);
+        Assert.Contains("dotnet new tool-manifest", text);
+        Assert.Contains("dotnet tool install DemaConsulting.YamlLint.Tool", text);
+        Assert.Contains("dotnet tool install --global DemaConsulting.YamlLint.Tool", text);
+        Assert.Contains("pip install yamllint", text);
+        Assert.Contains("library", text);
+    }
+
+    /// <summary>
+    ///     Test that every command of the getting-started card installs the tool package, never the library or the
+    ///     Python tool.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_CreateOptions_GettingStartedCard_InstallsTheToolPackage()
+    {
+        // Arrange: the install examples of the shipped getting-started card
+        var catalog = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration());
+        var card = catalog.Find("getting-started");
+        Assert.NotNull(card);
+        var installLines = card.Examples
+            .Where(example => example.Name is "install-local" or "install-global" or "ci-steps")
+            .SelectMany(example => example.Content.Split('\n'))
+            .Where(line => line.Contains("dotnet tool install", StringComparison.Ordinal))
+            .ToList();
+
+        // Act: find the install lines that do not name the tool package
+        var wrong = installLines.Where(line => !line.Contains("DemaConsulting.YamlLint.Tool", StringComparison.Ordinal)).ToList();
+
+        // Assert: there are install lines, and each installs the tool package
+        Assert.True(installLines.Count >= 3);
+        Assert.Empty(wrong);
     }
 
     /// <summary>
