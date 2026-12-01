@@ -7,8 +7,9 @@
 The `Cli` subsystem is the boundary between the host environment's command-line invocation and
 the tool's internal logic. It owns argument parsing, output channel management, and exit-code
 tracking. All other subsystems receive a `Context` object from this subsystem to read parsed
-flags and write output. It also answers the built-in `help` command. The `Cli` subsystem
-contains two units: `Context` and `HelpCommand`.
+flags and write output. It also answers the built-in `help` command and runs the lint command. The
+`Cli` subsystem contains four units: `Context`, `HelpCommand`, `LintCommand`, and
+`ProblemFormatter`.
 
 ### Interfaces
 
@@ -16,9 +17,10 @@ contains two units: `Context` and `HelpCommand`.
 
 - *Type*: In-process .NET static method.
 - *Role*: Provider.
-- *Contract*: Parses `string[] args` into flag properties and opens the log file if `--log` is
-  present. Returns a fully initialized `Context`. Accepts `--result` as a legacy alias for
-  `--results`.
+- *Contract*: Parses `string[] args` into flag properties (including the paths, `--config`,
+  `--config-data`, `--format`, `--strict`, `--no-warnings`, and `--list-files`) and opens the log
+  file if `--log` is present. Returns a fully initialized `Context`. Accepts `--result` as a
+  legacy alias for `--results`.
 - *Constraints*: Throws `ArgumentException` for unknown or malformed arguments; throws
   `InvalidOperationException` when the log file cannot be opened.
 
@@ -28,7 +30,8 @@ contains two units: `Context` and `HelpCommand`.
 - *Role*: Provider.
 - *Contract*: Writes `message` to `Console.Out` and to the log file if one is open. Stdout
   output is suppressed when `Silent` is true; the log file always receives the message.
-- *Constraints*: None.
+- *Constraints*: Never throws. A log that can no longer be written is dropped, reported once on
+  stderr, and makes the exit code 1.
 
 **Context.WriteError**: Writes an error message and sets the error exit code.
 
@@ -39,12 +42,23 @@ contains two units: `Context` and `HelpCommand`.
   `ExitCode` is set to 1 regardless.
 - *Constraints*: Once set, `ExitCode` cannot return to 0 within the same invocation.
 
-**Context.ExitCode**: Derived property returning 0 or 1.
+**Context.ExitCode**: Derived property returning 0, 1, or 2.
 
 - *Type*: In-process .NET property.
 - *Role*: Provider.
-- *Contract*: Returns 1 if `WriteError` has been called at least once; returns 0 otherwise.
+- *Contract*: Returns the larger of 1 when `WriteError` has been called at least once (0
+  otherwise) and the highest code passed to `RequestExitCode`; 2 therefore means warnings only
+  with `--strict`.
 - *Constraints*: Read-only.
+
+**Context.WriteNote** and **Context.RequestExitCode**: Report without failing, and request an exit
+code.
+
+- *Type*: In-process .NET instance methods.
+- *Role*: Provider.
+- *Contract*: `WriteNote` writes a message to stderr and the log file without changing the exit
+  code; `RequestExitCode` raises the exit code without writing a message.
+- *Constraints*: Used by the lint command only.
 
 **Context.Dispose**: Releases the log file `StreamWriter`.
 
@@ -53,6 +67,23 @@ contains two units: `Context` and `HelpCommand`.
 - *Contract*: Disposes `_logWriter` and sets it to null; flushes any buffered content. Callers
   must use a `using` statement to guarantee disposal.
 - *Constraints*: Safe to call multiple times (idempotent after first call).
+
+**LintCommand.RunWithCancellation** (and **LintCommand.Run** without a token): Lints the files
+the options select.
+
+- *Type*: In-process .NET static method.
+- *Role*: Provider.
+- *Contract*: Resolves the settings, calls the library, writes failures to stderr, hands the
+  result to `ProblemFormatter`, and sets the exit code (0, 1, or 2). See the LintCommand design.
+- *Constraints*: Contains no linting logic; a cancellation is reported as a failure.
+
+**ProblemFormatter.Write** and **ProblemFormatter.WriteFileList**: Format the report.
+
+- *Type*: In-process .NET static methods.
+- *Role*: Provider.
+- *Contract*: Write the problems, or the selected files, in the format of the context. See the
+  ProblemFormatter design.
+- *Constraints*: Format only; they decide nothing about what is a problem.
 
 **HelpCommand.TryRun**: Answers the `help` command from the built-in help cards.
 
@@ -73,17 +104,21 @@ contains two units: `Context` and `HelpCommand`.
 ### Design
 
 The `Cli` subsystem has no subsystem-level code of its own; its behavior is provided by the
-`Context` and `HelpCommand` units, which do not call each other. `Program.Main` offers the
+`Context`, `HelpCommand`, `LintCommand`, and `ProblemFormatter` units. `Program.Main` offers the
 arguments to `HelpCommand.TryRun` first. When the help command answers, the invocation ends
 with its exit code and no `Context` is created. Otherwise `Program` creates a `Context` and
-passes it to all other units that produce output.
+passes it to all other units that produce output. `LintCommand` is the glue of a lint run: it
+reads the options from the `Context`, calls the library, and passes the result to
+`ProblemFormatter`, which writes through the `Context`.
 
 `HelpCommand` writes its answers to the console itself. It is the one exception to `Context`
 owning all output, because the `help` command is answered before a `Context` exists.
 
-The subsystem has no dependencies on other tool subsystems. `Context` uses only .NET BCL types
-(`Console`, `StreamWriter`); `HelpCommand` uses the HelpCards OTS library and reads the
-tool version from `Program.Version`.
+The subsystem depends on the `DemaConsulting.YamlLint` library (`LintCommand` and
+`ProblemFormatter`) and has no dependencies on other tool subsystems. `Context` uses only .NET BCL
+types (`Console`, `StreamWriter`); `HelpCommand` uses the HelpCards OTS library and reads the
+tool version from `Program.Version`; `ProblemFormatter` uses `System.Text.Json` and also reads
+`Program.Version`.
 
 Error handling flows from `Context.Create` to `Program.Main`: argument parsing errors propagate
 as `ArgumentException`; log-file errors propagate as `InvalidOperationException`. Both are

@@ -44,6 +44,8 @@ enableGlobDot: true
 
 # Project-specific technical terms and tool names
 words:
+  - alnum
+  - cntrl
   - Dema
   - distinguishability
   - demaconsulting
@@ -51,6 +53,7 @@ words:
   - ncipollo
   - nestings
   - netstandard
+  - punct
   - Sensmetry
   - Syside
   - sarif
@@ -64,7 +67,9 @@ words:
   - trimmable
   - unidirectionality
   - venv
+  - xdigit
   - yamlfix
+  - yamldotnet
 
 # Exclude common build artifacts, dependencies, and vendored third-party code
 ignorePaths:
@@ -79,3 +84,5 @@ ignorePaths:
   - "**/.agent-logs/**"
   - "**/bin/**"
   - "**/obj/**"
+  # ApiMark-generated API reference (regenerated on every build)
+  - "src/**/api/**"

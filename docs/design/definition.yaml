@@ -2,6 +2,11 @@
 resource-path:
   - docs/design
   - docs/design/generated
+  - docs/design/yamllint
+  - docs/design/yamllint/configuration
+  - docs/design/yamllint/file-selection
+  - docs/design/yamllint/linting
+  - docs/design/yamllint/rules
   - docs/design/yamllint-tool
   - docs/design/yamllint-tool/cli
   - docs/design/yamllint-tool/self-test
@@ -16,19 +21,46 @@ input-files:
   - docs/design/title.txt
   - docs/design/introduction.md
   - docs/design/yamllint.md
+  - docs/design/yamllint/configuration.md
+  - docs/design/yamllint/configuration/settings-model.md
+  - docs/design/yamllint/configuration/settings-loader.md
+  - docs/design/yamllint/configuration/settings-locator.md
+  - docs/design/yamllint/configuration/settings-resolver.md
+  - docs/design/yamllint/file-selection.md
+  - docs/design/yamllint/file-selection/ignore-pattern-set.md
+  - docs/design/yamllint/file-selection/file-selector.md
+  - docs/design/yamllint/linting.md
+  - docs/design/yamllint/linting/yaml-linter.md
+  - docs/design/yamllint/linting/document-linter.md
+  - docs/design/yamllint/linting/syntax-checker.md
+  - docs/design/yamllint/linting/directive-map.md
+  - docs/design/yamllint/linting/source-reader.md
+  - docs/design/yamllint/rules.md
+  - docs/design/yamllint/rules/rule-catalog.md
+  - docs/design/yamllint/rules/rule-options.md
+  - docs/design/yamllint/rules/source-document.md
+  - docs/design/yamllint/rules/trailing-spaces-rule.md
+  - docs/design/yamllint/rules/new-line-at-end-of-file-rule.md
+  - docs/design/yamllint/rules/new-lines-rule.md
+  - docs/design/yamllint/rules/line-length-rule.md
+  - docs/design/yamllint/rules/empty-lines-rule.md
   - docs/design/yamllint-tool.md
   - docs/design/yamllint-tool/program.md
   - docs/design/yamllint-tool/cli.md
   - docs/design/yamllint-tool/cli/context.md
   - docs/design/yamllint-tool/cli/help-command.md
+  - docs/design/yamllint-tool/cli/lint-command.md
+  - docs/design/yamllint-tool/cli/problem-formatter.md
   - docs/design/yamllint-tool/self-test.md
   - docs/design/yamllint-tool/self-test/validation.md
   - docs/design/yamllint-tool/utilities.md
   - docs/design/yamllint-tool/utilities/path-helpers.md
   - docs/design/ots.md
+  - docs/design/ots/tools/apimark.md
   - docs/design/ots/tools/buildmark.md
   - docs/design/ots/tools/fileassert.md
   - docs/design/ots/help-cards.md
+  - docs/design/ots/yamldotnet.md
   - docs/design/ots/tools/pandoc.md
   - docs/design/ots/tools/reqstream.md
   - docs/design/ots/tools/reviewmark.md

@@ -16,10 +16,14 @@ N/A - standard test environment.
 
 - All unit tests pass with zero failures.
 - `Validation.Run` throws `ArgumentNullException` for a null context argument.
-- The validation summary output contains "Total Tests:", "Passed:", and "Failed:".
+- The validation summary output contains the exact lines "Total Tests: 5", "Passed: 5", and "Failed: 0".
 - `context.ExitCode` is 0 when all sub-tests pass.
-- TRX and JUnit XML result files are created with the correct XML root elements.
+- TRX and JUnit XML result files are created, parse as XML with the correct root elements, and hold a
+  passed result for each self-test, including the lint self-tests.
+- The three lint self-tests report `Passed`: problems are detected, a clean file is accepted, and a
+  configuration with `--strict` is honored.
 - An unsupported result file extension produces no file and an error message on the context.
+- A result file that cannot be written produces an error on the context and exit code 1.
 
 #### Test Scenarios
 
@@ -29,8 +33,8 @@ unit boundary. This scenario is tested by
 `Validation_Run_NullContext_ThrowsArgumentNullException`.
 
 **Validation_Run_WithSilentContext_PrintsSummary**: `Validation.Run` is called with a silent
-context (output captured separately); the summary contains "Total Tests:", "Passed:", and
-"Failed:", confirming the summary is always produced. This scenario is tested by
+context that logs its output; the log contains the exact summary lines `Total Tests: 5`, `Passed: 5`, and
+`Failed: 0`, confirming the summary is always produced. This scenario is tested by
 `Validation_Run_WithSilentContext_PrintsSummary`.
 
 **Validation_Run_WithSilentContext_ExitCodeIsZero**: `Validation.Run` is called with a silent
@@ -38,17 +42,42 @@ context; `context.ExitCode` is 0 after the run, confirming all sub-tests pass in
 environment. This scenario is tested by `Validation_Run_WithSilentContext_ExitCodeIsZero`.
 
 **Validation_Run_WithTrxResultsFile_WritesTrxFile**: `Validation.Run` is called with a context
-whose `ResultsFile` points to a temporary `.trx` path; a file is created at the specified path
-and it contains a `<TestRun` XML element. This scenario is tested by
-`Validation_Run_WithTrxResultsFile_WritesTrxFile`.
+whose `ResultsFile` points to a temporary `.trx` path; a file is created at the specified path,
+parses as XML with a `TestRun` root, and holds a `Passed` result for each of the five self-tests. This
+scenario is tested by `Validation_Run_WithTrxResultsFile_WritesTrxFile`.
 
 **Validation_Run_WithXmlResultsFile_WritesXmlFile**: `Validation.Run` is called with a context
-whose `ResultsFile` points to a temporary `.xml` path; a file is created at the specified path
-and it contains a `<testsuites` XML element. This scenario is tested by
+whose `ResultsFile` points to a temporary `.xml` path; a file is created at the specified path,
+parses as XML with a `testsuites` root, and holds a test case without failure for each of the five
+self-tests. This scenario is tested by
 `Validation_Run_WithXmlResultsFile_WritesXmlFile`.
+
+**Validation_Run_ResultsFileInMissingDirectory_ReportsErrorAndExitsOne**: `Validation.Run` is called
+with a context whose `ResultsFile` is in a directory that does not exist; no file exists afterward, the
+context's exit code is 1, and the log names `Failed to write results file`. This scenario is tested by
+`Validation_Run_ResultsFileInMissingDirectory_ReportsErrorAndExitsOne`.
 
 **Validation_Run_WithUnsupportedResultsFormat_DoesNotWriteFile**: `Validation.Run` is called
 with a context whose `ResultsFile` has a `.json` extension (unsupported); no file is created,
 no exception is thrown, and an error message indicating the unsupported format is written to
 the context. This scenario is tested by
 `Validation_Run_WithUnsupportedResultsFormat_DoesNotWriteFile`.
+
+**Validation_Run_LintDetectsProblems_ReportsPassed**: `Validation.Run` is called with a silent
+context that logs its output; the log reports `YamlLintTool_LintDetectsProblems` as passed, which
+means that a file with trailing spaces and a long line gave both problems with exit code 1. This
+scenario is tested by `Validation_Run_LintDetectsProblems_ReportsPassed`.
+
+**Validation_Run_LintAcceptsCleanFile_ReportsPassed**: The log of a validation run reports
+`YamlLintTool_LintAcceptsCleanFile` as passed, which means that a clean file gave no output and
+exit code 0. This scenario is tested by `Validation_Run_LintAcceptsCleanFile_ReportsPassed`.
+
+**Validation_Run_LintHonorsConfiguration_ReportsPassed**: The log of a validation run reports
+`YamlLintTool_LintHonorsConfiguration` as passed and no failed test, which means that a
+configuration that makes `line-length` a warning and disables `trailing-spaces`, together with
+`--strict`, gave exit code 2 and only the warning. This scenario is tested by
+`Validation_Run_LintHonorsConfiguration_ReportsPassed`.
+
+**Validation_Run_WithTrxResultsFile_IncludesLintTests**: `Validation.Run` is called with a `.trx`
+results path; the file names the three lint tests and records no failed outcome. This scenario is
+tested by `Validation_Run_WithTrxResultsFile_IncludesLintTests`.

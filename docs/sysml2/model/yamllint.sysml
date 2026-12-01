@@ -1,5 +1,10 @@
 package YamlLint {
+    public import YamlLint_ConfigurationSubsystem::*;
+    public import YamlLint_FileSelectionSubsystem::*;
+    public import YamlLint_LintingSubsystem::*;
+    public import YamlLint_RulesSubsystem::*;
     private import SoftwareItemMetadata::*;
+    private import OtsDependencies::*;
 
     doc
     /*
@@ -19,5 +24,11 @@ package YamlLint {
             verificationFiles = ("docs/verification/yamllint.md");
             requirementFiles = ("docs/reqstream/yamllint.yaml");
         }
+
+        part configuration : ConfigurationSubsystem;
+        part fileSelection : FileSelectionSubsystem;
+        part linting : LintingSubsystem;
+        part rules : RulesSubsystem;
+        part yamlDotNet : YamlDotNet;
     }
 }

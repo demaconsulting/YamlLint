@@ -23,10 +23,14 @@ N/A - standard test environment.
 ### Test Scenarios
 
 **UtilitiesSubsystem_PathResolutionWorkflow_ValidPaths_ResolvesCorrectly**: Multiple valid
-relative path arguments are combined with a base path using `PathHelpers.SafePathCombine`; all
-results are correctly combined paths that remain within the base directory and no exception is
-thrown. This scenario is tested by
+relative path arguments are combined with an absolute base path using `PathHelpers.SafePathCombine`;
+each result equals `Path.Combine(base, relative)` exactly, is fully qualified, and resolves
+(`Path.GetFullPath`) to exactly the expected file below the base directory. This scenario is tested by
 `UtilitiesSubsystem_PathResolutionWorkflow_ValidPaths_ResolvesCorrectly`.
+
+**UtilitiesSubsystem_NullInputs_ThrowsArgumentNullException**: A null base path and a null relative
+path each cause an `ArgumentNullException`. This scenario is tested by
+`UtilitiesSubsystem_NullInputs_ThrowsArgumentNullException`.
 
 **UtilitiesSubsystem_PathTraversalValidation_DangerousPaths_ThrowsException**: Multiple path
 traversal patterns (e.g., `../`, `subfolder/../../../`) are passed to `SafePathCombine`; an
@@ -35,7 +39,8 @@ scenario is tested by
 `UtilitiesSubsystem_PathTraversalValidation_DangerousPaths_ThrowsException`.
 
 **UtilitiesSubsystem_AbsolutePathRejection_ThrowsException**: Absolute paths (e.g.,
-`/etc/passwd` and on Windows `C:\Windows\System32\file.txt`) are passed as the relative path
+`/etc/passwd`, on Windows `C:\Windows\System32\file.txt`, and a rooted path that lies inside the base
+directory) are passed as the relative path
 argument to `SafePathCombine`; an `ArgumentException` is thrown for each and no injection
 succeeds. This scenario is tested by
 `UtilitiesSubsystem_AbsolutePathRejection_ThrowsException`.

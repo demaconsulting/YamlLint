@@ -14,7 +14,9 @@ N/A - standard test environment.
 ### Acceptance Criteria
 
 - All unit tests pass with zero failures.
-- Exit code 0 is returned for all valid flag combinations.
+- Exit code 0 is returned for clean runs and for warnings without `--strict`; exit code 1 for
+  errors, failures, and invalid arguments; exit code 2 for warnings only with `--strict`.
+- A lint run prints no banner.
 - Exit code 1 is returned when invalid arguments are supplied to `Program.Main`.
 - `Program.Version` returns a non-empty, non-null string.
 - `Program.Main` answers the `help` command before the options are parsed, and the usage
@@ -32,14 +34,51 @@ from `["--help"]`; the output contains "Usage:", "Options:", "--version", "--hel
 `help [topic]` usage line, ends with the pointer to the help command, and exit code is 0. This
 scenario is tested by `Program_Run_WithHelpFlag_DisplaysUsageInformation`.
 
+**Program_Run_WithHelpFlag_NamesToolPackageAndInstallCommands**: `Program.Run` is called with a context from
+`["--help"]`; the output has the banner line with the package `DemaConsulting.YamlLint.Tool`, the commands of the
+local tool manifest and of the global install, and the notes that the library and Python's `yamllint` are different
+programs. This scenario is tested by `Program_Run_WithHelpFlag_NamesToolPackageAndInstallCommands`.
+
 **Program_Run_WithValidateFlag_RunsValidation**: `Program.Run` is called with a context from
 `["--validate"]`; the output contains "Total Tests:" and exit code is 0, confirming the
 self-validation suite is invoked and completes successfully. This scenario is tested by
 `Program_Run_WithValidateFlag_RunsValidation`.
 
-**Program_Run_NoArguments_DisplaysDefaultBehavior**: `Program.Run` is called with an empty
-argument array; the output contains the tool name and copyright notice and exit code is 0.
-This scenario is tested by `Program_Run_NoArguments_DisplaysDefaultBehavior`.
+**Program_Run_NoArguments_LintsCurrentDirectoryWithoutBanner**: In a temporary working
+directory with a configuration and a file with trailing spaces, `Program.Run` is called with an
+empty argument array; the output reports the problem, contains neither the banner nor the
+copyright notice, and exit code is 1. This scenario is tested by
+`Program_Run_NoArguments_LintsCurrentDirectoryWithoutBanner`.
+
+**Program_Run_NoArgumentsInCleanDirectory_PrintsNothingAndSucceeds**: In a temporary working
+directory with only a clean file, `Program.Run` is called with an empty argument array; neither
+stdout nor stderr receives output and exit code is 0. This scenario is tested by
+`Program_Run_NoArgumentsInCleanDirectory_PrintsNothingAndSucceeds`.
+
+**Program_Run_WithHelpFlag_ListsLintOptions**: `Program.Run` is called with a context from
+`["--help"]`; the output has the banner, the `[options] [paths...]` usage line, every lint option
+(`--config`, `--config-data`, `--format`, `--strict`, `--no-warnings`, `--list-files`), the
+`--results, --result <file>` line that names the legacy alias, and the
+exit-code summary. This scenario is tested by `Program_Run_WithHelpFlag_ListsLintOptions`.
+
+**Program_RequestCancellation_CancelRequested_CancelsTokenAndKeepsProcessAlive**: The Ctrl+C handler
+logic is called with a token source and a stand-in for `ConsoleCancelEventArgs.Cancel`; the stand-in
+receives `true` and the token is canceled. This scenario is tested by
+`Program_RequestCancellation_CancelRequested_CancelsTokenAndKeepsProcessAlive`.
+
+**Program_RunWithCancellation_CanceledToken_ReportsCancellationAndExitsOne**: A run with a token
+canceled through the handler logic reports on stderr that it was canceled and has exit code 1. The
+subscription to `Console.CancelKeyPress` itself is not raised by a test, because a console event cannot be
+raised portably; it is one line of `Program.Main` that passes the event arguments to the tested logic. This
+scenario is tested by `Program_RunWithCancellation_CanceledToken_ReportsCancellationAndExitsOne`.
+
+**Program_RequestCancellation_NullArguments_ThrowsArgumentNullException**: A null token source or a null
+callback throws an `ArgumentNullException`. This scenario is tested by
+`Program_RequestCancellation_NullArguments_ThrowsArgumentNullException`.
+
+**Program_Main_LintFile_ReturnsLintExitCode**: `Program.Main` is invoked on a clean file, on a
+file with an error, and on a file with only a warning with `--strict`; the exit codes are 0, 1,
+and 2. This scenario is tested by `Program_Main_LintFile_ReturnsLintExitCode`.
 
 **Program_Version_ReturnsNonEmptyString**: The `Program.Version` static property is read; the
 returned string is non-empty and non-null, confirming the version is resolvable from the

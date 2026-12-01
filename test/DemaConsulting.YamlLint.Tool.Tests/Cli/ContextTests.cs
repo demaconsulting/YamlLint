@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 using DemaConsulting.YamlLint.Tool.Cli;
+using DemaConsulting.YamlLint.Tool.Tests.TestSupport;
 
 namespace DemaConsulting.YamlLint.Tool.Tests;
 
@@ -44,6 +45,13 @@ public class ContextTests
         Assert.False(context.Validate);
         Assert.Null(context.ResultsFile);
         Assert.Equal(1, context.HeadingDepth);
+        Assert.Empty(context.Paths);
+        Assert.Null(context.ConfigFile);
+        Assert.Null(context.ConfigData);
+        Assert.Equal(OutputFormat.Standard, context.Format);
+        Assert.False(context.Strict);
+        Assert.False(context.NoWarnings);
+        Assert.False(context.ListFiles);
         Assert.Equal(0, context.ExitCode);
     }
 
@@ -503,6 +511,449 @@ public class ContextTests
 
         // Act & Assert
         Assert.Throws<InvalidOperationException>(() => Context.Create(["--log", invalidLogPath]));
+    }
+
+    /// <summary>
+    ///     Test creating a context with positional arguments collects them as paths in order.
+    /// </summary>
+    [Fact]
+    public void Context_Create_PathArguments_SetsPathsInOrder()
+    {
+        // Act: execute the operation being tested
+        using var context = Context.Create(["src", "--strict", "docs/a.yaml", "."]);
+
+        // Assert: options are not paths, and the paths keep their order
+        Assert.Equal(["src", "docs/a.yaml", "."], context.Paths);
+        Assert.True(context.Strict);
+    }
+
+    /// <summary>
+    ///     Test that every argument after a double dash is a path, even when it looks like an option.
+    /// </summary>
+    [Fact]
+    public void Context_Create_ArgumentsAfterDoubleDash_AreTreatedAsPaths()
+    {
+        // Act: execute the operation being tested
+        using var context = Context.Create(["--strict", "--", "--odd-name.yaml", "-s"]);
+
+        // Assert: only the argument before the double dash was an option
+        Assert.True(context.Strict);
+        Assert.Equal(["--odd-name.yaml", "-s"], context.Paths);
+    }
+
+    /// <summary>
+    ///     Test that a lone dash, which would mean standard input, is not supported.
+    /// </summary>
+    [Fact]
+    public void Context_Create_LoneDash_ThrowsArgumentException()
+    {
+        // Act & Assert: standard input is not supported
+        var exception = Assert.Throws<ArgumentException>(() => Context.Create(["-"]));
+        Assert.Contains("Unsupported argument '-'", exception.Message);
+    }
+
+    /// <summary>
+    ///     Test that the configuration file options set the configuration file.
+    /// </summary>
+    /// <param name="option">The option spelling.</param>
+    [Theory]
+    [InlineData("-c")]
+    [InlineData("--config")]
+    public void Context_Create_ConfigFlag_SetsConfigFile(string option)
+    {
+        // Act: execute the operation being tested
+        using var context = Context.Create([option, "my.yamllint"]);
+
+        // Assert: the file is set, and the data is not
+        Assert.Equal("my.yamllint", context.ConfigFile);
+        Assert.Null(context.ConfigData);
+    }
+
+    /// <summary>
+    ///     Test that the configuration data options set the configuration data.
+    /// </summary>
+    /// <param name="option">The option spelling.</param>
+    [Theory]
+    [InlineData("-d")]
+    [InlineData("--config-data")]
+    public void Context_Create_ConfigDataFlag_SetsConfigData(string option)
+    {
+        // Act: execute the operation being tested
+        using var context = Context.Create([option, "{extends: relaxed}"]);
+
+        // Assert: the data is set, and the file is not
+        Assert.Equal("{extends: relaxed}", context.ConfigData);
+        Assert.Null(context.ConfigFile);
+    }
+
+    /// <summary>
+    ///     Test that a usage error message carries no parameter-name suffix.
+    /// </summary>
+    [Fact]
+    public void Context_Create_UsageError_MessageHasNoParameterSuffix()
+    {
+        // Act
+        var exception = Assert.Throws<ArgumentException>(() => Context.Create(["-c", "a.yaml", "-d", "relaxed"]));
+
+        // Assert: the message is the plain text, without "(Parameter 'args')"
+        Assert.Equal("--config and --config-data cannot be used together", exception.Message);
+    }
+
+    /// <summary>
+    ///     Test that the configuration file and the configuration data cannot both be given.
+    /// </summary>
+    [Fact]
+    public void Context_Create_ConfigAndConfigData_ThrowsArgumentException()
+    {
+        // Act & Assert: the two are exclusive, in either order
+        var exception = Assert.Throws<ArgumentException>(() => Context.Create(["-c", "a.yaml", "-d", "relaxed"]));
+        Assert.Contains("cannot be used together", exception.Message);
+        Assert.Throws<ArgumentException>(() => Context.Create(["-d", "relaxed", "--config", "a.yaml"]));
+    }
+
+    /// <summary>
+    ///     Test that the options with a value require the value.
+    /// </summary>
+    /// <param name="option">The option spelling.</param>
+    [Theory]
+    [InlineData("-c")]
+    [InlineData("--config")]
+    [InlineData("-d")]
+    [InlineData("--config-data")]
+    [InlineData("-f")]
+    [InlineData("--format")]
+    public void Context_Create_OptionWithValue_WithoutValue_ThrowsArgumentException(string option)
+    {
+        // Act & Assert: the option is the last argument
+        var exception = Assert.Throws<ArgumentException>(() => Context.Create([option]));
+        Assert.Contains($"{option} requires", exception.Message);
+    }
+
+    /// <summary>
+    ///     Test that each format name selects its format, whatever the case.
+    /// </summary>
+    /// <param name="option">The option spelling.</param>
+    /// <param name="value">The format name.</param>
+    /// <param name="expected">The expected format.</param>
+    [Theory]
+    [InlineData("-f", "standard", "Standard")]
+    [InlineData("--format", "parsable", "Parsable")]
+    [InlineData("-f", "github", "GitHub")]
+    [InlineData("--format", "json", "Json")]
+    [InlineData("-f", "JSON", "Json")]
+    public void Context_Create_FormatFlag_SetsFormat(string option, string value, string expected)
+    {
+        // Act: execute the operation being tested
+        using var context = Context.Create([option, value]);
+
+        // Assert: the format is the one named
+        Assert.Equal(expected, context.Format.ToString());
+    }
+
+    /// <summary>
+    ///     Test that an unknown format is rejected with a message that names the formats.
+    /// </summary>
+    [Fact]
+    public void Context_Create_FormatFlag_UnknownFormat_ThrowsArgumentExceptionListingFormats()
+    {
+        // Act & Assert: the message names the value and the four formats
+        var exception = Assert.Throws<ArgumentException>(() => Context.Create(["--format", "xml"]));
+        Assert.Contains("'xml'", exception.Message);
+        Assert.Contains("standard, parsable, github, or json", exception.Message);
+    }
+
+    /// <summary>
+    ///     Test that the strict flags set strict mode.
+    /// </summary>
+    /// <param name="option">The option spelling.</param>
+    [Theory]
+    [InlineData("-s")]
+    [InlineData("--strict")]
+    public void Context_Create_StrictFlag_SetsStrict(string option)
+    {
+        // Act: execute the operation being tested
+        using var context = Context.Create([option]);
+
+        // Assert: strict is set
+        Assert.True(context.Strict);
+    }
+
+    /// <summary>
+    ///     Test that the no-warnings flag is parsed.
+    /// </summary>
+    [Fact]
+    public void Context_Create_NoWarningsFlag_SetsNoWarnings()
+    {
+        // Act: execute the operation being tested
+        using var context = Context.Create(["--no-warnings"]);
+
+        // Assert: warnings are switched off
+        Assert.True(context.NoWarnings);
+    }
+
+    /// <summary>
+    ///     Test that the list-files flag is parsed.
+    /// </summary>
+    [Fact]
+    public void Context_Create_ListFilesFlag_SetsListFiles()
+    {
+        // Act: execute the operation being tested
+        using var context = Context.Create(["--list-files"]);
+
+        // Assert: listing is requested
+        Assert.True(context.ListFiles);
+    }
+
+    /// <summary>
+    ///     Test that a requested exit code of 2 is the exit code when there are no errors.
+    /// </summary>
+    [Fact]
+    public void Context_RequestExitCode_Two_ExitCodeIsTwo()
+    {
+        // Arrange: a context without errors
+        using var context = Context.Create([]);
+
+        // Act: execute the operation being tested
+        context.RequestExitCode(2);
+
+        // Assert: the requested code is the exit code
+        Assert.Equal(2, context.ExitCode);
+    }
+
+    /// <summary>
+    ///     Test that the highest requested exit code wins, and a lower request does not lower it.
+    /// </summary>
+    [Fact]
+    public void Context_RequestExitCode_LowerAfterHigher_KeepsHighest()
+    {
+        // Arrange: a context without errors
+        using var context = Context.Create([]);
+
+        // Act: request a high code, then a lower one
+        context.RequestExitCode(2);
+        context.RequestExitCode(1);
+
+        // Assert: the high code stays
+        Assert.Equal(2, context.ExitCode);
+    }
+
+    /// <summary>
+    ///     Test that an error and a request combine to the highest exit code.
+    /// </summary>
+    [Fact]
+    public void Context_ExitCode_ErrorAndRequestedTwo_ReturnsTwo()
+    {
+        // Arrange: a context with an error written
+        var originalError = Console.Error;
+        try
+        {
+            using var errWriter = new StringWriter();
+            Console.SetError(errWriter);
+            using var context = Context.Create([]);
+            context.WriteError("Test error message");
+
+            // Act: execute the operation being tested
+            context.RequestExitCode(2);
+
+            // Assert: the larger of the two wins
+            Assert.Equal(2, context.ExitCode);
+        }
+        finally
+        {
+            Console.SetError(originalError);
+        }
+    }
+
+    /// <summary>
+    ///     Test that a note goes to stderr and does not fail the run.
+    /// </summary>
+    [Fact]
+    public void Context_WriteNote_NotSilent_WritesToErrorWithoutFailing()
+    {
+        // Arrange: capture the console
+        var originalOut = Console.Out;
+        var originalError = Console.Error;
+        try
+        {
+            using var outWriter = new StringWriter();
+            using var errWriter = new StringWriter();
+            Console.SetOut(outWriter);
+            Console.SetError(errWriter);
+            using var context = Context.Create([]);
+
+            // Act: execute the operation being tested
+            context.WriteNote("A note");
+
+            // Assert: stderr has the note, stdout does not, and the exit code is still 0
+            Assert.Contains("A note", errWriter.ToString());
+            Assert.DoesNotContain("A note", outWriter.ToString());
+            Assert.Equal(0, context.ExitCode);
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+            Console.SetError(originalError);
+        }
+    }
+
+    /// <summary>
+    ///     Test that a note is hidden by the silent flag but still logged.
+    /// </summary>
+    [Fact]
+    public void Context_WriteNote_SilentWithLog_WritesOnlyToLogFile()
+    {
+        // Arrange: capture the console and use a log file
+        var originalError = Console.Error;
+        var logFile = Path.GetTempFileName();
+        try
+        {
+            using var errWriter = new StringWriter();
+            Console.SetError(errWriter);
+            using (var context = Context.Create(["--silent", "--log", logFile]))
+            {
+                // Act: execute the operation being tested
+                context.WriteNote("A note");
+            }
+
+            // Assert: the console has nothing and the log has the note
+            Assert.DoesNotContain("A note", errWriter.ToString());
+            Assert.Contains("A note", File.ReadAllText(logFile));
+        }
+        finally
+        {
+            Console.SetError(originalError);
+            File.Delete(logFile);
+        }
+    }
+
+    /// <summary>
+    ///     Test that an option in the place of the value of an option that takes a value is rejected.
+    /// </summary>
+    /// <param name="option">The option that takes a value.</param>
+    /// <param name="next">The recognized option that follows it.</param>
+    [Theory]
+    [InlineData("--log", "--validate")]
+    [InlineData("--results", "--validate")]
+    [InlineData("--result", "--silent")]
+    [InlineData("--depth", "--silent")]
+    [InlineData("-c", "--strict")]
+    [InlineData("--config", "-s")]
+    [InlineData("-d", "--no-warnings")]
+    [InlineData("--config-data", "--list-files")]
+    [InlineData("-f", "--format")]
+    [InlineData("--format", "-v")]
+    [InlineData("--log", "--")]
+    public void Context_Create_OptionWithValue_FollowedByOption_ThrowsArgumentException(string option, string next)
+    {
+        // Act & Assert: the following option is not accepted as the value, and the message names both
+        var exception = Assert.Throws<ArgumentException>(() => Context.Create([option, next, "a.yaml"]));
+        Assert.Contains($"{option} requires", exception.Message);
+        Assert.Contains($"'{next}'", exception.Message);
+    }
+
+    /// <summary>
+    ///     Test that a value that starts with a dash but is not an option is still accepted as the value.
+    /// </summary>
+    [Fact]
+    public void Context_Create_ConfigDataFlag_ValueStartsWithDash_SetsConfigData()
+    {
+        // Arrange: YAML that starts with a document marker, which looks like an option but is not one
+        const string data = "--- {extends: default}";
+
+        // Act: parse the data as the value of the option
+        using var context = Context.Create(["-d", data]);
+
+        // Assert: the value is kept
+        Assert.Equal(data, context.ConfigData);
+    }
+
+    /// <summary>
+    ///     Test that a log that cannot be written is reported once, fails the run, and does not throw.
+    /// </summary>
+    [Fact]
+    public void Context_WriteLine_LogWriteFails_ReportsOnceAndDoesNotThrow()
+    {
+        // Arrange: a context whose log stream fails on every write, and a captured console
+        var originalOut = Console.Out;
+        var originalError = Console.Error;
+        try
+        {
+            using var outWriter = new StringWriter();
+            using var errWriter = new StringWriter();
+            Console.SetOut(outWriter);
+            Console.SetError(errWriter);
+            using var context = Context.Create([]);
+            var stream = new FailingStream();
+            context.UseLogStream(stream);
+            stream.FailWrites = true;
+
+            // Act: write through every channel; none may throw
+            context.WriteLine("first");
+            context.WriteLine("second");
+            context.WriteNote("note");
+
+            // Assert: the console output is intact, the loss of the log is reported once, and the run fails
+            Assert.Contains("first", outWriter.ToString());
+            Assert.Contains("second", outWriter.ToString());
+            var error = errWriter.ToString();
+            Assert.Contains("log file failed", error);
+            Assert.Equal(1, error.Split("log file failed").Length - 1);
+            Assert.Equal(1, context.ExitCode);
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+            Console.SetError(originalError);
+        }
+    }
+
+    /// <summary>
+    ///     Test that a log write failure in silent mode still fails the run without any console output.
+    /// </summary>
+    [Fact]
+    public void Context_WriteError_SilentLogWriteFails_FailsRunWithoutThrowing()
+    {
+        // Arrange: a silent context whose log stream fails
+        var originalError = Console.Error;
+        try
+        {
+            using var errWriter = new StringWriter();
+            Console.SetError(errWriter);
+            using var context = Context.Create(["--silent"]);
+            var stream = new FailingStream();
+            context.UseLogStream(stream);
+            stream.FailWrites = true;
+
+            // Act: write an error, which goes to the failing log
+            context.WriteError("An error");
+
+            // Assert: nothing on the console, and the exit code is 1
+            Assert.Equal(string.Empty, errWriter.ToString());
+            Assert.Equal(1, context.ExitCode);
+        }
+        finally
+        {
+            Console.SetError(originalError);
+        }
+    }
+
+    /// <summary>
+    ///     Test that disposing a context whose log cannot be flushed or closed does not throw.
+    /// </summary>
+    [Fact]
+    public void Context_Dispose_LogCloseFails_DoesNotThrow()
+    {
+        // Arrange: a context whose log stream fails when it is flushed or disposed, but not when written
+        var context = Context.Create(["--silent"]);
+        var stream = new FailingStream();
+        context.UseLogStream(stream);
+        context.WriteLine("kept");
+        stream.FailClose = true;
+
+        // Act & Assert: disposal swallows the failure, and it can be repeated
+        var exception = Record.Exception(context.Dispose);
+        Assert.Null(exception);
+        Assert.Null(Record.Exception(context.Dispose));
     }
 }
 

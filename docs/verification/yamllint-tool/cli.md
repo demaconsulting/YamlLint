@@ -3,9 +3,11 @@
 ### Verification Approach
 
 The `Cli` subsystem is verified by integration tests defined in `CliSubsystemTests.cs`. Each
-test exercises `Context.Create` and `Program.Run` together, treating the pair as the observable
-subsystem interface. Tests pass controlled argument arrays and assert on captured console output,
-file-system side-effects, and exit codes. `Validation` (part of the `SelfTest` subsystem)
+test exercises `Context.Create` and `Program.Run` together (which includes `LintCommand` and
+`ProblemFormatter` for lint runs), treating them as the observable subsystem interface. Tests
+pass controlled argument arrays and assert on captured console output, file-system side-effects,
+and exit codes. Lint scenarios run in a temporary working directory whose files are written from
+C# strings. `Validation` (part of the `SelfTest` subsystem)
 executes its real logic in scenarios that exercise the `--validate` path; no mocking is applied
 at any level.
 
@@ -24,6 +26,8 @@ N/A - standard test environment.
 - Log files and results files are created at the specified paths when the corresponding flags
   are used.
 - The `help` command prints a requested topic from the built-in help cards.
+- A lint run reports problems in the selected format, exits with 0, 1, or 2 as documented, reports
+  configuration errors and failed paths on stderr, and prints no banner.
 
 ### Test Scenarios
 
@@ -92,3 +96,89 @@ correctly parsed and propagated through `Context`. This scenario is tested by
 **CliSubsystem_HelpCommand_TopicRequested_PrintsTopic**: Arguments `["help", "command-line"]` are
 offered to `HelpCommand.TryRun`, which answers with the command-line topic and exit code 0. This
 scenario is tested by `CliSubsystem_HelpCommand_TopicRequested_PrintsTopic`.
+
+**CliSubsystem_LintFlow_PathsGiven_ReportsProblemsOfThosePathsOnly**: Two folders with bad files
+are present and only one is given as an argument; only that folder's problems are reported and the
+exit code is 1. This scenario is tested by
+`CliSubsystem_LintFlow_PathsGiven_ReportsProblemsOfThosePathsOnly`.
+
+**CliSubsystem_LintFlow_FileGiven_ReportsProblemsOfThatFileOnly**: Two bad files are present and only
+one is given as an argument; only that file's problem is reported. This scenario is tested by
+`CliSubsystem_LintFlow_FileGiven_ReportsProblemsOfThatFileOnly`.
+
+**CliSubsystem_LintFlow_NoPaths_ReportsProblemsOfCurrentDirectory**: Without an argument, bad files
+in the current directory and in a subdirectory are both reported. This scenario is tested by
+`CliSubsystem_LintFlow_NoPaths_ReportsProblemsOfCurrentDirectory`.
+
+**CliSubsystem_ConfigFlow_ConfigDataOption_OverridesDiscoveredFile**: A discovered configuration
+reports a problem and `--config-data` that disables the rule does not; the exit codes are 1 and 0.
+This scenario is tested by `CliSubsystem_ConfigFlow_ConfigDataOption_OverridesDiscoveredFile`.
+
+**CliSubsystem_ConfigFlow_ConfigFileOption_OverridesDiscoveredFile**: The same, with `--config` that
+names a file which disables the rule. This scenario is tested by
+`CliSubsystem_ConfigFlow_ConfigFileOption_OverridesDiscoveredFile`.
+
+**CliSubsystem_ConfigFlow_NoConfiguration_UsesDefaultSettings**: Without any configuration the default
+settings report trailing spaces. This scenario is tested by
+`CliSubsystem_ConfigFlow_NoConfiguration_UsesDefaultSettings`.
+
+**CliSubsystem_ConfigFlow_ConfigFileAndConfigData_AreRejectedTogether**: `--config` and `--config-data`
+given together, in either order, are a usage error with exit code 1 and nothing is linted. This scenario
+is tested by `CliSubsystem_ConfigFlow_ConfigFileAndConfigData_AreRejectedTogether`.
+
+**CliSubsystem_ConfigFlow_InvalidConfiguration_ReportsPositionedErrorAndExitsOne**: `--config`
+names a file with an unknown rule on line 3; stderr has `bad.yamllint(3,3): error: unknown rule`
+and the exit code is 1. This scenario is tested by
+`CliSubsystem_ConfigFlow_InvalidConfiguration_ReportsPositionedErrorAndExitsOne`.
+
+**CliSubsystem_FormatFlow_TextFormat_ReportsProblemWithExactContract**: The same problem is reported
+with the standard, parsable, and GitHub formats, and the whole output of each is compared with the
+documented contract. This scenario is tested by
+`CliSubsystem_FormatFlow_TextFormat_ReportsProblemWithExactContract`.
+
+**CliSubsystem_FormatFlow_JsonFormat_ReportsCompleteObject**: The JSON output parses as one object and
+every documented member (`tool`, `version`, `summary`, `problems`, `failures`, `help`) has its documented
+value. This scenario is tested by `CliSubsystem_FormatFlow_JsonFormat_ReportsCompleteObject`.
+
+**CliSubsystem_FormatFlow_SpecialCharactersInFileName_AreEscapedOrRoundTripped**: A file name with `%`
+and `,` is percent-escaped in the GitHub format and survives unchanged in the JSON format. This scenario
+is tested by `CliSubsystem_FormatFlow_SpecialCharactersInFileName_AreEscapedOrRoundTripped`.
+
+**CliSubsystem_ExitCodeFlow_StrictWarnings_ExitsTwoUnlessHidden**: A file with only a warning
+gives exit code 0, with `--strict` exit code 2, and with `--strict --no-warnings` exit code 0; the
+warning is in the report of the first two runs and absent from the third. This scenario is tested by
+`CliSubsystem_ExitCodeFlow_StrictWarnings_ExitsTwoUnlessHidden`.
+
+**CliSubsystem_ExitCodeFlow_CleanRun_ExitsZero**,
+**CliSubsystem_ExitCodeFlow_ErrorProblem_ExitsOne**, and
+**CliSubsystem_ExitCodeFlow_FileFailure_ExitsOne**: A clean file exits with 0 (also with `--strict`)
+without output; an error-level problem exits with 1 (also with `--strict`); a missing path exits with 1
+although no problem was found. These scenarios are tested by the tests of the same names.
+
+**CliSubsystem_ListFilesFlow_ListsSelectedFilesWithoutLinting**: `--list-files` prints the
+selected files and not their problems, with exit code 0. This scenario is tested by
+`CliSubsystem_ListFilesFlow_ListsSelectedFilesWithoutLinting`.
+
+**CliSubsystem_HintFlow_StandardReport_PointsToRuleHelp**: The standard report of a long line
+contains `Rule help: yamllint help line-length`. This scenario is tested by
+`CliSubsystem_HintFlow_StandardReport_PointsToRuleHelp`.
+
+**CliSubsystem_FailureFlow_MissingPath_ReportsFailureAndLintsOtherPaths**: A missing path is
+reported on stderr, the other path is still linted, and the exit code is 1. This scenario is
+tested by `CliSubsystem_FailureFlow_MissingPath_ReportsFailureAndLintsOtherPaths`.
+
+**CliSubsystem_NoFilesFlow_EmptyDirectory_WritesNoteAndExitsZero**: A directory without YAML files
+gives an empty stdout, the note "No YAML files were found" on stderr, and exit code 0. This scenario is
+tested by `CliSubsystem_NoFilesFlow_EmptyDirectory_WritesNoteAndExitsZero`.
+
+**CliSubsystem_CancellationFlow_CanceledToken_ReportsFailureAndExitsOne**: The program runs with a
+token that is already canceled; stderr says that the run was canceled and the exit code is 1. This
+scenario is tested by `CliSubsystem_CancellationFlow_CanceledToken_ReportsFailureAndExitsOne`.
+
+**CliSubsystem_InvalidArgs_OptionInPlaceOfValue_ExitsOne**: `--results --validate --silent` is passed
+to `Program.Main`; the exit code is 1, stderr says that `--results` requires a value, and validation did
+not run. This scenario is tested by `CliSubsystem_InvalidArgs_OptionInPlaceOfValue_ExitsOne`.
+
+**CliSubsystem_LogFlow_LogWriteFails_FailsRunWithoutException**: A context whose log stream fails is
+run on `--version`; no exception escapes, the version is still shown, and the exit code is 1. This
+scenario is tested by `CliSubsystem_LogFlow_LogWriteFails_FailsRunWithoutException`.

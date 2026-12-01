@@ -1,0 +1,98 @@
+### DocumentLinter
+
+#### Verification Approach
+
+`DocumentLinter` is verified with unit tests in `DocumentLinterTests.cs`. The tests build settings in code, create
+the real rules through the real catalog, and lint small documents built with the `Yaml` test helper; the real syntax
+checker and directive map are used. Nothing is mocked. The tests that need a particular ordering use rules whose
+findings are known: a line of 81 characters that ends with a space makes `line-length` and `trailing-spaces` report
+at the same column.
+
+#### Test Environment
+
+N/A - standard test environment.
+
+#### Acceptance Criteria
+
+- All unit tests pass with zero failures.
+- Configuration creates the enabled implemented rules in catalog order with their level and ignore set, skips an
+  enabled rule that is not implemented, and lists every invalid option of every rule in one exception.
+- A rule reports problems with the file, line, column, level, rule, and message, and a rule that is not enabled does
+  not report.
+- A syntax problem is reported at error level without any enabled rule, together with the line-based findings, and is
+  not suppressed by a directive or a rule ignore, but is skipped by `disable-file`.
+- `disable-line` with a rule suppresses only that rule on that line.
+- A rule ignore skips matching paths only, does not apply to an unknown path or to another rule.
+- Problems are ordered by line, column, and rule identifier.
+- `null` arguments are rejected.
+
+#### Test Scenarios
+
+**DocumentLinter_Configure_NoRulesEnabled_ReturnsNoRules**: Settings with every rule disabled configure nothing. This
+scenario is tested by `DocumentLinter_Configure_NoRulesEnabled_ReturnsNoRules`.
+
+**DocumentLinter_Configure_EnabledRules_ReturnsRulesInCatalogOrderWithLevelAndIgnore**: Two enabled rules come in
+catalog order with their level and ignore set. This scenario is tested by
+`DocumentLinter_Configure_EnabledRules_ReturnsRulesInCatalogOrderWithLevelAndIgnore`.
+
+**DocumentLinter_Configure_EnabledRuleNotImplemented_IsSkipped**: An enabled rule that is not implemented is skipped
+without an error. This scenario is tested by `DocumentLinter_Configure_EnabledRuleNotImplemented_IsSkipped`.
+
+**DocumentLinter_Configure_InvalidOptions_ThrowsListingEveryProblem**: Invalid options of two rules are both named in
+the message of one `ArgumentException`. This scenario is tested by
+`DocumentLinter_Configure_InvalidOptions_ThrowsListingEveryProblem`.
+
+**DocumentLinter_Configure_NullSettings_ThrowsArgumentNullException**: `null` settings are rejected. This scenario is
+tested by `DocumentLinter_Configure_NullSettings_ThrowsArgumentNullException`.
+
+**DocumentLinter_Lint_EnabledRule_ReportsProblemWithAllFields**: A trailing space under a rule at warning level gives
+one problem with every field set. This scenario is tested by
+`DocumentLinter_Lint_EnabledRule_ReportsProblemWithAllFields`.
+
+**DocumentLinter_Lint_RuleNotEnabled_ReportsNothing**: A rule that is not enabled does not report. This scenario is
+tested by `DocumentLinter_Lint_RuleNotEnabled_ReportsNothing`.
+
+**DocumentLinter_Lint_SyntaxError_ReportedAlwaysAtErrorLevel**: Invalid YAML is reported as `syntax` at error level
+and the position of the error with no rule enabled. This scenario is tested by
+`DocumentLinter_Lint_SyntaxError_ReportedAlwaysAtErrorLevel`.
+
+**DocumentLinter_Lint_SyntaxError_LineRulesStillRun**: A trailing space and a syntax error in one document are both
+reported. This scenario is tested by `DocumentLinter_Lint_SyntaxError_LineRulesStillRun`.
+
+**DocumentLinter_Lint_SyntaxError_NotSuppressedByDirectivesOrRuleIgnore**: After a disable-all directive, and with
+a rule that ignores the file, only the syntax problem remains. This scenario is tested by
+`DocumentLinter_Lint_SyntaxError_NotSuppressedByDirectivesOrRuleIgnore`.
+
+**DocumentLinter_Lint_DisableFile_ReportsNothing**: A first line `# yamllint disable-file` suppresses even the syntax
+problem. This scenario is tested by `DocumentLinter_Lint_DisableFile_ReportsNothing`.
+
+**DocumentLinter_Lint_DisableLineWithRule_SuppressesOnlyThatRuleOnThatLine**: Of three lines with trailing spaces,
+the one with a `disable-line` for the right rule is suppressed, and the one with a `disable-line` for another rule is
+not. This scenario is tested by `DocumentLinter_Lint_DisableLineWithRule_SuppressesOnlyThatRuleOnThatLine`.
+
+**DocumentLinter_Lint_RuleIgnore_SkipsRuleForMatchingPathsOnly**: A rule that ignores `generated/` is skipped for a
+path below it and runs for another path and for an unknown path. This scenario is tested by
+`DocumentLinter_Lint_RuleIgnore_SkipsRuleForMatchingPathsOnly`.
+
+**DocumentLinter_Lint_RuleIgnore_DoesNotAffectOtherRules**: The ignore of one rule leaves another rule running. This
+scenario is tested by `DocumentLinter_Lint_RuleIgnore_DoesNotAffectOtherRules`.
+
+**DocumentLinter_Lint_SeveralProblems_AreOrderedByLineColumnAndRule**: Two rules that report at the same position
+come in rule order, before a later line. This scenario is tested by
+`DocumentLinter_Lint_SeveralProblems_AreOrderedByLineColumnAndRule`.
+
+**DocumentLinter_Lint_NullArguments_ThrowArgumentNullException**: Each `null` argument is rejected. This scenario is
+tested by `DocumentLinter_Lint_NullArguments_ThrowArgumentNullException`.
+
+**DocumentLinter_Lint_EachImplementedRule_ReportsProblemWithAllFields**: For each implemented rule (`trailing-spaces`,
+`line-length`, `empty-lines`, `new-line-at-end-of-file`, and `new-lines`) a violating text is linted with only that
+rule enabled; one problem results, with the file, line, column, level, rule, and message of yamllint. This scenario is
+tested by `DocumentLinter_Lint_EachImplementedRule_ReportsProblemWithAllFields`.
+
+**DocumentLinter_Lint_RuleSamples_CoverEveryImplementedRule**: The rules of the samples are exactly the implemented
+rules, so that a new rule fails the test until it has a sample. This scenario is tested by
+`DocumentLinter_Lint_RuleSamples_CoverEveryImplementedRule`.
+
+**DocumentLinter_Lint_AllImplementedRulesEnabled_EachReportsItsOwnProblem**: A text that breaks every implemented rule
+is linted with all of them enabled; every rule reports. This scenario is tested by
+`DocumentLinter_Lint_AllImplementedRulesEnabled_EachReportsItsOwnProblem`.

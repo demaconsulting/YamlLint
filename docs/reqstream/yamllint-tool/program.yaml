@@ -19,7 +19,9 @@ sections:
               - Program_Version_ReturnsNonEmptyString
 
           - id: YamlLintTool-Program-Help
-            title: The Program class shall support -?, -h, and --help flags to display usage information.
+            title: >-
+              The Program class shall support -?, -h, and --help flags to display usage information that lists
+              every option, including the `--result` alias of `--results`.
             justification: |
               Users need access to command-line usage documentation without requiring
               external resources.
@@ -27,6 +29,7 @@ sections:
               - Program_Run_WithHelpFlag_DisplaysUsageInformation
               - Program_Run_WithShortHelpFlag_DisplaysUsage
               - Program_Run_WithQuestionMarkFlag_DisplaysUsage
+              - Program_Run_WithHelpFlag_ListsLintOptions
 
           - id: YamlLintTool-Program-Validate
             title: The Program class shall support --validate flag to invoke the self-validation framework.
@@ -55,6 +58,18 @@ sections:
             tests:
               - Program_Run_WithHelpFlag_DisplaysUsageInformation
 
+          - id: YamlLintTool-Program-HelpInstall
+            title: >-
+              The Program class shall name the NuGet package `DemaConsulting.YamlLint.Tool` in its banner and give
+              the commands that install it as a local and as a global tool in its usage information, with a
+              note that the library package and Python's `yamllint` are different programs.
+            justification: |
+              The usage text is the first thing that a person or an AI agent reads. It must make the correct
+              installation obvious, because the library package and the Python tool are easy to install by
+              mistake.
+            tests:
+              - Program_Run_WithHelpFlag_NamesToolPackageAndInstallCommands
+
           - id: YamlLintTool-Program-ExitCode
             title: The Program class shall return a non-zero exit code on failure.
             justification: |
@@ -62,3 +77,28 @@ sections:
               programmatically via the process exit code.
             tests:
               - Program_Main_WithInvalidArgs_ReturnsNonZeroExitCode
+              - Program_Main_LintFile_ReturnsLintExitCode
+
+          - id: YamlLintTool-Program-Lint
+            title: >-
+              The Program class shall lint the files given as arguments, or the current directory, without
+              printing a banner, when no version, help, or validate flag is set.
+            justification: |
+              Linting is the default action of the tool. A banner would corrupt the parsable and JSON
+              formats, so a lint run prints only its report.
+            tests:
+              - Program_Run_NoArguments_LintsCurrentDirectoryWithoutBanner
+              - Program_Run_NoArgumentsInCleanDirectory_PrintsNothingAndSucceeds
+              - Program_Main_LintFile_ReturnsLintExitCode
+
+          - id: YamlLintTool-Program-Cancellation
+            title: >-
+              The Program class shall cancel a running lint when the user presses Ctrl+C, keep the process alive
+              so that the run ends with a failure report, and exit with code 1.
+            justification: |
+              Ctrl+C in a long lint run must end the tool with a clear message and a non-zero exit code, with the
+              output flushed, rather than killing the process in the middle of a report.
+            tests:
+              - Program_RequestCancellation_CancelRequested_CancelsTokenAndKeepsProcessAlive
+              - Program_RequestCancellation_NullArguments_ThrowsArgumentNullException
+              - Program_RunWithCancellation_CanceledToken_ReportsCancellationAndExitsOne

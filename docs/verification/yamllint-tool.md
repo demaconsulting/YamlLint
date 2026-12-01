@@ -9,13 +9,16 @@ combined console output. The tests treat the tool as a black box and assert only
 outputs; no internal implementation details are assumed.
 
 `Runner.Run` merges stdout and stderr into a single combined output string. Per-stream assertions
-(e.g., "standard error is empty") are not possible at this level; all assertions are made
-against the combined output.
+(e.g., "standard error is empty") are not possible at that level; those assertions are made by
+the scenarios that run `Program.Main` in this process with redirected console writers.
 
 The help examples are verified with the example runner of HelpCards. It saves the source
 examples of each help card to a fresh scratch folder and calls a delegate for each command
 example; the delegate runs the built tool in that folder with `Runner.RunInDirectory`, and the
 runner compares the exit code and the output with the `exit` and `expect` values of the example.
+Before each command the delegate writes the files that the runner cannot save (a file without a
+final line feed) and, when the folder has no configuration file, a `.yamllint.yaml` with
+`extends: default`, so that a stray configuration file in a parent folder cannot change a result.
 
 ## Test Environment
 
@@ -25,13 +28,20 @@ results on all supported platforms. Temporary files and directories are created 
 ## Acceptance Criteria
 
 - All integration tests pass with zero failures across all supported runtimes and platforms.
-- Exit code 0 is returned for all valid invocations.
-- Exit code non-zero is returned for all invalid argument combinations.
+- Exit code 0 is returned for clean runs and for warnings without `--strict`; non-zero for all
+  invalid argument combinations, errors, and failures; 2 for warnings only with `--strict`.
+- A lint run prints no banner, and each output format has the documented shape.
 - Results files are created at the specified paths when `--results` is used with `--validate`.
-- Silent mode (`--silent`) produces empty combined output.
+- Silent mode (`--silent`) produces empty combined output, also for a lint run with problems and
+  failures; `--log` receives the same report and failures.
+- Failures (missing or unreadable paths) exit with code 1 and do not stop the other files; a
+  directory without YAML files exits with code 0 and a note; a canceled run exits with code 1.
 - The `help` command lists the topics with exit code 0, and exits with code 2 for an unknown
   topic.
 - Every command example in the help cards gives the exit code and output that its card states.
+- On each supported platform and runtime, the five self-validation tests (version display, help
+  display, lint detects problems, lint accepts a clean file, lint honors a configuration) pass; this is
+  the acceptance criterion of the platform requirements.
 
 ## Test Scenarios
 
@@ -49,14 +59,21 @@ the sole argument; the combined output contains "Total Tests:" and the tool exit
 confirming the self-validation suite runs and completes successfully. This scenario is tested by
 `YamlLintTool_ValidateFlag_Provided_RunsValidation`.
 
+**YamlLintTool_ValidateFlag_Provided_RunsLintSelfTests**: The `--validate` flag is passed as the
+sole argument; the combined output reports `YamlLintTool_LintDetectsProblems`,
+`YamlLintTool_LintAcceptsCleanFile`, and `YamlLintTool_LintHonorsConfiguration` as passed, shows
+`Failed: 0`, and the tool exits with code 0. This scenario is tested by
+`YamlLintTool_ValidateFlag_Provided_RunsLintSelfTests`.
+
 **YamlLintTool_ValidateWithTrxResults_Requested_GeneratesTrxFile**: The `--validate` flag
-is combined with `--results <path>.trx`; a TRX file containing a `<TestRun` XML element is
-created at the specified path and the tool exits with code 0. This scenario is tested by
-`YamlLintTool_ValidateWithTrxResults_Requested_GeneratesTrxFile`.
+is combined with `--results <path>.trx`; a TRX file is created at the specified path, parses as XML
+with a `TestRun` root, and holds a `Passed` result for each of the five self-tests; the tool exits with
+code 0. This scenario is tested by `YamlLintTool_ValidateWithTrxResults_Requested_GeneratesTrxFile`.
 
 **YamlLintTool_ValidateWithXmlResults_Requested_GeneratesJUnitFile**: The `--validate` flag
-is combined with `--results <path>.xml`; a JUnit XML file containing a `<testsuites` XML element
-is created at the specified path and the tool exits with code 0. This scenario is tested by
+is combined with `--results <path>.xml`; a JUnit XML file is created at the specified path, parses as
+XML with a `testsuites` root, and holds a test case without failure for each of the five self-tests; the
+tool exits with code 0. This scenario is tested by
 `YamlLintTool_ValidateWithXmlResults_Requested_GeneratesJUnitFile`.
 
 **YamlLintTool_SilentFlag_Provided_SuppressesOutput**: The `--version` and `--silent`
@@ -75,13 +92,124 @@ an error message identifying the unknown argument. This scenario is tested by
 `YamlLintTool_UnknownArgument_Provided_ReturnsError`.
 
 **YamlLintTool_ValidateWithDepth_DepthThree_OutputsCorrectHeadingLevel**: The `--validate`
-flag is combined with `--depth 3`; the combined output contains `###` (heading at depth 3) and
-the tool exits with code 0. This scenario is tested by
-`YamlLintTool_ValidateWithDepth_DepthThree_OutputsCorrectHeadingLevel`.
+flag is combined with `--depth 3`; every Markdown heading line of the output is exactly
+`### DEMA Consulting YamlLint Tool` (level 3, and no heading of another level) and the tool exits with
+code 0. This scenario is tested by `YamlLintTool_ValidateWithDepth_DepthThree_OutputsCorrectHeadingLevel`.
 
-**YamlLintTool_NoArguments_Invoked_DisplaysBanner**: The tool is invoked with no
-arguments; the combined output contains the tool name and copyright notice and the exit code is
-0. This scenario is tested by `YamlLintTool_NoArguments_Invoked_DisplaysBanner`.
+**YamlLintTool_NoArguments_Invoked_LintsWithoutBanner**: The tool is invoked as a process
+without arguments in a temporary directory with a configuration and a file with trailing spaces;
+the combined output reports the problem, contains neither the banner nor the copyright notice,
+and the exit code is 1. This scenario is tested by
+`YamlLintTool_NoArguments_Invoked_LintsWithoutBanner`.
+
+The following scenarios run `Program.Main` in this process, in a temporary working directory
+that holds the files of the scenario, and read the console output through redirected writers; the
+files are written from C# strings, so no deliberately bad YAML is checked in.
+
+**YamlLintTool_LintFile_WithProblem_ReportsAndExitsOne**: A file with trailing spaces is linted;
+the output has the file, position, message, and rule, and the exit code is 1. This scenario is
+tested by `YamlLintTool_LintFile_WithProblem_ReportsAndExitsOne`.
+
+**YamlLintTool_LintFile_Clean_ExitsZero**: A clean file is linted; the output is empty and the
+exit code is 0. This scenario is tested by `YamlLintTool_LintFile_Clean_ExitsZero`.
+
+**YamlLintTool_LintDirectory_NoArguments_UsesCurrentDirectoryAndDiscoveredConfig**: The tool runs
+without arguments in a directory whose configuration ignores one of two bad folders; only the
+other is reported. This scenario is tested by
+`YamlLintTool_LintDirectory_NoArguments_UsesCurrentDirectoryAndDiscoveredConfig`.
+
+**YamlLintTool_ConfigData_Provided_OverridesDiscoveredConfig**: `--config-data` disables the rule
+that the discovered configuration enables; the exit code is 0. This scenario is tested by
+`YamlLintTool_ConfigData_Provided_OverridesDiscoveredConfig`.
+
+**YamlLintTool_ConfigFile_Provided_OverridesDiscoveredConfig**: `--config <file>` disables the rule
+that the discovered configuration enables; the run without the option exits with 1 and the run with it
+exits with 0. This scenario is tested by `YamlLintTool_ConfigFile_Provided_OverridesDiscoveredConfig`.
+
+**YamlLintTool_ConfigDefaults_NoConfiguration_UsesDefaultSettings**: A file with trailing spaces is
+linted where no configuration exists; the default settings report the problem. This scenario is
+tested by `YamlLintTool_ConfigDefaults_NoConfiguration_UsesDefaultSettings`.
+
+**YamlLintTool_ConfigConflict_ConfigAndConfigData_ReportsErrorAndExitsOne**: `--config` and
+`--config-data` are given together; stderr says that they cannot be used together, nothing is linted, and
+the exit code is 1. This scenario is tested by
+`YamlLintTool_ConfigConflict_ConfigAndConfigData_ReportsErrorAndExitsOne`.
+
+**YamlLintTool_OptionValue_OptionInPlaceOfValue_ReportsErrorAndExitsOne**: `-f --strict a.yaml` puts an
+option where the format belongs; stderr names `--strict`, nothing is linted, and the exit code is 1. This
+scenario is tested by `YamlLintTool_OptionValue_OptionInPlaceOfValue_ReportsErrorAndExitsOne`.
+
+**YamlLintTool_LintFailures_MissingPath_ReportsFailureAndLintsOtherPaths** and
+**YamlLintTool_LintFailures_UnreadableFile_ReportsFailureAndLintsOtherFiles**: A missing path, and a file
+that is not valid UTF-8, are each given before a file with a problem; stderr names the failed path, the
+problem of the other file is reported on stdout, and the exit code is 1. These scenarios are tested by
+the tests of the same names.
+
+**YamlLintTool_LintNoFiles_EmptyDirectory_WritesNoteAndExitsZero**: The tool runs in a directory
+without YAML files; stdout is empty, stderr has the note that no YAML files were found, and the exit code
+is 0. This scenario is tested by `YamlLintTool_LintNoFiles_EmptyDirectory_WritesNoteAndExitsZero`.
+
+**YamlLintTool_LintCancellation_CanceledRun_ReportsFailureAndExitsOne**: The cancellation request that
+Ctrl+C makes is raised through the program's own handler logic (`Program.RequestCancellation`), and the
+program is run in this process with the canceled token; the handler keeps the process alive, stderr says
+that the run was canceled, and the exit code is 1. A console cannot be sent Ctrl+C portably across the
+supported platforms, so this scenario does not start a process; the subscription to `Console.CancelKeyPress`
+is a single line of `Program.Main` that calls the tested logic. This scenario is tested by
+`YamlLintTool_LintCancellation_CanceledRun_ReportsFailureAndExitsOne`.
+
+**YamlLintTool_SilentFlag_LintRun_SuppressesReportAndErrors**: As a process, `--silent` is combined with
+a file with a problem and a missing path; the combined output is empty and the exit code is 1. This
+scenario is tested by `YamlLintTool_SilentFlag_LintRun_SuppressesReportAndErrors`.
+
+**YamlLintTool_LogFlag_LintRun_WritesReportAndErrorsToFile**: As a process, `--log <file>` is combined
+with a file with a problem and a missing path; the console and the log file both hold the report and the
+failure, and the exit code is 1. This scenario is tested by
+`YamlLintTool_LogFlag_LintRun_WritesReportAndErrorsToFile`.
+
+**YamlLintTool_ValidateWithUnwritableResults_DirectoryMissing_ReturnsNonZero**: `--validate` is combined
+with a results path in a directory that does not exist; the output reports `Failed to write results
+file`, no file exists, and the exit code is non-zero. This scenario is tested by
+`YamlLintTool_ValidateWithUnwritableResults_DirectoryMissing_ReturnsNonZero`.
+
+**YamlLintTool_Validate_Run_LeavesNoFilesInWorkingDirectory**: `--validate` runs as a process in an empty
+working directory; it exits with 0 and the directory is still empty. This scenario is tested by
+`YamlLintTool_Validate_Run_LeavesNoFilesInWorkingDirectory`.
+
+**YamlLintTool_ConfigError_ReportsFileLineColumnAndExitsOne**: A configuration with an unknown
+rule on line 3 is reported on stderr as `.yamllint.yaml(3,3): error: unknown rule ...`, nothing is
+linted, and the exit code is 1. This scenario is tested by
+`YamlLintTool_ConfigError_ReportsFileLineColumnAndExitsOne`.
+
+**YamlLintTool_Format_Parsable_EmitsExpectedShape**,
+**YamlLintTool_Format_GitHub_EmitsExpectedShape**, and
+**YamlLintTool_Format_Json_EmitsExpectedShape**: The same file with trailing spaces is linted with
+each format; the output is exactly the parsable line, exactly the workflow command, and a JSON
+object with the problem, its `helpCommand`, and the summary. These scenarios are tested by the
+tests of the same names.
+
+**YamlLintTool_Strict_WarningsOnly_ExitsTwo**: A file with only a warning exits with 0 without
+`--strict` and with 2 with it. This scenario is tested by
+`YamlLintTool_Strict_WarningsOnly_ExitsTwo`.
+
+**YamlLintTool_NoWarnings_Provided_HidesWarnings**: `--no-warnings --strict` on a file with only
+a warning prints nothing and exits with 0. This scenario is tested by
+`YamlLintTool_NoWarnings_Provided_HidesWarnings`.
+
+**YamlLintTool_ListFiles_Provided_PrintsSelectedFiles**: `--list-files` prints the YAML files that
+would be linted, in order, and not the text file. This scenario is tested by
+`YamlLintTool_ListFiles_Provided_PrintsSelectedFiles`.
+
+**YamlLintTool_Lint_Problems_StandardOutputPointsToRuleHelp**: A file with two kinds of problems
+is linted in the standard format; the output names `yamllint help` for each reported rule and the
+help command. This scenario is tested by
+`YamlLintTool_Lint_Problems_StandardOutputPointsToRuleHelp`.
+
+**YamlLintTool_RuleHelp_ReportedRuleId_HasHelpTopic**: A file that triggers every reportable
+problem (a syntax error, trailing spaces, blank lines, a long line, a missing final line feed, and a
+wrong line break) is linted in the JSON format. Each distinct rule id of the report is one of the
+five implemented rules or `syntax`, and the `helpCommand` of each problem, run as a process, exits
+with code 0 and prints a card that has a *How to fix* section. This scenario is tested by
+`YamlLintTool_RuleHelp_ReportedRuleId_HasHelpTopic`.
 
 **YamlLintTool_ResultAlias_LegacyFlag_WritesResultsFile**: The `--validate` flag is
 combined with `--result <path>.trx` (the legacy alias); a TRX file is created at the specified
@@ -97,6 +225,11 @@ non-zero code and no file is created at the specified path. This scenario is tes
 sole argument; the combined output lists every root topic with its command, contains no banner, and
 the tool exits with code 0. This scenario is tested by
 `YamlLintTool_HelpTopics_HelpVerb_ListsTopics`.
+
+**YamlLintTool_HelpTopics_InstallGuidance_NamesToolPackage**: The tool is run as a process with `--help` and with
+`help`; both outputs name `DemaConsulting.YamlLint.Tool`, the tool manifest, the local and the global install
+commands, and `pip install yamllint`, and both exit with code 0. This scenario is tested by
+`YamlLintTool_HelpTopics_InstallGuidance_NamesToolPackage`.
 
 **YamlLintTool_HelpTopics_UnknownTopic_ReturnsUsageError**: The arguments
 `help no-such-topic` name a topic that does not exist; the tool exits with code 2 and the

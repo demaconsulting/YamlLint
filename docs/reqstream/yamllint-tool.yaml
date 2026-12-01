@@ -46,9 +46,11 @@ sections:
         children:
           - YamlLintTool-Program-HelpCommand
           - YamlLintTool-Program-HelpFooter
+          - YamlLintTool-Program-HelpInstall
           - YamlLintTool-Cli-HelpTopics
         tests:
           - YamlLintTool_HelpTopics_HelpVerb_ListsTopics
+          - YamlLintTool_HelpTopics_InstallGuidance_NamesToolPackage
 
       - id: YamlLintTool-System-HelpUnknownTopic
         title: The tool shall exit with code 2 when the `help` command names an unknown topic.
@@ -62,12 +64,16 @@ sections:
           - YamlLintTool_HelpTopics_UnknownTopic_ReturnsUsageError
 
       - id: YamlLintTool-System-HelpExamples
-        title: The tool shall provide help examples that give the result each example states when run.
+        title: >-
+          The tool shall provide help examples, including those of every rule card, that give the result each
+          example states when run.
         tags: [system]
         justification: |
           A worked example in the help is only useful when it works. Running every command
           example against the built tool, and comparing the exit code and output with what
-          the example states, keeps the help in step with the tool.
+          the example states, keeps the help in step with the tool. The failing and corrected
+          examples of each rule card are proved this way, so that a card can never promise a
+          result that the linter does not give.
         children:
           - YamlLint-OTS-HelpCards-Testing
         tests:
@@ -86,8 +92,11 @@ sections:
           - YamlLintTool-Program-Validate
           - YamlLintTool-Cli-Validate
           - YamlLintTool-SelfTest-Qualification
+          - YamlLintTool-SelfTest-LintValidation
+          - YamlLintTool-SelfTest-LintValidationReporting
         tests:
           - YamlLintTool_ValidateFlag_Provided_RunsValidation
+          - YamlLintTool_ValidateFlag_Provided_RunsLintSelfTests
 
       - id: YamlLintTool-System-Silent
         title: The tool shall suppress console output when the silent flag is provided.
@@ -99,6 +108,7 @@ sections:
           - YamlLintTool-Cli-Silent
         tests:
           - YamlLintTool_SilentFlag_Provided_SuppressesOutput
+          - YamlLintTool_SilentFlag_LintRun_SuppressesReportAndErrors
 
       - id: YamlLintTool-System-Log
         title: The tool shall write output to a log file when the log flag is provided.
@@ -111,6 +121,7 @@ sections:
           - YamlLintTool-Cli-Log
         tests:
           - YamlLintTool_LogFlag_Provided_WritesOutputToFile
+          - YamlLintTool_LogFlag_LintRun_WritesReportAndErrorsToFile
 
       - id: YamlLintTool-System-ErrorHandling
         title: The tool shall return a non-zero exit code for unrecognized arguments.
@@ -135,6 +146,19 @@ sections:
           - YamlLintTool-Cli-ErrorOutput
         tests:
           - YamlLintTool_UnknownArgument_Provided_ReturnsError
+
+      - id: YamlLintTool-System-OptionValues
+        title: >-
+          The tool shall reject a recognized option given in the place of the value of an option that takes a
+          value, with an error and exit code 1.
+        tags: [system]
+        justification: |
+          A command line such as `--results --validate` must not silently run a different action than
+          the user wrote; a missing value must fail the run instead of changing its behavior.
+        children:
+          - YamlLintTool-Cli-InvalidArgs
+        tests:
+          - YamlLintTool_OptionValue_OptionInPlaceOfValue_ReportsErrorAndExitsOne
 
       - id: YamlLintTool-System-Results
         title: >-
@@ -165,29 +189,243 @@ sections:
           - YamlLintTool_ValidateWithDepth_DepthThree_OutputsCorrectHeadingLevel
 
       - id: YamlLintTool-System-ValidateFailure
-        title: The tool shall return a non-zero exit code when the results file cannot be written.
+        title: The tool shall return a non-zero exit code when the results file has an unsupported extension.
         tags: [system]
         justification: |
-          A non-zero exit code on results-write failure enables CI/CD pipelines to detect
-          and surface output errors automatically, preventing silent loss of validation
+          A non-zero exit code on an unsupported results file extension enables CI/CD pipelines to detect
+          and surface output misconfiguration automatically, preventing silent loss of validation
           evidence in compliance-critical workflows.
         children:
           - YamlLintTool-SelfTest-InvalidExtension
         tests:
           - YamlLintTool_ValidateWithBadExtension_ExtensionInvalid_ReturnsNonZero
 
-      - id: YamlLintTool-System-DefaultBehavior
-        title: The tool shall display a banner then run the default tool logic when invoked without any action flags.
+      - id: YamlLintTool-System-ValidateWriteFailure
+        title: The tool shall return a non-zero exit code and report an error when the results file cannot be written.
         tags: [system]
         justification: |
-          When a user invokes the tool without any recognized action flag, the tool shall
-          display a banner identifying itself and run its primary logic so that the
-          invocation is never silently empty.
+          A results file that cannot be created, for example because its directory does not exist, must not
+          pass silently: a non-zero exit code enables CI/CD pipelines to detect the missing validation
+          evidence in compliance-critical workflows.
+        children:
+          - YamlLintTool-SelfTest-ResultsWriteFailure
+        tests:
+          - YamlLintTool_ValidateWithUnwritableResults_DirectoryMissing_ReturnsNonZero
+
+      - id: YamlLintTool-System-SafeFilePaths
+        title: >-
+          The tool shall create the files of its self-validation only below the temporary directory of the
+          operating system, and none in the working directory.
+        tags: [system]
+        justification: |
+          Self-validation writes temporary files. It must build their paths so that they stay below a
+          directory of its own and must never write into the project that the user is working in, whatever
+          the working directory is.
+        children:
+          - YamlLintTool-Utilities-SafePaths
+          - YamlLintTool-Utilities-AbsolutePaths
+        tests:
+          - YamlLintTool_Validate_Run_LeavesNoFilesInWorkingDirectory
+
+      - id: YamlLintTool-System-DefaultBehavior
+        title: >-
+          The tool shall lint the files given as arguments, or the current directory, without printing a banner,
+          when invoked without action flags.
+        tags: [system]
+        justification: |
+          Linting is the primary function of the tool. When a user invokes the tool without any
+          recognized action flag, it lints, and it prints nothing but the report, so that the output of
+          the parsable and JSON formats can be parsed and a clean run is silent. The banner stays with
+          `--help` and `--validate`.
         children:
           - YamlLintTool-Cli-ArgumentParsing
           - YamlLintTool-Cli-OutputChannels
+          - YamlLintTool-Program-Lint
         tests:
-          - YamlLintTool_NoArguments_Invoked_DisplaysBanner
+          - YamlLintTool_NoArguments_Invoked_LintsWithoutBanner
+
+      - id: YamlLintTool-System-Lint
+        title: The tool shall lint the given files and directories and report the problems found.
+        tags: [system]
+        justification: |
+          Finding problems in YAML files is the purpose of the tool; the report tells the user the
+          file, position, level, rule, and message of every problem.
+        children:
+          - YamlLintTool-Cli-LintPaths
+          - YamlLintTool-Program-Lint
+        tests:
+          - YamlLintTool_LintFile_WithProblem_ReportsAndExitsOne
+          - YamlLintTool_LintFile_Clean_ExitsZero
+
+      - id: YamlLintTool-System-LintCurrentDirectory
+        title: The tool shall lint the current directory, recursively, when no path is given.
+        tags: [system]
+        justification: |
+          Running the tool without arguments in a repository lints the repository, with the configuration
+          found there, as other linters do.
+        children:
+          - YamlLintTool-Cli-LintCurrentDirectory
+        tests:
+          - YamlLintTool_LintDirectory_NoArguments_UsesCurrentDirectoryAndDiscoveredConfig
+
+      - id: YamlLintTool-System-LintFailures
+        title: >-
+          The tool shall report a path or file that cannot be checked as a failure with exit code 1, and
+          still lint the other files.
+        tags: [system]
+        justification: |
+          A path that does not exist or a file that cannot be read must not pass silently as if it had
+          been checked, and it must not hide the problems of the other files.
+        children:
+          - YamlLintTool-Cli-LintFailures
+        tests:
+          - YamlLintTool_LintFailures_MissingPath_ReportsFailureAndLintsOtherPaths
+          - YamlLintTool_LintFailures_UnreadableFile_ReportsFailureAndLintsOtherFiles
+
+      - id: YamlLintTool-System-LintNoFiles
+        title: The tool shall write a note and not fail the run when no YAML file was found to lint.
+        tags: [system]
+        justification: |
+          An empty report is otherwise indistinguishable from a clean one; the note tells the user that
+          nothing was checked, while an empty directory is not an error.
+        children:
+          - YamlLintTool-Cli-LintNoFiles
+        tests:
+          - YamlLintTool_LintNoFiles_EmptyDirectory_WritesNoteAndExitsZero
+
+      - id: YamlLintTool-System-LintCancellation
+        title: The tool shall report a canceled lint run as a failure with exit code 1.
+        tags: [system]
+        justification: |
+          Ctrl+C in a long run must end the tool with a clear message and a non-zero exit code rather than
+          an unhandled exception. A console cannot be sent Ctrl+C portably, so the system test runs the
+          program in-process and raises the cancellation request through the program's own handler logic.
+        children:
+          - YamlLintTool-Cli-LintCancellation
+          - YamlLintTool-Program-Cancellation
+        tests:
+          - YamlLintTool_LintCancellation_CanceledRun_ReportsFailureAndExitsOne
+
+      - id: YamlLintTool-System-Configuration
+        title: >-
+          The tool shall use the configuration of `--config` or `--config-data` in preference to the
+          discovered configuration file, and the discovered file in preference to the default settings.
+        tags: [system]
+        justification: |
+          Projects configure the rules in a yamllint-compatible file. The tool must find it without
+          options, accept an explicit one, and apply one predictable precedence.
+        children:
+          - YamlLintTool-Cli-ConfigPrecedence
+        tests:
+          - YamlLintTool_ConfigData_Provided_OverridesDiscoveredConfig
+          - YamlLintTool_ConfigFile_Provided_OverridesDiscoveredConfig
+          - YamlLintTool_ConfigDefaults_NoConfiguration_UsesDefaultSettings
+
+      - id: YamlLintTool-System-ConfigurationConflict
+        title: The tool shall reject `--config` and `--config-data` given together with an error and exit code 1.
+        tags: [system]
+        justification: |
+          Giving both would make the result depend on an unstated precedence, so it is a usage error.
+        children:
+          - YamlLintTool-Cli-ConfigExclusive
+        tests:
+          - YamlLintTool_ConfigConflict_ConfigAndConfigData_ReportsErrorAndExitsOne
+
+      - id: YamlLintTool-System-ConfigurationErrors
+        title: The tool shall report configuration errors with file, line, and column and exit with code 1.
+        tags: [system]
+        justification: |
+          The tool must tell the user exactly where a configuration is wrong instead of ignoring it.
+        children:
+          - YamlLintTool-Cli-ConfigErrors
+        tests:
+          - YamlLintTool_ConfigError_ReportsFileLineColumnAndExitsOne
+
+      - id: YamlLintTool-System-OutputFormats
+        title: >-
+          The tool shall report problems in the format that `--format` selects (standard, parsable, github, or
+          json).
+        tags: [system]
+        justification: |
+          The same problems are consumed by people, editors, GitHub Actions, and AI agents. Each
+          consumer needs a stable shape that it can parse.
+        children:
+          - YamlLintTool-Cli-Formats
+        tests:
+          - YamlLintTool_Format_Parsable_EmitsExpectedShape
+          - YamlLintTool_Format_GitHub_EmitsExpectedShape
+          - YamlLintTool_Format_Json_EmitsExpectedShape
+
+      - id: YamlLintTool-System-ExitCodes
+        title: The tool shall exit with code 0 when no error-level problem and no failure was found.
+        tags: [system]
+        justification: |
+          Build pipelines decide by the exit code; a clean run, or a run with warnings only and without
+          `--strict`, must pass.
+        children:
+          - YamlLintTool-Cli-LintExitCodes
+        tests:
+          - YamlLintTool_LintFile_Clean_ExitsZero
+          - YamlLintTool_Strict_WarningsOnly_ExitsTwo
+
+      - id: YamlLintTool-System-ExitCodeErrors
+        title: >-
+          The tool shall exit with code 1 when an error-level problem or a failure was found, also when
+          `--strict` is set.
+        tags: [system]
+        justification: |
+          Build pipelines must fail on errors and on paths that could not be checked.
+        children:
+          - YamlLintTool-Cli-LintExitCodeErrors
+        tests:
+          - YamlLintTool_LintFile_WithProblem_ReportsAndExitsOne
+          - YamlLintTool_LintFailures_MissingPath_ReportsFailureAndLintsOtherPaths
+
+      - id: YamlLintTool-System-ExitCodeStrict
+        title: The tool shall exit with code 2 when only warnings were found and `--strict` is set.
+        tags: [system]
+        justification: |
+          The choice between failing on errors only and failing on warnings too belongs to the user.
+        children:
+          - YamlLintTool-Cli-LintExitCodeStrict
+        tests:
+          - YamlLintTool_Strict_WarningsOnly_ExitsTwo
+
+      - id: YamlLintTool-System-NoWarnings
+        title: The tool shall leave warnings out of the report and the exit code when `--no-warnings` is set.
+        tags: [system]
+        justification: |
+          Users who want to see errors only need the report and the exit code to ignore warnings
+          consistently.
+        children:
+          - YamlLintTool-Cli-NoWarnings
+        tests:
+          - YamlLintTool_NoWarnings_Provided_HidesWarnings
+
+      - id: YamlLintTool-System-ListFiles
+        title: The tool shall list the files that it would lint when `--list-files` is set.
+        tags: [system]
+        justification: |
+          When a file is not checked, the user needs to see which files the configuration selects.
+        children:
+          - YamlLintTool-Cli-ListFiles
+        tests:
+          - YamlLintTool_ListFiles_Provided_PrintsSelectedFiles
+
+      - id: YamlLintTool-System-RuleHelp
+        title: The tool shall point from each reported rule to its help with `yamllint help <rule>`.
+        tags: [system]
+        justification: |
+          A person or an AI agent that sees only a problem report must be able to learn what the
+          rule checks and how to fix it from the installed tool. The report names the command;
+          the help cards that answer it are verified with the help requirements.
+        children:
+          - YamlLintTool-Cli-RuleHelpHints
+          - YamlLintTool-HelpCommand-RuleCards
+          - YamlLintTool-HelpCommand-RulesOverview
+        tests:
+          - YamlLintTool_Lint_Problems_StandardOutputPointsToRuleHelp
+          - YamlLintTool_RuleHelp_ReportedRuleId_HasHelpTopic
 
       - id: YamlLintTool-System-ResultAlias
         title: The tool shall accept `--result` as a legacy alias for `--results`.

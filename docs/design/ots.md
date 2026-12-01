@@ -1,7 +1,7 @@
 # OTS Software Integration Design
 
 This document provides the integration and usage design for all Off-The-Shelf (OTS) software
-items used by the YamlLint Tool.
+items used by YamlLint (the library and the tool).
 
 ## Scope
 
@@ -11,10 +11,12 @@ scope; only how this project integrates and uses each item is documented.
 
 ## Runtime OTS Items
 
-Runtime OTS items are linked into the tool and ship with it. They are parts of the system in
+Runtime OTS items are linked into the library or the tool and ship with it. They are parts of the system in
 `docs/sysml2/model/ots.sysml`, and each unit that uses one declares a dependency on it:
 
 - HelpCards (*help-cards.md*) — built-in help library, used by `HelpCommand`
+- YamlDotNet (*yamldotnet.md*) — YAML parser and node model, used by the `DemaConsulting.YamlLint` library for
+  configuration loading, syntax checking, and directive comments; it reaches the tool as a transitive dependency
 
 ## OTS Tools
 
@@ -23,6 +25,7 @@ OTS tools build, test, and document the tool but never ship. They are parts of t
 
 ![OTS Tools](ToolchainView.svg)
 
+- ApiMark (*apimark.md*) — API reference generation tool
 - BuildMark (*buildmark.md*) — build-notes documentation tool
 - FileAssert (*fileassert.md*) — document assertion tool
 - Pandoc (*pandoc.md*) — Markdown-to-HTML conversion tool

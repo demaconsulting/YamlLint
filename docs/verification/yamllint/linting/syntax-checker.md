@@ -1,0 +1,55 @@
+### SyntaxChecker
+
+#### Verification Approach
+
+`SyntaxChecker` is verified with unit tests in `SyntaxCheckerTests.cs` that give it small YAML texts, built with the
+`Yaml` test helper, and check the finding that it returns. The real YamlDotNet parser is used; nothing is mocked. The
+positions that the tests pin (line 3, column 2 for a bad indentation; line 2, column 1 for an unclosed flow
+sequence) are the positions that the OTS integration tests pin for the parser, so a change of the library fails both.
+The position of a tab-indentation error is coarse, so that test checks only that it is on one of the lines of the
+text.
+
+#### Test Environment
+
+N/A - standard test environment.
+
+#### Acceptance Criteria
+
+- All unit tests pass with zero failures.
+- Well-formed YAML (empty, comments only, several documents, flow collections, block scalars with `#`) gives no
+  finding, and so do duplicate keys and an undefined alias.
+- A bad indentation, an unclosed double quote, an unclosed flow sequence, and a tab indentation each give a finding
+  whose message starts with `syntax error: ` and has no position prefix and no line break; the first and the third
+  are at the pinned positions, and the first two have the exact reason of the parser in lower case without a final
+  period.
+- A failure without a position or reason gives a finding on line 1 whose message names the flow collection that was
+  left open, with its line and column.
+- A `null` text is rejected.
+
+#### Test Scenarios
+
+**SyntaxChecker_Check_WellFormedYaml_ReturnsNull**: Eight well-formed texts, including the empty text, a comment,
+several documents, flow collections, a block scalar with a hash, duplicate keys, and an undefined alias, give no
+finding. This scenario is tested by `SyntaxChecker_Check_WellFormedYaml_ReturnsNull`.
+
+**SyntaxChecker_Check_BadIndentation_ReportsPositionAndMessage**: A mapping whose third line is indented by one space is
+reported at line 3, column 2 with the message `syntax error: while parsing a block mapping, did not find expected
+key`. This scenario is tested by `SyntaxChecker_Check_BadIndentation_ReportsPositionAndMessage`.
+
+**SyntaxChecker_Check_UnclosedQuote_ReportsParserReasonInLowerCaseWithoutPeriod**: A double-quoted scalar that is never
+closed is reported with the reason of the parser, in lower case, without a final period, position text, or line
+break. This scenario is tested by `SyntaxChecker_Check_UnclosedQuote_ReportsParserReasonInLowerCaseWithoutPeriod`.
+
+**SyntaxChecker_Check_UnclosedFlowSequence_ReportsPosition**: A flow sequence that is never closed is reported at line
+2, column 1. This scenario is tested by `SyntaxChecker_Check_UnclosedFlowSequence_ReportsPosition`.
+
+**SyntaxChecker_Check_TabIndentation_ReportsErrorOnTheLine**: A second line that starts with a tab is reported on
+one of the lines of the text. This scenario is tested by `SyntaxChecker_Check_TabIndentation_ReportsErrorOnTheLine`.
+
+**SyntaxChecker_Check_FailureWithoutPosition_FallsBackToLastEventAndNamesOpenFlowCollection**: A flow sequence that
+makes the parser fail without a position or reason is reported on line 1 with a message that says that the flow
+collection starting at line 1, column 4 is not closed. This scenario is tested by
+`SyntaxChecker_Check_FailureWithoutPosition_FallsBackToLastEventAndNamesOpenFlowCollection`.
+
+**SyntaxChecker_Check_NullText_ThrowsArgumentNullException**: A `null` text is rejected. This scenario is tested by
+`SyntaxChecker_Check_NullText_ThrowsArgumentNullException`.

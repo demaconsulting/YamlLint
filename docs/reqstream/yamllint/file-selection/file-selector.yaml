@@ -1,0 +1,205 @@
+---
+# Software Unit Requirements for the FileSelector Unit
+#
+# The FileSelector unit selects the files to lint from the paths that a user gives: it walks directories,
+# applies the YAML file patterns and the ignore patterns, orders the result deterministically, and reports
+# paths that cannot be used. Each requirement states one observable behavior. Whether a selected file can be
+# read is not decided here: the selector never opens a file, and the caller that reads it reports the failure.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: FileSelection Subsystem Requirements
+        sections:
+          - title: FileSelector Unit Requirements
+            requirements:
+              - id: YamlLint-FileSelector-Recursion
+                title: >-
+                  The FileSelector shall walk a named directory recursively, including hidden directories.
+                justification: |
+                  A project folder holds YAML files at any depth, including hidden folders such as .github.
+                  A directory that the user names explicitly is walked even when it is a symbolic link,
+                  because the user chose it; a symbolic link to a directory that is found during the walk is
+                  not followed, so that a walk cannot leave the tree or loop. The symbolic link behavior is
+                  verified by supplementary tests that are skipped where links cannot be created, so they are
+                  not linked here.
+                tests:
+                  - FileSelector_Select_Directory_SelectsMatchingFilesRecursively
+                  - FileSelector_Select_HiddenDirectory_IsWalked
+
+              - id: YamlLint-FileSelector-FilePatterns
+                title: >-
+                  The FileSelector shall select a file found by walking only when its path relative to the
+                  root matches the YAML file patterns.
+                justification: |
+                  The configuration says which files are YAML files, and patterns are relative to the root so
+                  that an anchored pattern selects only the top level.
+                tests:
+                  - FileSelector_Select_Directory_SelectsMatchingFilesRecursively
+                  - FileSelector_Select_AnchoredYamlFilesPattern_SelectsOnlyTopLevel
+                  - FileSelector_Select_NoYamlFilePatterns_WalkSelectsNothing
+
+              - id: YamlLint-FileSelector-DefaultDirectory
+                title: >-
+                  The FileSelector shall select from the working directory when no path is named, and from the
+                  current directory when no working directory is given.
+                justification: |
+                  Running the linter without arguments is expected to check the project in the current folder.
+                tests:
+                  - FileSelector_Select_NoPaths_UsesWorkingDirectory
+                  - FileSelector_Select_NoWorkingDirectory_UsesCurrentDirectory
+
+              - id: YamlLint-FileSelector-ExplicitFiles
+                title: >-
+                  The FileSelector shall select a file that is named explicitly even when it does not match
+                  the YAML file patterns.
+                justification: |
+                  A user who names a file expects it to be checked, whatever its name or extension.
+                tests:
+                  - FileSelector_Select_ExplicitFileNotMatchingPatterns_IsSelected
+
+              - id: YamlLint-FileSelector-IgnoreApplied
+                title: >-
+                  The FileSelector shall not select a file or directory inside the root that the ignore
+                  patterns, relative to the root, ignore, whether it is found by walking or named explicitly.
+                justification: |
+                  Ignore patterns are relative to the configuration, so they must apply to explicit arguments
+                  as well as to walked files.
+                tests:
+                  - FileSelector_Select_ExplicitFileIgnored_IsNotSelected
+                  - FileSelector_Select_IgnoredDirectory_IsSkipped
+                  - FileSelector_Select_RootDiffersFromWorkingDirectory_PatternsRelativeToRoot
+
+              - id: YamlLint-FileSelector-IgnoreOutsideRoot
+                title: >-
+                  The FileSelector shall not apply the ignore patterns to a file or directory outside the root.
+                justification: |
+                  Patterns describe the tree below the configuration; they say nothing about files elsewhere.
+                tests:
+                  - FileSelector_Select_DirectoryOutsideRoot_IgnorePatternsDoNotApply
+
+              - id: YamlLint-FileSelector-NegationBelowIgnored
+                title: >-
+                  The FileSelector shall decide whether a file below an ignored directory is selected by the
+                  last ignore pattern that matches the file, so that a negation pattern re-includes it and a
+                  negation that does not match it does not.
+                justification: |
+                  The yamllint documentation shows ignoring a directory and then re-including some of its
+                  files. A negation therefore has to be honored below an ignored directory, and only for the
+                  files that it matches.
+                tests:
+                  - FileSelector_Select_NegationBelowIgnoredDirectory_KeepsFile
+                  - FileSelector_Select_NegationElsewhere_DoesNotReIncludeIgnoredDirectoryFiles
+                  - FileSelector_Select_NegatedDirectory_IsWalkedAgain
+
+              - id: YamlLint-FileSelector-Order
+                title: >-
+                  The FileSelector shall return files in the order of the paths that were named.
+                justification: |
+                  A fixed order keeps reports reproducible and lets a user control the order of a report.
+                tests:
+                  - FileSelector_Select_ExplicitArguments_KeepArgumentOrder
+
+              - id: YamlLint-FileSelector-DirectoryOrder
+                title: >-
+                  The FileSelector shall order the files found below a named directory by their path
+                  relative to that directory using ordinal comparison.
+                justification: |
+                  File enumeration order differs between operating systems and file systems, so the order is
+                  defined by the paths, not by the file system.
+                tests:
+                  - FileSelector_Select_Directory_OrdersFilesByOrdinalPath
+
+              - id: YamlLint-FileSelector-Deduplication
+                title: >-
+                  The FileSelector shall select a file that is reached more than once only once, at its first
+                  position.
+                justification: |
+                  Removing duplicates avoids linting and reporting a file twice.
+                tests:
+                  - FileSelector_Select_DuplicatePaths_SelectsFileOnce
+
+              - id: YamlLint-FileSelector-DisplayPath
+                title: >-
+                  The FileSelector shall give each selected file a display path that is relative to the
+                  working directory with forward slashes, or the absolute path with forward slashes when the
+                  file is outside the working directory.
+                justification: |
+                  Reports show the path of each file, and the same text on every operating system lets users
+                  and tools compare and parse the reports.
+                tests:
+                  - FileSelector_Select_DisplayPath_RelativeInsideAndAbsoluteOutside
+
+              - id: YamlLint-FileSelector-MissingPath
+                title: >-
+                  The FileSelector shall report a path that does not exist as a failure that names the path.
+                justification: |
+                  A mistyped argument must be reported so that it is not mistaken for a clean result.
+                tests:
+                  - FileSelector_Select_MissingPath_ReportsFailureAndContinues
+
+              - id: YamlLint-FileSelector-InvalidPath
+                title: >-
+                  The FileSelector shall report a path that is not valid, including one with an unsupported
+                  syntax or one that is too long, as a failure instead of throwing.
+                justification: |
+                  A path with characters that the operating system rejects is a user mistake, not a program
+                  error, and must not end the run.
+                tests:
+                  - FileSelector_Select_InvalidPath_ReportsFailure
+                  - FileSelector_Select_OverlongAndUnsupportedPaths_AreFailuresNotExceptions
+
+              - id: YamlLint-FileSelector-UnreadableDirectory
+                title: >-
+                  The FileSelector shall report a directory whose entries cannot be listed as a failure that
+                  names the directory.
+                justification: |
+                  An unreadable folder must be reported so that a run that did not check everything cannot be
+                  mistaken for a clean one.
+                tests:
+                  - FileSelector_Select_UnreadableDirectory_ReportsFailureAndContinues
+
+              - id: YamlLint-FileSelector-FailureContinues
+                title: >-
+                  The FileSelector shall continue with the other paths and directories after it reported a
+                  failure.
+                justification: |
+                  One bad argument or folder must not prevent the other files from being checked.
+                tests:
+                  - FileSelector_Select_MissingPath_ReportsFailureAndContinues
+                  - FileSelector_Select_UnreadableDirectory_ReportsFailureAndContinues
+
+              - id: YamlLint-FileSelector-NullRequest
+                title: >-
+                  The FileSelector shall reject a null request with an argument null exception, and the
+                  request shall reject a null list, a null element, and a null ignore set when they are
+                  assigned.
+                justification: |
+                  A missing value is a caller error that must be reported at the call.
+                tests:
+                  - FileSelector_Select_NullRequest_ThrowsArgumentNullException
+                  - FileSelector_Request_NullValues_AreRejectedOnAssignment
+                  - FileSelector_Result_NullValues_Throw
+
+              - id: YamlLint-FileSelector-Immutable
+                title: >-
+                  The FileSelector request and result shall copy the lists that they are given and expose
+                  them as read-only lists, so that they cannot be changed after they are created.
+                justification: |
+                  Requests and results are shared between threads and components; a list that the caller or a
+                  consumer could change would make the documented immutability untrue.
+                tests:
+                  - FileSelector_Request_AssignedLists_AreCopiedAndReadOnly
+                  - FileSelector_Result_Lists_AreCopiedAndReadOnly
+                  - FileSelector_Records_SameValues_AreEqual
+
+              - id: YamlLint-FileSelector-Cancellation
+                title: >-
+                  The FileSelector shall stop and throw an operation canceled exception when its cancellation
+                  token is canceled, including while it adds the files that a walk found.
+                justification: |
+                  Walking a large tree takes time and a user who interrupts a run expects it to stop
+                  promptly.
+                tests:
+                  - FileSelector_Select_CanceledToken_ThrowsOperationCanceledException
+                  - FileSelector_AddFound_CanceledToken_ThrowsOperationCanceledException

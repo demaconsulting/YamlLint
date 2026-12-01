@@ -78,6 +78,9 @@ reviews:
       - "docs/reqstream/yamllint/platform-requirements.yaml"
       - "docs/design/introduction.md"
       - "docs/design/yamllint.md"
+      - "docs/design/yamllint/**/*.md"
+      - "docs/design/ots.md"
+      - "docs/verification/ots.md"
 
   - id: YamlLint-AllRequirements
     title: Review that All YamlLint Library Requirements are Complete
@@ -86,6 +89,363 @@ reviews:
       - docs/reqstream/yamllint.yaml
     paths:
       - "docs/reqstream/yamllint/**/*.yaml"
+
+  # YamlLint - Configuration
+  - id: YamlLint-Configuration
+    title: Review that YamlLint Configuration Satisfies Subsystem Requirements
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+    paths:
+      - "docs/reqstream/yamllint/configuration.yaml"
+      - "docs/design/yamllint/configuration.md"
+      - "docs/verification/yamllint/configuration.md"
+      - "src/DemaConsulting.YamlLint/Configuration/NamespaceDoc.cs"
+      - "test/**/Configuration/ConfigurationSubsystemTests.cs"
+      - "test/**/TestSupport/TempDirectory.cs"
+
+  - id: YamlLint-Configuration-SettingsModel
+    title: Review that YamlLint Configuration SettingsModel Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/configuration.md
+      - docs/reqstream/yamllint/configuration.yaml
+    paths:
+      - "docs/reqstream/yamllint/configuration/settings-model.yaml"
+      - "docs/design/yamllint/configuration/settings-model.md"
+      - "docs/verification/yamllint/configuration/settings-model.md"
+      - "src/**/Configuration/YamlLintSettings.cs"
+      - "src/**/Configuration/RuleSettings.cs"
+      - "src/**/Configuration/RuleLevel.cs"
+      - "src/**/Configuration/Presets.cs"
+      - "src/**/Configuration/ConfigLayer.cs"
+      - "src/**/Configuration/RuleOverride.cs"
+      - "src/**/Configuration/SettingsOverlay.cs"
+      - "test/**/Configuration/SettingsModelTests.cs"
+
+  - id: YamlLint-Configuration-SettingsLoader
+    title: Review that YamlLint Configuration SettingsLoader Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/configuration.md
+      - docs/reqstream/yamllint/configuration.yaml
+    paths:
+      - "docs/reqstream/yamllint/configuration/settings-loader.yaml"
+      - "docs/design/yamllint/configuration/settings-loader.md"
+      - "docs/verification/yamllint/configuration/settings-loader.md"
+      - "src/**/Configuration/SettingsLoader.cs"
+      - "src/**/Configuration/SettingsLoader.Rules.cs"
+      - "src/**/Configuration/SettingsLoader.Ignore.cs"
+      - "src/**/Configuration/PositionTrackingParser.cs"
+      - "src/**/Configuration/SettingsDiagnostic.cs"
+      - "src/**/Configuration/SettingsLoadResult.cs"
+      - "test/**/Configuration/SettingsLoaderTests.cs"
+      - "test/**/Configuration/SettingsLoaderFileTests.cs"
+
+  - id: YamlLint-Configuration-SettingsLocator
+    title: Review that YamlLint Configuration SettingsLocator Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/configuration.md
+      - docs/reqstream/yamllint/configuration.yaml
+    paths:
+      - "docs/reqstream/yamllint/configuration/settings-locator.yaml"
+      - "docs/design/yamllint/configuration/settings-locator.md"
+      - "docs/verification/yamllint/configuration/settings-locator.md"
+      - "src/**/Configuration/SettingsLocator.cs"
+      - "test/**/Configuration/SettingsLocatorTests.cs"
+
+  - id: YamlLint-Configuration-SettingsResolver
+    title: Review that YamlLint Configuration SettingsResolver Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/configuration.md
+      - docs/reqstream/yamllint/configuration.yaml
+    paths:
+      - "docs/reqstream/yamllint/configuration/settings-resolver.yaml"
+      - "docs/design/yamllint/configuration/settings-resolver.md"
+      - "docs/verification/yamllint/configuration/settings-resolver.md"
+      - "src/**/Configuration/SettingsResolver.cs"
+      - "src/**/Configuration/SettingsResolveResult.cs"
+      - "test/**/Configuration/SettingsResolverTests.cs"
+
+  # YamlLint - FileSelection
+  - id: YamlLint-FileSelection
+    title: Review that YamlLint FileSelection Satisfies Subsystem Requirements
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+    paths:
+      - "docs/reqstream/yamllint/file-selection.yaml"
+      - "docs/design/yamllint/file-selection.md"
+      - "docs/verification/yamllint/file-selection.md"
+      - "src/DemaConsulting.YamlLint/FileSelection/NamespaceDoc.cs"
+      - "test/**/FileSelection/FileSelectionSubsystemTests.cs"
+      - "test/**/TestSupport/TempDirectory.cs"
+
+  - id: YamlLint-FileSelection-IgnorePatternSet
+    title: Review that YamlLint FileSelection IgnorePatternSet Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/file-selection.md
+      - docs/reqstream/yamllint/file-selection.yaml
+    paths:
+      - "docs/reqstream/yamllint/file-selection/ignore-pattern-set.yaml"
+      - "docs/design/yamllint/file-selection/ignore-pattern-set.md"
+      - "docs/verification/yamllint/file-selection/ignore-pattern-set.md"
+      - "src/**/FileSelection/IgnorePatternSet.cs"
+      - "src/**/FileSelection/IgnorePattern.cs"
+      - "src/**/FileSelection/GlobSegment.cs"
+      - "test/**/FileSelection/IgnorePatternSetTests.cs"
+
+  - id: YamlLint-FileSelection-FileSelector
+    title: Review that YamlLint FileSelection FileSelector Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/file-selection.md
+      - docs/reqstream/yamllint/file-selection.yaml
+    paths:
+      - "docs/reqstream/yamllint/file-selection/file-selector.yaml"
+      - "docs/design/yamllint/file-selection/file-selector.md"
+      - "docs/verification/yamllint/file-selection/file-selector.md"
+      - "src/**/FileSelection/FileSelector.cs"
+      - "src/**/FileSelection/SelectionWalker.cs"
+      - "src/**/FileSelection/FileSelectionRequest.cs"
+      - "src/**/FileSelection/FileSelectionResult.cs"
+      - "src/**/FileSelection/SelectedFile.cs"
+      - "src/**/FileSelection/FileFailure.cs"
+      - "test/**/FileSelection/FileSelectorTests.cs"
+
+  # YamlLint - Linting
+  - id: YamlLint-Linting
+    title: Review that YamlLint Linting Satisfies Subsystem Requirements
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+    paths:
+      - "docs/reqstream/yamllint/linting.yaml"
+      - "docs/design/yamllint/linting.md"
+      - "docs/verification/yamllint/linting.md"
+      - "src/DemaConsulting.YamlLint/Linting/NamespaceDoc.cs"
+      - "test/**/Linting/LintingSubsystemTests.cs"
+      - "test/**/TestSupport/TempDirectory.cs"
+      - "test/**/TestSupport/Yaml.cs"
+
+  - id: YamlLint-Linting-YamlLinter
+    title: Review that YamlLint Linting YamlLinter Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/linting.md
+      - docs/reqstream/yamllint/linting.yaml
+    paths:
+      - "docs/reqstream/yamllint/linting/yaml-linter.yaml"
+      - "docs/design/yamllint/linting/yaml-linter.md"
+      - "docs/verification/yamllint/linting/yaml-linter.md"
+      - "src/**/Linting/YamlLinter.cs"
+      - "src/**/Linting/LintProblem.cs"
+      - "src/**/Linting/LintResult.cs"
+      - "src/**/Linting/LintFilesRequest.cs"
+      - "test/**/Linting/YamlLinterTests.cs"
+      - "test/**/Linting/YamlLinterFilesTests.cs"
+
+  - id: YamlLint-Linting-DocumentLinter
+    title: Review that YamlLint Linting DocumentLinter Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/linting.md
+      - docs/reqstream/yamllint/linting.yaml
+    paths:
+      - "docs/reqstream/yamllint/linting/document-linter.yaml"
+      - "docs/design/yamllint/linting/document-linter.md"
+      - "docs/verification/yamllint/linting/document-linter.md"
+      - "src/**/Linting/DocumentLinter.cs"
+      - "src/**/Linting/ConfiguredRule.cs"
+      - "test/**/Linting/DocumentLinterTests.cs"
+
+  - id: YamlLint-Linting-SyntaxChecker
+    title: Review that YamlLint Linting SyntaxChecker Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/linting.md
+      - docs/reqstream/yamllint/linting.yaml
+    paths:
+      - "docs/reqstream/yamllint/linting/syntax-checker.yaml"
+      - "docs/design/yamllint/linting/syntax-checker.md"
+      - "docs/verification/yamllint/linting/syntax-checker.md"
+      - "src/**/Linting/SyntaxChecker.cs"
+      - "test/**/Linting/SyntaxCheckerTests.cs"
+
+  - id: YamlLint-Linting-DirectiveMap
+    title: Review that YamlLint Linting DirectiveMap Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/linting.md
+      - docs/reqstream/yamllint/linting.yaml
+    paths:
+      - "docs/reqstream/yamllint/linting/directive-map.yaml"
+      - "docs/design/yamllint/linting/directive-map.md"
+      - "docs/verification/yamllint/linting/directive-map.md"
+      - "src/**/Linting/DirectiveMap.cs"
+      - "test/**/Linting/DirectiveMapTests.cs"
+
+  - id: YamlLint-Linting-SourceReader
+    title: Review that YamlLint Linting SourceReader Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/linting.md
+      - docs/reqstream/yamllint/linting.yaml
+    paths:
+      - "docs/reqstream/yamllint/linting/source-reader.yaml"
+      - "docs/design/yamllint/linting/source-reader.md"
+      - "docs/verification/yamllint/linting/source-reader.md"
+      - "src/**/Linting/SourceReader.cs"
+      - "test/**/Linting/SourceReaderTests.cs"
+
+  # YamlLint - Rules
+  - id: YamlLint-Rules
+    title: Review that YamlLint Rules Satisfies Subsystem Requirements
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules.yaml"
+      - "docs/design/yamllint/rules.md"
+      - "docs/verification/yamllint/rules.md"
+      - "src/DemaConsulting.YamlLint/Rules/NamespaceDoc.cs"
+      - "test/**/Rules/RulesSubsystemTests.cs"
+      - "test/**/TestSupport/Yaml.cs"
+
+  - id: YamlLint-Rules-RuleCatalog
+    title: Review that YamlLint Rules RuleCatalog Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/rule-catalog.yaml"
+      - "docs/design/yamllint/rules/rule-catalog.md"
+      - "docs/verification/yamllint/rules/rule-catalog.md"
+      - "src/**/Rules/RuleCatalog.cs"
+      - "src/**/Rules/ILintRule.cs"
+      - "src/**/Rules/RuleFinding.cs"
+      - "src/**/Rules/RuleCreation.cs"
+      - "src/**/Rules/RuleDescriptor.cs"
+      - "test/**/Rules/RuleCatalogTests.cs"
+
+  - id: YamlLint-Rules-RuleOptions
+    title: Review that YamlLint Rules RuleOptions Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/rule-options.yaml"
+      - "docs/design/yamllint/rules/rule-options.md"
+      - "docs/verification/yamllint/rules/rule-options.md"
+      - "src/**/Rules/OptionKind.cs"
+      - "src/**/Rules/OptionValue.cs"
+      - "src/**/Rules/OptionReader.cs"
+      - "src/**/Rules/RuleOptionProblem.cs"
+      - "test/**/Rules/RuleOptionsTests.cs"
+
+  - id: YamlLint-Rules-SourceDocument
+    title: Review that YamlLint Rules SourceDocument Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/source-document.yaml"
+      - "docs/design/yamllint/rules/source-document.md"
+      - "docs/verification/yamllint/rules/source-document.md"
+      - "src/**/Rules/SourceDocument.cs"
+      - "src/**/Rules/SourceLine.cs"
+      - "test/**/Rules/SourceDocumentTests.cs"
+
+  - id: YamlLint-Rules-TrailingSpacesRule
+    title: Review that YamlLint Rules TrailingSpacesRule Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/trailing-spaces-rule.yaml"
+      - "docs/design/yamllint/rules/trailing-spaces-rule.md"
+      - "docs/verification/yamllint/rules/trailing-spaces-rule.md"
+      - "src/**/Rules/TrailingSpacesRule.cs"
+      - "test/**/Rules/TrailingSpacesRuleTests.cs"
+
+  - id: YamlLint-Rules-LineLengthRule
+    title: Review that YamlLint Rules LineLengthRule Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/line-length-rule.yaml"
+      - "docs/design/yamllint/rules/line-length-rule.md"
+      - "docs/verification/yamllint/rules/line-length-rule.md"
+      - "src/**/Rules/LineLengthRule.cs"
+      - "src/**/Rules/InlineMappingScanner.cs"
+      - "test/**/Rules/LineLengthRuleTests.cs"
+
+  - id: YamlLint-Rules-EmptyLinesRule
+    title: Review that YamlLint Rules EmptyLinesRule Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/empty-lines-rule.yaml"
+      - "docs/design/yamllint/rules/empty-lines-rule.md"
+      - "docs/verification/yamllint/rules/empty-lines-rule.md"
+      - "src/**/Rules/EmptyLinesRule.cs"
+      - "test/**/Rules/EmptyLinesRuleTests.cs"
+
+  - id: YamlLint-Rules-NewLineAtEndOfFileRule
+    title: Review that YamlLint Rules NewLineAtEndOfFileRule Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/new-line-at-end-of-file-rule.yaml"
+      - "docs/design/yamllint/rules/new-line-at-end-of-file-rule.md"
+      - "docs/verification/yamllint/rules/new-line-at-end-of-file-rule.md"
+      - "src/**/Rules/NewLineAtEndOfFileRule.cs"
+      - "test/**/Rules/NewLineAtEndOfFileRuleTests.cs"
+
+  - id: YamlLint-Rules-NewLinesRule
+    title: Review that YamlLint Rules NewLinesRule Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/new-lines-rule.yaml"
+      - "docs/design/yamllint/rules/new-lines-rule.md"
+      - "docs/verification/yamllint/rules/new-lines-rule.md"
+      - "src/**/Rules/NewLinesRule.cs"
+      - "test/**/Rules/NewLinesRuleTests.cs"
 
   # YamlLintTool - Specials
   - id: YamlLintTool-Architecture
@@ -100,6 +460,9 @@ reviews:
       - "docs/verification/introduction.md"
       - "docs/verification/yamllint-tool.md"
       - "test/**/IntegrationTests.cs"
+      - "test/**/TestSupport/ResultsFileAssert.cs"
+      - "test/**/Runner.cs"
+      - "test/**/AssemblyInfo.cs"
 
   - id: YamlLintTool-Design
     title: Review that YamlLintTool Design is Consistent and Complete
@@ -108,6 +471,7 @@ reviews:
     paths:
       - "docs/reqstream/yamllint-tool/platform-requirements.yaml"
       - "docs/design/introduction.md"
+      - "docs/design/yamllint-tool.md"
       - "docs/design/yamllint-tool/**/*.md"
       - "docs/design/ots.md"
       - "docs/verification/ots.md"
@@ -144,6 +508,7 @@ reviews:
       - "docs/design/yamllint-tool/cli.md"
       - "docs/verification/yamllint-tool/cli.md"
       - "test/**/Cli/CliSubsystemTests.cs"
+      - "test/**/TestSupport/FailingStream.cs"
 
   - id: YamlLintTool-Cli-Context
     title: Review that YamlLintTool Cli Context Implementation is Correct
@@ -157,7 +522,9 @@ reviews:
       - "docs/design/yamllint-tool/cli/context.md"
       - "docs/verification/yamllint-tool/cli/context.md"
       - "src/**/Cli/Context.cs"
+      - "src/**/Cli/OutputFormat.cs"
       - "test/**/Cli/ContextTests.cs"
+      - "test/**/TestSupport/FailingStream.cs"
 
   - id: YamlLintTool-Cli-HelpCommand
     title: Review that YamlLintTool Cli HelpCommand Implementation is Correct
@@ -173,6 +540,38 @@ reviews:
       - "src/**/Cli/HelpCommand.cs"
       - "src/**/Help/**"
       - "test/**/Cli/HelpCommandTests.cs"
+      - "test/**/TestSupport/HelpExampleFixtures.cs"
+
+  - id: YamlLintTool-Cli-LintCommand
+    title: Review that YamlLintTool Cli LintCommand Implementation is Correct
+    context:
+      - docs/design/yamllint-tool.md
+      - docs/reqstream/yamllint-tool.yaml
+      - docs/design/yamllint-tool/cli.md
+      - docs/reqstream/yamllint-tool/cli.yaml
+    paths:
+      - "docs/reqstream/yamllint-tool/cli/lint-command.yaml"
+      - "docs/design/yamllint-tool/cli/lint-command.md"
+      - "docs/verification/yamllint-tool/cli/lint-command.md"
+      - "src/**/Cli/LintCommand.cs"
+      - "test/**/Cli/LintCommandTests.cs"
+      - "test/**/TestSupport/LintSandbox.cs"
+
+  - id: YamlLintTool-Cli-ProblemFormatter
+    title: Review that YamlLintTool Cli ProblemFormatter Implementation is Correct
+    context:
+      - docs/design/yamllint-tool.md
+      - docs/reqstream/yamllint-tool.yaml
+      - docs/design/yamllint-tool/cli.md
+      - docs/reqstream/yamllint-tool/cli.yaml
+    paths:
+      - "docs/reqstream/yamllint-tool/cli/problem-formatter.yaml"
+      - "docs/design/yamllint-tool/cli/problem-formatter.md"
+      - "docs/verification/yamllint-tool/cli/problem-formatter.md"
+      - "src/**/Cli/ProblemFormatter.cs"
+      - "src/**/Cli/ReportedFailure.cs"
+      - "test/**/Cli/ProblemFormatterTests.cs"
+      - "test/**/TestSupport/LintSandbox.cs"
 
   # YamlLintTool - SelfTest
   - id: YamlLintTool-SelfTest
@@ -185,6 +584,7 @@ reviews:
       - "docs/design/yamllint-tool/self-test.md"
       - "docs/verification/yamllint-tool/self-test.md"
       - "test/**/SelfTest/SelfTestSubsystemTests.cs"
+      - "test/**/TestSupport/ResultsFileAssert.cs"
 
   - id: YamlLintTool-SelfTest-Validation
     title: Review that YamlLintTool SelfTest Validation Implementation is Correct
@@ -199,6 +599,7 @@ reviews:
       - "docs/verification/yamllint-tool/self-test/validation.md"
       - "src/**/SelfTest/Validation.cs"
       - "test/**/SelfTest/ValidationTests.cs"
+      - "test/**/TestSupport/ResultsFileAssert.cs"
 
   # YamlLintTool - Utilities
   - id: YamlLintTool-Utilities
@@ -227,6 +628,13 @@ reviews:
       - "test/**/Utilities/PathHelpersTests.cs"
 
   # OTS Items
+  - id: OTS-ApiMark
+    title: Review that ApiMark Provides Required Functionality
+    paths:
+      - "docs/reqstream/ots/tools/apimark.yaml"
+      - "docs/design/ots/tools/apimark.md"
+      - "docs/verification/ots/tools/apimark.md"
+
   - id: OTS-BuildMark
     title: Review that BuildMark Provides Required Functionality
     paths:
@@ -310,3 +718,11 @@ reviews:
       - "docs/reqstream/ots/tools/xunit.yaml"
       - "docs/design/ots/tools/xunit.md"
       - "docs/verification/ots/tools/xunit.md"
+
+  - id: OTS-YamlDotNet
+    title: Review that YamlDotNet Provides Required Functionality
+    paths:
+      - "docs/reqstream/ots/yamldotnet.yaml"
+      - "docs/design/ots/yamldotnet.md"
+      - "docs/verification/ots/yamldotnet.md"
+      - "test/OtsSoftwareTests/YamlDotNetTests.cs"

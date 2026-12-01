@@ -1,0 +1,171 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+namespace DemaConsulting.YamlLint.Rules;
+
+/// <summary>
+///     Reads and validates the typed options of one rule, collecting every problem instead of stopping at
+///     the first.
+/// </summary>
+/// <remarks>
+///     Each rule declares the option names it supports when it creates a reader. The reader immediately
+///     reports options that the rule does not know (so that a misspelled option is never silently ignored),
+///     and each <c>Read</c> method then returns the explicitly set value or the rule's default, reporting a
+///     problem when the value has the wrong kind or is out of range. Reading never throws for bad option
+///     values; the problems are turned into a <see cref="RuleCreation"/> by <see cref="RuleCreation.FromReader"/>.
+///     Option names are matched case-sensitively, as yamllint does. A reader is a short-lived helper for
+///     one creation call and is not safe for concurrent use; the rules it helps to create are.
+/// </remarks>
+internal sealed class OptionReader
+{
+    /// <summary>
+    ///     The explicitly set options of the rule.
+    /// </summary>
+    private readonly IReadOnlyDictionary<string, OptionValue> _options;
+
+    /// <summary>
+    ///     The problems found so far, in the order found.
+    /// </summary>
+    private readonly List<RuleOptionProblem> _problems = [];
+
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="OptionReader"/> class and reports unknown options.
+    /// </summary>
+    /// <param name="options">The explicitly set options. Must not be <see langword="null"/>.</param>
+    /// <param name="knownOptions">The names of the options that the rule supports. May be empty.</param>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="options"/> or <paramref name="knownOptions"/> is <see langword="null"/>.
+    /// </exception>
+    public OptionReader(IReadOnlyDictionary<string, OptionValue> options, params string[] knownOptions)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(knownOptions);
+        _options = options;
+
+        // Report unknown options in a stable (ordinal) order so that messages do not depend on dictionary order
+        var allowed = knownOptions.Length == 0
+            ? "this rule has no options"
+            : "the allowed options are: " + string.Join(", ", knownOptions);
+        foreach (var name in options.Keys.Order(StringComparer.Ordinal).Where(n => !knownOptions.Contains(n, StringComparer.Ordinal)))
+        {
+            _problems.Add(new RuleOptionProblem(name, $"unknown option \"{name}\"; {allowed}"));
+        }
+    }
+
+    /// <summary>
+    ///     Gets the problems found so far, in the order found.
+    /// </summary>
+    public IReadOnlyList<RuleOptionProblem> Problems => _problems;
+
+    /// <summary>
+    ///     Reads a boolean option.
+    /// </summary>
+    /// <param name="name">The option name.</param>
+    /// <param name="defaultValue">The value used when the option is not set or is invalid.</param>
+    /// <returns>The set value, or <paramref name="defaultValue"/>.</returns>
+    public bool ReadBoolean(string name, bool defaultValue)
+    {
+        if (!_options.TryGetValue(name, out var option))
+        {
+            return defaultValue;
+        }
+
+        if (option.TryGetBoolean(out var value))
+        {
+            return value;
+        }
+
+        _problems.Add(new RuleOptionProblem(name, $"option \"{name}\" must be true or false"));
+        return defaultValue;
+    }
+
+    /// <summary>
+    ///     Reads a whole-number option and checks that it lies within an inclusive range.
+    /// </summary>
+    /// <param name="name">The option name.</param>
+    /// <param name="defaultValue">The value used when the option is not set or is invalid.</param>
+    /// <param name="minimum">The smallest accepted value.</param>
+    /// <param name="maximum">The largest accepted value.</param>
+    /// <returns>The set value, or <paramref name="defaultValue"/>.</returns>
+    public int ReadInteger(string name, int defaultValue, int minimum = 0, int maximum = int.MaxValue)
+    {
+        if (!_options.TryGetValue(name, out var option))
+        {
+            return defaultValue;
+        }
+
+        if (option.TryGetInteger(out var value) && value >= minimum && value <= maximum)
+        {
+            return value;
+        }
+
+        // Describe the accepted range in the way a user would say it
+        var accepted = maximum == int.MaxValue
+            ? $"at least {minimum}"
+            : $"from {minimum} to {maximum}";
+        _problems.Add(new RuleOptionProblem(name, $"option \"{name}\" must be a whole number {accepted}"));
+        return defaultValue;
+    }
+
+    /// <summary>
+    ///     Reads a text option that must be one of a fixed set of choices.
+    /// </summary>
+    /// <param name="name">The option name.</param>
+    /// <param name="defaultValue">The value used when the option is not set or is invalid.</param>
+    /// <param name="choices">The accepted values, compared case-sensitively.</param>
+    /// <returns>The set value, or <paramref name="defaultValue"/>.</returns>
+    public string ReadChoice(string name, string defaultValue, params string[] choices)
+    {
+        if (!_options.TryGetValue(name, out var option))
+        {
+            return defaultValue;
+        }
+
+        if (option.TryGetText(out var value) && choices.Contains(value, StringComparer.Ordinal))
+        {
+            return value;
+        }
+
+        _problems.Add(new RuleOptionProblem(name, $"option \"{name}\" must be one of: {string.Join(", ", choices)}"));
+        return defaultValue;
+    }
+
+    /// <summary>
+    ///     Reads a list-of-text option.
+    /// </summary>
+    /// <param name="name">The option name.</param>
+    /// <param name="defaultValue">The value used when the option is not set or is invalid.</param>
+    /// <returns>The set list, or <paramref name="defaultValue"/>.</returns>
+    public IReadOnlyList<string> ReadList(string name, IReadOnlyList<string> defaultValue)
+    {
+        if (!_options.TryGetValue(name, out var option))
+        {
+            return defaultValue;
+        }
+
+        if (option.TryGetList(out var value))
+        {
+            return value;
+        }
+
+        _problems.Add(new RuleOptionProblem(name, $"option \"{name}\" must be a list of text values"));
+        return defaultValue;
+    }
+}

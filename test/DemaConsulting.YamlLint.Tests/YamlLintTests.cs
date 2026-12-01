@@ -20,6 +20,11 @@
 
 using System.Reflection;
 using System.Runtime.Versioning;
+using DemaConsulting.YamlLint.Configuration;
+using DemaConsulting.YamlLint.FileSelection;
+using DemaConsulting.YamlLint.Linting;
+using DemaConsulting.YamlLint.Rules;
+using DemaConsulting.YamlLint.Tests.TestSupport;
 
 namespace DemaConsulting.YamlLint.Tests;
 
@@ -27,13 +32,19 @@ namespace DemaConsulting.YamlLint.Tests;
 ///     System-level tests for the YamlLint library.
 /// </summary>
 /// <remarks>
-///     The library does not yet expose any types, so these tests load the compiled assembly by
-///     name and verify the package-level properties that every later release of the library must
-///     retain: its identity, its metadata, its target framework, its trim compatibility, and its
-///     independence from the tool.
+///     The package tests load the compiled assembly by name and verify the package-level properties that
+///     every release of the library must retain: its identity, its metadata, its target framework, its
+///     trim compatibility, and its independence from the tool. The functional tests use only the public
+///     API, the way an application that embeds the library does: they load configuration, lint texts and
+///     files, and check the problems and failures that come back.
 /// </remarks>
 public class YamlLintTests
 {
+    /// <summary>
+    ///     A line with a trailing space, which the default settings report as one problem.
+    /// </summary>
+    private static readonly string TrailingSpaceLine = "a: 1" + Yaml.Spaces(1);
+
     /// <summary>
     ///     The simple name of the YamlLint library assembly, which is also its NuGet package ID.
     /// </summary>
@@ -128,5 +139,451 @@ public class YamlLintTests
 
         // Assert: the library never depends on the tool, keeping the tool a thin front-end
         Assert.DoesNotContain("DemaConsulting.YamlLint.Tool", references);
+    }
+
+    /// <summary>
+    ///     Test that a yamllint-format configuration file loads into settings that control the rules.
+    /// </summary>
+    [Fact]
+    public async Task YamlLint_Configuration_YamllintFile_LoadsSettings()
+    {
+        // Arrange: a configuration file that extends the default configuration and changes a rule
+        using var temp = new TempDirectory();
+        var path = temp.WriteFile(
+            ".yamllint.yaml",
+            Yaml.Lines("extends: default", "rules:", "  line-length:", "    max: 120", "    level: warning", "  empty-lines: disable"));
+
+        // Act: load the file
+        var result = await SettingsLoader.LoadFileAsync(path, TestContext.Current.CancellationToken);
+
+        // Assert: the settings hold the changed and the inherited rules
+        Assert.True(result.Succeeded, string.Join(Environment.NewLine, result.Diagnostics));
+        var settings = result.Settings!;
+        Assert.Multiple(
+            () => Assert.Equal(RuleLevel.Warning, settings.GetRule("line-length").Level),
+            () => Assert.True(settings.GetRule("line-length").Options["max"].TryGetInteger(out var max) && max == 120),
+            () => Assert.False(settings.GetRule("empty-lines").Enabled),
+            () => Assert.True(settings.GetRule("trailing-spaces").Enabled));
+    }
+
+    /// <summary>
+    ///     Test that an invalid configuration reports every error with its file, line, and column.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Configuration_InvalidFile_ReportsPositionedErrors()
+    {
+        // Arrange: a configuration with an unknown rule and an invalid option value
+        var yaml = Yaml.Lines("rules:", "  no-such-rule: enable", "  line-length:", "    max: wide");
+
+        // Act: parse the configuration
+        var result = SettingsLoader.Parse(yaml, "config.yaml");
+
+        // Assert: both errors are reported with their positions and no settings are produced
+        Assert.Multiple(
+            () => Assert.False(result.Succeeded),
+            () => Assert.Null(result.Settings),
+            () => Assert.Equal(2, result.Diagnostics.Count),
+            () => Assert.All(result.Diagnostics, d => Assert.True(d.Line >= 1 && d.Column >= 1 && d.FilePath == "config.yaml")));
+    }
+
+    /// <summary>
+    ///     Test that settings that are built and changed in code control what is linted.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Settings_BuiltInCode_ControlLinting()
+    {
+        // Arrange: settings with only trailing-spaces enabled, as a warning, and a text that also has a long line
+        var settings = new YamlLintSettings().WithRule("trailing-spaces", RuleSettings.Enable(RuleLevel.Warning));
+        var text = Yaml.Lines(TrailingSpaceLine, "b: " + new string('x', 40) + " " + new string('y', 40));
+
+        // Act: lint the text
+        var result = YamlLinter.LintText(text, "a.yaml", settings);
+
+        // Assert: only the enabled rule reports, at the level that the settings give
+        Assert.Equal(
+            [("trailing-spaces", RuleLevel.Warning)],
+            result.Problems.Select(p => (p.RuleId, p.Level)));
+    }
+
+    /// <summary>
+    ///     Test that linting a directory selects the YAML files and honors the ignore patterns.
+    /// </summary>
+    [Fact]
+    public async Task YamlLint_Lint_Directory_SelectsYamlFilesAndHonorsIgnore()
+    {
+        // Arrange: YAML files at several depths, a generated folder that the settings ignore, and a text file
+        using var temp = new TempDirectory();
+        temp.WriteFile("b.yaml", TrailingSpaceLine + "\n");
+        temp.WriteFile(".github/workflows/ci.yml", TrailingSpaceLine + "\n");
+        temp.WriteFile("generated/skip.yaml", TrailingSpaceLine + "\n");
+        temp.WriteFile("notes.txt", TrailingSpaceLine + "\n");
+        var settings = YamlLintSettings.Default with { Ignore = IgnorePatternSet.Parse("generated/") };
+
+        // Act: lint the working directory
+        var result = await YamlLinter.LintFilesAsync(
+            new LintFilesRequest { Settings = settings, WorkingDirectory = temp.Path },
+            TestContext.Current.CancellationToken);
+
+        // Assert: the hidden folder is linted, the ignored folder and the text file are not
+        Assert.Equal([".github/workflows/ci.yml", "b.yaml"], result.Problems.Select(p => p.FilePath));
+    }
+
+    /// <summary>
+    ///     Test that violations of each implemented line rule are reported.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_LineRuleViolations_ReportsProblems()
+    {
+        // Arrange: a text that violates all five implemented rules
+        var text = "a: 1 \r\n\r\n\r\n\r\nb: " + new string('x', 40) + " " + new string('y', 40);
+
+        // Act: lint with the default settings
+        var problems = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Default).Problems;
+
+        // Assert: each implemented rule reports
+        Assert.Equal(
+            RuleCatalog.ImplementedRuleIds,
+            problems.Select(p => p.RuleId).Distinct().Order(StringComparer.Ordinal));
+    }
+
+    /// <summary>
+    ///     Test that invalid YAML is reported as a syntax problem with a position.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_InvalidYaml_ReportsSyntaxProblem()
+    {
+        // Arrange: a mapping with a wrongly indented key
+        var text = Yaml.Lines("a:", "  b: 1", " c: 2");
+
+        // Act: lint with the default settings
+        var problems = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Default).Problems;
+
+        // Assert: the syntax problem is an error at the position of the bad indentation
+        var problem = Assert.Single(problems);
+        Assert.Multiple(
+            () => Assert.Equal("syntax", problem.RuleId),
+            () => Assert.Equal(RuleLevel.Error, problem.Level),
+            () => Assert.Equal((3, 2), (problem.Line, problem.Column)));
+    }
+
+    /// <summary>
+    ///     Test that directive comments suppress problems.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_DirectiveComments_SuppressProblems()
+    {
+        // Arrange: trailing spaces that a disable-line comment, a disabled range, and a trailing comment cover, and one that nothing covers
+        var text = Yaml.Lines(
+            "# yamllint disable-line rule:trailing-spaces",
+            TrailingSpaceLine,
+            "# yamllint disable rule:trailing-spaces",
+            TrailingSpaceLine,
+            "# yamllint enable rule:trailing-spaces",
+            "b: 2  # yamllint disable-line rule:trailing-spaces" + Yaml.Spaces(1),
+            TrailingSpaceLine);
+
+        // Act: lint with the default settings
+        var problems = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Default).Problems;
+
+        // Assert: only the uncovered line is reported
+        Assert.Equal([7], problems.Select(p => p.Line));
+    }
+
+    /// <summary>
+    ///     Test that rule levels and disabled rules from the settings are honored.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_RuleLevelsAndDisable_AreHonored()
+    {
+        // Arrange: relaxed settings (line-length is a warning) with trailing-spaces disabled
+        var settings = YamlLintSettings.Relaxed.WithRule("trailing-spaces", RuleSettings.Disable());
+        var text = Yaml.Lines(TrailingSpaceLine, "b: " + new string('x', 40) + " " + new string('y', 40));
+
+        // Act: lint
+        var result = YamlLinter.LintText(text, "a.yaml", settings);
+
+        // Assert: only the long line is reported, as a warning
+        Assert.Multiple(
+            () => Assert.Equal([("line-length", RuleLevel.Warning)], result.Problems.Select(p => (p.RuleId, p.Level))),
+            () => Assert.Equal(0, result.ErrorCount),
+            () => Assert.Equal(1, result.WarningCount));
+    }
+
+    /// <summary>
+    ///     Test that a problem carries file, location, level, rule, and message, in a deterministic order.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_Problem_CarriesLocationLevelRuleAndMessage()
+    {
+        // Arrange: a document whose last line has trailing spaces and no final line feed
+        var text = Yaml.LinesWithoutFinalNewline("a: 1", "b: 2" + Yaml.Spaces(2));
+
+        // Act: lint twice
+        var first = YamlLinter.LintText(text, "dir/a.yaml", YamlLintSettings.Default).Problems;
+        var second = YamlLinter.LintText(text, "dir/a.yaml", YamlLintSettings.Default).Problems;
+
+        // Assert: every field is set and the order is the same in both runs
+        Assert.Multiple(
+            () => Assert.Equal(
+                [
+                    new LintProblem("dir/a.yaml", 2, 5, RuleLevel.Error, "trailing-spaces", "trailing spaces"),
+                    new LintProblem("dir/a.yaml", 2, 7, RuleLevel.Error, "new-line-at-end-of-file", "no new line character at the end of file")
+                ],
+                first),
+            () => Assert.Equal(first, second));
+    }
+
+    /// <summary>
+    ///     Test that missing and invalid files are reported as failures without stopping the run.
+    /// </summary>
+    [Fact]
+    public async Task YamlLint_LintFiles_MissingAndInvalidFiles_ReportFailures()
+    {
+        // Arrange: a missing path, a file that is not text, and a file with a problem
+        using var temp = new TempDirectory();
+        await File.WriteAllBytesAsync(temp.Combine("binary.yaml"), [0x80, 0x81, 0x0A], TestContext.Current.CancellationToken);
+        temp.WriteFile("bad.yaml", TrailingSpaceLine + "\n");
+
+        // Act: lint all three
+        var result = await YamlLinter.LintFilesAsync(
+            new LintFilesRequest
+            {
+                Settings = YamlLintSettings.Default,
+                WorkingDirectory = temp.Path,
+                Paths = ["missing.yaml", "binary.yaml", "bad.yaml"]
+            },
+            TestContext.Current.CancellationToken);
+
+        // Assert: two failures with messages, one checked file with its problem
+        Assert.Multiple(
+            () => Assert.Equal(["missing.yaml", "binary.yaml"], result.Failures.Select(f => f.Path)),
+            () => Assert.All(result.Failures, f => Assert.False(string.IsNullOrWhiteSpace(f.Message))),
+            () => Assert.Equal(1, result.FilesChecked),
+            () => Assert.Equal(["bad.yaml"], result.Problems.Select(p => p.FilePath)));
+    }
+
+    /// <summary>
+    ///     Test that inline configuration data, as a preset name or as YAML text, loads into settings, and that
+    ///     invalid inline data reports positioned errors.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Configuration_InlineData_LoadsPresetAndTextOrReportsErrors()
+    {
+        // Arrange: a preset name, YAML text, and invalid YAML text as inline configuration data
+        var text = Yaml.Lines("extends: default", "rules:", "  line-length:", "    max: 20");
+        var invalid = Yaml.Lines("rules:", "  no-such-rule: enable");
+
+        // Act: load each
+        var preset = SettingsLoader.ParseConfigData("relaxed");
+        var fromText = SettingsLoader.ParseConfigData(text);
+        var fromInvalid = SettingsLoader.ParseConfigData(invalid);
+
+        // Assert: the preset and the text give settings, the invalid text gives positioned errors only
+        Assert.Multiple(
+            () => Assert.True(preset.Succeeded),
+            () => Assert.Equal(RuleLevel.Warning, preset.Settings!.GetRule("line-length").Level),
+            () => Assert.True(fromText.Succeeded),
+            () => Assert.True(fromText.Settings!.GetRule("line-length").Options["max"].TryGetInteger(out var max) && max == 20),
+            () => Assert.False(fromInvalid.Succeeded),
+            () => Assert.Null(fromInvalid.Settings),
+            () => Assert.NotEmpty(fromInvalid.Diagnostics),
+            () => Assert.All(fromInvalid.Diagnostics, d => Assert.True(d.Line >= 1 && d.Column >= 1)));
+    }
+
+    /// <summary>
+    ///     Test that the resolver applies the precedence explicit file, explicit data, nearest file.
+    /// </summary>
+    [Fact]
+    public async Task YamlLint_Configuration_Resolver_AppliesPrecedence()
+    {
+        // Arrange: a project configuration file that disables trailing-spaces, a nested folder, and an explicit file
+        using var temp = new TempDirectory();
+        var nearest = temp.WriteFile(".yamllint.yaml", Yaml.Lines("extends: default", "rules:", "  trailing-spaces: disable"));
+        var explicitFile = temp.WriteFile(
+            "explicit.yaml",
+            Yaml.Lines("extends: default", "rules:", "  line-length:", "    max: 10"));
+        var nested = temp.CreateDirectory("sub/folder");
+        var token = TestContext.Current.CancellationToken;
+
+        // Act: resolve with nothing explicit from a nested folder, with data, and with a file and data
+        var searched = await SettingsResolver.ResolveAsync(nested, cancellationToken: token);
+        var withData = await SettingsResolver.ResolveAsync(temp.Path, configData: "relaxed", cancellationToken: token);
+        var withFile = await SettingsResolver.ResolveAsync(temp.Path, explicitFile, "relaxed", token);
+        var withBadData = await SettingsResolver.ResolveAsync(temp.Path, configData: "rules: [", cancellationToken: token);
+
+        // Assert: the nearest file is found in a parent folder, data beats the nearest file, and the file beats data
+        Assert.Multiple(
+            () => Assert.True(searched.Succeeded),
+            () => Assert.Equal(Path.GetFullPath(nearest), Path.GetFullPath(searched.ConfigFile!)),
+            () => Assert.Equal(temp.Path, searched.SettingsRoot),
+            () => Assert.False(searched.Settings!.GetRule("trailing-spaces").Enabled),
+            () => Assert.True(withData.Succeeded),
+            () => Assert.Null(withData.ConfigFile),
+            () => Assert.True(withData.Settings!.GetRule("trailing-spaces").Enabled),
+            () => Assert.Equal(RuleLevel.Warning, withData.Settings!.GetRule("line-length").Level),
+            () => Assert.True(withFile.Succeeded),
+            () => Assert.Equal(explicitFile, withFile.ConfigFile),
+            () => Assert.True(withFile.Settings!.GetRule("line-length").Options["max"].TryGetInteger(out var max) && max == 10),
+            () => Assert.False(withBadData.Succeeded),
+            () => Assert.All(withBadData.Diagnostics, d => Assert.Equal("<config-data>", d.FilePath)));
+    }
+
+    /// <summary>
+    ///     Test that settings shared between threads give every thread the same problems as a sequential run.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_SharedSettings_ConcurrentUse_GivesIdenticalResults()
+    {
+        // Arrange: one settings instance shared by all threads and the problems of a sequential run
+        var settings = YamlLintSettings.Default.WithRule("line-length", RuleSettings.Enable(RuleLevel.Warning, ("max", OptionValue.Integer(30))));
+        var text = Yaml.Lines(TrailingSpaceLine, "b: " + new string('x', 40), "c: 3" + Yaml.Spaces(2));
+        var expected = YamlLinter.LintText(text, "a.yaml", settings).Problems.ToList();
+        var results = new List<LintProblem>[200];
+
+        // Act: lint the same text from many threads with the shared settings
+        Parallel.For(
+            0,
+            results.Length,
+            new ParallelOptions { MaxDegreeOfParallelism = 16 },
+            index => results[index] = [.. YamlLinter.LintText(text, "a.yaml", settings).Problems]);
+
+        // Assert: the sequential run found problems, and every concurrent run found the same ones
+        Assert.NotEmpty(expected);
+        Assert.All(results, problems => Assert.Equal(expected, problems));
+    }
+
+    /// <summary>
+    ///     Test that a syntax error and a line-rule violation in one file are both reported.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_SyntaxErrorAndLineRule_ReportsBoth()
+    {
+        // Arrange: a wrongly indented key (syntax) on a line that also has trailing spaces (line rule)
+        var text = Yaml.Lines("a:", "  b: 1", " c: 2" + Yaml.Spaces(1));
+
+        // Act: lint with the default settings
+        var problems = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Default).Problems;
+
+        // Assert: both the syntax problem and the line-rule problem are returned, in line and column order
+        Assert.Equal(
+            [("syntax", 3, 2), ("trailing-spaces", 3, 6)],
+            problems.Select(p => (p.RuleId, p.Line, p.Column)));
+    }
+
+    /// <summary>
+    ///     Test that a whole-file directive suppresses the problems of the rules.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_DisableFileDirective_SuppressesRuleProblems()
+    {
+        // Arrange: valid YAML with a trailing space and a long line, preceded by a disable-file directive
+        var body = new[] { TrailingSpaceLine, "b: " + new string('x', 40) + " " + new string('y', 40) };
+        var withDirective = Yaml.Lines(["# yamllint disable-file", .. body]);
+        var withoutDirective = Yaml.Lines(body);
+
+        // Act: lint both with the default settings
+        var suppressed = YamlLinter.LintText(withDirective, "a.yaml", YamlLintSettings.Default).Problems;
+        var reported = YamlLinter.LintText(withoutDirective, "a.yaml", YamlLintSettings.Default).Problems;
+
+        // Assert: the same text reports problems without the directive and none with it
+        Assert.Multiple(
+            () => Assert.NotEmpty(reported),
+            () => Assert.Empty(suppressed));
+    }
+
+    /// <summary>
+    ///     Test that a file whose first line is the disable-file directive is skipped entirely, syntax included.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_DisableFileDirective_SkipsSyntaxCheck()
+    {
+        // Arrange: invalid YAML (a wrongly indented key) after a first-line disable-file directive
+        var invalid = Yaml.Lines("# yamllint disable-file", "a:", "  b: 1", " c: 2");
+        var withoutDirective = Yaml.Lines("a:", "  b: 1", " c: 2");
+
+        // Act: lint both with the default settings
+        var skipped = YamlLinter.LintText(invalid, "a.yaml", YamlLintSettings.Default).Problems;
+        var reported = YamlLinter.LintText(withoutDirective, "a.yaml", YamlLintSettings.Default).Problems;
+
+        // Assert: the syntax problem is reported without the directive and nothing is reported with it
+        Assert.Multiple(
+            () => Assert.Equal("syntax", Assert.Single(reported).RuleId),
+            () => Assert.Empty(skipped));
+    }
+
+    /// <summary>
+    ///     Test that the ignore patterns of a rule skip the files they name for that rule only.
+    /// </summary>
+    [Fact]
+    public async Task YamlLint_Lint_RuleIgnorePatterns_SkipNamedFilesForThatRule()
+    {
+        // Arrange: two files with a trailing space, and a rule that ignores one of them
+        using var temp = new TempDirectory();
+        temp.WriteFile("skip.yaml", TrailingSpaceLine + "\n");
+        temp.WriteFile("keep.yaml", TrailingSpaceLine + "\n");
+        var settings = YamlLintSettings.Default.WithRule(
+            "trailing-spaces",
+            RuleSettings.Enable() with { Ignore = IgnorePatternSet.Parse("skip.yaml") });
+
+        // Act: lint the directory
+        var result = await YamlLinter.LintFilesAsync(
+            new LintFilesRequest { Settings = settings, WorkingDirectory = temp.Path, SettingsRoot = temp.Path },
+            TestContext.Current.CancellationToken);
+
+        // Assert: both files are checked, but only the file that is not ignored reports the rule
+        Assert.Multiple(
+            () => Assert.Equal(2, result.FilesChecked),
+            () => Assert.Equal(["keep.yaml"], result.Problems.Select(p => p.FilePath)),
+            () => Assert.All(result.Problems, p => Assert.Equal("trailing-spaces", p.RuleId)));
+    }
+
+    /// <summary>
+    ///     Test that every implemented rule and the syntax check report the yamllint message at the yamllint
+    ///     position.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_EachRule_ReportsMessageAndLocation()
+    {
+        // Arrange: one text per rule, each violating only that rule under the default settings
+        var settings = YamlLintSettings.Default;
+        var longLine = "b: " + new string('x', 40) + " " + new string('y', 40);
+
+        // Act: lint each text
+        var trailing = YamlLinter.LintText(Yaml.Lines("a: 1", "b: 2" + Yaml.Spaces(2)), "t.yaml", settings).Problems;
+        var length = YamlLinter.LintText(Yaml.Lines("a: 1", longLine), "l.yaml", settings).Problems;
+        var noNewLine = YamlLinter.LintText(Yaml.LinesWithoutFinalNewline("a: 1", "b: 2"), "n.yaml", settings).Problems;
+        var wrongNewLine = YamlLinter.LintText(Yaml.LinesCrlf("a: 1", "b: 2"), "w.yaml", settings).Problems;
+        var emptyLines = YamlLinter.LintText(Yaml.Lines("a: 1", "", "", "", "b: 2"), "e.yaml", settings).Problems;
+        var syntax = YamlLinter.LintText(Yaml.Lines("a:", "  b: 1", " c: 2"), "s.yaml", settings).Problems;
+
+        // Assert: complete problems, with file, position, level, rule, and message
+        Assert.Multiple(
+            () => Assert.Equal([new LintProblem("t.yaml", 2, 5, RuleLevel.Error, "trailing-spaces", "trailing spaces")], trailing),
+            () => Assert.Equal([new LintProblem("l.yaml", 2, 81, RuleLevel.Error, "line-length", "line too long (84 > 80 characters)")], length),
+            () => Assert.Equal([new LintProblem("n.yaml", 2, 5, RuleLevel.Error, "new-line-at-end-of-file", "no new line character at the end of file")], noNewLine),
+            () => Assert.Equal(
+                [new LintProblem("w.yaml", 1, 5, RuleLevel.Error, "new-lines", "wrong new line character: expected \\n")],
+                wrongNewLine),
+            () => Assert.Equal([new LintProblem("e.yaml", 4, 1, RuleLevel.Error, "empty-lines", "too many blank lines (3 > 2)")], emptyLines),
+            () => Assert.Equal(("s.yaml", 3, 2, RuleLevel.Error, "syntax"), (syntax[0].FilePath, syntax[0].Line, syntax[0].Column, syntax[0].Level, syntax[0].RuleId)),
+            () => Assert.False(string.IsNullOrWhiteSpace(syntax[0].Message)));
+    }
+
+    /// <summary>
+    ///     Test that a canceled token stops linting files.
+    /// </summary>
+    [Fact]
+    public async Task YamlLint_LintFiles_CanceledToken_ThrowsOperationCanceled()
+    {
+        // Arrange: a file and a token that is already canceled
+        using var temp = new TempDirectory();
+        temp.WriteFile("a.yaml", "a: 1\n");
+        using var source = new CancellationTokenSource();
+        await source.CancelAsync();
+
+        // Act and assert: linting is canceled
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => YamlLinter.LintFilesAsync(
+            new LintFilesRequest { Settings = YamlLintSettings.Default, WorkingDirectory = temp.Path },
+            source.Token));
     }
 }

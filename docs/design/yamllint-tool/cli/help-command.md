@@ -14,13 +14,33 @@ usage lines, the index preamble, and the `{{tool}}` token of the cards are deriv
 
 **RootCardIds**: `string[]` — the ids of the root cards, which are the topics that
 `yamllint help` lists. It is the one list of topics; a missing or extra root card fails the
-catalog.
+catalog. It holds thirteen ids: the usage topics (`getting-started`, `command-line`,
+`configuration`, `directives`, `output-formats`, `rules`, `syntax`, `self-validation`) and one card
+for each rule that the library checks (`line-length`, `trailing-spaces`, `new-line-at-end-of-file`,
+`new-lines`, `empty-lines`). The rule cards are root cards because HelpCards has no suffix lookup:
+`yamllint help line-length` must resolve to the card `line-length`.
 
-**PurposeTags**: `string[]` (private) — `tutorial`, `reference`, and `troubleshooting`; the closed
-tag vocabulary. Every card carries one of these tags and no other tag.
+**PurposeTags**: `string[]` (private) — `tutorial`, `reference`, and `troubleshooting`. Every card
+carries at least one of these tags.
+
+**AllowedTags**: `string[]` (private) — the closed tag vocabulary: the purpose tags and `rule`. The
+tag `rule` marks the card of a lint rule and of the `syntax` problem, so that `yamllint help --tag
+rule` lists them.
 
 **Cards**: `HelpSource` (private, static) — the cards embedded in the tool assembly. Creating the
 source reads nothing.
+
+**InstallHeading**, **InstallLines**: `string` constant and `string[]` — the install instructions that the help index
+(as an index section) and the usage text of `--help` (written by `Program`) both show: the NuGet package
+`DemaConsulting.YamlLint.Tool`, the commands of the local tool manifest and of the global install, and the warnings
+that `DemaConsulting.YamlLint` is the library and that `pip install yamllint` is Python's different tool. They are
+defined once so that the two places cannot differ.
+
+**Topic names**: a card lists the likely names of its topic as `aliases` (for example `format`, `output`, and `report`
+for `output-formats`; `install`, `setup`, `ci`, and `pip` for `getting-started`; `config` and `presets` for
+`configuration`). HelpCards resolves an alias like an id and suggests only ids and aliases, so every suggestion
+resolves. An alias is never the name of a rule or the id of a card, so that `yamllint help comments` can only mean
+the rule; a test enforces that.
 
 **Default**: `HelpCommand` (static) — the instance used by the tool; it writes to the console.
 
@@ -29,7 +49,17 @@ immutable and keeps no state between calls.
 
 **Help cards**: the Markdown files under `src/DemaConsulting.YamlLint.Tool/Help/`, embedded by
 the HelpCards build targets. The rules for writing them are in the *Help Cards* section of
-`CONTRIBUTING.md`.
+`CONTRIBUTING.md`. Every rule card has the same skeleton so that an agent learns it once: what the
+rule checks, the exact message and column (*Reported as*), a table of options with defaults, the
+failing and the corrected YAML, and numbered *How to fix* steps. The data file
+`Help/trailing-spaces/spaces.txt` holds the one example that needs trailing spaces, which a card
+cannot carry in its front matter; HelpCards saves it unchanged as `spaces.yaml`. Command examples
+cannot save a configuration under the name `.yamllint.yaml`, so they name their configuration
+files with `-c`.
+
+**Rule status**: the `rules` card lists all 23 yamllint rule ids, marks the checked ones with their
+card, and marks the others as accepted but not yet checked. A test compares this list with
+`RuleCatalog`, so a rule that becomes checked cannot ship without its card and its entry.
 
 #### Key Methods
 
@@ -51,8 +81,9 @@ building the catalog.
 
 - *Parameters*: optional `TextWriter` output and error writers (`null` for the console).
 - *Returns*: `HelpCliOptions` — the tool name, the version from `Program.Version`, the catalog
-  configuration (the embedded cards, `PurposeTags`, and `RootCardIds`), the usage lines, the
-  index preamble, and the writers.
+  configuration (the embedded cards, `AllowedTags` with `PurposeTags` required, and `RootCardIds`),
+  the usage lines, the
+  index preamble, the index section with the install instructions, and the writers.
 - *Preconditions*: None.
 - *Postconditions*: `GetCatalogConfiguration` of the options gives the tests the composition that
   the tool ships.
@@ -79,4 +110,5 @@ parsing the options a second time just for help.
 #### Callers
 
 - **Program** — `Program.Main` calls `HelpCommand.Default.TryRun` before `Context.Create`, and
-  `Program.PrintHelp` ends the usage text with `HelpCommand.Default.Footer`.
+  `Program.PrintHelp` ends the usage text with `HelpCommand.Default.Footer` and shows
+  `InstallHeading` and `InstallLines`.

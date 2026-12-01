@@ -36,6 +36,11 @@ internal sealed class Context : IDisposable
     private bool _hasErrors;
 
     /// <summary>
+    ///     The exit code that was requested with <see cref="RequestExitCode"/>.
+    /// </summary>
+    private int _requestedExitCode;
+
+    /// <summary>
     ///     Gets a value indicating whether the version flag was specified.
     /// </summary>
     public bool Version { get; private init; }
@@ -66,9 +71,48 @@ internal sealed class Context : IDisposable
     public int HeadingDepth { get; private init; } = 1;
 
     /// <summary>
-    ///     Gets the proposed exit code for the application (0 for success, 1 for errors).
+    ///     Gets the files and directories to lint, in the order given; empty when the current directory is
+    ///     to be linted.
     /// </summary>
-    public int ExitCode => _hasErrors ? 1 : 0;
+    public IReadOnlyList<string> Paths { get; private init; } = [];
+
+    /// <summary>
+    ///     Gets the path of the configuration file given with <c>--config</c>, or <see langword="null"/>.
+    /// </summary>
+    public string? ConfigFile { get; private init; }
+
+    /// <summary>
+    ///     Gets the configuration data (a preset name or YAML text) given with <c>--config-data</c>, or
+    ///     <see langword="null"/>.
+    /// </summary>
+    public string? ConfigData { get; private init; }
+
+    /// <summary>
+    ///     Gets the format of the problem report (default is <see cref="OutputFormat.Standard"/>).
+    /// </summary>
+    public OutputFormat Format { get; private init; } = OutputFormat.Standard;
+
+    /// <summary>
+    ///     Gets a value indicating whether warnings alone fail the run (exit code 2).
+    /// </summary>
+    public bool Strict { get; private init; }
+
+    /// <summary>
+    ///     Gets a value indicating whether warnings are left out of the report and of the exit code.
+    /// </summary>
+    public bool NoWarnings { get; private init; }
+
+    /// <summary>
+    ///     Gets a value indicating whether the files that would be linted are listed instead of linted.
+    /// </summary>
+    public bool ListFiles { get; private init; }
+
+    /// <summary>
+    ///     Gets the proposed exit code for the application: 0 for success, 1 when an error was written or an
+    ///     exit code of 1 was requested, and the highest code that was requested otherwise (2 for warnings
+    ///     with <c>--strict</c>).
+    /// </summary>
+    public int ExitCode => Math.Max(_hasErrors ? 1 : 0, _requestedExitCode);
 
     /// <summary>
     ///     Private constructor - use Create factory method instead.
@@ -99,7 +143,14 @@ internal sealed class Context : IDisposable
             Silent = parser.Silent,
             Validate = parser.Validate,
             ResultsFile = parser.ResultsFile,
-            HeadingDepth = parser.HeadingDepth
+            HeadingDepth = parser.HeadingDepth,
+            Paths = [.. parser.Paths],
+            ConfigFile = parser.ConfigFile,
+            ConfigData = parser.ConfigData,
+            Format = parser.Format,
+            Strict = parser.Strict,
+            NoWarnings = parser.NoWarnings,
+            ListFiles = parser.ListFiles
         };
 
         // Open log file if specified
@@ -121,7 +172,7 @@ internal sealed class Context : IDisposable
         {
             // Open with AutoFlush enabled so log entries are immediately written to disk
             // even if the application terminates unexpectedly before Dispose is called
-            _logWriter = new StreamWriter(logFile, append: false) { AutoFlush = true };
+            UseLogStream(new FileStream(logFile, FileMode.Create, FileAccess.Write, FileShare.Read));
         }
         // Generic catch is justified here to wrap any file system exception with context.
         // Expected exceptions include IOException, UnauthorizedAccessException, ArgumentException,
@@ -129,6 +180,74 @@ internal sealed class Context : IDisposable
         catch (Exception ex)
         {
             throw new InvalidOperationException($"Failed to open log file '{logFile}': {ex.Message}", ex);
+        }
+    }
+
+    /// <summary>
+    ///     Writes the log to a stream, with every entry flushed as it is written.
+    /// </summary>
+    /// <param name="stream">The writable stream; the context owns it and disposes it.</param>
+    /// <remarks>
+    ///     <see cref="OpenLogFile"/> passes the log file stream. Tests pass a failing stream to verify the
+    ///     handling of log write failures.
+    /// </remarks>
+    internal void UseLogStream(Stream stream) =>
+        _logWriter = new StreamWriter(stream) { AutoFlush = true };
+
+    /// <summary>
+    ///     Writes a line to the log file, if logging is enabled.
+    /// </summary>
+    /// <param name="message">The message to write.</param>
+    /// <remarks>
+    ///     A log that can no longer be written is dropped and reported once on stderr, and the run fails with
+    ///     exit code 1, because the user relies on the log. The failure never escapes to the caller.
+    /// </remarks>
+    private void WriteToLog(string message)
+    {
+        if (_logWriter is null)
+        {
+            return;
+        }
+
+        try
+        {
+            _logWriter.WriteLine(message);
+        }
+        catch (Exception ex) when (IsLogFailure(ex))
+        {
+            var failedWriter = _logWriter;
+            _logWriter = null;
+            _hasErrors = true;
+            DisposeQuietly(failedWriter);
+            if (!Silent)
+            {
+                Console.Error.WriteLine($"Error: writing the log file failed, so the log is incomplete: {ex.Message}");
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Determines whether an exception is one that a log write or close can raise.
+    /// </summary>
+    /// <param name="ex">The exception.</param>
+    /// <returns><see langword="true"/> for I/O, disposed-object, access, and encoding failures.</returns>
+    private static bool IsLogFailure(Exception ex) =>
+        ex is IOException or ObjectDisposedException or UnauthorizedAccessException or NotSupportedException
+            or System.Text.EncoderFallbackException;
+
+    /// <summary>
+    ///     Disposes a log writer, ignoring the failures of the final flush.
+    /// </summary>
+    /// <param name="writer">The writer to dispose.</param>
+    private static void DisposeQuietly(StreamWriter writer)
+    {
+        try
+        {
+            writer.Dispose();
+        }
+        catch (Exception ex) when (IsLogFailure(ex))
+        {
+            // Nothing more can be done for a log that already failed; the failure is reported by the caller
         }
     }
 
@@ -173,9 +292,61 @@ internal sealed class Context : IDisposable
         public int HeadingDepth { get; private set; } = 1;
 
         /// <summary>
+        ///     Gets the files and directories to lint.
+        /// </summary>
+        public List<string> Paths { get; } = [];
+
+        /// <summary>
+        ///     Gets the configuration file path.
+        /// </summary>
+        public string? ConfigFile { get; private set; }
+
+        /// <summary>
+        ///     Gets the configuration data.
+        /// </summary>
+        public string? ConfigData { get; private set; }
+
+        /// <summary>
+        ///     Gets the output format.
+        /// </summary>
+        public OutputFormat Format { get; private set; } = OutputFormat.Standard;
+
+        /// <summary>
+        ///     Gets a value indicating whether the strict flag was specified.
+        /// </summary>
+        public bool Strict { get; private set; }
+
+        /// <summary>
+        ///     Gets a value indicating whether the no-warnings flag was specified.
+        /// </summary>
+        public bool NoWarnings { get; private set; }
+
+        /// <summary>
+        ///     Gets a value indicating whether the list-files flag was specified.
+        /// </summary>
+        public bool ListFiles { get; private set; }
+
+        /// <summary>
+        ///     The recognized option tokens, none of which may be used as the value of an option that takes a
+        ///     value. Must list every option handled by <see cref="ParseArgument"/>.
+        /// </summary>
+        private static readonly HashSet<string> KnownOptions = new(StringComparer.Ordinal)
+        {
+            "-v", "--version", "-?", "-h", "--help", "--silent", "--validate", "--log", "--results", "--result",
+            "--depth", "--", "-c", "--config", "-d", "--config-data", "-f", "--format", "-s", "--strict",
+            "--no-warnings", "--list-files"
+        };
+
+        /// <summary>
+        ///     Indicates whether <c>--</c> was seen, after which every argument is a path.
+        /// </summary>
+        private bool _endOfOptions;
+
+        /// <summary>
         ///     Parses command-line arguments
         /// </summary>
         /// <param name="args">Command-line arguments.</param>
+        /// <exception cref="ArgumentException">Thrown when an argument is invalid.</exception>
         public void ParseArguments(string[] args)
         {
             // Validate input
@@ -186,6 +357,12 @@ internal sealed class Context : IDisposable
             {
                 var arg = args[i++];
                 i = ParseArgument(arg, args, i);
+            }
+
+            // The two ways to give the configuration exclude each other
+            if (ConfigFile != null && ConfigData != null)
+            {
+                throw new ArgumentException("--config and --config-data cannot be used together");
             }
         }
 
@@ -198,6 +375,13 @@ internal sealed class Context : IDisposable
         /// <returns>Updated index</returns>
         private int ParseArgument(string arg, string[] args, int index)
         {
+            // After "--", and for every argument that is not an option, the argument is a path
+            if (_endOfOptions || !arg.StartsWith('-'))
+            {
+                Paths.Add(arg);
+                return index;
+            }
+
             switch (arg)
             {
                 case "-v":
@@ -232,8 +416,40 @@ internal sealed class Context : IDisposable
                     HeadingDepth = GetRequiredIntArgument(arg, args, index, "a heading depth argument", 1, 6);
                     return index + 1;
 
+                case "--":
+                    _endOfOptions = true;
+                    return index;
+
+                case "-c":
+                case "--config":
+                    ConfigFile = GetRequiredStringArgument(arg, args, index, "a configuration filename argument");
+                    return index + 1;
+
+                case "-d":
+                case "--config-data":
+                    ConfigData = GetRequiredStringArgument(arg, args, index, "a preset name or YAML argument");
+                    return index + 1;
+
+                case "-f":
+                case "--format":
+                    Format = GetRequiredFormatArgument(arg, args, index);
+                    return index + 1;
+
+                case "-s":
+                case "--strict":
+                    Strict = true;
+                    return index;
+
+                case "--no-warnings":
+                    NoWarnings = true;
+                    return index;
+
+                case "--list-files":
+                    ListFiles = true;
+                    return index;
+
                 default:
-                    throw new ArgumentException($"Unsupported argument '{arg}'", nameof(args));
+                    throw new ArgumentException($"Unsupported argument '{arg}'");
             }
         }
 
@@ -249,10 +465,40 @@ internal sealed class Context : IDisposable
         {
             if (index >= args.Length)
             {
-                throw new ArgumentException($"{arg} requires {description}", nameof(args));
+                throw new ArgumentException($"{arg} requires {description}");
             }
 
-            return args[index];
+            // A recognized option in the value position means the value is missing; accepting it would silently
+            // change what the command line does. A value that merely starts with '-' (such as YAML) is allowed.
+            var value = args[index];
+            if (KnownOptions.Contains(value))
+            {
+                throw new ArgumentException(
+                    $"{arg} requires {description}, but the next argument is the option '{value}'");
+            }
+
+            return value;
+        }
+
+        /// <summary>
+        ///     Gets the required output format argument value
+        /// </summary>
+        /// <param name="arg">Argument name</param>
+        /// <param name="args">All arguments</param>
+        /// <param name="index">Current index</param>
+        /// <returns>The output format</returns>
+        private static OutputFormat GetRequiredFormatArgument(string arg, string[] args, int index)
+        {
+            var value = GetRequiredStringArgument(arg, args, index, "a format argument");
+            return value.ToLowerInvariant() switch
+            {
+                "standard" => OutputFormat.Standard,
+                "parsable" => OutputFormat.Parsable,
+                "github" => OutputFormat.GitHub,
+                "json" => OutputFormat.Json,
+                _ => throw new ArgumentException(
+                    $"{arg} requires one of standard, parsable, github, or json, not '{value}'")
+            };
         }
 
         /// <summary>
@@ -270,7 +516,7 @@ internal sealed class Context : IDisposable
             var value = GetRequiredStringArgument(arg, args, index, description);
             if (!int.TryParse(value, out var result) || result < min || result > max)
             {
-                throw new ArgumentException($"{arg} requires an integer between {min} and {max} for {description}", nameof(args));
+                throw new ArgumentException($"{arg} requires an integer between {min} and {max} for {description}");
             }
 
             return result;
@@ -294,7 +540,7 @@ internal sealed class Context : IDisposable
         }
 
         // Write to log file if logging is enabled
-        _logWriter?.WriteLine(message);
+        WriteToLog(message);
     }
 
     /// <summary>
@@ -322,16 +568,52 @@ internal sealed class Context : IDisposable
         }
 
         // Write to log file if logging is enabled
-        _logWriter?.WriteLine(message);
+        WriteToLog(message);
     }
+
+    /// <summary>
+    ///     Writes an informational note to the error console and log file (if logging is enabled).
+    /// </summary>
+    /// <param name="message">The note to write.</param>
+    /// <remarks>
+    ///     A note is not a failure: it does not change <see cref="ExitCode"/>. It goes to stderr so that
+    ///     stdout carries only the report, and it is suppressed on the console when <see cref="Silent"/> is
+    ///     <c>true</c> but still written to the log file.
+    /// </remarks>
+    public void WriteNote(string message)
+    {
+        // Write to error console unless silent mode is enabled
+        if (!Silent)
+        {
+            Console.Error.WriteLine(message);
+        }
+
+        // Write to log file if logging is enabled
+        WriteToLog(message);
+    }
+
+    /// <summary>
+    ///     Requests an exit code for the application without reporting an error.
+    /// </summary>
+    /// <param name="exitCode">The exit code to request; the highest request wins.</param>
+    /// <remarks>
+    ///     Used for the exit code 2 of warnings with <c>--strict</c>, which is not an error message but must
+    ///     still fail the run. <see cref="ExitCode"/> is the larger of this request and the 1 that
+    ///     <see cref="WriteError"/> implies.
+    /// </remarks>
+    public void RequestExitCode(int exitCode) =>
+        _requestedExitCode = Math.Max(_requestedExitCode, exitCode);
 
     /// <summary>
     ///     Disposes resources used by the Context.
     /// </summary>
     public void Dispose()
     {
-        // Close and dispose the log file writer if it exists
-        _logWriter?.Dispose();
-        _logWriter = null;
+        // Close and dispose the log file writer if it exists; a failure of the final flush is ignored
+        if (_logWriter is not null)
+        {
+            DisposeQuietly(_logWriter);
+            _logWriter = null;
+        }
     }
 }

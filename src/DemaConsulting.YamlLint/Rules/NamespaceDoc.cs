@@ -1,0 +1,123 @@
+// Copyright (c) DEMA Consulting
+// 
+// Permission is hereby granted, free of charge, to any person obtaining a copy
+// of this software and associated documentation files (the "Software"), to deal
+// in the Software without restriction, including without limitation the rights
+// to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+// copies of the Software, and to permit persons to whom the Software is
+// furnished to do so, subject to the following conditions:
+// 
+// The above copyright notice and this permission notice shall be included in all
+// copies or substantial portions of the Software.
+// 
+// THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+// IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+// FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+// AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+// LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+// OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+// SOFTWARE.
+
+namespace DemaConsulting.YamlLint.Rules;
+
+/// <summary>
+///     The rules that yamllint defines and the values of their options: <c>RuleCatalog</c>, which names every rule
+///     and says which ones this version checks, and <c>OptionValue</c> with <c>OptionKind</c>, the typed value of a
+///     rule option. You use this namespace to enable a rule in code with an option, or to find out which rules
+///     exist. The rules themselves are internal: you configure them through <c>RuleSettings</c> (in
+///     <c>DemaConsulting.YamlLint.Configuration</c>) and never create one. Start at <c>RuleCatalog</c>.
+/// </summary>
+/// <remarks>
+///     <para>
+///         <b>The catalog.</b> <c>RuleCatalog.RuleIds</c> holds the 23 rule names that yamllint defines, in ordinal
+///         order (<c>anchors</c>, <c>braces</c>, <c>brackets</c>, <c>colons</c>, <c>commas</c>, <c>comments</c>,
+///         <c>comments-indentation</c>, <c>document-end</c>, <c>document-start</c>, <c>empty-lines</c>,
+///         <c>empty-values</c>, and so on); these are the names a configuration may use.
+///         <c>RuleCatalog.ImplementedRuleIds</c> holds the ones that this version checks. <c>IsKnown</c> and
+///         <c>IsImplemented</c> test a name (case-sensitively; both return <see langword="false"/> for
+///         <see langword="null"/>).
+///     </para>
+///     <para>
+///         <b>Implemented now:</b> the problems of these rules are reported; every other rule is accepted in
+///         configuration, with its options, but not checked. This table matches this version; the authority is
+///         <c>RuleCatalog.ImplementedRuleIds</c>.
+///     </para>
+///     <list type="table">
+///         <listheader><term>Rule id</term><description>Options (default) and what is reported</description></listheader>
+///         <item><term><c>line-length</c></term><description>Options <c>max</c> (whole number from 0 to 2147483647, default 80), <c>allow-non-breakable-words</c> (boolean, default true), and <c>allow-non-breakable-inline-mappings</c> (boolean, default false). A line longer than <c>max</c> characters.</description></item>
+///         <item><term><c>trailing-spaces</c></term><description>No options. Spaces at the end of a line.</description></item>
+///         <item><term><c>new-line-at-end-of-file</c></term><description>No options. A non-empty file that does not end with a line break.</description></item>
+///         <item><term><c>new-lines</c></term><description>Option <c>type</c> (text, exactly one of <c>unix</c>, <c>dos</c>, or <c>platform</c>, lower case; default <c>unix</c>). A line break that is not the required kind.</description></item>
+///         <item><term><c>empty-lines</c></term><description>Options <c>max</c> (whole number from 0 to 2147483647, default 2), <c>max-start</c> (whole number from 0 to 2147483647, default 0), and <c>max-end</c> (whole number from 0 to 2147483647, default 0). Too many blank lines in a row, at the start, or at the end.</description></item>
+///     </list>
+///     <para>
+///         <b>Valid option values.</b> Every option of an implemented rule is checked when settings are loaded or when
+///         the rule is created: a whole number must be an <c>OptionValue.Integer</c> (in a configuration file an
+///         unquoted number; a quoted number is text) inside the range above, so a negative number, a fraction, or text
+///         is an error such as <c>option "max" must be a whole number at least 0</c>; a boolean must be an
+///         <c>OptionValue.Boolean</c> (an unquoted <c>true</c> or <c>false</c> in a file); a choice must be one of the
+///         listed words, compared case-sensitively (<c>option "type" must be one of: unix, dos, platform</c>); and the
+///         name of an option is case-sensitive, an unknown name is an error that lists the allowed names, and a rule
+///         without options rejects every option. A rule that is not implemented accepts any option unchecked.
+///     </para>
+///     <para>
+///         Besides these, the pseudo-rule <c>syntax</c> reports YAML that does not parse, with the reason that the YAML
+///         parser gives (<c>syntax error: while parsing a block mapping, did not find expected key</c>). It is not in
+///         the catalog, is always on, and is not configurable.
+///     </para>
+///     <para>
+///         <b>Option values.</b> An option is a name and an <c>OptionValue</c>, which has a <c>Kind</c> (<c>OptionKind.Boolean</c>,
+///         <c>Integer</c>, <c>Text</c>, or <c>List</c> of text). Create one with <c>OptionValue.Boolean</c>,
+///         <c>Integer</c>, <c>Text</c>, or <c>List</c>, and read one with <c>TryGetBoolean</c>, <c>TryGetInteger</c>,
+///         <c>TryGetText</c>, or <c>TryGetList</c>, which return <see langword="false"/> when the kind differs. Values
+///         loaded from a file also carry the 1-based <c>Line</c> and <c>Column</c> where they were written;
+///         <c>WithPosition</c> sets them. Equality compares kind and content, not position. You pass options to
+///         <c>RuleSettings.Enable(level, ("name", value), ...)</c>. Only explicitly set options are stored; the rule
+///         applies its own default to every other option.
+///     </para>
+///     <para>
+///         <b>When options are wrong.</b> A configuration file with an unknown option, a value of the wrong kind, or a
+///         value out of range for an implemented rule is reported by <c>SettingsLoader</c> as a diagnostic with the
+///         position of the value. Settings built in code are not checked when you build them: the invalid option is
+///         reported when you lint, as one <c>ArgumentException</c> from <c>YamlLinter.LintText</c> or
+///         <c>YamlLinter.LintFilesAsync</c> that lists every problem. The options of a rule that is not implemented are
+///         accepted without any check.
+///     </para>
+///     <para>
+///         <b>Key rules.</b> All members are static or immutable and safe to use from many threads at once; nothing
+///         here performs I/O.
+///     </para>
+/// </remarks>
+/// <example>
+///     Check which rules are available and enable one with options, in code. Pass the settings to
+///     <c>YamlLinter</c> (see <c>DemaConsulting.YamlLint.Linting</c>).
+///     <code language="csharp">
+/// using System;
+/// using DemaConsulting.YamlLint.Configuration;
+/// using DemaConsulting.YamlLint.Linting;
+/// using DemaConsulting.YamlLint.Rules;
+///
+/// Console.WriteLine("Checked now: " + string.Join(", ", RuleCatalog.ImplementedRuleIds));
+///
+/// // Start from the defaults and make line-length a warning at 100 characters, and allow two blank lines at the end
+/// YamlLintSettings settings = YamlLintSettings.Default
+///     .WithRule("line-length", RuleSettings.Enable(RuleLevel.Warning, ("max", OptionValue.Integer(100))))
+///     .WithRule("empty-lines", RuleSettings.Enable(RuleLevel.Error, ("max-end", OptionValue.Integer(2))));
+///
+/// // An option of the wrong kind is reported when linting
+/// try
+/// {
+///     YamlLinter.LintText(
+///         "a: b\n",
+///         "a.yaml",
+///         settings.WithRule("line-length", RuleSettings.Enable(RuleLevel.Error, ("max", OptionValue.Text("long")))));
+/// }
+/// catch (ArgumentException exception)
+/// {
+///     Console.WriteLine(exception.Message);
+/// }
+/// </code>
+/// </example>
+internal static class NamespaceDoc
+{
+}

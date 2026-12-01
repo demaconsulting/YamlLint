@@ -12,4 +12,7 @@ package YamlLintTool_Program {
             requirementFiles = ("docs/reqstream/yamllint-tool/program.yaml");
         }
     }
+
+    // Every run that is not version, help, or self-validation is a lint run
+    dependency Program to YamlLintTool_LintCommand::LintCommand;
 }

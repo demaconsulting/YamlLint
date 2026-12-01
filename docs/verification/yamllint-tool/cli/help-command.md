@@ -17,6 +17,12 @@ N/A - standard test environment.
 - The help verb prints the topic index.
 - The shipped catalog passes validation with warnings treated as errors.
 - Every card prints in lines of at most 120 characters.
+- The root cards are the thirteen topics, and a rule card exists for every rule the library checks.
+- The `rules` card lists all 23 rules with the right status.
+- The help index names the tool package, the local and the global install, and the library and Python warnings, and
+  the install commands of the getting-started card name the tool package.
+- Likely topic names print their card, no alias is a rule name or a card id, and every "Did you mean" suggestion
+  prints a card.
 
 #### Test Scenarios
 
@@ -34,3 +40,55 @@ every command example parses as a command line of the tool. This scenario is tes
 printed with its links and tokens expanded and a fixed, long prerelease version in place of the
 build's version; each exits with code 0 and has no line longer than 120 characters. This scenario
 is tested by `HelpCommand_TryRun_EveryCard_FitsMaximumLineWidth`.
+
+**HelpCommand_RootCardIds_ShippedCatalog_AreTheThirteenTopics**: The root cards of the shipped
+catalog and `RootCardIds` are compared with the expected thirteen topics, the usage topics and the
+five rule cards. This scenario is tested by
+`HelpCommand_RootCardIds_ShippedCatalog_AreTheThirteenTopics`.
+
+**HelpCommand_CreateOptions_EveryImplementedRule_HasRuleCard**: For each id of
+`RuleCatalog.ImplementedRuleIds` and for `syntax`, the catalog has a root card with exactly that
+id and the tag `rule`. The library is the source of truth, so a rule added without a card fails
+this scenario. This scenario is tested by
+`HelpCommand_CreateOptions_EveryImplementedRule_HasRuleCard`.
+
+**HelpCommand_TryRun_RuleCardId_PrintsTheCard**: `TryRun` is called with `["help", id]` for each
+reportable id; it answers with exit code 0 and prints a card that has a *How to fix* section. This
+scenario is tested by `HelpCommand_TryRun_RuleCardId_PrintsTheCard`.
+
+**HelpCommand_TryRun_RuleTag_ListsRuleCards**: `TryRun` is called with `["help", "--tag", "rule"]`;
+the output lists the command of every rule card and of `syntax`. This scenario is tested by
+`HelpCommand_TryRun_RuleTag_ListsRuleCards`.
+
+**HelpCommand_CreateOptions_RulesCard_ListsEveryRuleWithItsStatus**: The table of the `rules` card
+has one row for each of the 23 ids of `RuleCatalog.RuleIds`, and its status column says `yes` only
+for the implemented rules and `not yet` for all others. This scenario is tested by
+`HelpCommand_CreateOptions_RulesCard_ListsEveryRuleWithItsStatus`.
+
+**HelpCommand_TryRun_HelpVerb_NamesToolPackageAndInstallCommands**: `TryRun` is called with `["help"]`; the index
+contains `DemaConsulting.YamlLint.Tool`, `dotnet new tool-manifest`, the local and the global install commands, the
+word `library`, and `pip install yamllint`. This scenario is tested by
+`HelpCommand_TryRun_HelpVerb_NamesToolPackageAndInstallCommands`.
+
+**HelpCommand_CreateOptions_GettingStartedCard_InstallsTheToolPackage**: The install, global install, and CI examples
+of the getting-started card have at least three `dotnet tool install` lines, and each names
+`DemaConsulting.YamlLint.Tool`. This scenario is tested by
+`HelpCommand_CreateOptions_GettingStartedCard_InstallsTheToolPackage`.
+
+**HelpCommand_TryRun_GettingStartedCard_WarnsAboutLibraryPackageAndPythonTool**: `TryRun` is called with
+`["help", "getting-started"]`; the printed card says not to install `DemaConsulting.YamlLint` (the library for
+programs) and not to run `pip install yamllint` (Python's yamllint, a different program). This scenario is
+tested by `HelpCommand_TryRun_GettingStartedCard_WarnsAboutLibraryPackageAndPythonTool`.
+
+**HelpCommand_TryRun_LikelyTopicName_PrintsTheCard**: Thirteen likely names, such as `format`, `output`, `install`,
+`pip`, `config`, and `disable`, are passed to `TryRun`; each answers with exit code 0 and prints the card of the
+expected topic. This scenario is tested by `HelpCommand_TryRun_LikelyTopicName_PrintsTheCard`.
+
+**HelpCommand_CreateOptions_Aliases_DoNotShadowRuleNamesOrCardIds**: No alias of any card equals one of the 23
+rule names or the id of a card, so that a rule name can only mean the rule. This scenario is tested by
+`HelpCommand_CreateOptions_Aliases_DoNotShadowRuleNamesOrCardIds`.
+
+**HelpCommand_TryRun_WrongTopicName_SuggestsOnlyTopicsThatResolve**: Eleven topic ids and aliases, each with an extra
+letter, are passed to `TryRun`; each fails with a non-zero exit code and gives a "Did you mean" suggestion, and every
+suggested name, passed to `TryRun`, prints a card with exit code 0. This scenario is tested by
+`HelpCommand_TryRun_WrongTopicName_SuggestsOnlyTopicsThatResolve`.

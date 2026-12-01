@@ -44,3 +44,88 @@ sections:
                   longer than the card source, so the printed width is what must stay readable.
                 tests:
                   - HelpCommand_TryRun_EveryCard_FitsMaximumLineWidth
+
+              - id: YamlLintTool-HelpCommand-RuleTopics
+                title: >-
+                  The HelpCommand class shall offer the thirteen topics of the tool, from getting started to
+                  the card of each checked rule, as root cards.
+                justification: |
+                  A root card is the only way to reach a rule with `yamllint help line-length`, and the
+                  index lists the root cards. A fixed, closed set makes a missing or extra topic a test
+                  failure instead of a gap that users find.
+                tests:
+                  - HelpCommand_RootCardIds_ShippedCatalog_AreTheThirteenTopics
+                  - HelpCommand_TryRun_RuleTag_ListsRuleCards
+
+              - id: YamlLintTool-HelpCommand-RuleCards
+                title: >-
+                  The HelpCommand class shall provide a help card for every rule that the library checks and
+                  for the `syntax` problem.
+                justification: |
+                  A report names the rule of each problem and points to `yamllint help <rule>`. A person or
+                  an AI agent can fix the problem only if that command prints what the rule checks, its
+                  options, a failing and a corrected example, and how to fix it. The library is the source
+                  of truth, so a rule added without a card fails a test.
+                tests:
+                  - HelpCommand_CreateOptions_EveryImplementedRule_HasRuleCard
+                  - HelpCommand_TryRun_RuleCardId_PrintsTheCard
+
+              - id: YamlLintTool-HelpCommand-RulesOverview
+                title: >-
+                  The HelpCommand class shall provide a card that lists all 23 rules with their status.
+                justification: |
+                  A reader needs one place that shows every rule of yamllint with its status in this tool, so
+                  that a configuration is not trusted to enforce a rule that the tool does not check.
+                tests:
+                  - HelpCommand_CreateOptions_RulesCard_ListsEveryRuleWithItsStatus
+
+              - id: YamlLintTool-HelpCommand-InstallInstructions
+                title: >-
+                  The HelpCommand class shall name the NuGet package of the tool, `DemaConsulting.YamlLint.Tool`,
+                  and give the commands that install it as a local and as a global tool in the help index and in
+                  the getting-started card.
+                justification: |
+                  Users and AI agents that have not installed the tool yet install the wrong program when the
+                  package name is not obvious: the library package has a similar name, and the Python tool has
+                  the same command name. The correct installation must therefore be impossible to miss.
+                tests:
+                  - HelpCommand_TryRun_HelpVerb_NamesToolPackageAndInstallCommands
+                  - HelpCommand_CreateOptions_GettingStartedCard_InstallsTheToolPackage
+
+              - id: YamlLintTool-HelpCommand-InstallWarnings
+                title: >-
+                  The HelpCommand class shall say, in the help index and in the getting-started card, that the
+                  library package and Python's `yamllint` are different programs from the tool.
+                justification: |
+                  The library package and the Python tool are easy to install by mistake because their names
+                  resemble the tool; naming them as the wrong choice prevents a failed or misleading setup.
+                tests:
+                  - HelpCommand_TryRun_HelpVerb_NamesToolPackageAndInstallCommands
+                  - HelpCommand_TryRun_GettingStartedCard_WarnsAboutLibraryPackageAndPythonTool
+
+              - id: YamlLintTool-HelpCommand-TopicLookup
+                title: >-
+                  The HelpCommand class shall print the card of a topic for the likely names of that topic.
+                justification: |
+                  People and AI agents guess topic names, such as `format`, `install`, or `config`. A guess
+                  that fails wastes their time.
+                tests:
+                  - HelpCommand_TryRun_LikelyTopicName_PrintsTheCard
+
+              - id: YamlLintTool-HelpCommand-TopicAliases
+                title: >-
+                  The HelpCommand class shall not give an alias to a topic that is the name of a rule or the id
+                  of another card.
+                justification: |
+                  An alias that is also a rule name would make `yamllint help <rule>` answer with the wrong
+                  card.
+                tests:
+                  - HelpCommand_CreateOptions_Aliases_DoNotShadowRuleNamesOrCardIds
+
+              - id: YamlLintTool-HelpCommand-TopicSuggestions
+                title: >-
+                  The HelpCommand class shall suggest only names that print a card when a topic name is wrong.
+                justification: |
+                  A suggestion that does not work sends the reader into a second failure.
+                tests:
+                  - HelpCommand_TryRun_WrongTopicName_SuggestsOnlyTopicsThatResolve

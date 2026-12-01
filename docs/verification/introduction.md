@@ -2,7 +2,7 @@
 
 This document provides the verification design for YamlLint, which is delivered as the
 `DemaConsulting.YamlLint` .NET library and the `DemaConsulting.YamlLint.Tool` .NET command-line
-tool, and will lint and fix YAML files using yamllint-compatible configuration.
+tool, and lints YAML files using yamllint-compatible configuration (fixing is added later).
 
 ## Purpose
 
@@ -18,13 +18,37 @@ This document covers the verification design for the following software items:
 
 **Local items:**
 
-- **YamlLint** — system verification for the `DemaConsulting.YamlLint` library (currently a
-  package skeleton with no subsystems or units)
+- **YamlLint** — system, subsystem, and unit verification for the `DemaConsulting.YamlLint` library:
+  - **Configuration** subsystem
+    - **SettingsModel** — immutable settings, built-in configurations, and the extends overlay
+    - **SettingsLoader** — loading of yamllint-format configuration with positioned errors
+    - **SettingsLocator** — search for the configuration file
+    - **SettingsResolver** — choice of the configuration that applies to a run, with its settings root
+  - **FileSelection** subsystem
+    - **IgnorePatternSet** — gitignore-style pattern matcher
+    - **FileSelector** — selection of the files to lint
+  - **Linting** subsystem
+    - **YamlLinter** — public entry points for linting a text and files, and the result types
+    - **DocumentLinter** — checking of one document with the configured rules
+    - **SyntaxChecker** — YAML syntax check with positions
+    - **DirectiveMap** — `# yamllint` directive comments
+    - **SourceReader** — decoding of file bytes into text
+  - **Rules** subsystem
+    - **RuleCatalog** — rule catalog, rule contract, and rule creation
+    - **RuleOptions** — typed rule option values and the option reader
+    - **SourceDocument** — line and terminator view of a document
+    - **TrailingSpacesRule** — the trailing-spaces rule
+    - **NewLineAtEndOfFileRule** — the new-line-at-end-of-file rule
+    - **NewLinesRule** — the new-lines rule
+    - **LineLengthRule** — the line-length rule
+    - **EmptyLinesRule** — the empty-lines rule
 - **YamlLintTool** — system, subsystem, and unit verification:
   - **Program** — entry point and execution orchestrator
   - **Cli** subsystem
     - **Context** — argument parser and I/O owner
     - **HelpCommand** — built-in help command
+    - **LintCommand** — lint command glue (configuration, library calls, exit codes)
+    - **ProblemFormatter** — standard, parsable, GitHub, and JSON output formats
   - **SelfTest** subsystem
     - **Validation** — self-validation test runner
   - **Utilities** subsystem
@@ -32,6 +56,7 @@ This document covers the verification design for the following software items:
 
 **OTS items:**
 
+- **ApiMark** — API reference generation tool
 - **BuildMark** — build-notes documentation tool
 - **FileAssert** — document assertion tool
 - **HelpCards** — built-in help library
@@ -44,6 +69,7 @@ This document covers the verification design for the following software items:
 - **VersionMark** — tool-version documentation tool
 - **WeasyPrint** — HTML-to-PDF conversion tool
 - **xUnit** — unit-testing framework
+- **YamlDotNet** — YAML parser and node model
 
 The following topics are out of scope:
 
@@ -59,8 +85,9 @@ The test folder structure mirrors the source subsystem breakdown:
 
 ```text
 test/
-├── DemaConsulting.YamlLint.Tests/       — library system-level tests
-└── DemaConsulting.YamlLint.Tool.Tests/  — unit and integration tests
+├── DemaConsulting.YamlLint.Tests/       — library system, subsystem, and unit tests
+├── DemaConsulting.YamlLint.Tool.Tests/  — tool unit and integration tests
+└── OtsSoftwareTests/                    — integration tests of the runtime OTS items
 ```
 
 ## Companion Artifact Structure
@@ -77,11 +104,12 @@ OTS items have parallel artifacts in:
 
 - Requirements: `docs/reqstream/ots/{ots-name}.yaml` (kebab-case)
 - Verification: `docs/verification/ots/{ots-name}.md` (kebab-case)
+- Tests of runtime OTS items: `test/OtsSoftwareTests/{OtsName}Tests.cs` (PascalCase for C#)
 - OTS tools use the same paths under an `ots/tools/` subfolder
 
 Review-sets: defined in `.reviewmark.yaml`
 
 ## References
 
-- YamlLint Software Design Document
-- YamlLint releases (<https://github.com/demaconsulting/YamlLint/releases>)
+- YAML Ain't Markup Language (YAML) Version 1.2.2 (<https://yaml.org/spec/1.2.2/>)
+- yamllint documentation (<https://yamllint.readthedocs.io/>)

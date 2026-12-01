@@ -10,17 +10,43 @@ includes:
   - docs/reqstream/quality.yaml
   - docs/reqstream/yamllint.yaml
   - docs/reqstream/yamllint/platform-requirements.yaml
+  - docs/reqstream/yamllint/file-selection.yaml
+  - docs/reqstream/yamllint/file-selection/ignore-pattern-set.yaml
+  - docs/reqstream/yamllint/file-selection/file-selector.yaml
+  - docs/reqstream/yamllint/configuration.yaml
+  - docs/reqstream/yamllint/configuration/settings-model.yaml
+  - docs/reqstream/yamllint/configuration/settings-loader.yaml
+  - docs/reqstream/yamllint/configuration/settings-locator.yaml
+  - docs/reqstream/yamllint/configuration/settings-resolver.yaml
+  - docs/reqstream/yamllint/linting.yaml
+  - docs/reqstream/yamllint/linting/yaml-linter.yaml
+  - docs/reqstream/yamllint/linting/document-linter.yaml
+  - docs/reqstream/yamllint/linting/syntax-checker.yaml
+  - docs/reqstream/yamllint/linting/directive-map.yaml
+  - docs/reqstream/yamllint/linting/source-reader.yaml
+  - docs/reqstream/yamllint/rules.yaml
+  - docs/reqstream/yamllint/rules/rule-catalog.yaml
+  - docs/reqstream/yamllint/rules/rule-options.yaml
+  - docs/reqstream/yamllint/rules/source-document.yaml
+  - docs/reqstream/yamllint/rules/trailing-spaces-rule.yaml
+  - docs/reqstream/yamllint/rules/new-line-at-end-of-file-rule.yaml
+  - docs/reqstream/yamllint/rules/new-lines-rule.yaml
+  - docs/reqstream/yamllint/rules/line-length-rule.yaml
+  - docs/reqstream/yamllint/rules/empty-lines-rule.yaml
   - docs/reqstream/yamllint-tool.yaml
   - docs/reqstream/yamllint-tool/program.yaml
   - docs/reqstream/yamllint-tool/cli.yaml
   - docs/reqstream/yamllint-tool/cli/context.yaml
   - docs/reqstream/yamllint-tool/cli/help-command.yaml
+  - docs/reqstream/yamllint-tool/cli/lint-command.yaml
+  - docs/reqstream/yamllint-tool/cli/problem-formatter.yaml
   - docs/reqstream/yamllint-tool/self-test.yaml
   - docs/reqstream/yamllint-tool/self-test/validation.yaml
   - docs/reqstream/yamllint-tool/utilities.yaml
   - docs/reqstream/yamllint-tool/utilities/path-helpers.yaml
   - docs/reqstream/yamllint-tool/platform-requirements.yaml
   - docs/reqstream/ots/help-cards.yaml
+  - docs/reqstream/ots/yamldotnet.yaml
   - docs/reqstream/ots/tools/xunit.yaml
   - docs/reqstream/ots/tools/reqstream.yaml
   - docs/reqstream/ots/tools/buildmark.yaml
@@ -31,4 +57,5 @@ includes:
   - docs/reqstream/ots/tools/pandoc.yaml
   - docs/reqstream/ots/tools/weasyprint.yaml
   - docs/reqstream/ots/tools/fileassert.yaml
+  - docs/reqstream/ots/tools/apimark.yaml
   - docs/reqstream/ots/tools/sysml2tools.yaml

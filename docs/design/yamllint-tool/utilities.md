@@ -18,11 +18,13 @@ that escapes the base directory.
 - *Type*: In-process .NET static method.
 - *Role*: Provider.
 - *Contract*: Accepts `string basePath` and `string relativePath`. Returns the combined path
-  produced by `Path.Combine(basePath, relativePath)` after verifying that the resolved result
-  remains within `basePath`. Preserves the caller's relative/absolute style in the return value.
+  produced by `Path.Combine(basePath, relativePath)`, unmodified, after verifying that `relativePath` is
+  not rooted and that the resolved result remains within `basePath`. A `..` segment that stays inside
+  `basePath` is accepted. The result is absolute exactly when `basePath` is absolute.
 - *Constraints*: Throws `ArgumentNullException` for null inputs; throws `ArgumentException`
-  when the combined path escapes the base directory; may propagate `NotSupportedException` or
-  `PathTooLongException` from underlying BCL path operations.
+  when `relativePath` is rooted or the combined path escapes the base directory; may propagate
+  `NotSupportedException` or `PathTooLongException` from underlying BCL path operations. The check is
+  lexical: symbolic links below the base are not resolved, so callers pass a trusted base directory.
 
 ### Design
 

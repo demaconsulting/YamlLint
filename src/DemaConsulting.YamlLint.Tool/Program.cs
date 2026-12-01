@@ -55,7 +55,7 @@ internal static class Program
     ///     Main entry point for the YamlLint Tool.
     /// </summary>
     /// <param name="args">Command-line arguments.</param>
-    /// <returns>Exit code: 0 for success, non-zero for failure.</returns>
+    /// <returns>Exit code: 0 for success; 1 for errors, failures, or invalid arguments; 2 for warnings only with <c>--strict</c>.</returns>
     /// <exception cref="Exception">Thrown when an unexpected error occurs; re-thrown after writing to stderr.</exception>
     /// <remarks>
     ///     <para>
@@ -83,8 +83,21 @@ internal static class Program
             // Create context from command-line arguments
             using var context = Context.Create(args);
 
-            // Run the program logic
-            Run(context);
+            // Ctrl+C cancels the run instead of ending the process, so that output is flushed and a message is printed
+            using var cancellation = new CancellationTokenSource();
+            void OnCancelKeyPress(object? sender, ConsoleCancelEventArgs e) =>
+                RequestCancellation(cancellation, cancel => e.Cancel = cancel);
+
+            Console.CancelKeyPress += OnCancelKeyPress;
+            try
+            {
+                // Run the program logic
+                RunWithCancellation(context, cancellation.Token);
+            }
+            finally
+            {
+                Console.CancelKeyPress -= OnCancelKeyPress;
+            }
 
             // Return the exit code from the context
             return context.ExitCode;
@@ -110,14 +123,44 @@ internal static class Program
     }
 
     /// <summary>
+    ///     Handles a Ctrl+C request: keeps the process alive and cancels the run.
+    /// </summary>
+    /// <param name="cancellation">The source of the token that the run observes.</param>
+    /// <param name="setProcessCancel">
+    ///     Receives <see langword="true"/> so that the console does not end the process; the handler of
+    ///     <see cref="Console.CancelKeyPress"/> passes <see cref="ConsoleCancelEventArgs.Cancel"/> here.
+    /// </param>
+    /// <remarks>
+    ///     A separate method so that the cancellation path can be verified without raising a console event.
+    /// </remarks>
+    internal static void RequestCancellation(CancellationTokenSource cancellation, Action<bool> setProcessCancel)
+    {
+        ArgumentNullException.ThrowIfNull(cancellation);
+        ArgumentNullException.ThrowIfNull(setProcessCancel);
+
+        // End the run through the token so that output is flushed and the cancellation is reported
+        setProcessCancel(true);
+        cancellation.Cancel();
+    }
+
+    /// <summary>
+    ///     Runs the program logic based on the provided context, without a way to cancel it.
+    /// </summary>
+    /// <param name="context">The context containing command line arguments and program state.</param>
+    public static void Run(Context context) => RunWithCancellation(context, CancellationToken.None);
+
+    /// <summary>
     ///     Runs the program logic based on the provided context.
     /// </summary>
     /// <param name="context">The context containing command line arguments and program state.</param>
+    /// <param name="cancellationToken">A token that cancels a lint run.</param>
     /// <remarks>
     ///     Dispatch is priority-ordered: version check first, then help, then self-validation,
-    ///     then main tool logic. Only the highest-priority matching action is executed per invocation.
+    ///     then linting. Only the highest-priority matching action is executed per invocation. The banner
+    ///     is printed for help and self-validation only: a lint run prints nothing but its report, so
+    ///     that the report can be parsed.
     /// </remarks>
-    public static void Run(Context context)
+    public static void RunWithCancellation(Context context, CancellationToken cancellationToken)
     {
         // Priority 1: Version query
         if (context.Version)
@@ -126,12 +169,10 @@ internal static class Program
             return;
         }
 
-        // Print application banner
-        PrintBanner(context);
-
         // Priority 2: Help
         if (context.Help)
         {
+            PrintBanner(context);
             PrintHelp(context);
             return;
         }
@@ -139,12 +180,13 @@ internal static class Program
         // Priority 3: Self-Validation
         if (context.Validate)
         {
+            PrintBanner(context);
             Validation.Run(context);
             return;
         }
 
-        // Priority 4: Main tool functionality
-        RunToolLogic(context);
+        // Priority 4: Lint the files (no banner)
+        LintCommand.RunWithCancellation(context, cancellationToken);
     }
 
     /// <summary>
@@ -154,6 +196,7 @@ internal static class Program
     private static void PrintBanner(Context context)
     {
         context.WriteLine($"YamlLint Tool version {Version}");
+        context.WriteLine("NuGet package: DemaConsulting.YamlLint.Tool (command: yamllint)");
         context.WriteLine("Copyright (c) DEMA Consulting");
         context.WriteLine("");
     }
@@ -164,30 +207,36 @@ internal static class Program
     /// <param name="context">The context for output.</param>
     private static void PrintHelp(Context context)
     {
-        context.WriteLine($"Usage: {HelpCommand.ToolName} [options]");
+        context.WriteLine($"Usage: {HelpCommand.ToolName} [options] [paths...]");
         context.WriteLine($"       {HelpCommand.ToolName} help [topic]");
         context.WriteLine("");
+        context.WriteLine("Lints the YAML files in the given files and directories (default: the current directory).");
+        context.WriteLine("");
         context.WriteLine("Options:");
+        context.WriteLine("  -c, --config <file>        Use this configuration file");
+        context.WriteLine("  -d, --config-data <data>   Use this preset (default, relaxed) or YAML configuration");
+        context.WriteLine("  -f, --format <format>      Report format: standard, parsable, github, json (default: standard)");
+        context.WriteLine("  -s, --strict               Exit with code 2 when only warnings are found");
+        context.WriteLine("  --no-warnings              Do not report warnings");
+        context.WriteLine("  --list-files               List the files that would be linted, and exit");
         context.WriteLine("  -v, --version              Display version information");
         context.WriteLine("  -?, -h, --help             Display this help message");
         context.WriteLine("  --silent                   Suppress console output");
         context.WriteLine("  --validate                 Run self-validation");
-        context.WriteLine("  --results <file>           Write validation results to file (.trx or .xml)");
+        context.WriteLine("  --results, --result <file> Write validation results to file (.trx or .xml)");
         context.WriteLine("  --depth <#>                Set heading depth for markdown output (default: 1)");
         context.WriteLine("  --log <file>               Write output to log file");
+        context.WriteLine("  --                         End of options; the arguments that follow are paths");
+        context.WriteLine("");
+        context.WriteLine("Exit codes: 0 no errors, 1 errors or failures, 2 warnings only with --strict.");
+        context.WriteLine("");
+        context.WriteLine(HelpCommand.InstallHeading);
+        foreach (var line in HelpCommand.InstallLines)
+        {
+            context.WriteLine($"  {line}");
+        }
+
         context.WriteLine("");
         context.WriteLine(HelpCommand.Default.Footer);
-    }
-
-    /// <summary>
-    ///     Runs the main tool logic.
-    /// </summary>
-    /// <param name="context">The context containing command line arguments and program state.</param>
-    private static void RunToolLogic(Context context)
-    {
-        context.WriteLine("YamlLint Tool");
-        context.WriteLine("YAML linting and fixing for .NET projects.");
-        context.WriteLine("");
-        context.WriteLine("YAML linting and fixing are not yet implemented. Use --help to see the available options.");
     }
 }

@@ -63,16 +63,21 @@ sections:
           - YamlLint-OTS-ReviewMark-Lint
 
       - id: Quality-DocumentationGeneration
-        title: The repository shall rely on Pandoc and WeasyPrint to generate HTML and PDF documentation.
+        title: >-
+          The repository shall rely on Pandoc and WeasyPrint to generate HTML and PDF documentation, and
+          on ApiMark to generate the API reference shipped with its package.
         tags: [quality]
         justification: |
-          Documentation generation depends on Pandoc's format conversion and
-          WeasyPrint's PDF rendering. This grouping requirement links those OTS
-          requirements to the quality root so they participate in orphan detection
-          without being falsely reported as disconnected from tool functionality.
+          Documentation generation depends on Pandoc's format conversion,
+          WeasyPrint's PDF rendering, and ApiMark's generation of the Markdown API
+          reference packed into the NuGet package. This grouping requirement links
+          those OTS requirements to the quality root so they participate in orphan
+          detection without being falsely reported as disconnected from tool
+          functionality.
         children:
           - YamlLint-OTS-Pandoc
           - YamlLint-OTS-WeasyPrint
+          - YamlLint-OTS-ApiMark
 
       - id: Quality-RequirementsTraceability
         title: >-

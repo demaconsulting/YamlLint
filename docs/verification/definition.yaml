@@ -1,6 +1,11 @@
 ---
 resource-path:
   - docs/verification
+  - docs/verification/yamllint
+  - docs/verification/yamllint/configuration
+  - docs/verification/yamllint/file-selection
+  - docs/verification/yamllint/linting
+  - docs/verification/yamllint/rules
   - docs/verification/yamllint-tool
   - docs/verification/yamllint-tool/cli
   - docs/verification/yamllint-tool/self-test
@@ -13,19 +18,46 @@ input-files:
   - docs/verification/title.txt
   - docs/verification/introduction.md
   - docs/verification/yamllint.md
+  - docs/verification/yamllint/configuration.md
+  - docs/verification/yamllint/configuration/settings-model.md
+  - docs/verification/yamllint/configuration/settings-loader.md
+  - docs/verification/yamllint/configuration/settings-locator.md
+  - docs/verification/yamllint/configuration/settings-resolver.md
+  - docs/verification/yamllint/file-selection.md
+  - docs/verification/yamllint/file-selection/ignore-pattern-set.md
+  - docs/verification/yamllint/file-selection/file-selector.md
+  - docs/verification/yamllint/linting.md
+  - docs/verification/yamllint/linting/yaml-linter.md
+  - docs/verification/yamllint/linting/document-linter.md
+  - docs/verification/yamllint/linting/syntax-checker.md
+  - docs/verification/yamllint/linting/directive-map.md
+  - docs/verification/yamllint/linting/source-reader.md
+  - docs/verification/yamllint/rules.md
+  - docs/verification/yamllint/rules/rule-catalog.md
+  - docs/verification/yamllint/rules/rule-options.md
+  - docs/verification/yamllint/rules/source-document.md
+  - docs/verification/yamllint/rules/trailing-spaces-rule.md
+  - docs/verification/yamllint/rules/new-line-at-end-of-file-rule.md
+  - docs/verification/yamllint/rules/new-lines-rule.md
+  - docs/verification/yamllint/rules/line-length-rule.md
+  - docs/verification/yamllint/rules/empty-lines-rule.md
   - docs/verification/yamllint-tool.md
   - docs/verification/yamllint-tool/program.md
   - docs/verification/yamllint-tool/cli.md
   - docs/verification/yamllint-tool/cli/context.md
   - docs/verification/yamllint-tool/cli/help-command.md
+  - docs/verification/yamllint-tool/cli/lint-command.md
+  - docs/verification/yamllint-tool/cli/problem-formatter.md
   - docs/verification/yamllint-tool/self-test.md
   - docs/verification/yamllint-tool/self-test/validation.md
   - docs/verification/yamllint-tool/utilities.md
   - docs/verification/yamllint-tool/utilities/path-helpers.md
   - docs/verification/ots.md
+  - docs/verification/ots/tools/apimark.md
   - docs/verification/ots/tools/buildmark.md
   - docs/verification/ots/tools/fileassert.md
   - docs/verification/ots/help-cards.md
+  - docs/verification/ots/yamldotnet.md
   - docs/verification/ots/tools/pandoc.md
   - docs/verification/ots/tools/reqstream.md
   - docs/verification/ots/tools/reviewmark.md

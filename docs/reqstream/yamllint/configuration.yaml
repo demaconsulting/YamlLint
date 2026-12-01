@@ -1,0 +1,403 @@
+---
+# Configuration Subsystem Requirements
+#
+# PURPOSE:
+# - Define requirements for the YamlLint library Configuration subsystem
+# - The Configuration subsystem turns a yamllint-format configuration into settings: it finds the
+#   configuration file, loads it (including `extends`), reports every error with its file, line, and
+#   column, and offers the settings as an immutable model that can also be built in code
+# - Each requirement states one observable behavior and is verified at the subsystem level by tests that
+#   use the units together; the unit requirements that it decomposes into are its children
+# - These subsystem requirements are linked from the system-level requirements in
+#   docs/reqstream/yamllint.yaml
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Configuration Subsystem Requirements
+        requirements:
+          - id: YamlLint-Configuration-LoadFile
+            title: >-
+              The Configuration subsystem shall load a yamllint-format configuration from a file into settings.
+            justification: |
+              YamlLint is a yamllint-compatible linter, so the configuration files that users already have must
+              load. The settings that come out are the single description of a lint run that the rest of the
+              library consumes.
+            children:
+              - YamlLint-SettingsLoader-ReadFile
+              - YamlLint-SettingsLoader-FileByteOrderMark
+              - YamlLint-SettingsLoader-FileUnreadable
+              - YamlLint-SettingsLoader-FileCancellation
+              - YamlLint-SettingsLoader-FileArguments
+            tests:
+              - ConfigurationSubsystem_FileToSettings_LoadsDemaStyleConfig
+
+          - id: YamlLint-Configuration-LoadText
+            title: >-
+              The Configuration subsystem shall load a yamllint-format configuration from text into settings.
+            justification: |
+              Applications that hold a configuration in memory, such as editors and services, must not need a
+              file to apply it.
+            children:
+              - YamlLint-SettingsLoader-ByteOrderMark
+              - YamlLint-SettingsLoader-InvalidArguments
+              - YamlLint-SettingsLoader-ConcurrentUse
+            tests:
+              - ConfigurationSubsystem_ParseText_LoadsSettings
+
+          - id: YamlLint-Configuration-LoadConfigData
+            title: >-
+              The Configuration subsystem shall load inline configuration data, either the name of a built-in
+              configuration or YAML text, into settings.
+            justification: |
+              yamllint accepts such data on its command line, and the tool and applications that embed the
+              library need the same convenience.
+            children:
+              - YamlLint-SettingsLoader-ConfigData
+              - YamlLint-SettingsLoader-ConfigDataInline
+              - YamlLint-SettingsLoader-ConfigDataErrors
+            tests:
+              - ConfigurationSubsystem_ParseConfigData_PresetNameAndYaml_LoadSettings
+
+          - id: YamlLint-Configuration-LoadRules
+            title: >-
+              The Configuration subsystem shall load the rules of a configuration into settings with their
+              levels and options.
+            justification: |
+              The rules with their levels and options are what a lint run does, so they must come out of the
+              configuration exactly as it states them.
+            children:
+              - YamlLint-SettingsLoader-ParseRules
+              - YamlLint-SettingsLoader-NoExtendsBase
+              - YamlLint-SettingsLoader-EmptyConfiguration
+              - YamlLint-SettingsLoader-RuleOptions
+              - YamlLint-Rules-TypedOptions
+            tests:
+              - ConfigurationSubsystem_FileToSettings_LoadsDemaStyleConfig
+
+          - id: YamlLint-Configuration-LoadIgnore
+            title: >-
+              The Configuration subsystem shall load the ignored paths of a configuration into settings.
+            justification: |
+              The ignored paths decide which files a lint run skips, so they must come out of the
+              configuration, including those that are read from other files.
+            children:
+              - YamlLint-SettingsLoader-ParseIgnore
+              - YamlLint-SettingsLoader-IgnoreFromFile
+            tests:
+              - ConfigurationSubsystem_LoadedIgnoreAndYamlFiles_DriveFileSelection
+
+          - id: YamlLint-Configuration-LoadYamlFiles
+            title: >-
+              The Configuration subsystem shall load the YAML file patterns of a configuration into settings.
+            justification: |
+              The file patterns decide which files of a directory are linted.
+            children:
+              - YamlLint-SettingsLoader-ParseYamlFiles
+            tests:
+              - ConfigurationSubsystem_LoadedIgnoreAndYamlFiles_DriveFileSelection
+
+          - id: YamlLint-Configuration-LoadLocale
+            title: >-
+              The Configuration subsystem shall load the locale of a configuration into settings.
+            justification: |
+              The locale is part of the yamllint format that existing configurations contain.
+            children:
+              - YamlLint-SettingsLoader-Locale
+            tests:
+              - ConfigurationSubsystem_ParseText_LoadsLocale
+
+          - id: YamlLint-Configuration-Extends
+            title: >-
+              The Configuration subsystem shall let a configuration extend the built-in default or relaxed
+              configuration.
+            justification: |
+              Almost every yamllint configuration starts from `extends: default`. The built-in configurations
+              must therefore be available and adjustable option by option.
+            children:
+              - YamlLint-SettingsLoader-Extends
+              - YamlLint-SettingsModel-Presets
+              - YamlLint-SettingsModel-RelaxedPreset
+              - YamlLint-SettingsModel-PresetOptions
+            tests:
+              - ConfigurationSubsystem_InCodeSettings_MatchLoadedSettings
+
+          - id: YamlLint-Configuration-ExtendsFile
+            title: >-
+              The Configuration subsystem shall let a configuration extend another configuration file, found
+              relative to the file that extends it.
+            justification: |
+              Teams share a base configuration between projects.
+            children:
+              - YamlLint-SettingsLoader-ExtendsFile
+            tests:
+              - ConfigurationSubsystem_DiscoveredConfigurationExtendsSibling_Loads
+
+          - id: YamlLint-Configuration-ExtendsOverlay
+            title: >-
+              The Configuration subsystem shall apply the extending configuration on top of the one it
+              extends, option by option.
+            justification: |
+              A user must be able to adjust one option of a base configuration without restating the rest.
+            children:
+              - YamlLint-SettingsLoader-ExtendsOverlay
+              - YamlLint-SettingsModel-Overlay
+              - YamlLint-SettingsModel-OverlayEnable
+              - YamlLint-SettingsModel-OverlayFresh
+              - YamlLint-SettingsModel-OverlayTopLevel
+            tests:
+              - ConfigurationSubsystem_InCodeSettings_MatchLoadedSettings
+
+          - id: YamlLint-Configuration-ExtendsErrors
+            title: >-
+              The Configuration subsystem shall report an extended file that is missing, an invalid `extends`
+              value, and a cycle of files that extend each other as errors.
+            justification: |
+              A base configuration that is silently dropped would run a different lint than the user wrote, and
+              a cycle would never finish loading.
+            children:
+              - YamlLint-SettingsLoader-ExtendsMissingFile
+              - YamlLint-SettingsLoader-ExtendsInvalidValue
+              - YamlLint-SettingsLoader-ExtendsCycle
+            tests:
+              - ConfigurationSubsystem_ExtendsMissingFile_IsReported
+
+          - id: YamlLint-Configuration-KnownRules
+            title: >-
+              The Configuration subsystem shall accept the names of all rules that yamllint defines.
+            justification: |
+              Existing yamllint configurations name rules that this version does not check yet, and they must
+              still load.
+            children:
+              - YamlLint-SettingsLoader-RuleNames
+              - YamlLint-Rules-KnownRules
+            tests:
+              - ConfigurationSubsystem_AllRuleNames_AreAccepted
+              - ConfigurationSubsystem_LoadedSettings_CreateRulesThroughCatalog
+
+          - id: YamlLint-Configuration-UnknownRule
+            title: >-
+              The Configuration subsystem shall report a rule name that yamllint does not define as an error.
+            justification: |
+              A typo in a rule name must never be silently ignored, because it would switch off a check that
+              the user believes is active.
+            children:
+              - YamlLint-SettingsLoader-UnknownRuleName
+              - YamlLint-SettingsLoader-RuleNameSuggestion
+            tests:
+              - ConfigurationSubsystem_UnknownRuleAndInvalidOption_AreReportedWithoutSettings
+
+          - id: YamlLint-Configuration-InvalidOption
+            title: >-
+              The Configuration subsystem shall report an unknown option and an invalid option value of an
+              implemented rule as errors.
+            justification: |
+              A typo in an option must never be silently ignored, because it would run a rule differently from
+              what the user configured.
+            children:
+              - YamlLint-SettingsLoader-OptionValidation
+              - YamlLint-Rules-InvalidOptions
+              - YamlLint-Rules-UnknownOption
+              - YamlLint-Rules-AllOptionProblems
+            tests:
+              - ConfigurationSubsystem_UnknownRuleAndInvalidOption_AreReportedWithoutSettings
+
+          - id: YamlLint-Configuration-UnimplementedOptions
+            title: >-
+              The Configuration subsystem shall accept the options of a rule that is not implemented without
+              checking them.
+            justification: |
+              Existing yamllint configurations set options of rules that this version does not check yet, and
+              they must still load.
+            children:
+              - YamlLint-SettingsLoader-UnimplementedRuleOptions
+            tests:
+              - ConfigurationSubsystem_UnimplementedRuleOptions_AreAcceptedUnchecked
+
+          - id: YamlLint-Configuration-InvalidValues
+            title: >-
+              The Configuration subsystem shall report a key, value, level, or path of the wrong shape or type
+              as an error.
+            justification: |
+              Accepting a value that yamllint rejects would change what a lint run does without telling the
+              user.
+            children:
+              - YamlLint-SettingsLoader-InvalidRuleValue
+              - YamlLint-SettingsLoader-Level
+              - YamlLint-SettingsLoader-UnknownTopLevelKey
+              - YamlLint-SettingsLoader-IgnoreBothForms
+              - YamlLint-SettingsLoader-IgnoreShape
+              - YamlLint-SettingsLoader-IgnoreFileUnreadable
+              - YamlLint-SettingsLoader-YamlFilesShape
+              - YamlLint-SettingsLoader-TextValuesOnly
+              - YamlLint-SettingsLoader-OptionValueShape
+            tests:
+              - ConfigurationSubsystem_InvalidValues_AreReportedTogether
+
+          - id: YamlLint-Configuration-ReportErrors
+            title: >-
+              The Configuration subsystem shall report every error of a configuration together.
+            justification: |
+              A user fixes a configuration in one pass when all errors are listed at once.
+            children:
+              - YamlLint-SettingsLoader-AllErrors
+            tests:
+              - ConfigurationSubsystem_ErrorsInSeveralFiles_AreReportedTogether
+
+          - id: YamlLint-Configuration-ErrorPositions
+            title: >-
+              The Configuration subsystem shall report each error with the file, line, and column where it is
+              written.
+            justification: |
+              A position that an editor can open turns an error into a link to the place that needs fixing.
+            children:
+              - YamlLint-SettingsLoader-PositionedErrors
+              - YamlLint-SettingsLoader-DiagnosticFormat
+            tests:
+              - ConfigurationSubsystem_ErrorsInSeveralFiles_AreReportedTogether
+
+          - id: YamlLint-Configuration-NoSettingsOnError
+            title: >-
+              The Configuration subsystem shall not produce settings from a configuration that has an error.
+            justification: |
+              Applying a configuration with an error only in part would run a different lint than the user
+              asked for.
+            children:
+              - YamlLint-SettingsLoader-NoSettingsOnError
+            tests:
+              - ConfigurationSubsystem_UnknownRuleAndInvalidOption_AreReportedWithoutSettings
+
+          - id: YamlLint-Configuration-SyntaxErrors
+            title: >-
+              The Configuration subsystem shall report malformed YAML, a duplicate key, and more than one
+              document in a configuration as errors.
+            justification: |
+              A configuration that cannot be parsed has no meaning, and the user must be told where it stopped
+              making sense.
+            children:
+              - YamlLint-SettingsLoader-SyntaxErrors
+              - YamlLint-SettingsLoader-DuplicateKey
+              - YamlLint-SettingsLoader-MultipleDocuments
+            tests:
+              - ConfigurationSubsystem_MalformedYaml_IsReportedWithPosition
+
+          - id: YamlLint-Configuration-Discovery
+            title: >-
+              The Configuration subsystem shall find the configuration file that applies to a directory by
+              searching the directory and then its parents, the nearest file winning.
+            justification: |
+              Users run the linter from anywhere in a project and expect the project's configuration to apply,
+              as it does for yamllint.
+            children:
+              - YamlLint-SettingsLocator-FindFile
+              - YamlLint-SettingsLocator-NearestWins
+              - YamlLint-SettingsLocator-RelativePath
+              - YamlLint-SettingsLocator-InvalidArguments
+            tests:
+              - ConfigurationSubsystem_FileToSettings_LoadsDemaStyleConfig
+
+          - id: YamlLint-Configuration-DiscoveryNames
+            title: >-
+              The Configuration subsystem shall look for the file names `.yamllint`, `.yamllint.yaml`, and
+              `.yamllint.yml`, in that order, in each directory that it searches.
+            justification: |
+              These are the names that yamllint uses, and a fixed order gives a project with more than one of
+              them the same configuration every time.
+            children:
+              - YamlLint-SettingsLocator-Precedence
+              - YamlLint-SettingsLocator-FileNamesReadOnly
+            tests:
+              - ConfigurationSubsystem_DiscoveredYmlConfiguration_LoadsSettings
+
+          - id: YamlLint-Configuration-DiscoveryNone
+            title: >-
+              The Configuration subsystem shall report that no configuration file applies when none is found,
+              the directory does not exist, or the path is not valid.
+            justification: |
+              A missing configuration must be distinguishable from a found one so that the defaults apply.
+            children:
+              - YamlLint-SettingsLocator-NothingFound
+              - YamlLint-SettingsLocator-MissingStart
+              - YamlLint-SettingsLocator-InvalidPath
+            tests:
+              - ConfigurationSubsystem_Resolution_NothingFound_UsesDefaultSettings
+
+          - id: YamlLint-Configuration-Resolution
+            title: >-
+              The Configuration subsystem shall resolve the configuration that applies to a lint run from an
+              explicit file, else explicit data, else the nearest configuration file, else the defaults, in that
+              order.
+            justification: |
+              Programs that embed the library must be able to apply a project's configuration exactly as the
+              command-line tool does, without re-implementing the lookup.
+            children:
+              - YamlLint-SettingsResolver-Precedence
+            tests:
+              - ConfigurationSubsystem_Resolution_ExplicitFile_WinsOverDataAndDiscovery
+              - ConfigurationSubsystem_Resolution_InlineData_WinsOverDiscovery
+              - ConfigurationSubsystem_Resolution_DiscoveredFile_AppliesWhenNothingExplicit
+              - ConfigurationSubsystem_Resolution_NothingFound_UsesDefaultSettings
+
+          - id: YamlLint-Configuration-ResolutionRoot
+            title: >-
+              The Configuration subsystem shall report the directory that the ignore patterns of the resolved
+              settings are relative to.
+            justification: |
+              Programs must hand the settings and the directory of their ignore patterns to the linter, and
+              the settings alone do not carry it.
+            children:
+              - YamlLint-SettingsResolver-SettingsRoot
+            tests:
+              - ConfigurationSubsystem_ResolvedConfiguration_ProvidesRootForIgnorePatterns
+
+          - id: YamlLint-Configuration-ResolutionErrors
+            title: >-
+              The Configuration subsystem shall return a configuration that cannot be resolved or loaded as
+              diagnostics without settings, and shall not fall back to another source.
+            justification: |
+              A caller must handle every configuration failure the same way, and a silent fallback would lint
+              with a configuration that the user did not choose.
+            children:
+              - YamlLint-SettingsResolver-Errors
+            tests:
+              - ConfigurationSubsystem_Resolution_UnreadableExplicitFile_ReturnsDiagnosticsOnly
+
+          - id: YamlLint-Configuration-InCodeSettings
+            title: >-
+              The Configuration subsystem shall offer settings that applications can build from the built-in
+              configurations and change in code, by rule name.
+            justification: |
+              Applications that embed the library must be able to describe a lint run without a configuration
+              file.
+            children:
+              - YamlLint-SettingsModel-RuleAccess
+              - YamlLint-SettingsModel-RuleAccessAll
+              - YamlLint-SettingsModel-RuleAccessUnknown
+            tests:
+              - ConfigurationSubsystem_InCodeSettings_MatchLoadedSettings
+
+          - id: YamlLint-Configuration-Immutable
+            title: >-
+              The Configuration subsystem shall keep settings immutable, so that settings shared between runs
+              and threads cannot change under them.
+            justification: |
+              Settings that are shared must not change under a run that is using them, whether through a
+              collection that the caller still holds or through one that the settings return.
+            children:
+              - YamlLint-SettingsModel-Immutable
+              - YamlLint-SettingsModel-ReadOnlyViews
+            tests:
+              - ConfigurationSubsystem_InCodeSettings_AreImmutableAndComplete
+
+          - id: YamlLint-Configuration-AllRules
+            title: >-
+              The Configuration subsystem shall give settings for every rule at all times, with no rule
+              enabled in a new instance.
+            justification: |
+              A rule that was not mentioned must have a defined state, and an application that starts from a
+              new instance gets exactly the rules that it enables.
+            children:
+              - YamlLint-SettingsModel-AllRules
+              - YamlLint-SettingsModel-NewInstance
+            tests:
+              - ConfigurationSubsystem_InCodeSettings_AreImmutableAndComplete

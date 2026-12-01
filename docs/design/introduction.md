@@ -2,7 +2,7 @@
 
 This document provides the detailed design for YamlLint, which is delivered as the
 `DemaConsulting.YamlLint` .NET library and the `DemaConsulting.YamlLint.Tool` .NET command-line
-tool, and will lint and fix YAML files using yamllint-compatible configuration. It covers local
+tool, and lints YAML files using yamllint-compatible configuration (fixing is added later). It covers local
 software items (systems, subsystems, and units) and the OTS software items they consume.
 
 ## Purpose
@@ -18,13 +18,14 @@ requirements; it explains how they are realized.
 
 Local items:
 
-- **YamlLint**: system design for the `DemaConsulting.YamlLint` library. The library is
-  currently a package skeleton with no subsystems or units.
+- **YamlLint**: system, subsystem, and unit design for the `DemaConsulting.YamlLint` library. The
+  library has the `Configuration`, `FileSelection`, `Linting`, and `Rules` subsystems; fixing is added later.
 - **YamlLintTool**: system, subsystem, and unit design for all local components of the
   command-line tool.
 
 OTS items:
 
+- **ApiMark**: integration and usage design.
 - **BuildMark**: integration and usage design.
 - **FileAssert**: integration and usage design.
 - **HelpCards**: integration and usage design.
@@ -37,6 +38,7 @@ OTS items:
 - **VersionMark**: integration and usage design.
 - **WeasyPrint**: integration and usage design.
 - **xUnit**: integration and usage design.
+- **YamlDotNet**: integration and usage design.
 
 The following topics are out of scope:
 
@@ -49,8 +51,8 @@ The software structure is modeled in SysML2 under `docs/sysml2/` and rendered to
 below by SysML2Tools as part of the build pipeline. AI agents should query the SysML2 model
 directly (see the `sysml2tools-query` skill) rather than parsing this diagram or the prose
 elsewhere in this document. The system captures the shipped runtime composition only: its
-subsystems, units, and HelpCards, the one runtime OTS library (`docs/sysml2/model/ots.sysml`). The
-other OTS items listed in Scope above are OTS tools that never ship; they are parts of the
+subsystems, units, and the runtime OTS libraries, HelpCards and YamlDotNet (`docs/sysml2/model/ots.sysml`).
+The other OTS items listed in Scope above are OTS tools that never ship; they are parts of the
 `Toolchain` in `docs/sysml2/model/tools.sysml`, drawn in *OTS Software Integration Design*.
 
 ![Software Structure](SoftwareStructureView.svg)
@@ -71,22 +73,38 @@ New linting or fixing capability is therefore added to the library as subsystems
 their own requirements, design, and verification, and the tool only gains the command-line options
 and output needed to invoke it.
 
-The diagram below is a placeholder that complements the structure view by showing how data flows
-at run time: replace its TODO boxes to show how your tool's entry point, Cli, subsystems, inputs,
-and outputs fit together.
+The diagram below complements the structure view by showing how data flows at run time. The
+`yamllint` entry point hands the paths and options to the thin `Cli` front-end, which calls the
+library; inside the library the `Linting` engine reads the YAML files, parses them with YamlDotNet,
+and runs the rules, using the settings that `Configuration` loads from `.yamllint.yaml` and the
+files that `FileSelection` picks with `yaml-files` and the ignore patterns. The problems return to
+the tool, whose problem formatter writes them in the chosen format and sets the exit code.
 
-![Placeholder architecture diagram: replace the TODO boxes for your tool entry point, Cli,
-subsystems, support units, dependencies, inputs, and outputs with the real ones](architecture.svg)
+![Run-time data flow: the yamllint entry point and Cli call the library, where Linting uses
+Configuration, FileSelection, Rules, and YamlDotNet to turn YAML files and .yamllint.yaml settings
+into problems that the tool reports and turns into an exit code](architecture.svg)
 
 ## Folder Layout
 
 - **src/** - source files and projects
-  - **DemaConsulting.YamlLint/** - library source (package skeleton; no subsystems yet)
+  - **DemaConsulting.YamlLint/** - library source
+    - **Configuration/** - settings model, configuration loader, and configuration file search
+    - **FileSelection/** - gitignore-style pattern matcher and the selection of the files to lint
+    - **Linting/** - the linting engine: entry points, document checking, syntax check, directives, and decoding
+    - **Rules/** - lint rule contract and catalog, rule options, and the line view of a document
   - **DemaConsulting.YamlLint.Tool/** - main application source
-    - **Cli/** - command-line interface subsystem, including `HelpCommand.cs` for the built-in help
+    - **Cli/** - command-line interface subsystem, including `HelpCommand.cs` for the built-in help,
+      `LintCommand.cs` for the lint command, and `ProblemFormatter.cs` for the output formats
     - **Help/** - built-in help cards (Markdown with front matter), embedded in the assembly
     - **SelfTest/** - self-validation subsystem
     - **Utilities/** - shared utilities subsystem
+- **test/** - test projects
+  - **DemaConsulting.YamlLint.Tests/** - tests of the library: system-level tests in `YamlLintTests.cs` and
+    one folder per subsystem (`Configuration/`, `FileSelection/`, `Linting/`, `Rules/`)
+  - **DemaConsulting.YamlLint.Tool.Tests/** - tests of the tool: `IntegrationTests.cs` and one folder per
+    subsystem (`Cli/`, `SelfTest/`, `Utilities/`)
+  - **OtsSoftwareTests/** - integration tests of the runtime OTS items, one test file per item
+  - Each library and tool test project has a `TestSupport/` folder with its shared test helpers
 
 ## Document Conventions
 
@@ -113,11 +131,14 @@ OTS items have integration/usage design documentation parallel to system folders
 - Requirements: `docs/reqstream/ots/{ots-name}.yaml`
 - Design: `docs/design/ots/{ots-name}.md`
 - Verification: `docs/verification/ots/{ots-name}.md`
+- Tests of runtime OTS items: `test/OtsSoftwareTests/{OtsName}Tests.cs`
 - OTS tools use the same paths under an `ots/tools/` subfolder
 
 Review-sets: defined in `.reviewmark.yaml`
 
 ## References
 
-- YamlLint User Guide
-- YamlLint Repository (<https://github.com/demaconsulting/YamlLint>)
+- yamllint documentation, the behavior and the configuration format that YamlLint is compatible with
+  (<https://yamllint.readthedocs.io/>)
+- YAML Ain't Markup Language (YAML) Version 1.2.2, the language that YamlLint checks
+  (<https://yaml.org/spec/1.2.2/>)

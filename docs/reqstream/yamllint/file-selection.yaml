@@ -1,0 +1,250 @@
+---
+# FileSelection Subsystem Requirements
+#
+# PURPOSE:
+# - Define requirements for the YamlLint library FileSelection subsystem
+# - The FileSelection subsystem decides which files are linted: it matches gitignore-style patterns and
+#   selects files from the paths a user gives, honoring the YAML file patterns and the ignore patterns
+# - Each requirement states one observable behavior; these subsystem requirements are linked from the
+#   system-level requirements in docs/reqstream/yamllint.yaml
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: FileSelection Subsystem Requirements
+        requirements:
+          - id: YamlLint-FileSelection-SelectFiles
+            title: >-
+              The FileSelection subsystem shall select the YAML files to lint from the directories that a user
+              names, walking each directory recursively, including hidden directories.
+            justification: |
+              A linter is run on a project folder. Hidden folders such as .github hold workflow files that
+              must be linted, so a walk must not skip them.
+            children:
+              - YamlLint-FileSelector-Recursion
+              - YamlLint-FileSelector-FilePatterns
+            tests:
+              - FileSelectionSubsystem_ConfigIgnoreAndYamlFiles_SelectExpectedFiles
+
+          - id: YamlLint-FileSelection-DefaultDirectory
+            title: >-
+              The FileSelection subsystem shall select from the working directory when the user names no path.
+            justification: |
+              Running the linter without arguments is expected to check the project in the current folder.
+            children:
+              - YamlLint-FileSelector-DefaultDirectory
+            tests:
+              - FileSelectionSubsystem_NoPaths_SelectsFromWorkingDirectory
+
+          - id: YamlLint-FileSelection-ExplicitFiles
+            title: >-
+              The FileSelection subsystem shall select a file that a user names whether or not its name matches
+              the YAML file patterns.
+            justification: |
+              A user who names a file explicitly expects that file to be checked even when its name is
+              unusual.
+            children:
+              - YamlLint-FileSelector-ExplicitFiles
+            tests:
+              - FileSelectionSubsystem_ExplicitFilesAndDuplicates_AreSelectedOnceInArgumentOrder
+
+          - id: YamlLint-FileSelection-DisplayPath
+            title: >-
+              The FileSelection subsystem shall give each selected file a display path that is relative to the
+              working directory, or absolute when the file is outside it, with forward slashes.
+            justification: |
+              Reports show the path of each file, and the same text on every operating system lets users and
+              tools compare and parse the reports.
+            children:
+              - YamlLint-FileSelector-DisplayPath
+            tests:
+              - FileSelectionSubsystem_ConfigIgnoreAndYamlFiles_SelectExpectedFiles
+
+          - id: YamlLint-FileSelection-IgnorePatterns
+            title: >-
+              The FileSelection subsystem shall not select the files and directories that gitignore-style
+              ignore patterns exclude, nor the files below an excluded directory.
+            justification: |
+              Projects contain generated and third-party YAML that must not be linted. yamllint configuration
+              describes such files with gitignore-style patterns, so the same notation must produce the same
+              selection.
+            children:
+              - YamlLint-FileSelector-IgnoreApplied
+              - YamlLint-FileSelector-IgnoreOutsideRoot
+              - YamlLint-IgnorePatternSet-Directories
+              - YamlLint-IgnorePatternSet-TrailingSpaces
+              - YamlLint-IgnorePatternSet-LineEndings
+              - YamlLint-IgnorePatternSet-ListAndBlock
+              - YamlLint-IgnorePatternSet-Immutable
+            tests:
+              - FileSelectionSubsystem_ConfigIgnoreAndYamlFiles_SelectExpectedFiles
+
+          - id: YamlLint-FileSelection-IgnoreSyntax
+            title: >-
+              The FileSelection subsystem shall skip blank lines and comments in ignore patterns.
+            justification: |
+              Ignore patterns are written by hand in configuration files, where comments and blank lines are
+              common.
+            children:
+              - YamlLint-IgnorePatternSet-Syntax
+            tests:
+              - FileSelectionSubsystem_ConfigIgnoreAndYamlFiles_SelectExpectedFiles
+
+          - id: YamlLint-FileSelection-IgnoreEscapes
+            title: >-
+              The FileSelection subsystem shall treat a character after a backslash in an ignore pattern as an
+              ordinary character, so that file names that start with a number sign or an exclamation mark can
+              be ignored.
+            justification: |
+              Without escapes, a file named like a comment or a negation could not be ignored.
+            children:
+              - YamlLint-IgnorePatternSet-Escapes
+            tests:
+              - FileSelectionSubsystem_WildcardAndEscapePatterns_IgnoreExpectedFiles
+
+          - id: YamlLint-FileSelection-IgnoreNegation
+            title: >-
+              The FileSelection subsystem shall select a file that a later negated ignore pattern re-includes,
+              including a file below an ignored directory, and shall not select a file that no such pattern
+              re-includes.
+            justification: |
+              The yamllint documentation shows ignoring a directory and then re-including some of its files
+              with a negated pattern, so the same notation must produce the same selection.
+            children:
+              - YamlLint-IgnorePatternSet-Negation
+              - YamlLint-FileSelector-NegationBelowIgnored
+            tests:
+              - FileSelectionSubsystem_NegationBelowIgnoredDirectory_KeepsFile
+              - FileSelectionSubsystem_NegationScope_ReIncludesOnlyWhatItMatches
+
+          - id: YamlLint-FileSelection-IgnoreAnchoring
+            title: >-
+              The FileSelection subsystem shall apply an ignore pattern that contains a slash at its start or
+              in its middle to the root only, and one without such a slash at any depth.
+            justification: |
+              Whether a pattern such as build applies everywhere or only at the top level decides which files
+              are linted, and gitignore defines the rule by the position of the slash.
+            children:
+              - YamlLint-IgnorePatternSet-Anchoring
+            tests:
+              - FileSelectionSubsystem_AnchoredAndUnanchoredPatterns_MatchAtTheirDepth
+
+          - id: YamlLint-FileSelection-IgnoreWildcards
+            title: >-
+              The FileSelection subsystem shall support the wildcards star, question mark, double star, and
+              character classes in ignore patterns.
+            justification: |
+              These are the pattern elements of gitignore that configuration files use; matching them exactly
+              avoids linting files that are meant to be skipped and skipping files that are meant to be linted.
+            children:
+              - YamlLint-IgnorePatternSet-Wildcards
+              - YamlLint-IgnorePatternSet-CharacterClasses
+              - YamlLint-IgnorePatternSet-CaseSensitive
+            tests:
+              - FileSelectionSubsystem_WildcardAndEscapePatterns_IgnoreExpectedFiles
+
+          - id: YamlLint-FileSelection-Order
+            title: >-
+              The FileSelection subsystem shall select files in a deterministic order that does not depend on
+              the operating system or the file system.
+            justification: |
+              Reports and tests must be the same on every machine and in every run.
+            children:
+              - YamlLint-FileSelector-Order
+              - YamlLint-FileSelector-DirectoryOrder
+            tests:
+              - FileSelectionSubsystem_SelectTwice_GivesSameOrder
+
+          - id: YamlLint-FileSelection-Deduplication
+            title: >-
+              The FileSelection subsystem shall select a file that is reached more than once only once.
+            justification: |
+              A file that is named twice, or named and also found in a named directory, must not be linted and
+              reported twice.
+            children:
+              - YamlLint-FileSelector-Deduplication
+            tests:
+              - FileSelectionSubsystem_ExplicitFilesAndDuplicates_AreSelectedOnceInArgumentOrder
+
+          - id: YamlLint-FileSelection-MissingPaths
+            title: >-
+              The FileSelection subsystem shall report a path that does not exist as a failure that names the
+              path.
+            justification: |
+              A mistyped argument must be reported rather than silently dropped.
+            children:
+              - YamlLint-FileSelector-MissingPath
+            tests:
+              - FileSelectionSubsystem_MissingAndPresentPaths_FailureDoesNotStopRun
+
+          - id: YamlLint-FileSelection-InvalidPaths
+            title: >-
+              The FileSelection subsystem shall report a path that is not valid as a failure that names the
+              path.
+            justification: |
+              A path with characters that the operating system rejects must be reported, not raised as an
+              exception that ends the run.
+            children:
+              - YamlLint-FileSelector-InvalidPath
+            tests:
+              - FileSelectionSubsystem_InvalidAndMissingPaths_AreFailuresInOrder
+
+          - id: YamlLint-FileSelection-UnreadableDirectories
+            title: >-
+              The FileSelection subsystem shall report a directory that cannot be listed as a failure that
+              names the directory.
+            justification: |
+              An unreadable folder must be reported so that a run that did not check everything cannot be
+              mistaken for a clean one.
+            children:
+              - YamlLint-FileSelector-UnreadableDirectory
+            tests:
+              - FileSelectionSubsystem_UnreadableDirectory_IsFailureAndRunContinues
+
+          - id: YamlLint-FileSelection-FailuresContinue
+            title: >-
+              The FileSelection subsystem shall still select the files of the other paths after it reported a
+              failure.
+            justification: |
+              One bad path must not hide the findings for the rest of the files.
+            children:
+              - YamlLint-FileSelector-FailureContinues
+            tests:
+              - FileSelectionSubsystem_MissingAndPresentPaths_FailureDoesNotStopRun
+              - FileSelectionSubsystem_UnreadableDirectory_IsFailureAndRunContinues
+
+          - id: YamlLint-FileSelection-Immutable
+            title: >-
+              The FileSelection subsystem shall provide requests and results that neither the caller that
+              created them nor a consumer can change afterwards.
+            justification: |
+              Requests and results are shared between threads and passed between components, so they must not
+              change after they are created.
+            children:
+              - YamlLint-FileSelector-Immutable
+            tests:
+              - FileSelectionSubsystem_RequestLists_AreCopiedWhenAssigned
+              - FileSelectionSubsystem_Result_CannotBeChangedByCaller
+
+          - id: YamlLint-FileSelection-NullArguments
+            title: >-
+              The FileSelection subsystem shall reject a missing request, a missing list, and a missing list
+              element with an argument null exception.
+            justification: |
+              A missing value is a caller error that must be reported at the call, not as a failure in the
+              middle of a run.
+            children:
+              - YamlLint-FileSelector-NullRequest
+              - YamlLint-IgnorePatternSet-NullArguments
+            tests:
+              - FileSelectionSubsystem_NullArguments_AreRejected
+
+          - id: YamlLint-FileSelection-Cancellation
+            title: >-
+              The FileSelection subsystem shall stop selecting files when its cancellation token is canceled.
+            justification: |
+              Walking a large tree takes time, and a user who interrupts a run expects it to stop.
+            children:
+              - YamlLint-FileSelector-Cancellation
+            tests:
+              - FileSelectionSubsystem_CanceledToken_ThrowsOperationCanceledException

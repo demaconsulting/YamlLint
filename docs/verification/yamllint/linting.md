@@ -1,0 +1,100 @@
+## Linting
+
+### Verification Approach
+
+The `Linting` subsystem is verified by integration tests in `LintingSubsystemTests.cs`. The tests use the real
+rules from the catalog, the real file selection, and settings that are loaded from configuration text with the real
+`SettingsLoader`; files are written to a unique temporary folder. The tests of the individual units are unit tests;
+the subsystem tests prove that the engine, the rules, the settings, and the file selection fit together the way the
+tool and applications use them. No mocking is used.
+
+### Test Environment
+
+N/A - standard test environment with a writable temporary folder. Every test uses its own folder and passes the
+working directory explicitly, so the tests do not depend on the current directory.
+
+### Acceptance Criteria
+
+- All subsystem tests pass with zero failures.
+- Every implemented rule has a sample text that makes it report through the engine, and the sample reports exactly
+  that rule; a rule that is added to the catalog fails the test until its sample is added.
+- A syntax error is reported as an error-level `syntax` problem, together with the problems of the line-based rules
+  of the same file.
+- Directive comments suppress by rule, by line, and by file, and do not suppress the syntax problem, except that a
+  `disable-file` first line skips the whole file, as yamllint does, so that nothing is reported for it.
+- Ranges that are disabled and enabled again suppress only the lines in between, and directive-like text inside
+  quoted and block scalars suppresses nothing.
+- The levels, the disabled rules, and the per-rule ignore patterns of loaded settings are honored.
+- Problems are in file order and then in line, column, and rule order, with every field of each problem, and the
+  counts of errors and warnings follow their levels.
+- Invalid options of several rules are reported together, by the call, before any file is checked.
+- Files in UTF-8, UTF-16, and UTF-32 with a byte order mark are decoded and their problems are at the columns of
+  the text.
+- Many concurrent runs with one settings instance give the results of a sequential run.
+- The lists of a result cannot be changed by a consumer.
+- A loaded configuration with an ignore block, a file pattern, and a rule level selects and lints the expected files.
+- A missing path and a file with invalid bytes are failures and the other files are still linted.
+- A canceled token stops the run with an operation canceled exception.
+
+### Test Scenarios
+
+**LintingSubsystem_ImplementedRules_EachReportsThroughEngine**: A violating sample for each implemented rule is
+linted with the default settings; each reports exactly its own rule, and the set of samples equals the set of
+implemented rules. This scenario is tested by `LintingSubsystem_ImplementedRules_EachReportsThroughEngine`.
+
+**LintingSubsystem_InvalidYaml_ReportsSyntaxProblemAndLineRulesStillRun**: A text with a bad indentation, a
+trailing space, and no final line feed gives the trailing-spaces problem, the syntax problem, and the
+new-line-at-end-of-file problem, in position order. This scenario is tested by
+`LintingSubsystem_InvalidYaml_ReportsSyntaxProblemAndLineRulesStillRun`.
+
+**LintingSubsystem_Directives_SuppressByRuleLineAndFile**: A rule list, a disable-line comment, and a disable-file
+comment each suppress what they name, and a disable-all comment does not suppress a syntax problem. This scenario is
+tested by `LintingSubsystem_Directives_SuppressByRuleLineAndFile`.
+
+**LintingSubsystem_LevelsDisabledRulesAndRuleIgnore_AreHonored**: Settings loaded from text with a warning level, a
+disabled rule, and a per-rule ignore block are used on a path that is ignored by the block and on one that is not.
+This scenario is tested by `LintingSubsystem_LevelsDisabledRulesAndRuleIgnore_AreHonored`.
+
+**LintingSubsystem_Problems_AreOrderedAndCounted**: A text with errors and warnings from four rules under the
+relaxed preset gives the problems in line order, the counts of both levels, and a problem with all its fields. This
+scenario is tested by `LintingSubsystem_Problems_AreOrderedAndCounted`.
+
+**LintingSubsystem_ConfigurationFile_LintsSelectedFiles**: A configuration file with a preset, an ignore block, a
+file pattern, and a rule level is loaded, and the files of its folder are linted with the folder as settings root;
+the ignored folder and the file that does not match are not linted, and the problem has the configured level. This
+scenario is tested by `LintingSubsystem_ConfigurationFile_LintsSelectedFiles`.
+
+**LintingSubsystem_MissingAndInvalidFiles_DoNotStopRun**: A missing path, a file with invalid bytes, and a file with
+a problem are linted together; two failures, one checked file, and one problem result. This scenario is tested by
+`LintingSubsystem_MissingAndInvalidFiles_DoNotStopRun`.
+
+**LintingSubsystem_InvalidOptions_AreReportedTogetherBeforeAnyFileIsChecked**: Settings with invalid options for
+three rules are given to `LintText` and `LintFilesAsync`; both throw an exception whose message names all three
+rules, and `LintFilesAsync` throws from the call itself, so that no run is started and no file is read. This
+scenario is tested by `LintingSubsystem_InvalidOptions_AreReportedTogetherBeforeAnyFileIsChecked`.
+
+**LintingSubsystem_EncodedFile_IsDecodedAndLinted**: For each of UTF-8, UTF-16 in both byte orders, and UTF-32 in
+both byte orders, a file behind its byte order mark is linted; the one problem is at the line and column of the
+text, and no failure is reported. This scenario is tested by `LintingSubsystem_EncodedFile_IsDecodedAndLinted`.
+
+**LintingSubsystem_SharedSettings_ConcurrentRuns_GiveIdenticalResults**: Many file runs and text runs that share one
+settings instance run at the same time; each gives the problems and counts of the sequential run. This scenario is
+tested by `LintingSubsystem_SharedSettings_ConcurrentRuns_GiveIdenticalResults`.
+
+**LintingSubsystem_DirectiveRangesAndScalarText_SuppressOnlyInRealComments**: A range that disables a rule and
+enables it again suppresses only the lines between its comments, and directive-like text in a quoted scalar and in
+a block scalar suppresses nothing. This scenario is tested by
+`LintingSubsystem_DirectiveRangesAndScalarText_SuppressOnlyInRealComments`.
+
+**LintingSubsystem_ProblemsOfSeveralFiles_AreOrderedWithCompleteFields**: Three files, two of which have two problems
+at the same line and column, give every problem with its file, line, column, level, rule, and message, in file
+order, with the rule identifiers breaking the tie. This scenario is tested by
+`LintingSubsystem_ProblemsOfSeveralFiles_AreOrderedWithCompleteFields`.
+
+**LintingSubsystem_Result_ListsCannotBeChanged**: The lists of a result refuse changes through their collection
+interfaces. This scenario is tested by `LintingSubsystem_Result_ListsCannotBeChanged`.
+
+**LintingSubsystem_CanceledToken_ThrowsOperationCanceledException**: A token that is already canceled stops the run.
+Cancellation between two files or during a read cannot be triggered at a deterministic moment from a test, so only
+the already-canceled case is tested; the check of the token before each file and while a file is read is a design
+and review item. This scenario is tested by `LintingSubsystem_CanceledToken_ThrowsOperationCanceledException`.

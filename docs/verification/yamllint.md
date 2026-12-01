@@ -2,15 +2,17 @@
 
 ## Verification Approach
 
-System-level verification combines three kinds of evidence. Requirement evidence comes from package
-inspection and assembly inspection; the project configuration check is a design-constraint guard
-that is not linked to a requirement:
+System-level verification combines four kinds of evidence. Requirement evidence comes from package
+inspection, assembly inspection, and functional tests of the public API; the project configuration check is a
+design-constraint guard that is not linked to a requirement:
 
 - **Package inspection**: after packing the library, the build pipeline runs FileAssert
   (`.fileassert.yaml`, tag `packages`) against the real `DemaConsulting.YamlLint.<version>.nupkg`
   and its `.snupkg`. The checks assert the package id, the `lib/net10.0` and `lib/net11.0` assemblies and XML
-  documentation, and the publisher, license, README, and icon metadata. This is the evidence for
-  the NuGet package requirement, because it inspects the artifact that is actually published.
+  documentation, and the publisher, license, README, and icon metadata, and (through the ApiMark OTS assertion,
+  `ApiMark_NuGetPackageContainsDocs`, selected by the same `packages` tag) the Markdown API reference in the `api/`
+  folder. This is the evidence for the NuGet package requirements, because it inspects the artifact that is actually
+  published.
   The library package id is a prefix of the tool package id, so the build asserts the library
   package after packing only the library and before packing the tool.
 - **Project configuration** *(guard, not requirement evidence)*: FileAssert (tag `library-project`)
@@ -18,8 +20,14 @@ that is not linked to a requirement:
   guarding the Trimming and Native AOT design constraint described in the system design.
 - **Assembly inspection**: unit-test-style checks in `YamlLintTests.cs` load the compiled
   `DemaConsulting.YamlLint` assembly by name and inspect its identity, metadata, target framework,
-  trim-compatibility marker, and referenced assemblies through reflection. The library exposes no
-  public types yet, so there is no behavior to exercise. No mocking is used.
+  trim-compatibility marker, and referenced assemblies through reflection. No mocking is used.
+- **Functional tests of the public API**: further tests in `YamlLintTests.cs` use the library the way an embedding
+  application does, through public types only: they load configuration files and text, build settings in code,
+  select and lint files in a temporary folder, lint texts, and check the problems, failures, counts, and
+  exceptions that come back. They run the real subsystems and the real YamlDotNet; nothing is mocked. Each system
+  requirement for functionality is linked to at least one such test; the details are verified by the subsystem and
+  unit tests that the requirements trace to. The tests use only interfaces of the public API (read-only collections
+  and records), so they do not depend on the concrete collection types that the library returns.
 
 The trim and AOT analyzers run on every build with warnings treated as errors, so any trim- or
 AOT-unsafe construct fails the build; the assembly-level test confirms the resulting assembly
@@ -30,10 +38,10 @@ Native AOT consumer is published or run.
 ## Test Environment
 
 Package and project checks run in the build job on Windows, Linux, and macOS, against the package
-produced by `dotnet pack` in that job; FileAssert is the only tool required. Assembly tests run
+produced by `dotnet pack` in that job; FileAssert is the only tool required. Assembly and functional tests run
 under xUnit on .NET 10.0 and .NET 11.0 on the same platforms. The test project references the
-library project, so the library assembly is present beside the test assembly. No services or
-special configuration are required.
+library project, so the library assembly is present beside the test assembly. The functional tests use a unique
+temporary folder for each test. No services or special configuration are required.
 
 ## Acceptance Criteria
 
@@ -42,14 +50,40 @@ special configuration are required.
   documentation, and its nuspec names the package `DemaConsulting.YamlLint` with the publisher, MIT
   license, README, and icon metadata.
 - A symbols package is produced alongside the library package.
+- The package contains the Markdown API reference: an `api/api.md` that names the `Linting` namespace, one page per
+  namespace, and at least 50 pages in all.
 - The library project enables `IsAotCompatible` and `TreatWarningsAsErrors` (design-constraint
   guard).
 - All system-level tests pass on every supported platform with zero failures.
+- The platform requirements are evidenced per platform (Windows, Linux, macOS) and per runtime (.NET 10, .NET 11)
+  by the assembly-load test and the line-rule and directory linting tests passing there.
 - The library assembly name equals the NuGet package name.
 - The product and company metadata identify the package and DEMA Consulting.
 - The assembly targets the .NET runtime it runs on (.NET 10 and .NET 11).
 - The assembly declares itself trimmable.
 - The assembly does not reference the tool assembly.
+- A configuration file loads into settings with its preset, level, and options; an invalid configuration reports
+  every error with its position.
+- Inline configuration data (a preset name or YAML text) loads into settings, and invalid inline data reports
+  positioned errors.
+- The resolver uses an explicit file over explicit data, explicit data over the nearest file (found in a parent
+  folder, with that folder as the settings root), and reports errors of invalid data under the source name
+  `<config-data>`.
+- Settings built in code control which rules run and at which level.
+- Settings shared by 16 threads give every one of 200 concurrent runs the problems of a sequential run.
+- Linting a directory selects the YAML files, including those in hidden folders, and honors the ignore patterns.
+- All five implemented rules report through the public API; invalid YAML is a `syntax` problem with a position;
+  directive comments suppress problems; levels and disabled rules are honored.
+- A file with a syntax error and a line-rule violation reports both problems.
+- A first-line `disable-file` directive suppresses the problems of the rules; this system test does not assert
+  how syntax problems are treated.
+- The ignore patterns of one rule skip the files that they name for that rule only.
+- Each of the five rules and the `syntax` check reports the message of yamllint at its line and column, at the
+  level `error`.
+- Each problem carries file, line, column, level, rule, and message, in a deterministic order, and a repeated run
+  gives the same problems.
+- A missing path and a file that is not text are failures and the other files are still linted.
+- A canceled token stops linting.
 
 ## Test Scenarios
 
@@ -58,6 +92,11 @@ package and finds exactly one `lib/net10.0/DemaConsulting.YamlLint.dll` and one
 `lib/net11.0/DemaConsulting.YamlLint.dll` (and no other framework folder), their XML documentation
 files, and the companion `.snupkg`. This scenario is tested by
 `YamlLint_Package_Packed_ContainsLibraryAssemblies`.
+
+**ApiMark_NuGetPackageContainsDocs**: FileAssert inspects the produced library package and finds the API index
+`api/api.md`, one page for each namespace, and at least 50 pages under `api/`. This scenario is tested by
+`ApiMark_NuGetPackageContainsDocs`, which is selected by the same `packages` tag and also serves as the evidence
+for the ApiMark OTS requirement.
 
 **YamlLint_Package_Packed_HasPackageMetadata**: FileAssert inspects the nuspec inside the produced
 library package and finds the id `DemaConsulting.YamlLint`, the author, the MIT license expression,
@@ -92,3 +131,80 @@ This scenario is tested by `YamlLint_Assembly_Loaded_IsMarkedTrimCompatible`.
 does not include `DemaConsulting.YamlLint.Tool`, proving the library is usable without the tool
 and that the dependency direction (tool depends on library) is not inverted. This scenario is
 tested by `YamlLint_Assembly_Loaded_DoesNotReferenceTool`.
+
+**YamlLint_Configuration_YamllintFile_LoadsSettings**: A configuration file that extends the default configuration,
+changes the level and maximum of `line-length`, and disables `empty-lines` is loaded; the settings hold the changed
+and the inherited rules. This scenario is tested by `YamlLint_Configuration_YamllintFile_LoadsSettings`.
+
+**YamlLint_Configuration_InvalidFile_ReportsPositionedErrors**: A configuration with an unknown rule and an invalid
+option value reports two errors, each with the file, line, and column, and no settings. This scenario is tested by
+`YamlLint_Configuration_InvalidFile_ReportsPositionedErrors`.
+
+**YamlLint_Settings_BuiltInCode_ControlLinting**: Settings built in code that enable only `trailing-spaces` as a
+warning make a text with a trailing space and a long line report only the warning. This scenario is tested by
+`YamlLint_Settings_BuiltInCode_ControlLinting`.
+
+**YamlLint_Configuration_InlineData_LoadsPresetAndTextOrReportsErrors**: The preset name `relaxed`, a YAML text that
+extends `default` and sets `max: 20` for `line-length`, and a YAML text with an unknown rule are loaded as inline
+data; the first two give settings, the third gives positioned errors and no settings. This scenario is tested by
+`YamlLint_Configuration_InlineData_LoadsPresetAndTextOrReportsErrors`.
+
+**YamlLint_Configuration_Resolver_AppliesPrecedence**: A folder holds a `.yamllint.yaml` that disables
+`trailing-spaces` and an explicit file that sets `max: 10`. Resolving from a nested folder gives the parent's file
+and settings root; adding the data `relaxed` gives the preset and no file; adding an explicit file as well gives that
+file; invalid data reports errors named `<config-data>`. This scenario is tested by
+`YamlLint_Configuration_Resolver_AppliesPrecedence`.
+
+**YamlLint_Lint_SharedSettings_ConcurrentUse_GivesIdenticalResults**: One settings instance is used to lint the same
+text 200 times from up to 16 threads; every result equals the sequential result, which holds problems. This scenario
+is tested by `YamlLint_Lint_SharedSettings_ConcurrentUse_GivesIdenticalResults`.
+
+**YamlLint_Lint_Directory_SelectsYamlFilesAndHonorsIgnore**: A working directory with a YAML file, a workflow in a
+hidden folder, an ignored folder, and a text file is linted; the first two give problems and the others do not. This
+scenario is tested by `YamlLint_Lint_Directory_SelectsYamlFilesAndHonorsIgnore`.
+
+**YamlLint_Lint_LineRuleViolations_ReportsProblems**: A text that violates all five implemented rules gives a
+problem of each. This scenario is tested by `YamlLint_Lint_LineRuleViolations_ReportsProblems`.
+
+**YamlLint_Lint_InvalidYaml_ReportsSyntaxProblem**: A mapping with a wrongly indented key gives one error-level
+`syntax` problem at line 3, column 2. This scenario is tested by `YamlLint_Lint_InvalidYaml_ReportsSyntaxProblem`.
+
+**YamlLint_Lint_SyntaxErrorAndLineRule_ReportsBoth**: A wrongly indented key on a line with a trailing space gives the
+`syntax` problem at line 3, column 2 and the `trailing-spaces` problem at line 3, column 6, in that order. This
+scenario is tested by `YamlLint_Lint_SyntaxErrorAndLineRule_ReportsBoth`.
+
+**YamlLint_Lint_EachRule_ReportsMessageAndLocation**: One text per rule is linted with the default settings; each
+gives exactly one error-level problem with the full yamllint message at the yamllint position (`trailing spaces` at
+2:5, `line too long (84 > 80 characters)` at 2:81, `no new line character at the end of file` at 2:5,
+`wrong new line character: expected \n` at 1:5, `too many blank lines (3 > 2)` at 4:1), and the syntax text gives a
+`syntax` problem at 3:2 with a message. This scenario is tested by `YamlLint_Lint_EachRule_ReportsMessageAndLocation`.
+
+**YamlLint_Lint_DirectiveComments_SuppressProblems**: A disable-line comment, a disabled range, and a trailing
+disable-line comment suppress their trailing spaces and the uncovered line is reported. This scenario is tested by
+`YamlLint_Lint_DirectiveComments_SuppressProblems`.
+
+**YamlLint_Lint_DisableFileDirective_SuppressesRuleProblems**: A text with a trailing space and a long line reports
+problems; the same text with `# yamllint disable-file` as its first line reports none. This scenario is tested by
+`YamlLint_Lint_DisableFileDirective_SuppressesRuleProblems`.
+
+**YamlLint_Lint_DisableFileDirective_SkipsSyntaxCheck**: A text with a wrongly indented key reports one `syntax`
+problem; the same text with `# yamllint disable-file` as its first line reports nothing, so the syntax check is skipped
+too. This scenario is tested by `YamlLint_Lint_DisableFileDirective_SkipsSyntaxCheck`.
+
+**YamlLint_Lint_RuleIgnorePatterns_SkipNamedFilesForThatRule**: Two files with a trailing space are linted with
+`trailing-spaces` ignoring one of them; both files are checked and only the other reports. This scenario is tested by
+`YamlLint_Lint_RuleIgnorePatterns_SkipNamedFilesForThatRule`.
+
+**YamlLint_Lint_RuleLevelsAndDisable_AreHonored**: Under the relaxed preset with `trailing-spaces` disabled, only the
+long line is reported, as a warning. This scenario is tested by `YamlLint_Lint_RuleLevelsAndDisable_AreHonored`.
+
+**YamlLint_Lint_Problem_CarriesLocationLevelRuleAndMessage**: Two problems on one line carry the display path,
+position, level, rule, and message, in the same order in two runs. This scenario is tested by
+`YamlLint_Lint_Problem_CarriesLocationLevelRuleAndMessage`.
+
+**YamlLint_LintFiles_MissingAndInvalidFiles_ReportFailures**: A missing path and a file with invalid bytes are
+failures with messages, and the third file is linted and counted. This scenario is tested by
+`YamlLint_LintFiles_MissingAndInvalidFiles_ReportFailures`.
+
+**YamlLint_LintFiles_CanceledToken_ThrowsOperationCanceled**: A token that is already canceled stops the run. This
+scenario is tested by `YamlLint_LintFiles_CanceledToken_ThrowsOperationCanceled`.

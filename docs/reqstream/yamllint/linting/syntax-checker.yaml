@@ -1,0 +1,48 @@
+---
+# Software Unit Requirements for the SyntaxChecker Unit
+#
+# The SyntaxChecker unit checks that a text is well-formed YAML with the YamlDotNet parser and reports the first
+# syntax error with its position. YamlDotNet is a runtime OTS item, so its requirements are children of the unit
+# requirements that rely on them.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Linting Subsystem Requirements
+        sections:
+          - title: SyntaxChecker Unit Requirements
+            requirements:
+              - id: YamlLint-SyntaxChecker-AcceptsValidYaml
+                title: >-
+                  The SyntaxChecker shall report nothing for well-formed YAML, including the empty text, text
+                  of only comments, several documents, and YAML that other rules check, such as duplicate keys
+                  and undefined aliases.
+                justification: |
+                  A valid file must never be reported as broken. Duplicate keys and aliases are the business of
+                  later rules, not of the syntax check.
+                tests:
+                  - SyntaxChecker_Check_WellFormedYaml_ReturnsNull
+
+              - id: YamlLint-SyntaxChecker-ReportsSyntaxError
+                title: >-
+                  The SyntaxChecker shall report the first syntax error of a text as a finding whose message is
+                  `syntax error: ` followed by the reason that the YAML library gives, in lower case and without
+                  a position or a final period, at the 1-based line and column of the error, and shall fall
+                  back, when the YAML library gives neither position nor reason, to the end of the last event
+                  that was read and to a reason that names the flow collection that was left open.
+                justification: |
+                  Users fix a syntax error where it is reported, so the line and column must be the ones that
+                  an editor shows, and the message must say why the text is not valid YAML, in the wording
+                  style of yamllint, so that the cause can be found without a YAML expert. Some failures of
+                  the YAML library have neither position nor reason, and they must still be reported with
+                  the best available hint.
+                children:
+                  - YamlLint-OTS-YamlDotNet-SyntaxErrors
+                  - YamlLint-OTS-YamlDotNet-Positions
+                tests:
+                  - SyntaxChecker_Check_BadIndentation_ReportsPositionAndMessage
+                  - SyntaxChecker_Check_UnclosedQuote_ReportsParserReasonInLowerCaseWithoutPeriod
+                  - SyntaxChecker_Check_UnclosedFlowSequence_ReportsPosition
+                  - SyntaxChecker_Check_TabIndentation_ReportsErrorOnTheLine
+                  - SyntaxChecker_Check_FailureWithoutPosition_FallsBackToLastEventAndNamesOpenFlowCollection
+                  - SyntaxChecker_Check_NullText_ThrowsArgumentNullException

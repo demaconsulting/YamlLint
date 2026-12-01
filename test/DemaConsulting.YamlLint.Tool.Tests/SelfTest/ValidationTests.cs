@@ -20,6 +20,7 @@
 
 using DemaConsulting.YamlLint.Tool.Cli;
 using DemaConsulting.YamlLint.Tool.SelfTest;
+using DemaConsulting.YamlLint.Tool.Tests.TestSupport;
 
 namespace DemaConsulting.YamlLint.Tool.Tests;
 
@@ -58,11 +59,14 @@ public class ValidationTests
                 Validation.Run(context);
             }
 
-            // Assert: verify summary lines are written to log file
-            var logContent = File.ReadAllText(logFile);
-            Assert.Contains("Total Tests:", logContent);
-            Assert.Contains("Passed:", logContent);
-            Assert.Contains("Failed:", logContent);
+            // Assert: verify the summary lines are written to the log file with the counts of the self-tests
+            var logContent = File.ReadAllText(logFile).ReplaceLineEndings("\n");
+            Assert.Contains("\nTotal Tests: 5\nPassed: 5\nFailed: 0\n", logContent);
+
+            // Assert: every row of the header table (including the Time Stamp row) has the same width
+            var rows = logContent.Split('\n').Where(line => line.StartsWith("| ", StringComparison.Ordinal)).ToList();
+            Assert.Contains(rows, row => row.StartsWith("| Time Stamp ", StringComparison.Ordinal));
+            Assert.Single(rows.Select(row => row.Length).Distinct());
         }
         finally
         {
@@ -71,6 +75,31 @@ public class ValidationTests
                 File.Delete(logFile);
             }
         }
+    }
+
+    /// <summary>
+    ///     Test that the header table is sized to its longest value so every row has the same width.
+    /// </summary>
+    [Fact]
+    public void Validation_FormatInformationTable_LongValues_AllRowsSameWidth()
+    {
+        // Arrange: values both shorter and much longer than the previous fixed column width
+        var longValue = new string('x', 120);
+
+        // Act: format the table
+        var lines = Validation.FormatInformationTable(
+        [
+            ("Tool Version", "1.0.0"),
+            ("OS Version", longValue),
+            ("Machine Name", "a|b\r\nc")
+        ]);
+
+        // Assert: heading, separator and three data rows all have the same width and contain the full long value
+        Assert.Equal(5, lines.Count);
+        Assert.Single(lines.Select(line => line.Length).Distinct());
+        Assert.Contains(lines, line => line.Contains(longValue, StringComparison.Ordinal));
+        Assert.Contains(lines, line => line.StartsWith("| Machine Name | a\\|b  c ", StringComparison.Ordinal));
+        Assert.StartsWith("| :-", lines[1], StringComparison.Ordinal);
     }
 
     /// <summary>
@@ -104,10 +133,9 @@ public class ValidationTests
             // Act: run validation with TRX results output
             Validation.Run(context);
 
-            // Assert: verify TRX file is created with expected content
+            // Assert: verify the TRX file is created, parses, and holds a passed result for every self-test
             Assert.True(File.Exists(trxFile));
-            var content = File.ReadAllText(trxFile);
-            Assert.Contains("<TestRun", content);
+            ResultsFileAssert.AssertTrx(trxFile);
         }
         finally
         {
@@ -133,16 +161,103 @@ public class ValidationTests
             // Act: run validation with XML results output  
             Validation.Run(context);
 
-            // Assert: verify XML file is created with JUnit format content
+            // Assert: verify the XML file is created, parses, and holds a passed test case for every self-test
             Assert.True(File.Exists(xmlFile));
-            var content = File.ReadAllText(xmlFile);
-            Assert.Contains("<testsuites", content);
+            ResultsFileAssert.AssertJUnit(xmlFile);
         }
         finally
         {
             if (File.Exists(xmlFile))
             {
                 File.Delete(xmlFile);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Test that Run reports the lint test that finds problems as passed.
+    /// </summary>
+    [Fact]
+    public void Validation_Run_LintDetectsProblems_ReportsPassed()
+    {
+        // Arrange: a silent context that logs the validation output
+        using var log = new TemporaryLog();
+        using (var context = Context.Create(["--silent", "--log", log.Path]))
+        {
+            // Act: run the validation suite
+            Validation.Run(context);
+        }
+
+        // Assert: the test that lints a file with two problems passed
+        Assert.Contains("✓ YamlLintTool_LintDetectsProblems - Passed", log.Read());
+    }
+
+    /// <summary>
+    ///     Test that Run reports the lint test that accepts a clean file as passed.
+    /// </summary>
+    [Fact]
+    public void Validation_Run_LintAcceptsCleanFile_ReportsPassed()
+    {
+        // Arrange: a silent context that logs the validation output
+        using var log = new TemporaryLog();
+        using (var context = Context.Create(["--silent", "--log", log.Path]))
+        {
+            // Act: run the validation suite
+            Validation.Run(context);
+        }
+
+        // Assert: the test that lints a clean file passed
+        Assert.Contains("✓ YamlLintTool_LintAcceptsCleanFile - Passed", log.Read());
+    }
+
+    /// <summary>
+    ///     Test that Run reports the lint test that checks the configuration as passed.
+    /// </summary>
+    [Fact]
+    public void Validation_Run_LintHonorsConfiguration_ReportsPassed()
+    {
+        // Arrange: a silent context that logs the validation output
+        using var log = new TemporaryLog();
+        using (var context = Context.Create(["--silent", "--log", log.Path]))
+        {
+            // Act: run the validation suite
+            Validation.Run(context);
+        }
+
+        // Assert: the test that lints with a configuration and --strict passed, and none failed
+        var content = log.Read();
+        Assert.Contains("✓ YamlLintTool_LintHonorsConfiguration - Passed", content);
+        Assert.Contains("Failed: 0", content);
+    }
+
+    /// <summary>
+    ///     Test that Run writes the lint tests, with their names and outcomes, into the TRX results file.
+    /// </summary>
+    [Fact]
+    public void Validation_Run_WithTrxResultsFile_IncludesLintTests()
+    {
+        // Arrange: a results file path
+        var trxFile = Path.Combine(Path.GetTempPath(), $"validation_test_{Guid.NewGuid()}.trx");
+        try
+        {
+            using var context = Context.Create(["--silent", "--results", trxFile]);
+
+            // Act: run the validation suite with TRX output
+            Validation.Run(context);
+
+            // Assert: the parsed file names each lint test as passed and records no failed outcome
+            ResultsFileAssert.AssertTrx(trxFile);
+            var content = File.ReadAllText(trxFile);
+            Assert.Contains("YamlLintTool_LintDetectsProblems", content);
+            Assert.Contains("YamlLintTool_LintAcceptsCleanFile", content);
+            Assert.Contains("YamlLintTool_LintHonorsConfiguration", content);
+            Assert.DoesNotContain("outcome=\"Failed\"", content);
+        }
+        finally
+        {
+            if (File.Exists(trxFile))
+            {
+                File.Delete(trxFile);
             }
         }
     }
@@ -186,5 +301,57 @@ public class ValidationTests
             }
         }
     }
-}
 
+    /// <summary>
+    ///     Test that Run reports an error and fails when the results file cannot be written.
+    /// </summary>
+    [Fact]
+    public void Validation_Run_ResultsFileInMissingDirectory_ReportsErrorAndExitsOne()
+    {
+        // Arrange: a results path in a directory that does not exist, and a log to capture the error
+        var missing = Path.Combine(Path.GetTempPath(), $"validation_test_{Guid.NewGuid()}");
+        var resultsFile = Path.Combine(missing, "results.trx");
+        using var log = new TemporaryLog();
+        using (var context = Context.Create(["--silent", "--results", resultsFile, "--log", log.Path]))
+        {
+            // Act: run validation, which cannot write the results
+            Validation.Run(context);
+
+            // Assert: no file exists and the run failed
+            Assert.False(File.Exists(resultsFile));
+            Assert.Equal(1, context.ExitCode);
+        }
+
+        // Assert: the log names the failure to write the results file
+        Assert.Contains("Failed to write results file", log.Read());
+    }
+
+    /// <summary>
+    ///     A log file path in the temporary folder that is deleted when disposed.
+    /// </summary>
+    private sealed class TemporaryLog : IDisposable
+    {
+        /// <summary>
+        ///     Gets the path of the log file.
+        /// </summary>
+        public string Path { get; } =
+            System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"validation_test_{Guid.NewGuid()}.log");
+
+        /// <summary>
+        ///     Reads the text that was written to the log file.
+        /// </summary>
+        /// <returns>The content of the log file.</returns>
+        public string Read() => File.ReadAllText(Path);
+
+        /// <summary>
+        ///     Deletes the log file.
+        /// </summary>
+        public void Dispose()
+        {
+            if (File.Exists(Path))
+            {
+                File.Delete(Path);
+            }
+        }
+    }
+}

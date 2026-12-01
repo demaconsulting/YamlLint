@@ -1,0 +1,133 @@
+---
+# Software Unit Requirements for the SourceDocument Unit
+#
+# The SourceDocument unit presents the text of a document to the line-based rules as numbered lines, each with
+# its text, its terminator, and its length in characters.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        sections:
+          - title: SourceDocument Unit Requirements
+            requirements:
+              - id: YamlLint-SourceDocument-Lines
+                title: >-
+                  The SourceDocument shall split a text into lines at line feeds and number them from 1, giving
+                  an empty line for each blank line.
+                justification: |
+                  Every line-based rule reports a line number and relies on the same notion of what a line is.
+                tests:
+                  - SourceDocument_Create_BlankLines_AreEmptyLines
+                  - SourceDocument_Create_LfAndCrlf_SplitsWithTerminators
+
+              - id: YamlLint-SourceDocument-EmptyText
+                title: >-
+                  The SourceDocument shall give the empty text no lines.
+                justification: |
+                  An empty file has no last line, so no rule may report a finding on it.
+                tests:
+                  - SourceDocument_Create_EmptyText_HasNoLines
+
+              - id: YamlLint-SourceDocument-LastLine
+                title: >-
+                  The SourceDocument shall give a last line that has no terminator as a line with an empty
+                  terminator.
+                justification: |
+                  The rule for a missing final line ending must see that last line to report it.
+                tests:
+                  - SourceDocument_Create_NoFinalNewline_LastLineHasEmptyTerminator
+
+              - id: YamlLint-SourceDocument-FinalTerminator
+                title: >-
+                  The SourceDocument shall give text that ends with a line feed no extra empty last line.
+                justification: |
+                  An invented empty line would shift the reported positions and create findings.
+                tests:
+                  - SourceDocument_Create_TrailingNewline_NoExtraLine
+
+              - id: YamlLint-SourceDocument-NullText
+                title: >-
+                  The SourceDocument shall throw an argument null exception when the text given to it is null.
+                justification: |
+                  A missing text is a programming error of the caller.
+                tests:
+                  - SourceDocument_Create_NullText_ThrowsArgumentNullException
+
+              - id: YamlLint-SourceDocument-ReadOnlyLines
+                title: >-
+                  The SourceDocument shall expose its lines as a read-only list that callers cannot change by
+                  casting it to a list.
+                justification: |
+                  A document is shared by every rule that checks it, so a change by one rule would change what
+                  the others see.
+                tests:
+                  - SourceDocument_Lines_CastToMutableCollection_CannotChangeDocument
+
+              - id: YamlLint-SourceDocument-Terminators
+                title: >-
+                  The SourceDocument shall keep the line terminator of every line exactly as written and treat
+                  a carriage return and line feed as one terminator.
+                justification: |
+                  The rules for line endings and trailing spaces must see the original line endings, because
+                  normalizing them would hide the problems that those rules exist to report.
+                tests:
+                  - SourceDocument_Create_LfAndCrlf_SplitsWithTerminators
+
+              - id: YamlLint-SourceDocument-LoneCarriageReturn
+                title: >-
+                  The SourceDocument shall leave a lone carriage return, one that is not directly before a line
+                  feed, in the text of its line.
+                justification: |
+                  yamllint does not treat a lone carriage return as a line ending, and rules must see it as
+                  part of the line.
+                tests:
+                  - SourceDocument_Create_LoneCarriageReturn_StaysInLine
+
+              - id: YamlLint-SourceDocument-Length
+                title: >-
+                  The SourceDocument shall measure the length of a line in Unicode code points, counting a
+                  character outside the Basic Multilingual Plane once.
+                justification: |
+                  yamllint measures line length in characters, not in UTF-16 units, and the line-length rule
+                  must report the same limit violations for text that contains such characters.
+                tests:
+                  - SourceLine_Length_AstralCharacter_CountsCodePoints
+
+              - id: YamlLint-SourceDocument-LengthUnpaired
+                title: >-
+                  The SourceDocument shall count an unpaired surrogate in a line as one character.
+                justification: |
+                  Text that is not valid Unicode must still have a defined length.
+                tests:
+                  - SourceLine_Length_UnpairedSurrogate_CountsAsOne
+
+              - id: YamlLint-SourceDocument-LengthArguments
+                title: >-
+                  The SourceDocument shall throw an argument null exception when the text or terminator of a
+                  line is null.
+                justification: |
+                  A missing text is a programming error of the caller.
+                tests:
+                  - SourceLine_Constructor_NullArguments_ThrowsArgumentNullException
+
+              - id: YamlLint-SourceDocument-Columns
+                title: >-
+                  The SourceDocument shall give the 1-based column, counted in Unicode code points, of a
+                  position in a line, including the position just after the last character.
+                justification: |
+                  Rules report the column of a violation, and yamllint counts columns in characters, so a
+                  character outside the Basic Multilingual Plane must count once in every reported column.
+                tests:
+                  - SourceLine_ColumnOf_AstralCharacter_CountsCodePointsBeforeIndex
+                  - SourceLine_ColumnOf_PlainText_IsIndexPlusOne
+
+              - id: YamlLint-SourceDocument-ColumnsOutOfRange
+                title: >-
+                  The SourceDocument shall throw an argument out of range exception when the position given for
+                  a column lies outside the line and its end.
+                justification: |
+                  A position that is not in the line is a programming error that would give a column that points
+                  nowhere.
+                tests:
+                  - SourceLine_ColumnOf_IndexOutOfRange_ThrowsArgumentOutOfRangeException

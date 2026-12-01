@@ -21,6 +21,8 @@ flowchart TD
     subgraph Cli
         Context
         HelpCommand
+        LintCommand
+        ProblemFormatter
     end
     subgraph SelfTest
         Validation
@@ -30,16 +32,23 @@ flowchart TD
     end
     Program --> HelpCommand
     Program --> Context
+    Program --> LintCommand
     Program --> Validation
+    LintCommand --> Context
+    LintCommand --> ProblemFormatter
+    ProblemFormatter --> Context
     Validation --> Program
     Validation --> PathHelpers
 ```
 
 `Program` is the entry point. It first offers the arguments to `HelpCommand`, which answers the
 `help` command from the built-in help cards; otherwise it creates a `Context` from the `Cli`
-subsystem, dispatches to `Validation` when `--validate` is passed, and returns the exit code from
-`Context`. `Validation` calls `Program.Run` recursively to exercise the tool during self-testing,
-and uses `PathHelpers` to construct safe temporary file paths.
+subsystem, dispatches to `Validation` when `--validate` is passed, to the usage text when `--help`
+is passed, and to `LintCommand` in every other case, and returns the exit code from `Context`.
+`LintCommand` finds the configuration, calls the library to lint the files, and hands the result
+to `ProblemFormatter`, which writes it in the format that `--format` selects. `Validation` calls
+`Program.Run` recursively to exercise the tool during self-testing, and uses `PathHelpers` to
+construct safe temporary file paths.
 
 ## External Interfaces
 
@@ -47,20 +56,32 @@ and uses `PathHelpers` to construct safe temporary file paths.
 
 - *Type*: CLI.
 - *Role*: Consumer (the host environment invokes the system with command-line arguments).
-- *Contract*: Accepts the `help` command as the first argument (see Help Command below), or the
-  arguments `-v`/`--version`, `-?`/`-h`/`--help`, `--silent`, `--validate`,
-  `--results <file>`, `--result <file>` (legacy alias for `--results`), `--depth <n>`, and
-  `--log <file>`. Returns exit code 0 for success and 1 for failures.
+- *Contract*: Accepts the `help` command as the first argument (see Help Command below), or
+  `yamllint [options] [paths...]` with the options `-c`/`--config <file>`,
+  `-d`/`--config-data <preset-or-yaml>`, `-f`/`--format <standard|parsable|github|json>`,
+  `-s`/`--strict`, `--no-warnings`, `--list-files`, `-v`/`--version`, `-?`/`-h`/`--help`,
+  `--silent`, `--validate`, `--results <file>`, `--result <file>` (legacy alias for
+  `--results`), `--depth <n>`, and `--log <file>`. `--` ends the options; every argument that is not
+  an option is a path, and without paths the current directory is linted. Exit codes: 0 when no
+  error-level problem was found (warnings are allowed), 1 for error-level problems and for any
+  configuration, usage, or file failure, 2 when only warnings were found and `--strict` is set.
+  A run with `--no-warnings` does not report warnings, and they do not count for `--strict`.
 - *Constraints*: Unknown arguments cause exit code 1 and an error message on stderr. Argument
   errors are found before `--silent` and `--log` take effect, so they are always printed and never
-  logged.
+  logged. `--config` and `--config-data` cannot be used together. An option that takes a value
+  (`--log`, `--results`, `--result`, `--depth`, `-c`, `--config`, `-d`, `--config-data`, `-f`,
+  `--format`) takes the next argument as its value unless that argument is itself a recognized option
+  (or `--`), in which case the command line is rejected with exit code 1: `--results --validate`
+  is an error, never a results file named `--validate`.
 
 **Help Command**: Built-in help, answered from help cards embedded in the tool assembly.
 
 - *Type*: CLI.
 - *Role*: Provider.
 - *Contract*: `yamllint help` prints the topic index and `yamllint help <topic>` prints a
-  topic card with its examples; HelpCards adds `--example`, `--search`, and `--json`. Returns exit
+  topic card with its examples; HelpCards adds `--example`, `--search`, `--tag`, and `--json`. The
+  index has thirteen topics, including one card for each rule that is checked, so that the id in a
+  problem report is also the topic: `yamllint help line-length`. Returns exit
   code 0 for success, 2 for a wrong help argument or an unknown topic, and 70 for a defective card
   catalog.
 - *Constraints*: `help` must be the first argument. It is answered before the options are parsed,
@@ -70,17 +91,22 @@ and uses `PathHelpers` to construct safe temporary file paths.
 
 - *Type*: Standard I/O.
 - *Role*: Provider.
-- *Contract*: Writes version, banner, help text, validation summary, or default tool message depending
-  on the flags provided. Suppressed when `--silent` is active; the log file still receives all
-  output.
-- *Constraints*: Human-readable text; no machine-parseable format contract.
+- *Contract*: Writes the version, the banner with the help text or the validation summary, or the
+  lint report, depending on the flags provided. A lint run prints no banner: its stdout is the
+  report in the selected format and nothing else, so that `parsable` and `json` output can be
+  parsed. Suppressed when `--silent` is active; the log file still receives all output.
+- *Constraints*: The `standard` format is for people. The `parsable`, `github`, and `json`
+  formats are contracts: `file:line:column: [level] message (rule)`, GitHub Actions workflow
+  commands, and one JSON object (see the *ProblemFormatter* design).
 
 **Standard Error**: Error message output written to `Console.Error`.
 
 - *Type*: Standard I/O.
 - *Role*: Provider.
-- *Contract*: Writes error messages in red when a failure occurs. Suppressed when `--silent`
-  is active but the exit code is still set to 1.
+- *Contract*: Writes error messages in red when a failure occurs: configuration errors as
+  `file(line,col): error: message`, files that could not be checked, and cancellation. Also
+  writes notes that are not failures, such as "No YAML files were found". Suppressed when
+  `--silent` is active but the exit code is still set to 1 for errors.
 - *Constraints*: Color output requires a terminal that supports `ConsoleColor`.
 
 **Log File**: Optional persistent output file.
@@ -90,7 +116,8 @@ and uses `PathHelpers` to construct safe temporary file paths.
 - *Contract*: When `--log <file>` is supplied, all `Context.WriteLine` and `Context.WriteError`
   output is written to the file regardless of `--silent`. The file is truncated at open.
 - *Constraints*: The path must be writable; failure to open the file raises an
-  `InvalidOperationException` and causes exit code 1.
+  `InvalidOperationException` and causes exit code 1. A later write failure does not stop the run:
+  the log is dropped, the loss is reported once on stderr, and the exit code is 1.
 
 **Results File**: Optional self-validation results file.
 
@@ -100,12 +127,15 @@ and uses `PathHelpers` to construct safe temporary file paths.
   are serialized to the file. Extension `.trx` selects MSTest TRX format; `.xml` selects JUnit
   XML format.
 - *Constraints*: Any other extension causes an error message and exit code 1; no file is written.
+  A file that cannot be written (for example because its directory does not exist) causes an error
+  message and exit code 1.
 
 ## Dependencies
 
 - **DemaConsulting.YamlLint** (library, same repository): the tool depends on this project for
-  all linting and fixing functionality. The tool does not call any library API yet, so the
-  reference currently carries no behavioral coupling; see the *YamlLint* design.
+  all linting and fixing functionality. `LintCommand` calls `SettingsResolver`,
+  `FileSelector`, and `YamlLinter`, and `ProblemFormatter` reads the `LintResult` and `LintProblem`
+  types; see the *YamlLint* design.
 - **DemaConsulting.TestResults**: provides `TestResults`, `TestResult`, and `TestOutcome` for
   accumulating self-validation results.
 - **DemaConsulting.TestResults.IO**: provides `TrxSerializer` and `JUnitSerializer` for writing
@@ -128,14 +158,20 @@ N/A - not a safety-classified software item.
 3. `Program.Main` calls `Context.Create(args)`, which parses the arguments and opens the log
    file if `--log` was specified. An `ArgumentException` or `InvalidOperationException` at
    this point is caught, written to stderr, and causes exit code 1.
-4. `Program.Run(context)` inspects the parsed flags and dispatches to one handler:
+4. `Program.Main` runs `Program.RunWithCancellation(context, token)`, where the token is canceled
+   by Ctrl+C. The method inspects the parsed flags and dispatches to one handler:
    - `--version` flag → `context.WriteLine(Version)`, then return.
-   - Otherwise, `PrintBanner` is called first; then:
-     - `--help` flag → `PrintHelp(context)`, which ends with the pointer to the help command,
-       then return.
-     - `--validate` flag → `Validation.Run(context)`.
-     - No flags → `RunToolLogic(context)`.
-5. `Program.Main` returns `context.ExitCode` (0 if no errors were reported, 1 otherwise).
+   - `--help` flag → the banner, then `PrintHelp(context)`, which ends with the pointer to the help
+     command, then return.
+   - `--validate` flag → the banner, then `Validation.Run(context)`.
+   - Otherwise → `LintCommand.RunWithCancellation(context, token)`, without a banner. It loads the
+     settings (`--config`, else `--config-data`, else the nearest `.yamllint`, `.yamllint.yaml`, or
+     `.yamllint.yml` of the working directory or its parents, else the default settings), calls
+     `YamlLinter.LintFilesAsync` (or `FileSelector.Select` for `--list-files`), writes the failures
+     to stderr, hands the result to `ProblemFormatter`, and requests exit code 2 for warnings
+     with `--strict`.
+5. `Program.Main` returns `context.ExitCode`: 0 if no errors were reported, 1 if an error or
+   failure was reported, 2 if only warnings were found with `--strict`.
 
 ## Design Constraints
 

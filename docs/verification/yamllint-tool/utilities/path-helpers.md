@@ -16,10 +16,13 @@ N/A - standard test environment.
 - All unit tests pass with zero failures.
 - Valid relative paths are combined correctly and the returned path equals the expected result.
 - Path traversal patterns cause `ArgumentException` with message containing "Invalid path
-  component".
-- Absolute paths supplied as the relative argument cause `ArgumentException`.
+  component"; a `..` segment that stays inside the base directory is accepted unnormalized.
+- Absolute (rooted) paths supplied as the relative argument cause `ArgumentException`, also when
+  they lie inside the base directory.
 - Null inputs cause `ArgumentNullException`.
 - A filename beginning with `".."` that is not a traversal sequence is accepted correctly.
+- The check is lexical: a symbolic link below the base directory is not resolved (trust
+  assumption, see the design).
 
 #### Test Scenarios
 
@@ -74,3 +77,21 @@ the `basePath` argument; an `ArgumentNullException` is thrown, confirming the nu
 as the `relativePath` argument; an `ArgumentNullException` is thrown, confirming the null guard
 on `relativePath`. This scenario is tested by
 `PathHelpers_SafePathCombine_NullRelativePath_ThrowsArgumentNullException`.
+
+**PathHelpers_SafePathCombine_DoubleDotsStayingInsideBase_CombinesWithoutNormalizing**: The relative
+path `"subfolder/../file.txt"` contains a `..` segment but resolves inside the base directory; it is
+accepted and returned unnormalized, equal to `Path.Combine(basePath, relativePath)`, and it resolves
+to the file directly below the base. This scenario is tested by
+`PathHelpers_SafePathCombine_DoubleDotsStayingInsideBase_CombinesWithoutNormalizing`.
+
+**PathHelpers_SafePathCombine_RootedPathInsideBase_ThrowsArgumentException**: A rooted path that lies
+inside the base directory is passed as the relative argument; an `ArgumentException` is thrown, because
+rooted paths are never relative components. This scenario is tested by
+`PathHelpers_SafePathCombine_RootedPathInsideBase_ThrowsArgumentException`.
+
+**PathHelpers_SafePathCombine_LinkInsideBase_IsNotResolved**: A symbolic link inside the base directory
+points to a directory outside it, and a path through the link is combined with the base; the lexical
+result is accepted and returned unchanged. The scenario documents the trust assumption of the unit
+(callers pass a trusted base directory); it is skipped silently where the environment does not allow
+creating symbolic links. This scenario is tested by
+`PathHelpers_SafePathCombine_LinkInsideBase_IsNotResolved`.

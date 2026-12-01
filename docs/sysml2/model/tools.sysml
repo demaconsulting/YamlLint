@@ -6,6 +6,7 @@ package OtsTools {
     part def Toolchain {
         doc /* The build, test, documentation, and compliance tools of the repository. */
 
+        part apiMark : ApiMark;
         part buildMark : BuildMark;
         part fileAssert : FileAssert;
         part pandoc : Pandoc;
@@ -17,6 +18,16 @@ package OtsTools {
         part versionMark : VersionMark;
         part weasyPrint : WeasyPrint;
         part xunit : xUnit;
+    }
+
+    part def ApiMark {
+        doc /* OTS tool: DemaConsulting.ApiMark.MSBuild, API reference generation tool. */
+
+        metadata info : SoftwareInfo {
+            designFiles = ("docs/design/ots/tools/apimark.md");
+            verificationFiles = ("docs/verification/ots/tools/apimark.md");
+            requirementFiles = ("docs/reqstream/ots/tools/apimark.yaml");
+        }
     }
 
     part def BuildMark {

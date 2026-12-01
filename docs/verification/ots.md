@@ -1,13 +1,13 @@
 # OTS Software Verification
 
 This section provides verification evidence for all Off-The-Shelf (OTS) software items
-used by the YamlLint Tool.
+used by YamlLint (the library and the tool).
 
 ## Scope
 
 Each OTS item is verified according to its category:
 
-- **Runtime OTS items** ship with the tool and are verified by its integration tests
+- **Runtime OTS items** ship with the library or the tool and are verified by its integration tests
 - **OTS tools** never ship and are verified by the evidence they produce in CI: their own
   self-validation results (where the tool supports `--validate`), FileAssert assertions on the
   documents they produce, or, for a test framework such as xUnit, the test run itself
@@ -17,11 +17,13 @@ Internal OTS design is out of scope; only integration and usage evidence is docu
 ## Runtime OTS Items
 
 - HelpCards (*help-cards.md*) — built-in help library
+- YamlDotNet (*yamldotnet.md*) — YAML parser and node model, verified by `test/OtsSoftwareTests`
 
 ## OTS Tools
 
 The verification evidence of the OTS tools is in `ots/tools/`:
 
+- ApiMark (*apimark.md*) — API reference generation tool
 - BuildMark (*buildmark.md*) — build-notes documentation tool
 - FileAssert (*fileassert.md*) — document assertion tool
 - Pandoc (*pandoc.md*) — Markdown-to-HTML conversion tool

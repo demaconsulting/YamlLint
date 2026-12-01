@@ -13,18 +13,33 @@ sections:
         requirements:
           - id: YamlLintTool-Utilities-SafePaths
             title: >-
-              The Utilities subsystem shall provide safe file path manipulation that
-              prevents path traversal and absolute path injection.
+              The Utilities subsystem shall provide safe file path combination that rejects a relative path
+              that resolves outside its base directory.
             justification: |
               The Utilities subsystem provides shared path utilities consumed by other subsystems.
               When constructing file paths from caller-supplied inputs, the subsystem must reject
-              path traversal sequences (such as '..') and absolute paths to prevent unintended
-              file system access. This requirement captures the subsystem-level safety guarantee
-              that all consumers of the Utilities subsystem can rely upon.
+              path traversal that leaves the base directory (for example with '..' segments) while
+              accepting every path that stays inside it. The check is lexical: callers must pass a base
+              directory that they trust, because symbolic links below it are not resolved.
             children:
               - YamlLintTool-PathHelpers-SafeCombine
+              - YamlLintTool-PathHelpers-InBaseParentSegments
+              - YamlLintTool-PathHelpers-TraversalRejection
+              - YamlLintTool-PathHelpers-NullRejection
             tests:
               - UtilitiesSubsystem_PathResolutionWorkflow_ValidPaths_ResolvesCorrectly
               - UtilitiesSubsystem_DirectoryCreationWorkflow_ValidPaths_CreatesDirectories
               - UtilitiesSubsystem_PathTraversalValidation_DangerousPaths_ThrowsException
+              - UtilitiesSubsystem_NullInputs_ThrowsArgumentNullException
+
+          - id: YamlLintTool-Utilities-AbsolutePaths
+            title: >-
+              The Utilities subsystem shall reject a rooted (absolute) path where a relative path is
+              expected.
+            justification: |
+              A rooted path would replace the base directory instead of extending it, which is the
+              absolute path injection that the safe combination exists to prevent.
+            children:
+              - YamlLintTool-PathHelpers-AbsolutePathRejection
+            tests:
               - UtilitiesSubsystem_AbsolutePathRejection_ThrowsException

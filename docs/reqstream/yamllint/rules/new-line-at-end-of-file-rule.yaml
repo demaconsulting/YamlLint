@@ -1,0 +1,40 @@
+---
+# Software Unit Requirements for the NewLineAtEndOfFileRule Unit
+#
+# The NewLineAtEndOfFileRule unit implements the new-line-at-end-of-file rule: a non-empty file must end with a
+# line feed.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        sections:
+          - title: NewLineAtEndOfFileRule Unit Requirements
+            requirements:
+              - id: YamlLint-NewLineAtEndOfFileRule-Detect
+                title: >-
+                  The NewLineAtEndOfFileRule shall report the message "no new line character at the end of
+                  file" once, on the last line in the column just after its last character, when a non-empty
+                  document does not end with a line terminator, and shall report nothing for an empty document
+                  or one that ends with a line feed or a carriage return and line feed.
+                justification: |
+                  Many tools expect every line of a text file to end with a line terminator, and a missing one
+                  causes noisy differences. An empty file has no last line and must not be reported.
+                tests:
+                  - NewLineAtEndOfFileRule_Check_EndsWithLineFeed_ReportsNothing
+                  - NewLineAtEndOfFileRule_Check_EndsWithCrlf_ReportsNothing
+                  - NewLineAtEndOfFileRule_Check_MissingFinalNewline_ReportsLastLineAfterLastCharacter
+                  - NewLineAtEndOfFileRule_Check_EmptyText_ReportsNothing
+                  - NewLineAtEndOfFileRule_Check_WhitespaceOnlyLastLine_IsReported
+                  - NewLineAtEndOfFileRule_Check_SingleLineWithoutTerminator_IsReported
+                  - NewLineAtEndOfFileRule_Check_LoneCarriageReturnAndAstralCharacter_ColumnCountsCodePoints
+
+              - id: YamlLint-NewLineAtEndOfFileRule-Options
+                title: >-
+                  The NewLineAtEndOfFileRule shall accept no options and shall report any option as unknown,
+                  and shall reject a missing document.
+                justification: |
+                  The rule has no options, and a misspelled or invented option must be reported instead of
+                  silently ignored.
+                tests:
+                  - NewLineAtEndOfFileRule_Create_Options_AcceptsNoneAndRejectsAny
