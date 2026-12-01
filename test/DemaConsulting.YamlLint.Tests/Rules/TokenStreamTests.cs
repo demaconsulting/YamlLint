@@ -590,13 +590,15 @@ public class TokenStreamTests
     [Fact]
     public void TokenStream_Read_RepositoryYamlFiles_StartOffsetsNeverDecrease()
     {
-        // Arrange: every YAML file of the repository, outside the build output
+        // Arrange: every YAML file of the repository, outside the build output and the git-ignored verification corpus
+        // (the corpus holds deliberately invalid YAML and is the subject of tools/YamlLint.Verify)
         var root = FindRepositoryRoot();
         var files = Directory.EnumerateFiles(root, "*.yaml", SearchOption.AllDirectories)
             .Concat(Directory.EnumerateFiles(root, "*.yml", SearchOption.AllDirectories))
             .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}")
                         && !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}")
                         && !f.Contains($"{Path.DirectorySeparatorChar}node_modules{Path.DirectorySeparatorChar}")
+                        && !f.Contains($"{Path.DirectorySeparatorChar}.corpus{Path.DirectorySeparatorChar}")
                         && !f.Contains($"{Path.DirectorySeparatorChar}.venv{Path.DirectorySeparatorChar}"))
             .ToList();
         Assert.NotEmpty(files);

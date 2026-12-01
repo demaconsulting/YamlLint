@@ -1,0 +1,22 @@
+{
+  // Known intended differences between the library and Python yamllint (lint-diff) and known accepted
+  // results of the fixer (fix-check). A finding that an entry covers is reported as suppressed, with the
+  // reason, and does not fail the run. An entry that covers nothing in a run is reported as unused.
+  //
+  // Every field except "reason" narrows the entry; all given fields must match:
+  //   "kind":     the kind of finding, for example "ours-only", "theirs-only", "syntax-mismatch", "not-lint-clean"
+  //   "rule":     the rule id, for example "comments"
+  //   "config":   the configuration name: "default", "relaxed", "repo" or the name of a configuration file
+  //   "path":     a glob over the path relative to the repository, for example "**/in.yaml" (* stays inside a
+  //               folder, ** crosses folders)
+  //   "line":     the line of the finding
+  //   "contains": text that the detail of the finding contains
+  //   "reason":   why the difference is intended (required)
+  //
+  // Example:
+  //   { "kind": "ours-only", "rule": "comments", "path": ".corpus/spec/**", "reason": "YAML 1.2 syntax that yamllint rejects" }
+  //
+  // Nothing is suppressed yet: every difference that is found is a defect to fix or a deliberate difference
+  // to document here.
+  "suppressions": []
+}
