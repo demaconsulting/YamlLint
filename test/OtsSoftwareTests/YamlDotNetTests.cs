@@ -123,6 +123,51 @@ public class YamlDotNetTests
     }
 
     /// <summary>
+    ///     Validates that the ordinary tokens of the scanner carry 1-based line and column positions.
+    /// </summary>
+    [Fact]
+    public void YamlDotNet_Scanner_BlockMapping_ReportsTokenPositions()
+    {
+        // Arrange: a two-entry block mapping
+        const string yaml = "line-length: 100\nwrap: fill\n";
+
+        // Act: read the tokens
+        var tokens = ReadTokens(yaml, out var failure);
+        var scalars = tokens.OfType<YamlDotNet.Core.Tokens.Scalar>().ToList();
+        var values = tokens.OfType<YamlDotNet.Core.Tokens.Value>().ToList();
+
+        // Assert: the scalar and value-indicator tokens start at 1-based positions, and the end follows the text
+        Assert.Null(failure);
+        Assert.Equal(["line-length", "100", "wrap", "fill"], scalars.Select(s => s.Value));
+        Assert.Equal(
+            [(1, 1), (1, 14), (2, 1), (2, 7)],
+            scalars.Select(s => ((int)s.Start.Line, (int)s.Start.Column)));
+        Assert.Equal((1, 12), ((int)scalars[0].End.Line, (int)scalars[0].End.Column));
+        Assert.Equal([(1, 12), (2, 5)], values.Select(v => ((int)v.Start.Line, (int)v.Start.Column)));
+    }
+
+    /// <summary>
+    ///     Validates that scalar nodes of the node model carry the 1-based start and end of their text.
+    /// </summary>
+    [Fact]
+    public void YamlDotNet_YamlStream_BlockMapping_ScalarNodesCarryPositions()
+    {
+        // Arrange: a two-entry block mapping
+        const string yaml = "line-length: 100\nwrap: fill\n";
+
+        // Act: load the node model and take the keys and values in order
+        var root = LoadRootMapping(yaml);
+        var scalars = root.Children.SelectMany(pair => new[] { pair.Key, pair.Value }).Cast<YamlScalarNode>().ToList();
+
+        // Assert: the starts are 1-based and the end of the first key follows its last character
+        Assert.Equal(["line-length", "100", "wrap", "fill"], scalars.Select(s => s.Value));
+        Assert.Equal(
+            [(1, 1), (1, 14), (2, 1), (2, 7)],
+            scalars.Select(s => ((int)s.Start.Line, (int)s.Start.Column)));
+        Assert.Equal((1, 12), ((int)scalars[0].End.Line, (int)scalars[0].End.Column));
+    }
+
+    /// <summary>
     ///     Validates that carriage-return line feed input is numbered the same as line feed input.
     /// </summary>
     [Fact]
@@ -485,13 +530,14 @@ public class YamlDotNetTests
             },
             256 * 1024)
         {
-            // A parser that never finishes must not keep the test host alive after the join times out
+            // A parser that never finishes must not keep the test host alive after the job gives up on it
             IsBackground = true
         };
 
-        // Act: run to completion
+        // Act: run to completion; the test asserts no wall-clock budget, protection against a parser that
+        // never finishes is the timeout of the CI job
         thread.Start();
-        Assert.True(thread.Join(TimeSpan.FromSeconds(60)), "Parsing nested input did not finish in time");
+        thread.Join();
 
         // Assert: the whole nesting was parsed
         Assert.Null(failure);

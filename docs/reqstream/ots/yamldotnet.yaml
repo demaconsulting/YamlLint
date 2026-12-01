@@ -12,66 +12,154 @@ sections:
         requirements:
           - id: YamlLint-OTS-YamlDotNet-Positions
             title: >-
-              YamlDotNet shall report the 1-based line and column of the tokens, events, and nodes that it
-              reads, for block and flow collections, and number lines the same way for LF and CRLF input.
+              YamlDotNet shall report the 1-based line and column of each event that its parser reads, for
+              block and flow collections.
             justification: |
-              YamlLint reports every configuration problem and every syntax problem at its exact position,
-              and the position must match what the user's editor shows whatever the line ending. The tests
-              pin the position convention so that a library update that changes it is noticed.
+              YamlLint reports every syntax problem at its exact position, and the position must match what
+              the user's editor shows. The tests pin the position convention of the parser events so that a
+              library update that changes it is noticed.
             tags: [ots]
             tests:
               - YamlDotNet_Parser_BlockMapping_ReportsKeysAndValuesWithOneBasedPositions
               - YamlDotNet_Parser_FlowMapping_ReportsPositions
+
+          - id: YamlLint-OTS-YamlDotNet-Positions-Tokens
+            title: >-
+              YamlDotNet shall report the 1-based line and column of each token that its scanner reads.
+            justification: |
+              YamlLint locates `# yamllint` directive comments and the lines around them through the tokens of
+              the scanner, so the token positions must use the same 1-based convention as the parser events.
+            tags: [ots]
+            tests:
+              - YamlDotNet_Scanner_BlockMapping_ReportsTokenPositions
+
+          - id: YamlLint-OTS-YamlDotNet-Positions-Nodes
+            title: >-
+              YamlDotNet shall report the 1-based line and column where each node of its node model starts,
+              and where each scalar node ends.
+            justification: |
+              YamlLint reports every configuration problem at the position of the offending key or value, which
+              it takes from the nodes of the node model.
+            tags: [ots]
+            tests:
+              - YamlDotNet_YamlStream_BlockMapping_ScalarNodesCarryPositions
+              - YamlDotNet_YamlStream_BlockAndFlowMapping_MapsNodesWithPositions
+
+          - id: YamlLint-OTS-YamlDotNet-Positions-LineEndings
+            title: >-
+              YamlDotNet shall number lines the same way for LF and CRLF line endings.
+            justification: |
+              The position of a problem must not depend on the line ending of the file, because users see the
+              same line number in their editor whatever the ending.
+            tags: [ots]
+            tests:
               - YamlDotNet_Parser_CrlfInput_ReportsSameLinesAsLf
 
           - id: YamlLint-OTS-YamlDotNet-SyntaxErrors
             title: >-
               YamlDotNet shall fail on malformed input, including bad indentation, unclosed flow collections,
-              and tab indentation, instead of returning content, shall give the position of a failure that
-              carries one, and shall parse valid multi-document input.
+              and tab indentation, instead of returning content.
             justification: |
               YamlLint turns every parsing failure into a positioned `syntax` problem, so malformed input
-              must never be mistaken for content, and valid streams must not be reported as broken. Some
-              failures of the scanner carry no position, so the tests record which exception kinds occur.
+              must never be mistaken for content. Some failures of the scanner carry no position, so the tests
+              record which exception kinds occur.
             tags: [ots]
             tests:
               - YamlDotNet_Parser_BadIndentation_ThrowsPositionedException
               - YamlDotNet_Parser_UnclosedFlowSequence_Throws
               - YamlDotNet_Parser_TabIndentation_ThrowsYamlException
               - YamlDotNet_Scanner_UnclosedFlowSequence_ThrowsInvalidOperationException
+
+          - id: YamlLint-OTS-YamlDotNet-SyntaxErrors-Position
+            title: >-
+              YamlDotNet shall give the 1-based line and column of a parsing failure that carries a position.
+            justification: |
+              YamlLint reports a syntax problem where the error is, so the position of the exception must be
+              the position that the user's editor shows.
+            tags: [ots]
+            tests:
+              - YamlDotNet_Parser_BadIndentation_ThrowsPositionedException
+              - YamlDotNet_Parser_UnclosedFlowSequence_Throws
+
+          - id: YamlLint-OTS-YamlDotNet-SyntaxErrors-MultipleDocuments
+            title: >-
+              YamlDotNet shall parse valid input that holds several documents without failure.
+            justification: |
+              A valid multi-document stream must not be reported as a syntax problem.
+            tags: [ots]
+            tests:
               - YamlDotNet_Parser_MultipleDocuments_Parse
 
           - id: YamlLint-OTS-YamlDotNet-Comments
             title: >-
               YamlDotNet shall, with comment reporting enabled, report each comment with its text, whether it
-              trails other content, and its position, shall report no comment for a hash inside a quoted or
-              block scalar, and shall deliver the tokens read before a failure.
+              trails other content, and its position.
             justification: |
-              YamlLint finds `# yamllint` directive comments through the scanner. A hash inside a scalar must
-              never act as a directive, and the directives that precede a scanner failure must still apply
-              to the lines before it. On some invalid input the scanner reports error tokens forever
-              instead of throwing, so the behavior is recorded to keep the directive reader from looping.
+              YamlLint finds `# yamllint` directive comments through the scanner and applies each to the lines
+              that it covers, so it needs the text, the inline flag, and the position of every comment.
             tags: [ots]
             tests:
               - YamlDotNet_Scanner_Comments_ReportTextInlineAndPosition
+
+          - id: YamlLint-OTS-YamlDotNet-Comments-Scalars
+            title: >-
+              YamlDotNet shall report no comment for a hash character inside a quoted or block scalar.
+            justification: |
+              A hash inside a scalar must never act as a directive.
+            tags: [ots]
+            tests:
               - YamlDotNet_Scanner_HashInsideScalars_NotComment
+
+          - id: YamlLint-OTS-YamlDotNet-Comments-Failure
+            title: >-
+              YamlDotNet shall deliver the tokens that it read before a scanning failure, and shall either
+              throw or report error tokens for invalid input.
+            justification: |
+              The directives that precede a scanner failure must still apply to the lines before it. On some
+              invalid input the scanner reports error tokens forever instead of throwing, so the behavior is
+              recorded to keep the directive reader from looping.
+            tags: [ots]
+            tests:
               - YamlDotNet_Scanner_FailureAfterComment_KeepsEarlierTokens
               - YamlDotNet_Scanner_InvalidMultilinePlainScalar_KeepsReportingErrorTokens
 
           - id: YamlLint-OTS-YamlDotNet-NodeModel
             title: >-
-              YamlDotNet shall load YAML into a node model of mappings, sequences, and scalars with positions
-              and scalar styles, including flow collections and literal block scalars, shall reject a
-              duplicate mapping key with the position of the second key, and shall load empty input as no
-              document.
+              YamlDotNet shall load YAML into a node model of mappings, sequences, and scalars, including
+              flow collections.
             justification: |
               YamlLint reads its yamllint-format configuration through the node model and reports each
-              configuration problem at the position of the offending key or value. It decides on the style
-              of a scalar when it interprets option values, and it must not accept a configuration that
-              silently repeats a key.
+              configuration problem at the position of the offending key or value.
             tags: [ots]
             tests:
               - YamlDotNet_YamlStream_BlockAndFlowMapping_MapsNodesWithPositions
+
+          - id: YamlLint-OTS-YamlDotNet-NodeModel-ScalarStyles
+            title: >-
+              YamlDotNet shall report the style of each scalar node, and shall keep the line feeds of a literal
+              block scalar.
+            justification: |
+              YamlLint decides on the style of a scalar when it interprets option values.
+            tags: [ots]
+            tests:
               - YamlDotNet_YamlStream_ScalarStyles_Distinguished
+
+          - id: YamlLint-OTS-YamlDotNet-NodeModel-DuplicateKeys
+            title: >-
+              YamlDotNet shall reject a duplicate mapping key when loading the node model, and shall give the
+              position of the second key.
+            justification: |
+              YamlLint must not accept a configuration that silently repeats a key, and it reports the error
+              at the repeated key.
+            tags: [ots]
+            tests:
               - YamlDotNet_YamlStream_DuplicateKey_ThrowsAtSecondKey
+
+          - id: YamlLint-OTS-YamlDotNet-NodeModel-EmptyInput
+            title: >-
+              YamlDotNet shall load empty and comment-only input as a stream with no document.
+            justification: |
+              An empty configuration file is valid and must load as no document, not as an error.
+            tags: [ots]
+            tests:
               - YamlDotNet_YamlStream_EmptyAndCommentOnly_NoDocument
