@@ -963,7 +963,11 @@ public class IntegrationTests
         {
             ["TMP"] = temporaryRoot,
             ["TEMP"] = temporaryRoot,
-            ["TMPDIR"] = temporaryRoot
+            ["TMPDIR"] = temporaryRoot,
+
+            // The .NET runtime itself creates diagnostic IPC sockets and debugger pipes in the temporary directory on
+            // Unix platforms (macOS in particular); disable them so that only files created by the tool are observed
+            ["DOTNET_EnableDiagnostics"] = "0"
         };
         try
         {
@@ -974,7 +978,8 @@ public class IntegrationTests
             // its own directories) and was cleaned up, and nothing is in the working directory
             Assert.Equal(0, exitCode);
             Assert.True(Directory.Exists(temporaryRoot), "The tool did not create its files below the temporary directory");
-            Assert.Empty(Directory.EnumerateFileSystemEntries(temporaryRoot));
+            var leftovers = Directory.EnumerateFileSystemEntries(temporaryRoot).Select(Path.GetFileName).ToArray();
+            Assert.True(leftovers.Length == 0, $"Left in the temporary directory: {string.Join(", ", leftovers)}");
             Assert.Empty(Directory.EnumerateFileSystemEntries(directory));
         }
         finally
