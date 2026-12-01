@@ -69,6 +69,13 @@ next path is still selected. This scenario is tested by
 **FileSelector_Select_InvalidPath_ReportsFailure**: A path with a null character is a failure. This scenario is
 tested by `FileSelector_Select_InvalidPath_ReportsFailure`.
 
+**FileSelector_Select_OverlongAndUnsupportedPaths_AreFailuresNotExceptions**: A path that is far longer than any
+platform allows and a path with a colon after the second character (not a valid name on Windows) never throw; each
+gives exactly one failure that names the path and the other path is still selected. On Windows the overlong path gives
+the invalid-path message; the other platforms and the colon path may report that nothing exists there, which is the
+same kind of failure. This scenario is tested by
+`FileSelector_Select_OverlongAndUnsupportedPaths_AreFailuresNotExceptions`.
+
 **FileSelector_Select_Directory_OrdersFilesByOrdinalPath**: Files created in a different order are returned in ordinal
 order. This scenario is tested by `FileSelector_Select_Directory_OrdersFilesByOrdinalPath`.
 

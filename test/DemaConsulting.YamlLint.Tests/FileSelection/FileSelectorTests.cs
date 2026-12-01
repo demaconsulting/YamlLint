@@ -304,6 +304,39 @@ public class FileSelectorTests
     }
 
     /// <summary>
+    ///     Validates that a path that is too long, and a path with an unsupported syntax, are reported as
+    ///     failures instead of escaping as exceptions, whichever way the platform treats them.
+    /// </summary>
+    [Fact]
+    public void FileSelector_Select_OverlongAndUnsupportedPaths_AreFailuresNotExceptions()
+    {
+        // Arrange: a path longer than any platform accepts, a path with a colon after the second character
+        // (not supported on Windows), and a valid file
+        using var directory = new TempDirectory();
+        directory.WriteFile("present.yaml");
+        var overlong = new string('a', 40000) + ".yaml";
+        const string Unsupported = "ab:c.yaml";
+
+        // Act: select from them; the call must not throw
+        var result = Select(new FileSelectionRequest
+        {
+            WorkingDirectory = directory.Path,
+            Paths = [overlong, Unsupported, "present.yaml"],
+            YamlFiles = YamlPatterns
+        });
+
+        // Assert: each bad path is one failure that names it, and the valid file is still selected
+        Assert.Equal([overlong, Unsupported], result.Failures.Select(f => f.Path));
+        Assert.All(result.Failures, failure => Assert.False(string.IsNullOrEmpty(failure.Message)));
+        Assert.Equal(["present.yaml"], result.Files.Select(f => f.DisplayPath));
+        if (OperatingSystem.IsWindows())
+        {
+            // Windows rejects the overlong path while normalizing it; the colon is only rejected by later file system calls
+            Assert.StartsWith("invalid path", result.Failures[0].Message);
+        }
+    }
+
+    /// <summary>
     ///     Validates that the files found below a directory are ordered by relative path with ordinal
     ///     comparison, whatever the order in which they were created.
     /// </summary>

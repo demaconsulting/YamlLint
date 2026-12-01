@@ -63,8 +63,10 @@ with `/` separators when the file is outside the working directory.
 
 #### Error Handling
 
-Paths that cannot be used are data (`FileFailure`), never exceptions: a missing path, a path with invalid
-characters, and a directory that cannot be read (`IOException`, `UnauthorizedAccessException`). A file that was
+Paths that cannot be used are data (`FileFailure`), never exceptions: a missing path, a path that cannot be normalized
+(invalid characters, `ArgumentException`; an unsupported syntax, `NotSupportedException`; a path that is too long,
+`PathTooLongException`, the same set that the configuration locator and loader handle), and a directory that cannot be
+read (`IOException`, `UnauthorizedAccessException`). A file that was
 selected is never opened here, so a file that cannot be read is not a failure of the selector; the caller that reads
 it reports that. A `null` request throws `ArgumentNullException`; a null list or element is rejected when it is
 assigned to the request. Cancellation throws `OperationCanceledException`.

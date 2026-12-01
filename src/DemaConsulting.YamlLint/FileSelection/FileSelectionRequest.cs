@@ -52,8 +52,9 @@ public sealed record FileSelectionRequest
     ///     Gets the files and directories to select from, as the user gave them: absolute, or relative to
     ///     <see cref="WorkingDirectory"/>. An empty list selects from <see cref="WorkingDirectory"/> itself.
     ///     A directory that is named here is walked even when it is a symbolic link; only the symbolic links
-    ///     to directories that are found below it are not followed. The list is a read-only copy of the list
-    ///     that was assigned.
+    ///     to directories that are found below it are not followed. A path that is not valid (rejected
+    ///     characters, an unsupported syntax, or too long) is reported as a failure of the selection. The
+    ///     list is a read-only copy of the list that was assigned.
     /// </summary>
     /// <exception cref="ArgumentNullException">Thrown when the list that is assigned, or an element of it, is <see langword="null"/>.</exception>
     public IReadOnlyList<string> Paths

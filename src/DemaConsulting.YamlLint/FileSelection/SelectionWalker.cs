@@ -143,6 +143,10 @@ internal sealed class SelectionWalker
     ///     Processes one requested path.
     /// </summary>
     /// <param name="path">The path as the caller gave it.</param>
+    /// <remarks>
+    ///     A path that cannot be normalized (<see cref="ArgumentException"/>, <see cref="NotSupportedException"/>,
+    ///     or <see cref="PathTooLongException"/>) is added to the failures instead of throwing.
+    /// </remarks>
     private void ProcessPath(string path)
     {
         string full;
@@ -151,7 +155,7 @@ internal sealed class SelectionWalker
             full = Path.GetFullPath(path, _workingDirectory);
             full = Path.TrimEndingDirectorySeparator(full);
         }
-        catch (ArgumentException exception)
+        catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)
         {
             _failures.Add(new FileFailure(path, $"invalid path: {exception.Message}"));
             return;

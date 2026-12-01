@@ -140,12 +140,14 @@ sections:
 
               - id: YamlLint-FileSelector-InvalidPath
                 title: >-
-                  The FileSelector shall report a path that is not valid as a failure instead of throwing.
+                  The FileSelector shall report a path that is not valid, including one with an unsupported
+                  syntax or one that is too long, as a failure instead of throwing.
                 justification: |
                   A path with characters that the operating system rejects is a user mistake, not a program
                   error, and must not end the run.
                 tests:
                   - FileSelector_Select_InvalidPath_ReportsFailure
+                  - FileSelector_Select_OverlongAndUnsupportedPaths_AreFailuresNotExceptions
 
               - id: YamlLint-FileSelector-UnreadableDirectory
                 title: >-

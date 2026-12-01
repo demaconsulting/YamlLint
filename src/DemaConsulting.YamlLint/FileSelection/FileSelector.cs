@@ -33,8 +33,9 @@ namespace DemaConsulting.YamlLint.FileSelection;
 ///         loop. A directory that the ignore patterns ignore is not entered; but when the ignore
 ///         patterns contain a negation, no directory is skipped, so that a negation can re-include a file
 ///         below an ignored directory. A file found by walking is selected when its path relative to the root matches the
-///         YAML file patterns and is not ignored. A path that does not exist, or is not valid, is reported as a
-///         failure and the remaining paths are still processed; so is a directory whose entries cannot be
+///         YAML file patterns and is not ignored. A path that does not exist, or is not valid (it has characters
+///         that the operating system rejects, uses a syntax that it does not support, or is too long), is
+///         reported as a failure instead of an exception, and the remaining paths are still processed; so is a directory whose entries cannot be
 ///         listed. The selector never opens a file: whether a selected file can be read is found by the caller
 ///         that reads it.
 ///     </para>
