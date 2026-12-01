@@ -255,4 +255,144 @@ public class SourceDocumentTests
         Assert.Throws<ArgumentOutOfRangeException>(() => line.ColumnOf(-1));
         Assert.Throws<ArgumentOutOfRangeException>(() => line.ColumnOf(4));
     }
+
+    /// <summary>
+    ///     Validates that the start offset of each line is where the line begins in the text.
+    /// </summary>
+    [Fact]
+    public void SourceLine_StartIndex_IsOffsetOfLineInText()
+    {
+        // Arrange: three lines with different terminators, the last without one
+        const string text = "a\r\nbb\nc";
+
+        // Act: build the document view
+        var document = SourceDocument.Create(text);
+
+        // Assert: each line starts after the terminator of the line before it
+        Assert.Equal([0, 3, 6], document.Lines.Select(l => l.StartIndex));
+        Assert.All(document.Lines, l => Assert.StartsWith(l.Text, text[l.StartIndex..], StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Validates that an offset in the lines of a document gives its line and column.
+    /// </summary>
+    [Theory]
+    [InlineData(0, 1, 1)]
+    [InlineData(1, 1, 2)]
+    [InlineData(2, 1, 3)]
+    [InlineData(3, 2, 1)]
+    [InlineData(5, 2, 3)]
+    [InlineData(6, 3, 1)]
+    public void SourceDocument_GetPosition_OffsetInText_GivesLineAndColumn(int index, int line, int column)
+    {
+        // Arrange: two lines that end with a line feed, so the end of the text starts a third line
+        var document = SourceDocument.Create("ab\ncd\n");
+
+        // Act: convert the offset
+        var position = document.GetPosition(index);
+
+        // Assert: the line and column are 1-based, and the offset is kept
+        Assert.Equal(new SourcePosition(index, line, column), position);
+    }
+
+    /// <summary>
+    ///     Validates that an offset inside a carriage return and line feed gives the column after the line text.
+    /// </summary>
+    [Theory]
+    [InlineData(2, 1, 3)]
+    [InlineData(3, 1, 3)]
+    [InlineData(4, 2, 1)]
+    [InlineData(6, 2, 3)]
+    public void SourceDocument_GetPosition_InsideCrlfTerminator_GivesColumnAfterLineText(int index, int line, int column)
+    {
+        // Arrange: two lines, the first with a carriage return and line feed and the second without terminator
+        var document = SourceDocument.Create("ab\r\ncd");
+
+        // Act: convert the offset
+        var position = document.GetPosition(index);
+
+        // Assert: the terminator maps to the end of its line, and the end of text is after the last character
+        Assert.Equal(new SourcePosition(index, line, column), position);
+    }
+
+    /// <summary>
+    ///     Validates that the end of text without a final line break is just after the last character.
+    /// </summary>
+    [Fact]
+    public void SourceDocument_GetPosition_EndOfTextWithoutFinalLineBreak_IsAfterLastCharacter()
+    {
+        // Arrange: a single line without terminator
+        var document = SourceDocument.Create("abc");
+
+        // Act: convert the end offset
+        var position = document.GetPosition(3);
+
+        // Assert: line 1, just after the last character
+        Assert.Equal(new SourcePosition(3, 1, 4), position);
+    }
+
+    /// <summary>
+    ///     Validates that the empty text has the position line 1, column 1.
+    /// </summary>
+    [Fact]
+    public void SourceDocument_GetPosition_EmptyText_IsLineOneColumnOne()
+    {
+        // Arrange: the empty document
+        var document = SourceDocument.Create(string.Empty);
+
+        // Act: convert the only valid offset
+        var position = document.GetPosition(0);
+
+        // Assert: line 1, column 1
+        Assert.Equal(new SourcePosition(0, 1, 1), position);
+    }
+
+    /// <summary>
+    ///     Validates that the column of a position counts a character outside the Basic Multilingual Plane once.
+    /// </summary>
+    [Fact]
+    public void SourceDocument_GetPosition_AstralCharacter_CountsCodePoints()
+    {
+        // Arrange: a line with an astral character before the character of interest
+        var document = SourceDocument.Create("\U0001F600b\n");
+
+        // Act: convert the offset of "b", which is after the two UTF-16 units of the astral character
+        var position = document.GetPosition(2);
+
+        // Assert: the column is 2 and the offset is 2
+        Assert.Equal(new SourcePosition(2, 1, 2), position);
+    }
+
+    /// <summary>
+    ///     Validates that an offset outside the text is rejected.
+    /// </summary>
+    [Fact]
+    public void SourceDocument_GetPosition_OffsetOutOfRange_ThrowsArgumentOutOfRangeException()
+    {
+        // Arrange: a document of three characters
+        var document = SourceDocument.Create("abc");
+
+        // Act and assert: negative and too large offsets are rejected
+        Assert.Throws<ArgumentOutOfRangeException>(() => document.GetPosition(-1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => document.GetPosition(4));
+    }
+
+    /// <summary>
+    ///     Validates that the token view is the same instance every time and that parallel callers share it.
+    /// </summary>
+    [Fact]
+    public void SourceDocument_Tokens_SameInstanceEveryTime()
+    {
+        // Arrange: a document that is read by many threads at once
+        var document = SourceDocument.Create(Yaml.Lines("a: 1", "b: [x, y]"));
+
+        // Act: ask for the token view repeatedly and in parallel
+        var first = document.Tokens;
+        var results = new TokenStream[16];
+        Parallel.For(0, results.Length, i => results[i] = document.Tokens);
+
+        // Assert: every call returned the instance that the first call created
+        Assert.All(results, r => Assert.Same(first, r));
+        Assert.Same(first, document.Tokens);
+    }
 }

@@ -339,6 +339,39 @@ sections:
         tests:
           - YamlLint_Lint_SyntaxErrorAndLineRule_ReportsBoth
 
+      - id: YamlLint-System-TokenRules
+        title: >-
+          The library shall check the document markers, the spacing around colons, commas, hyphens, braces, and
+          brackets, and the comments of a YAML file with the rules and messages of yamllint.
+        tags: [system]
+        justification: |
+          These rules need the structure of the YAML text, not just its lines. A project that moves from yamllint
+          expects the same findings at the same places, so the library reads the tokens of the text, with exact
+          positions, and checks the rules on them.
+        children:
+          - YamlLint-Rules-TokenView
+          - YamlLint-Rules-CommentView
+          - YamlLint-OTS-YamlDotNet-Tokens-Kinds
+          - YamlLint-OTS-YamlDotNet-Tokens-Offsets
+          - YamlLint-OTS-YamlDotNet-Tokens-Extents
+          - YamlLint-OTS-YamlDotNet-Tokens-EndOfStream
+          - YamlLint-OTS-YamlDotNet-Tokens-StartOffsets
+          - YamlLint-OTS-YamlDotNet-Comments-BlockScalarHeader
+          - YamlLint-OTS-YamlDotNet-Comments-Crlf
+
+      - id: YamlLint-System-TokenRulesOnInvalidYaml
+        title: >-
+          The library shall check the token-based rules on the part of a file that precedes a YAML syntax error and
+          return their problems together with the syntax problem.
+        tags: [system]
+        justification: |
+          The user must be told about the problems that can still be found, so that one run shows everything that
+          is wrong.
+        children:
+          - YamlLint-Rules-TokenFailure
+          - YamlLint-OTS-YamlDotNet-Tokens-TabAfterValue
+          - YamlLint-OTS-YamlDotNet-Failure-GluedComment
+
       - id: YamlLint-System-Directives
         title: >-
           The library shall honor yamllint directive comments that disable and enable rules for a range of

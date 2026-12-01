@@ -1,0 +1,96 @@
+### TokenStream
+
+![Rules Structure](RulesView.svg)
+
+#### Purpose
+
+`TokenStream` is the token view of a document. It reads the YAML text once with the YAML scanner and gives the
+token-based rules the tokens and comments of the text, each with the exact extent of its characters, so that a
+rule can count the spaces between two tokens and report where a violation is. It also exists so that a later fix can
+replace exactly those characters: every position carries the offset into the text, not only a line and column.
+The unit is the only place in the `Rules` subsystem that uses the YAML library, so that no type of the library
+appears in a rule.
+
+#### Data Model
+
+All types are internal, immutable, and safe for concurrent use.
+
+- `SourcePosition` (readonly record struct): `Index` (0-based UTF-16 offset into `SourceDocument.Text`), `Line`
+  (1-based), and `Column` (1-based, counted in Unicode code points).
+- `TokenKind` (enumeration): `StreamStart`, `StreamEnd`, `Directive`, `DocumentStart`, `DocumentEnd`,
+  `BlockSequenceStart`, `BlockMappingStart`, `BlockEnd`, `FlowSequenceStart`, `FlowSequenceEnd`, `FlowMappingStart`,
+  `FlowMappingEnd`, `BlockEntry`, `FlowEntry`, `Key`, `Value`, `Alias`, `Anchor`, `Tag`, and `Scalar`.
+- `TokenScalarStyle` (enumeration): `None` (not a scalar), `Plain`, `SingleQuoted`, `DoubleQuoted`, `Literal`, and
+  `Folded`.
+- `SourceToken` (sealed class): `Kind`, `Start`, `End` (the extent is half open: `End` is just after the last
+  character), `ScalarStyle`, and the helpers `IsExplicitKey` (a `Key` of one character, the question mark) and
+  `IsBlockScalar`. The constructor rejects an end before the start.
+- `SourceComment` (sealed class): `Start` (the number sign), `End`, `Text` (from the number sign to the end of the
+  line, trailing spaces included, terminator excluded), `IsInline`, `TokenBefore`, `TokenAfter`, `PreviousInGap`,
+  and `FollowsBlockScalar`.
+- `TokenFailure` (sealed class): `Position` where the scanner stopped and `Message`, the reason for diagnostics.
+- `TokenStream` (sealed class): `Tokens` and `Comments` (read-only wrappers over the lists that the reader builds),
+  `Failure` (or `null`), `CheckedCount`, and the factory `Read(document)`.
+
+Invariants: the first token is `StreamStart` and, without a failure, the last is `StreamEnd`; the start offsets of the
+tokens never decrease; every extent is ordered; the comments are in text order; `TokenAfter` is `TokenBefore + 1`; and
+`CheckedCount` is the number of tokens without a failure and, with a failure, the number of tokens minus two but at
+least 0.
+
+#### Key Methods
+
+**TokenStream.Read(document)**: Reads the token view of a document.
+
+- *Parameters*: `SourceDocument document` - the document; its text and line table are used.
+- *Returns*: `TokenStream`.
+- *Preconditions*: `document` is not `null`.
+- *Postconditions*: never throws for text that is not well-formed YAML.
+
+Algorithm:
+
+1. Scan the text once with the YAML scanner with comment reporting enabled. Stop at the first exception or error
+   token and record the failure: a positioned exception gives its start offset, an error token gives its start
+   offset, and an exception without a position gives the end offset of the last token that was read (or 0). The
+   scanner can repeat an error token forever without advancing, so the first one always ends the scan.
+2. Set the comments aside and map every other scanner token to a `SourceToken`. Only the offset of each scanner mark is
+   used; the line and column are computed by `SourceDocument.GetPosition`, because the scanner marks are wrong at the
+   end of text without a final line break. The extents that the scanner leaves empty are normalized: a bracket or
+   brace ends one character after its start, a document end marker three characters after, and a directive at the end
+   of its text, before a trailing comment and the white space that precedes it. Indicators, scalars, anchors, aliases,
+   tags, and simple and explicit keys keep the extent of the scanner (a simple key is empty, the question mark of an
+   explicit key is one character).
+3. Place each comment between the tokens. The start offsets of the tokens never decrease, so a binary search finds the
+   last token that starts at or before the comment (`TokenBefore`); the next token is `TokenAfter`. A comment whose
+   token before is a scalar and that starts inside the extent of that scalar is a comment in the header of a block
+   scalar (`key: | # comment`); the scanner reports it before the scalar, but yamllint does not see it, so it is left
+   out. `IsInline` is true when the text before the number sign on its line holds anything other than white space.
+   `FollowsBlockScalar` is true when the token before is a literal or folded scalar. `PreviousInGap` is the index of the
+   previous listed comment with the same token before it.
+4. After a failure, only the tokens that are followed by two more tokens can be checked, because yamllint needs two
+   tokens of look-ahead and the scanner holds tokens back until a simple-key decision: `CheckedCount` is the number of
+   tokens minus two, at least 0. Comments whose token before is at or after `CheckedCount` are left out. Without a
+   failure `CheckedCount` is the number of tokens and no comment is left out.
+
+**SourceToken.IsExplicitKey / IsBlockScalar**: Derived from the kind, the extent, and the scalar style.
+
+#### Error Handling
+
+A `null` document throws `ArgumentNullException`. A `SourceToken` whose end is before its start throws
+`ArgumentException`; a comment without text and a failure without message throw `ArgumentNullException`. No error
+of the scanner escapes: `YamlException`, `InvalidOperationException`, and error tokens become the `Failure`.
+
+The known differences from the checks of yamllint that come from the YAML library are listed in the design of the
+`YamlDotNet` OTS item: text that the scanner rejects but yamllint accepts (a comment glued to a closing bracket) is a
+syntax problem and ends the stream; a tab after a value is accepted here but not by yamllint; and after a failure the
+look-ahead of the two libraries differs slightly.
+
+#### Dependencies
+
+- **YamlDotNet** (OTS) - the `Scanner`, its tokens, and their marks; used only inside this unit.
+- **SourceDocument** - the text, the line table, and `GetPosition`; the document also owns the stream and creates it
+  on first use.
+
+#### Callers
+
+- **SourceDocument** - `Tokens` creates the stream once per document, on first use.
+- The token-based rule units - read `Tokens`, `Comments`, `CheckedCount`, and `Failure` through `SourceDocument.Tokens`.

@@ -1,0 +1,149 @@
+### TokenStream
+
+#### Verification Approach
+
+`TokenStream` is verified with unit tests in `TokenStreamTests.cs`, which also cover `SourceToken`, `SourceComment`, and
+`TokenFailure`. The unit reads text with the real YAML scanner and uses the real `SourceDocument` for positions, so no
+mocking is used. The tests build documents with the `Yaml` helper, which makes line endings and a missing final line
+feed explicit, read the token view, and assert on the kinds, extents, comments, and failures. The facts about the
+scanner that the unit relies on (offsets in UTF-16 units, empty extents of some tokens, the position of the end of the
+stream, comments in block scalar headers, and error tokens) are pinned separately by the OTS tests of YamlDotNet.
+One test reads every YAML file of the repository and asserts that the start offsets never decrease, which is the
+property that the placement of comments relies on.
+
+#### Test Environment
+
+N/A - standard test environment.
+
+#### Acceptance Criteria
+
+- All unit tests pass with zero failures.
+- The tokens of a document that uses every kind of token are listed in stream order, and the empty text has only the
+  stream start and end.
+- Scalars have their style, and a token without text has an empty extent.
+- A bracket or brace is one character, a document end marker three, and a directive covers its text without a trailing
+  comment; the question mark of an explicit key is one character and a simple key is empty.
+- Offsets count UTF-16 units, columns count code points, and carriage return and line feed text gives the same lines
+  and columns as line feed text.
+- The end of the stream is on the line after the last line only when the text ends with a line break.
+- Comments are listed in text order with their text (trailing spaces kept, terminator left out), position, inline
+  flag, neighbors, previous comment of the same gap, and block scalar flag; a number sign in a scalar and a comment
+  in a block scalar header are not comments.
+- A failure keeps the earlier tokens, is reported with a position and a reason without throwing, limits the checked
+  tokens and the comments to those followed by two more tokens, and ends at the first error token; text without a
+  failure is checked completely.
+- The lists are read-only, the stream is the same when read from many threads, and invalid arguments are rejected.
+
+#### Test Scenarios
+
+**TokenStream_Read_NullDocument_ThrowsArgumentNullException**: A `null` document is rejected, naming the argument.
+This scenario is tested by `TokenStream_Read_NullDocument_ThrowsArgumentNullException`.
+
+**TokenStream_Read_EmptyText_HasOnlyStreamStartAndEnd**: The empty text has two tokens at line 1, column 1, no
+comment, no failure, and both tokens may be checked. This scenario is tested by
+`TokenStream_Read_EmptyText_HasOnlyStreamStartAndEnd`.
+
+**TokenStream_Read_CommentOnlyText_HasCommentsBetweenStreamStartAndEnd**: A text of two comment lines has only the
+stream tokens and both comments between them. This scenario is tested by
+`TokenStream_Read_CommentOnlyText_HasCommentsBetweenStreamStartAndEnd`.
+
+**TokenStream_Read_MixedDocument_ReportsKindsInStreamOrder**: A document with a directive, flow and block
+collections, an explicit key, an alias, a tag, an anchor, and a document end gives the kinds in stream order. This
+scenario is tested by `TokenStream_Read_MixedDocument_ReportsKindsInStreamOrder`.
+
+**TokenStream_Read_Scalars_ReportTheirStyle**: Plain, single-quoted, double-quoted, literal, and folded scalars have
+their style, and other tokens have none. This scenario is tested by `TokenStream_Read_Scalars_ReportTheirStyle`.
+
+**TokenStream_Read_FlowBracketsAndBraces_AreOneCharacterWide**: The brackets and braces of a flow collection are one
+character wide. This scenario is tested by `TokenStream_Read_FlowBracketsAndBraces_AreOneCharacterWide`.
+
+**TokenStream_Read_DocumentEnd_IsThreeCharactersWide**: A document end marker is three characters wide, with and
+without a final line feed. This scenario is tested by `TokenStream_Read_DocumentEnd_IsThreeCharactersWide`.
+
+**TokenStream_Read_Directives_CoverTheirTextWithoutTrailingComment**: Directives end before the spaces and the
+comment that follow them, and the comments are listed as inline comments. This scenario is tested by
+`TokenStream_Read_Directives_CoverTheirTextWithoutTrailingComment`.
+
+**TokenStream_Read_Indicators_HaveTheirWidth**: A simple key is empty, the question mark of an explicit key is one
+character, and the value, block entry, and flow entry are one character. This scenario is tested by
+`TokenStream_Read_Indicators_HaveTheirWidth`.
+
+**TokenStream_Read_AnchorAliasAndTag_CoverTheirText**: Anchors, aliases, and tags cover the written text. This
+scenario is tested by `TokenStream_Read_AnchorAliasAndTag_CoverTheirText`.
+
+**TokenStream_Read_AstralCharacter_OffsetsCountUnitsAndColumnsCountCodePoints**: A character outside the Basic
+Multilingual Plane counts twice in the offset and once in the column. This scenario is tested by
+`TokenStream_Read_AstralCharacter_OffsetsCountUnitsAndColumnsCountCodePoints`.
+
+**TokenStream_Read_Crlf_GivesSameLinesAndColumnsAsLf**: The same document with both line endings gives the same
+extents and comments, and the offsets shift by one per line. This scenario is tested by
+`TokenStream_Read_Crlf_GivesSameLinesAndColumnsAsLf`.
+
+**TokenStream_Read_StreamEnd_FollowsTheFinalLineBreak**: The stream end is on line 2, column 1 after a final line
+feed and on line 1 just after the text otherwise. This scenario is tested by
+`TokenStream_Read_StreamEnd_FollowsTheFinalLineBreak`.
+
+**TokenStream_Read_Comments_ReportTextPositionAndNeighbors**: A leading, a trailing, and two own-line comments have
+their text, positions, inline flags, neighbors, and previous comments of the same gap. This scenario is tested by
+`TokenStream_Read_Comments_ReportTextPositionAndNeighbors`.
+
+**TokenStream_Read_CommentText_KeepsTrailingSpacesWithoutTerminator**: For both line endings the text of a comment
+keeps its trailing spaces and leaves out the terminator. This scenario is tested by
+`TokenStream_Read_CommentText_KeepsTrailingSpacesWithoutTerminator`.
+
+**TokenStream_Read_HashInsideScalars_IsNotAComment**: A number sign in quoted, plain, and block scalars is not a
+comment. This scenario is tested by `TokenStream_Read_HashInsideScalars_IsNotAComment`.
+
+**TokenStream_Read_BlockScalarHeaderComment_IsDroppedAndFollowingCommentIsMarked**: For four block scalar headers,
+the comment in the header is dropped, and the comment after the scalar is listed and marked as following a block
+scalar. This scenario is tested by `TokenStream_Read_BlockScalarHeaderComment_IsDroppedAndFollowingCommentIsMarked`.
+
+**TokenStream_Read_CommentAfterPlainScalar_DoesNotFollowBlockScalar**: A comment after a plain scalar is not marked.
+This scenario is tested by `TokenStream_Read_CommentAfterPlainScalar_DoesNotFollowBlockScalar`.
+
+**TokenStream_Read_CommentsAfterMarkers_AreInline**: Comments after a document start and a hyphen are inline, and an
+indented comment on its own line is not. This scenario is tested by `TokenStream_Read_CommentsAfterMarkers_AreInline`.
+
+**TokenStream_Read_CommentAfterAstralCharacter_ColumnCountsCodePoints**: The column of a comment counts code points
+and its offset counts UTF-16 units. This scenario is tested by
+`TokenStream_Read_CommentAfterAstralCharacter_ColumnCountsCodePoints`.
+
+**TokenStream_Read_UnterminatedQuote_ReportsFailureAndKeepsEarlierTokens**: An unclosed quote gives a failure at the
+quote, keeps the earlier tokens, and limits the checked tokens to all but the last two. This scenario is tested by
+`TokenStream_Read_UnterminatedQuote_ReportsFailureAndKeepsEarlierTokens`.
+
+**TokenStream_Read_UnclosedFlowSequence_ReportsFailureAtEndOfLastToken**: A failure without a position is reported at
+the end of the last token that was read. This scenario is tested by
+`TokenStream_Read_UnclosedFlowSequence_ReportsFailureAtEndOfLastToken`.
+
+**TokenStream_Read_RepeatedErrorToken_StopsAtTheFirst**: A text for which the scanner reports error tokens forever is
+read to its first error token. This scenario is tested by `TokenStream_Read_RepeatedErrorToken_StopsAtTheFirst`.
+
+**TokenStream_Read_TabIndentation_ReportsFailure**: Tab indentation gives a failure and not an exception. This
+scenario is tested by `TokenStream_Read_TabIndentation_ReportsFailure`.
+
+**TokenStream_Read_Failure_LimitsCheckedTokensAndComments**: After a failure the comment before the held-back tokens
+is kept and the comment after them is not. This scenario is tested by
+`TokenStream_Read_Failure_LimitsCheckedTokensAndComments`.
+
+**TokenStream_Read_WellFormedText_HasNoFailureAndChecksEveryToken**: Well-formed text has no failure and every token
+may be checked. This scenario is tested by `TokenStream_Read_WellFormedText_HasNoFailureAndChecksEveryToken`.
+
+**TokenStream_Read_RepositoryYamlFiles_StartOffsetsNeverDecrease**: Every YAML file of the repository is read; the
+start offsets never decrease, every extent is ordered, and every start equals the position that the document gives for
+its offset. This scenario is tested by `TokenStream_Read_RepositoryYamlFiles_StartOffsetsNeverDecrease`.
+
+**TokenStream_Lists_CastToMutableCollection_CannotChangeStream**: The lists are read-only when cast to a mutable
+interface. This scenario is tested by `TokenStream_Lists_CastToMutableCollection_CannotChangeStream`.
+
+**TokenStream_Read_ManyThreads_GiveEqualStreams**: Sixteen parallel reads of one document give equal tokens. This
+scenario is tested by `TokenStream_Read_ManyThreads_GiveEqualStreams`.
+
+**SourceToken_Constructor_EndBeforeStart_ThrowsArgumentException**: A token whose end is before its start is rejected,
+naming the end. This scenario is tested by `SourceToken_Constructor_EndBeforeStart_ThrowsArgumentException`.
+
+**SourceComment_Constructor_NullText_ThrowsArgumentNullException**: A comment without text is rejected, naming the
+text. This scenario is tested by `SourceComment_Constructor_NullText_ThrowsArgumentNullException`.
+
+**TokenFailure_Constructor_NullMessage_ThrowsArgumentNullException**: A failure without a message is rejected, naming
+the message. This scenario is tested by `TokenFailure_Constructor_NullMessage_ThrowsArgumentNullException`.

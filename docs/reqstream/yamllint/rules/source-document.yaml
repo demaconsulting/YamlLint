@@ -131,3 +131,77 @@ sections:
                   nowhere.
                 tests:
                   - SourceLine_ColumnOf_IndexOutOfRange_ThrowsArgumentOutOfRangeException
+
+              - id: YamlLint-SourceDocument-Tokens
+                title: >-
+                  The SourceDocument shall give the token view of its text, and the same instance every time it is
+                  asked, also when several threads ask at once.
+                justification: |
+                  The token-based rules of one document share one reading of the YAML text, and the line-based
+                  rules do not pay for it.
+                tests:
+                  - SourceDocument_Tokens_SameInstanceEveryTime
+
+              - id: YamlLint-SourceDocument-LineStart
+                title: >-
+                  The SourceDocument shall give each line the offset, counted in UTF-16 units, of its first
+                  character in the text.
+                justification: |
+                  A position in the text is converted to a line and a column by the line that holds it.
+                tests:
+                  - SourceLine_StartIndex_IsOffsetOfLineInText
+
+              - id: YamlLint-SourceDocument-Positions
+                title: >-
+                  The SourceDocument shall convert an offset into the text into the 1-based line and the 1-based
+                  column, counted in Unicode code points, of that offset.
+                justification: |
+                  Rules and the token view report the line and column of a character that they know by its offset.
+                tests:
+                  - SourceDocument_GetPosition_OffsetInText_GivesLineAndColumn
+                  - SourceDocument_GetPosition_AstralCharacter_CountsCodePoints
+
+              - id: YamlLint-SourceDocument-PositionsTerminators
+                title: >-
+                  The SourceDocument shall give an offset inside a line terminator the column just after the text
+                  of its line.
+                justification: |
+                  A column is counted in characters of the line text, and the terminator is not part of it.
+                tests:
+                  - SourceDocument_GetPosition_InsideCrlfTerminator_GivesColumnAfterLineText
+
+              - id: YamlLint-SourceDocument-PositionsEnd
+                title: >-
+                  The SourceDocument shall give the end of text that ends with a line break the line after the last
+                  line, in column 1.
+                justification: |
+                  The end of the stream is a position that the document rules report.
+                tests:
+                  - SourceDocument_GetPosition_OffsetInText_GivesLineAndColumn
+
+              - id: YamlLint-SourceDocument-PositionsEndWithoutBreak
+                title: >-
+                  The SourceDocument shall give the end of text that does not end with a line break the position
+                  just after its last character.
+                justification: |
+                  The end of the stream is a position that the document rules report.
+                tests:
+                  - SourceDocument_GetPosition_EndOfTextWithoutFinalLineBreak_IsAfterLastCharacter
+
+              - id: YamlLint-SourceDocument-PositionsEmpty
+                title: >-
+                  The SourceDocument shall give the empty text the position of line 1, column 1.
+                justification: |
+                  The empty text has no lines, but its end is still a position that rules can report.
+                tests:
+                  - SourceDocument_GetPosition_EmptyText_IsLineOneColumnOne
+
+              - id: YamlLint-SourceDocument-PositionsArguments
+                title: >-
+                  The SourceDocument shall throw an argument out of range exception when the offset given for a
+                  position lies outside the text and its end.
+                justification: |
+                  An offset that is not in the text is a programming error that would give a position that points
+                  nowhere.
+                tests:
+                  - SourceDocument_GetPosition_OffsetOutOfRange_ThrowsArgumentOutOfRangeException

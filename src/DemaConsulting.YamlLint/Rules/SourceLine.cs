@@ -37,14 +37,16 @@ internal sealed class SourceLine
     /// <param name="number">The 1-based line number.</param>
     /// <param name="text">The text of the line without its terminator. Must not be <see langword="null"/>.</param>
     /// <param name="terminator">The terminator: <c>"\n"</c>, <c>"\r\n"</c>, or the empty string for a last line without one.</param>
+    /// <param name="startIndex">The 0-based UTF-16 offset of the first character of the line in the document text.</param>
     /// <exception cref="ArgumentNullException">
     ///     Thrown when <paramref name="text"/> or <paramref name="terminator"/> is <see langword="null"/>.
     /// </exception>
-    public SourceLine(int number, string text, string terminator)
+    public SourceLine(int number, string text, string terminator, int startIndex = 0)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(terminator);
         Number = number;
+        StartIndex = startIndex;
         Text = text;
         Terminator = terminator;
         Length = CountCodePoints(text);
@@ -54,6 +56,11 @@ internal sealed class SourceLine
     ///     Gets the 1-based line number.
     /// </summary>
     public int Number { get; }
+
+    /// <summary>
+    ///     Gets the 0-based UTF-16 offset of the first character of the line in the text of the document.
+    /// </summary>
+    public int StartIndex { get; }
 
     /// <summary>
     ///     Gets the text of the line without its terminator.

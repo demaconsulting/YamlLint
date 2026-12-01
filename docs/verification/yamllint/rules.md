@@ -30,6 +30,12 @@ N/A - standard test environment.
 - The lists of the catalog cannot be changed by callers.
 - On a document that violates several implemented rules, each rule reports its own findings at the right
   positions, and a document that violates one rule produces findings of that rule only.
+- The token view of a document agrees with its line view: every token starts at the position that the document gives
+  for its offset, and the text between two tokens is what the offsets address.
+- The comments of a document come with their text, position, and surrounding tokens, without a number sign that is
+  inside a scalar or in a block scalar header.
+- A document with a syntax error keeps its tokens before the error, with the failure and the limit of the tokens that
+  may be checked.
 
 ### Test Scenarios
 
@@ -81,3 +87,19 @@ problem that names the option. This scenario is tested by
 **RulesSubsystem_ImplementedRulesWithoutOptions_AnyOption_IsReported**: `trailing-spaces` and
 `new-line-at-end-of-file` report any option as unknown and create no rule. This scenario is tested by
 `RulesSubsystem_ImplementedRulesWithoutOptions_AnyOption_IsReported`.
+
+**RulesSubsystem_TokenView_Document_ReportsTokensWithPositionsOfTheLineView**: A document with a flow collection, an
+astral character, and carriage return and line feed endings is read through `SourceDocument.Tokens`; every token
+position equals the position that the document gives for its offset, and the three spaces between a value indicator
+and the next token are found by the offsets. This scenario is tested by
+`RulesSubsystem_TokenView_Document_ReportsTokensWithPositionsOfTheLineView`.
+
+**RulesSubsystem_TokenView_Comments_ReportTextAndSurroundingTokens**: A document with an own-line comment, a trailing
+comment, number signs in a quoted scalar and a block scalar, a block scalar header comment, and a comment after the
+block scalar lists three comments with their text, inline flags, and block scalar flags, each between its tokens.
+This scenario is tested by `RulesSubsystem_TokenView_Comments_ReportTextAndSurroundingTokens`.
+
+**RulesSubsystem_TokenView_TextWithSyntaxError_KeepsTokensBeforeFailure**: A document whose last line has an unclosed
+quote has the failure at the quote, the tokens before it, a checked count that leaves out the last two tokens, and the
+comment before them. This scenario is tested by
+`RulesSubsystem_TokenView_TextWithSyntaxError_KeepsTokensBeforeFailure`.

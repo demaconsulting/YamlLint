@@ -91,7 +91,7 @@ into problems that the tool reports and turns into an exit code](architecture.sv
     - **Configuration/** - settings model, configuration loader, and configuration file search
     - **FileSelection/** - gitignore-style pattern matcher and the selection of the files to lint
     - **Linting/** - the linting engine: entry points, document checking, syntax check, directives, and decoding
-    - **Rules/** - lint rule contract and catalog, rule options, and the line view of a document
+    - **Rules/** - lint rule contract and catalog, rule options, and the line and token views of a document
   - **DemaConsulting.YamlLint.Tool/** - main application source
     - **Cli/** - command-line interface subsystem, including `HelpCommand.cs` for the built-in help,
       `LintCommand.cs` for the lint command, and `ProblemFormatter.cs` for the output formats

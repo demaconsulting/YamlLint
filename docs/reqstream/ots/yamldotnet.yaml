@@ -163,3 +163,100 @@ sections:
             tags: [ots]
             tests:
               - YamlDotNet_YamlStream_EmptyAndCommentOnly_NoDocument
+
+          - id: YamlLint-OTS-YamlDotNet-Tokens-Kinds
+            title: >-
+              YamlDotNet shall report, with its scanner, the stream, directive, document, block and flow
+              collection, entry, key, value, alias, anchor, tag, and scalar tokens of a YAML text.
+            justification: |
+              The token-based rules check the characters between the tokens of the scanner, so each kind of token
+              that a rule uses must be reported. The test pins the set of kinds so that a library update that
+              adds, removes, or renames one is noticed.
+            tags: [ots]
+            tests:
+              - YamlDotNet_Scanner_MixedDocument_ReportsEveryTokenKind
+
+          - id: YamlLint-OTS-YamlDotNet-Tokens-Offsets
+            title: >-
+              YamlDotNet shall give each token mark an offset into the text, counted in UTF-16 units, so that a
+              character outside the Basic Multilingual Plane counts twice.
+            justification: |
+              YamlLint recomputes the line and column of each token from its offset, with columns counted in
+              code points, and a later fix edits the text at that offset.
+            tags: [ots]
+            tests:
+              - YamlDotNet_Scanner_AstralCharacter_OffsetsAndColumnsCountUtf16Units
+
+          - id: YamlLint-OTS-YamlDotNet-Tokens-Extents
+            title: >-
+              YamlDotNet shall give the indicator tokens of a key, value, block entry, and flow entry their
+              extent, and shall give flow brackets and braces, document end markers, and directives no extent.
+            justification: |
+              YamlLint counts the spaces between tokens and normalizes the extents that the scanner leaves empty.
+              The test pins both so that a library update that changes an extent is noticed.
+            tags: [ots]
+            tests:
+              - YamlDotNet_Scanner_Indicators_ReportTheirExtents
+
+          - id: YamlLint-OTS-YamlDotNet-Tokens-EndOfStream
+            title: >-
+              YamlDotNet shall report the end of the stream of text without a final line break on the line after
+              the last line.
+            justification: |
+              YamlLint recomputes the position of the end of the stream, which the document rules report, because
+              the mark of the scanner is on a line that does not exist.
+            tags: [ots]
+            tests:
+              - YamlDotNet_Scanner_NoFinalLineBreak_StreamEndIsOnNextLine
+
+          - id: YamlLint-OTS-YamlDotNet-Tokens-StartOffsets
+            title: >-
+              YamlDotNet shall report tokens whose start offsets never decrease in stream order.
+            justification: |
+              YamlLint places comments between tokens with a binary search over the start offsets.
+            tags: [ots]
+            tests:
+              - YamlDotNet_Scanner_Tokens_StartOffsetsNeverDecrease
+
+          - id: YamlLint-OTS-YamlDotNet-Tokens-TabAfterValue
+            title: >-
+              YamlDotNet shall accept a tab between a colon and its value.
+            justification: |
+              yamllint rejects such a tab, so YamlLint finds no syntax problem where yamllint finds one. The test
+              pins the difference, which the design documents.
+            tags: [ots]
+            tests:
+              - YamlDotNet_Scanner_TabAfterValueIndicator_IsAccepted
+
+          - id: YamlLint-OTS-YamlDotNet-Comments-BlockScalarHeader
+            title: >-
+              YamlDotNet shall report a comment in the header of a block scalar, before the scalar token and
+              inside its extent.
+            justification: |
+              yamllint does not see such a comment, so YamlLint must recognize it by its place inside the scalar
+              and leave it out.
+            tags: [ots]
+            tests:
+              - YamlDotNet_Scanner_BlockScalarHeaderComment_IsReportedBeforeScalar
+
+          - id: YamlLint-OTS-YamlDotNet-Comments-Crlf
+            title: >-
+              YamlDotNet shall end a comment before the carriage return of a carriage return and line feed, and
+              keep the spaces at the end of the comment.
+            justification: |
+              YamlLint takes the text of a comment from the document by offsets, and a carriage return must not
+              become part of it.
+            tags: [ots]
+            tests:
+              - YamlDotNet_Scanner_CommentWithCrlf_EndsBeforeCarriageReturn
+
+          - id: YamlLint-OTS-YamlDotNet-Failure-GluedComment
+            title: >-
+              YamlDotNet shall report a comment that follows a closing bracket without white space as an error
+              token.
+            justification: |
+              The YAML specification and yamllint accept such a comment, so YamlLint reports a syntax problem
+              where yamllint finds none. The test pins the difference, which the design documents.
+            tags: [ots]
+            tests:
+              - YamlDotNet_Scanner_CommentGluedToFlowEnd_ReportsErrorToken

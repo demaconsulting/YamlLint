@@ -364,4 +364,91 @@ public class RulesSubsystemTests
             Assert.All(byRule, r => Assert.Equal(r.Key == violated, r.Value.Count > 0));
         }
     }
+
+    /// <summary>
+    ///     Validates that the token view and the line view of one document agree: every token starts at the line
+    ///     and column that the line view gives for its offset, and the text between two tokens is what the text
+    ///     holds there.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_TokenView_Document_ReportsTokensWithPositionsOfTheLineView()
+    {
+        // Arrange: a document with a flow collection, an astral character, and carriage return line endings
+        var document = SourceDocument.Create(Yaml.LinesCrlf("a:   \"\U0001F600\"", "b: [x,  y]"));
+
+        // Act: read the token view
+        var stream = document.Tokens;
+        var value = stream.Tokens.First(t => t.Kind == TokenKind.Value);
+        var next = stream.Tokens[stream.Tokens.ToList().IndexOf(value) + 1];
+
+        // Assert: every token position is the position that the document gives for its offset
+        Assert.All(stream.Tokens, t =>
+        {
+            Assert.Equal(document.GetPosition(t.Start.Index), t.Start);
+            Assert.Equal(document.GetPosition(t.End.Index), t.End);
+        });
+
+        // Assert: the characters between the value indicator and the next token are the three spaces
+        Assert.Equal("   ", document.Text[value.End.Index..next.Start.Index]);
+        Assert.Equal(3, next.Start.Index - value.End.Index);
+
+        // Assert: the offsets address the characters of the text, whatever the line ending
+        Assert.Equal(":", document.Text[value.Start.Index..value.End.Index]);
+        var flowEntry = stream.Tokens.Single(t => t.Kind == TokenKind.FlowEntry);
+        Assert.Equal(",", document.Text[flowEntry.Start.Index..flowEntry.End.Index]);
+        Assert.Equal((2, 6), (flowEntry.Start.Line, flowEntry.Start.Column));
+    }
+
+    /// <summary>
+    ///     Validates that the comments of a document come with their text, their position, and the tokens around
+    ///     them, and that a number sign inside a scalar is not a comment.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_TokenView_Comments_ReportTextAndSurroundingTokens()
+    {
+        // Arrange: a comment on its own line, a trailing comment, a number sign in a scalar, and a block scalar
+        var document = SourceDocument.Create(Yaml.Lines(
+            "# leading", "a: 'x # y'  # trailing", "b: | # header", "  text # not a comment", "# after"));
+
+        // Act: read the token view
+        var stream = document.Tokens;
+
+        // Assert: the texts of the comments, without the number signs inside the scalars and the header
+        Assert.Equal(["# leading", "# trailing", "# after"], stream.Comments.Select(c => c.Text));
+
+        // Assert: every comment lies between its tokens, in the text and in the token order
+        Assert.All(stream.Comments, c =>
+        {
+            Assert.True(stream.Tokens[c.TokenBefore].Start.Index <= c.Start.Index);
+            Assert.True(c.TokenAfter >= stream.Tokens.Count || c.Start.Index < stream.Tokens[c.TokenAfter].Start.Index);
+            Assert.Equal(c.Text, document.Text[c.Start.Index..c.End.Index]);
+        });
+
+        // Assert: the trailing comment has content before it and the last one follows a block scalar
+        Assert.Equal([false, true, false], stream.Comments.Select(c => c.IsInline));
+        Assert.Equal([false, false, true], stream.Comments.Select(c => c.FollowsBlockScalar));
+    }
+
+    /// <summary>
+    ///     Validates that a document with a syntax error still has the tokens before the error, with the failure
+    ///     and the limit of the tokens that may be checked.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_TokenView_TextWithSyntaxError_KeepsTokensBeforeFailure()
+    {
+        // Arrange: a document with a quoted scalar that is never closed, after a comment and some content
+        var document = SourceDocument.Create(Yaml.Lines("# top", "a: 1", "b: 2", "c: 'x"));
+
+        // Act: read the token view, which must not throw
+        var stream = document.Tokens;
+
+        // Assert: the failure is at the quote and the tokens before it are kept
+        Assert.NotNull(stream.Failure);
+        Assert.Equal((4, 4), (stream.Failure.Position.Line, stream.Failure.Position.Column));
+        Assert.Contains(stream.Tokens, t => t.Kind == TokenKind.Scalar && t.Start.Line == 3);
+
+        // Assert: only the tokens that are followed by two more tokens may be checked, and the comment before them is kept
+        Assert.Equal(stream.Tokens.Count - 2, stream.CheckedCount);
+        Assert.Equal(["# top"], stream.Comments.Select(c => c.Text));
+    }
 }

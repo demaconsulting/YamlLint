@@ -10,8 +10,8 @@ and any other .NET application may reference it directly.
 
 The library is built from four subsystems:
 
-- **Rules**: the lint rule contract and catalog, the typed rule options, the line view of a document, and one unit
-  for each implemented rule (`trailing-spaces`, `line-length`, `new-line-at-end-of-file`, `new-lines`, and
+- **Rules**: the lint rule contract and catalog, the typed rule options, the line and token views of a document, and one
+  unit for each implemented rule (`trailing-spaces`, `line-length`, `new-line-at-end-of-file`, `new-lines`, and
   `empty-lines`).
 - **FileSelection**: the gitignore-style pattern matcher and the selection of the files to lint from the paths that
   a user names.

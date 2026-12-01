@@ -376,6 +376,26 @@ reviews:
       - "src/**/Rules/SourceLine.cs"
       - "test/**/Rules/SourceDocumentTests.cs"
 
+  - id: YamlLint-Rules-TokenStream
+    title: Review that YamlLint Rules TokenStream Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/token-stream.yaml"
+      - "docs/design/yamllint/rules/token-stream.md"
+      - "docs/verification/yamllint/rules/token-stream.md"
+      - "src/**/Rules/TokenStream.cs"
+      - "src/**/Rules/SourceToken.cs"
+      - "src/**/Rules/SourceComment.cs"
+      - "src/**/Rules/SourcePosition.cs"
+      - "src/**/Rules/TokenFailure.cs"
+      - "src/**/Rules/TokenKind.cs"
+      - "src/**/Rules/TokenScalarStyle.cs"
+      - "test/**/Rules/TokenStreamTests.cs"
+
   - id: YamlLint-Rules-TrailingSpacesRule
     title: Review that YamlLint Rules TrailingSpacesRule Implementation is Correct
     context:

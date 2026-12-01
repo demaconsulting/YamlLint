@@ -4,7 +4,7 @@
 # PURPOSE:
 # - Define requirements for the YamlLint library Rules subsystem
 # - The Rules subsystem holds the lint rule contract and catalog, the typed rule options, and the
-#   line and terminator view of a document that the line-based rules check
+#   line and terminator view and the token view of a document that the rules check
 # - Requirements for the individual rules and for the subsystem-level behavior of the implemented
 #   rules are linked below; a rule that is added later adds its own requirements
 # - Each requirement states one observable behavior and is verified at the subsystem level by tests that
@@ -147,6 +147,80 @@ sections:
               - YamlLint-SourceDocument-ColumnsOutOfRange
             tests:
               - RulesSubsystem_CatalogToRules_OptionsAndDocument_ProduceFindings
+
+          - id: YamlLint-Rules-TokenView
+            title: >-
+              The Rules subsystem shall present a document to token-based rules as the tokens of its YAML text,
+              each with the exact extent of its characters in the text.
+            justification: |
+              The token-based rules count the characters between tokens and report where they are. A later fix
+              replaces exactly those characters, so the extents must be exact and must not depend on the line
+              ending of the file.
+            children:
+              - YamlLint-TokenStream-Tokens
+              - YamlLint-TokenStream-ScalarStyles
+              - YamlLint-TokenStream-Extents
+              - YamlLint-TokenStream-ExplicitKey
+              - YamlLint-TokenStream-FlowExtents
+              - YamlLint-TokenStream-DocumentEndExtent
+              - YamlLint-TokenStream-DirectiveExtent
+              - YamlLint-TokenStream-Offsets
+              - YamlLint-TokenStream-Columns
+              - YamlLint-TokenStream-LineEndings
+              - YamlLint-TokenStream-EndOfStream
+              - YamlLint-TokenStream-StartOffsets
+              - YamlLint-TokenStream-ReadOnly
+              - YamlLint-TokenStream-Concurrent
+              - YamlLint-TokenStream-NullDocument
+              - YamlLint-TokenStream-TokenArguments
+              - YamlLint-SourceDocument-Tokens
+              - YamlLint-SourceDocument-LineStart
+              - YamlLint-SourceDocument-Positions
+              - YamlLint-SourceDocument-PositionsTerminators
+              - YamlLint-SourceDocument-PositionsEnd
+              - YamlLint-SourceDocument-PositionsEndWithoutBreak
+              - YamlLint-SourceDocument-PositionsEmpty
+              - YamlLint-SourceDocument-PositionsArguments
+            tests:
+              - RulesSubsystem_TokenView_Document_ReportsTokensWithPositionsOfTheLineView
+
+          - id: YamlLint-Rules-CommentView
+            title: >-
+              The Rules subsystem shall present the comments of a document to token-based rules with their text
+              and position and with the tokens around them.
+            justification: |
+              The comment rules check the text and spacing of a comment and its indentation against the content
+              that surrounds it, and must not see a number sign that is inside a scalar.
+            children:
+              - YamlLint-TokenStream-Comments
+              - YamlLint-TokenStream-CommentText
+              - YamlLint-TokenStream-CommentInline
+              - YamlLint-TokenStream-CommentNeighbors
+              - YamlLint-TokenStream-CommentGroups
+              - YamlLint-TokenStream-CommentAfterBlockScalar
+              - YamlLint-TokenStream-ScalarContent
+              - YamlLint-TokenStream-HeaderComment
+              - YamlLint-TokenStream-CommentArguments
+            tests:
+              - RulesSubsystem_TokenView_Comments_ReportTextAndSurroundingTokens
+
+          - id: YamlLint-Rules-TokenFailure
+            title: >-
+              The Rules subsystem shall present the tokens that were read before a YAML syntax error to
+              token-based rules, limited to the tokens that the YAML scanner has settled.
+            justification: |
+              A file with a syntax error must still be checked up to the error, and yamllint does not check the
+              last tokens before an error, so a rule must not report on them.
+            children:
+              - YamlLint-TokenStream-Failure
+              - YamlLint-TokenStream-FailurePosition
+              - YamlLint-TokenStream-FailureWithoutPosition
+              - YamlLint-TokenStream-FailureRepeated
+              - YamlLint-TokenStream-CheckLag
+              - YamlLint-TokenStream-Complete
+              - YamlLint-TokenStream-FailureArguments
+            tests:
+              - RulesSubsystem_TokenView_TextWithSyntaxError_KeepsTokensBeforeFailure
 
           - id: YamlLint-Rules-ImplementedRules
             title: >-

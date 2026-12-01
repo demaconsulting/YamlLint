@@ -6,14 +6,15 @@
 
 The `Rules` subsystem is the part of the YamlLint library that knows what a lint rule is. It defines the
 contract that every rule follows, the catalog of rule names that yamllint defines, the typed values and the
-reader that rules use for their options, and the line and terminator view of a document that the line-based
-rules check. Rules know nothing about severity levels, files, configuration, or ignore patterns: they receive a
+reader that rules use for their options, and the line and token views of a document that the rules check. Rules know
+nothing about severity levels, files, configuration, or ignore patterns: they receive a
 document and report findings with a line, a column, and a message. The linting engine adds the level, the file,
 and the rule identifier.
 
 The subsystem contains the units `RuleCatalog` (the catalog, the rule contract, and the creation of rules from
-options), `RuleOptions` (the option values and the option reader), and `SourceDocument` (the line view of a text),
-and one unit for each implemented rule: `TrailingSpacesRule`, `NewLineAtEndOfFileRule`, `NewLinesRule`,
+options), `RuleOptions` (the option values and the option reader), `SourceDocument` (the line view of a text, and
+the conversion of an offset into a position), `TokenStream` (the token view of a text), and one unit for each
+implemented rule: `TrailingSpacesRule`, `NewLineAtEndOfFileRule`, `NewLinesRule`,
 `LineLengthRule`, and `EmptyLinesRule`. Each rule is a class that implements the rule contract plus one entry in the
 catalog, so adding a rule is a local change.
 
@@ -51,12 +52,17 @@ configuration loader and the linting engine.
 - *Constraints*: `Create` throws `ArgumentException` for a name that is not a rule name that yamllint defines;
   callers validate names first.
 
-**SourceDocument.Create**: The internal line view of a text.
+**SourceDocument.Create, Tokens, GetPosition**: The internal views of a text.
 
-- *Type*: In-process .NET internal static factory.
+- *Type*: In-process .NET internal static factory and members.
 - *Role*: Provider.
-- *Contract*: Returns the numbered lines of a text, each with its text, terminator, and length in code points.
-- *Constraints*: Throws `ArgumentNullException` for `null` text. The text must not start with a byte order mark.
+- *Contract*: `Create` returns the numbered lines of a text, each with its text, terminator, and length in code
+  points. `Tokens` returns the `TokenStream` of the text: the tokens and comments that the YAML scanner reads, each with
+  an exact extent (offset, line, and column), and the failure of the scanner, if any. `GetPosition` converts an
+  offset into the text to a line and column.
+- *Constraints*: `Create` throws `ArgumentNullException` for `null` text. The text must not start with a byte order
+  mark. `Tokens` never throws for text that is not well-formed YAML, is created once per document, and is safe for
+  concurrent use. `GetPosition` throws `ArgumentOutOfRangeException` for an offset outside the text.
 
 ### Design
 
@@ -69,6 +75,9 @@ flowchart TD
     RuleCatalog --> NewLinesRule
     RuleCatalog --> LineLengthRule
     RuleCatalog --> EmptyLinesRule
+    SourceDocument --> TokenStream
+    TokenStream --> SourceDocument
+    TokenStream --> YamlDotNet
     TrailingSpacesRule --> RuleOptions
     TrailingSpacesRule --> SourceDocument
     NewLineAtEndOfFileRule --> RuleOptions
@@ -83,13 +92,16 @@ flowchart TD
 
 `RuleCatalog` is the only unit that other subsystems use to obtain rules. It depends on `RuleOptions` (the
 creation result carries option problems, and rules are created from option values), on `SourceDocument` (the
-rule contract takes a document), and on the descriptor of each implemented rule. `RuleOptions` and
-`SourceDocument` do not depend on any other unit of the subsystem. Each rule unit implements the contract of
-`RuleCatalog`, reads its options through `RuleOptions`, and checks a `SourceDocument`.
+rule contract takes a document), and on the descriptor of each implemented rule. `RuleOptions` does not depend on any
+other unit of the subsystem. `SourceDocument` and `TokenStream` depend on each other: the document owns its token
+view and creates it on first use, and the token view uses the text and the position conversion of the document. Each
+rule unit implements the contract of `RuleCatalog`, reads its options through `RuleOptions`, and checks a
+`SourceDocument`.
 
 A rule is created once for a set of options and then checks many documents, so rule instances are immutable. All
 units of the subsystem are stateless or immutable and safe for concurrent use. The rules are synchronous, CPU
 bound, and perform no I/O; they cannot be canceled, and the linting engine observes cancellation between files.
 
-The subsystem uses only .NET base class library types. Its public types are `RuleCatalog`, `OptionValue`, and
+The subsystem uses .NET base class library types, and YamlDotNet inside `TokenStream` only; no type of YamlDotNet
+appears in another unit or in a public signature. Its public types are `RuleCatalog`, `OptionValue`, and
 `OptionKind`; everything else is internal to the library.
