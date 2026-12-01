@@ -326,8 +326,8 @@ public class YamlLintTests
         Assert.Multiple(
             () => Assert.Equal(
                 [
-                    new LintProblem("dir/a.yaml", 2, 5, RuleLevel.Error, "trailing-spaces", "trailing spaces"),
-                    new LintProblem("dir/a.yaml", 2, 7, RuleLevel.Error, "new-line-at-end-of-file", "no new line character at the end of file")
+                    new LintProblem("dir/a.yaml", 2, 5, RuleLevel.Error, "trailing-spaces", "trailing spaces", true),
+                    new LintProblem("dir/a.yaml", 2, 7, RuleLevel.Error, "new-line-at-end-of-file", "no new line character at the end of file", true)
                 ],
                 first),
             () => Assert.Equal(first, second));
@@ -564,15 +564,15 @@ public class YamlLintTests
 
         // Assert: complete problems, with file, position, level, rule, and message
         Assert.Multiple(
-            () => Assert.Equal([new LintProblem("t.yaml", 2, 5, RuleLevel.Error, "trailing-spaces", "trailing spaces")], trailing),
-            () => Assert.Equal([new LintProblem("l.yaml", 2, 81, RuleLevel.Error, "line-length", "line too long (84 > 80 characters)")], length),
-            () => Assert.Equal([new LintProblem("n.yaml", 2, 5, RuleLevel.Error, "new-line-at-end-of-file", "no new line character at the end of file")], noNewLine),
+            () => Assert.Equal([new LintProblem("t.yaml", 2, 5, RuleLevel.Error, "trailing-spaces", "trailing spaces", true)], trailing),
+            () => Assert.Equal([new LintProblem("l.yaml", 2, 81, RuleLevel.Error, "line-length", "line too long (84 > 80 characters)", true)], length),
+            () => Assert.Equal([new LintProblem("n.yaml", 2, 5, RuleLevel.Error, "new-line-at-end-of-file", "no new line character at the end of file", true)], noNewLine),
             () => Assert.Equal(
-                [new LintProblem("w.yaml", 1, 5, RuleLevel.Error, "new-lines", "wrong new line character: expected \\n")],
+                [new LintProblem("w.yaml", 1, 5, RuleLevel.Error, "new-lines", "wrong new line character: expected \\n", true)],
                 wrongNewLine),
-            () => Assert.Equal([new LintProblem("e.yaml", 4, 1, RuleLevel.Error, "empty-lines", "too many blank lines (3 > 2)")], emptyLines),
-            () => Assert.Equal([new LintProblem("ds.yaml", 1, 1, RuleLevel.Warning, "document-start", "missing document start \"---\"")], noStart),
-            () => Assert.Equal([new LintProblem("de.yaml", 2, 1, RuleLevel.Warning, "document-end", "missing document end \"...\"")], noEnd),
+            () => Assert.Equal([new LintProblem("e.yaml", 4, 1, RuleLevel.Error, "empty-lines", "too many blank lines (3 > 2)", true)], emptyLines),
+            () => Assert.Equal([new LintProblem("ds.yaml", 1, 1, RuleLevel.Warning, "document-start", "missing document start \"---\"", true)], noStart),
+            () => Assert.Equal([new LintProblem("de.yaml", 2, 1, RuleLevel.Warning, "document-end", "missing document end \"...\"", true)], noEnd),
             () => Assert.Equal(("s.yaml", 3, 2, RuleLevel.Error, "syntax"), (syntax[0].FilePath, syntax[0].Line, syntax[0].Column, syntax[0].Level, syntax[0].RuleId)),
             () => Assert.False(string.IsNullOrWhiteSpace(syntax[0].Message)));
     }
@@ -621,17 +621,17 @@ public class YamlLintTests
         Assert.Multiple(
             () => Assert.Equal(
                 [
-                    new LintProblem("m.yaml", 1, 1, RuleLevel.Warning, "document-start", "missing document start \"---\""),
-                    new LintProblem("m.yaml", 2, 1, RuleLevel.Error, "document-end", "missing document end \"...\""),
-                    new LintProblem("m.yaml", 3, 1, RuleLevel.Error, "document-end", "missing document end \"...\"")
+                    new LintProblem("m.yaml", 1, 1, RuleLevel.Warning, "document-start", "missing document start \"---\"", true),
+                    new LintProblem("m.yaml", 2, 1, RuleLevel.Error, "document-end", "missing document end \"...\"", true),
+                    new LintProblem("m.yaml", 3, 1, RuleLevel.Error, "document-end", "missing document end \"...\"", true)
                 ],
                 missingProblems),
             () => Assert.Equal(
                 [
-                    new LintProblem("f.yaml", 1, 1, RuleLevel.Warning, "document-start", "found forbidden document start \"---\""),
-                    new LintProblem("f.yaml", 3, 1, RuleLevel.Error, "document-end", "found forbidden document end \"...\""),
-                    new LintProblem("f.yaml", 4, 1, RuleLevel.Warning, "document-start", "found forbidden document start \"---\""),
-                    new LintProblem("f.yaml", 6, 1, RuleLevel.Error, "document-end", "found forbidden document end \"...\"")
+                    new LintProblem("f.yaml", 1, 1, RuleLevel.Warning, "document-start", "found forbidden document start \"---\"", true),
+                    new LintProblem("f.yaml", 3, 1, RuleLevel.Error, "document-end", "found forbidden document end \"...\"", true),
+                    new LintProblem("f.yaml", 4, 1, RuleLevel.Warning, "document-start", "found forbidden document start \"---\"", true),
+                    new LintProblem("f.yaml", 6, 1, RuleLevel.Error, "document-end", "found forbidden document end \"...\"", true)
                 ],
                 forbiddenProblems));
     }
@@ -718,9 +718,9 @@ public class YamlLintTests
         // Assert: the messages, positions, and levels of yamllint, in order
         Assert.Equal(
             [
-                new LintProblem("s.yaml", 2, 3, RuleLevel.Error, "colons", "too many spaces before colon"),
-                new LintProblem("s.yaml", 3, 7, RuleLevel.Error, "commas", "too few spaces after comma"),
-                new LintProblem("s.yaml", 5, 6, RuleLevel.Error, "hyphens", "too many spaces after hyphen")
+                new LintProblem("s.yaml", 2, 3, RuleLevel.Error, "colons", "too many spaces before colon", true),
+                new LintProblem("s.yaml", 3, 7, RuleLevel.Error, "commas", "too few spaces after comma", true),
+                new LintProblem("s.yaml", 5, 6, RuleLevel.Error, "hyphens", "too many spaces after hyphen", true)
             ],
             problems);
     }
@@ -771,16 +771,16 @@ public class YamlLintTests
         Assert.Multiple(
             () => Assert.Equal(
                 [
-                    new LintProblem("c.yaml", 2, 6, RuleLevel.Warning, "comments", "too few spaces before comment: expected 2"),
-                    new LintProblem("c.yaml", 2, 7, RuleLevel.Warning, "comments", "missing starting space in comment"),
-                    new LintProblem("c.yaml", 3, 3, RuleLevel.Warning, "comments-indentation", "comment not indented like content")
+                    new LintProblem("c.yaml", 2, 6, RuleLevel.Warning, "comments", "too few spaces before comment: expected 2", true),
+                    new LintProblem("c.yaml", 2, 7, RuleLevel.Warning, "comments", "missing starting space in comment", true),
+                    new LintProblem("c.yaml", 3, 3, RuleLevel.Warning, "comments-indentation", "comment not indented like content", true)
                 ],
                 problems),
             () => Assert.Equal(
                 [
-                    new LintProblem("c.yaml", 2, 6, RuleLevel.Error, "comments", "too few spaces before comment: expected 4"),
-                    new LintProblem("c.yaml", 3, 3, RuleLevel.Warning, "comments-indentation", "comment not indented like content"),
-                    new LintProblem("c.yaml", 4, 7, RuleLevel.Error, "comments", "too few spaces before comment: expected 4")
+                    new LintProblem("c.yaml", 2, 6, RuleLevel.Error, "comments", "too few spaces before comment: expected 4", true),
+                    new LintProblem("c.yaml", 3, 3, RuleLevel.Warning, "comments-indentation", "comment not indented like content", true),
+                    new LintProblem("c.yaml", 4, 7, RuleLevel.Error, "comments", "too few spaces before comment: expected 4", true)
                 ],
                 widerProblems));
     }
@@ -828,14 +828,14 @@ public class YamlLintTests
         Assert.Multiple(
             () => Assert.Equal(
                 [
-                    new LintProblem("f.yaml", 2, 5, RuleLevel.Error, "braces", "too many spaces inside braces"),
-                    new LintProblem("f.yaml", 3, 5, RuleLevel.Error, "brackets", "too many spaces inside brackets")
+                    new LintProblem("f.yaml", 2, 5, RuleLevel.Error, "braces", "too many spaces inside braces", true),
+                    new LintProblem("f.yaml", 3, 5, RuleLevel.Error, "brackets", "too many spaces inside brackets", true)
                 ],
                 problems),
             () => Assert.Equal(
                 [
-                    new LintProblem("f.yaml", 2, 5, RuleLevel.Error, "braces", "too many spaces inside braces"),
-                    new LintProblem("f.yaml", 3, 5, RuleLevel.Warning, "brackets", "forbidden flow sequence")
+                    new LintProblem("f.yaml", 2, 5, RuleLevel.Error, "braces", "too many spaces inside braces", true),
+                    new LintProblem("f.yaml", 3, 5, RuleLevel.Warning, "brackets", "forbidden flow sequence", false)
                 ],
                 forbiddenProblems));
     }

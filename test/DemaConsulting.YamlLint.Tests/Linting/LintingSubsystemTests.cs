@@ -330,7 +330,7 @@ public class LintingSubsystemTests
             () => Assert.Equal(2, result.ErrorCount),
             () => Assert.Equal(2, result.WarningCount),
             () => Assert.Equal(
-                new LintProblem("a.yaml", 1, 5, RuleLevel.Error, "trailing-spaces", "trailing spaces"),
+                new LintProblem("a.yaml", 1, 5, RuleLevel.Error, "trailing-spaces", "trailing spaces", true),
                 result.Problems[0]));
     }
 
@@ -523,7 +523,7 @@ public class LintingSubsystemTests
             () => Assert.Empty(result.Failures),
             () => Assert.Equal(1, result.FilesChecked),
             () => Assert.Equal(
-                [new LintProblem("a.yaml", 2, 5, RuleLevel.Error, "trailing-spaces", "trailing spaces")],
+                [new LintProblem("a.yaml", 2, 5, RuleLevel.Error, "trailing-spaces", "trailing spaces", true)],
                 result.Problems));
     }
 
@@ -625,11 +625,11 @@ public class LintingSubsystemTests
         // Assert: files in ordinal order; line-length before trailing-spaces at the same line and column
         Assert.Equal(
             [
-                new LintProblem("a.yaml", 1, 81, RuleLevel.Error, "line-length", "line too long (81 > 80 characters)"),
-                new LintProblem("a.yaml", 1, 81, RuleLevel.Error, "trailing-spaces", "trailing spaces"),
-                new LintProblem("b.yaml", 1, 81, RuleLevel.Error, "line-length", "line too long (81 > 80 characters)"),
-                new LintProblem("b.yaml", 1, 81, RuleLevel.Error, "trailing-spaces", "trailing spaces"),
-                new LintProblem("c.yaml", 1, 5, RuleLevel.Error, "trailing-spaces", "trailing spaces")
+                new LintProblem("a.yaml", 1, 81, RuleLevel.Error, "line-length", "line too long (81 > 80 characters)", false),
+                new LintProblem("a.yaml", 1, 81, RuleLevel.Error, "trailing-spaces", "trailing spaces", true),
+                new LintProblem("b.yaml", 1, 81, RuleLevel.Error, "line-length", "line too long (81 > 80 characters)", false),
+                new LintProblem("b.yaml", 1, 81, RuleLevel.Error, "trailing-spaces", "trailing spaces", true),
+                new LintProblem("c.yaml", 1, 5, RuleLevel.Error, "trailing-spaces", "trailing spaces", true)
             ],
             result.Problems);
     }
