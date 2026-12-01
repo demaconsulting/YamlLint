@@ -283,7 +283,7 @@ internal sealed class Context : IDisposable
             // The two ways to give the configuration exclude each other
             if (ConfigFile != null && ConfigData != null)
             {
-                throw new ArgumentException("--config and --config-data cannot be used together", nameof(args));
+                throw new ArgumentException("--config and --config-data cannot be used together");
             }
         }
 
@@ -370,7 +370,7 @@ internal sealed class Context : IDisposable
                     return index;
 
                 default:
-                    throw new ArgumentException($"Unsupported argument '{arg}'", nameof(args));
+                    throw new ArgumentException($"Unsupported argument '{arg}'");
             }
         }
 
@@ -386,7 +386,7 @@ internal sealed class Context : IDisposable
         {
             if (index >= args.Length)
             {
-                throw new ArgumentException($"{arg} requires {description}", nameof(args));
+                throw new ArgumentException($"{arg} requires {description}");
             }
 
             return args[index];
@@ -409,7 +409,7 @@ internal sealed class Context : IDisposable
                 "github" => OutputFormat.GitHub,
                 "json" => OutputFormat.Json,
                 _ => throw new ArgumentException(
-                    $"{arg} requires one of standard, parsable, github, or json, not '{value}'", nameof(args))
+                    $"{arg} requires one of standard, parsable, github, or json, not '{value}'")
             };
         }
 
@@ -428,7 +428,7 @@ internal sealed class Context : IDisposable
             var value = GetRequiredStringArgument(arg, args, index, description);
             if (!int.TryParse(value, out var result) || result < min || result > max)
             {
-                throw new ArgumentException($"{arg} requires an integer between {min} and {max} for {description}", nameof(args));
+                throw new ArgumentException($"{arg} requires an integer between {min} and {max} for {description}");
             }
 
             return result;

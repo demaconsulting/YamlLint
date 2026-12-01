@@ -206,7 +206,7 @@ a `helpCommand` that explains its rule), the `failures`, and `help` pointers.
 | --- | --- |
 | 0 | No error-level problem (warnings do not fail the run unless `--strict` is given) |
 | 1 | Error-level problems, a configuration error, a file that could not be read, or a wrong command line |
-| 2 | Only warnings were found and `--strict` is set; also a wrong command line |
+| 2 | Only warnings were found and `--strict` is set (`yamllint help` also uses 2 for an unknown topic) |
 
 ## Using YamlLint with AI Agents
 

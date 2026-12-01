@@ -586,6 +586,19 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test that a usage error message carries no parameter-name suffix.
+    /// </summary>
+    [Fact]
+    public void Context_Create_UsageError_MessageHasNoParameterSuffix()
+    {
+        // Act
+        var exception = Assert.Throws<ArgumentException>(() => Context.Create(["-c", "a.yaml", "-d", "relaxed"]));
+
+        // Assert: the message is the plain text, without "(Parameter 'args')"
+        Assert.Equal("--config and --config-data cannot be used together", exception.Message);
+    }
+
+    /// <summary>
     ///     Test that the configuration file and the configuration data cannot both be given.
     /// </summary>
     [Fact]

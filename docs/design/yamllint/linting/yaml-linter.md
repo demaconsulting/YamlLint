@@ -70,5 +70,5 @@ condition) is not caught.
 
 #### Callers
 
-- **LintCommand** (tool, added with the tool changes) — lints the paths of the command line.
+- **LintCommand** (tool) — lints the paths of the command line.
 - Applications that embed the library.

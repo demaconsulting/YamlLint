@@ -38,5 +38,5 @@ directory that does not exist, is not an error: the result is `null`. File exist
 
 #### Callers
 
-- **LintCommand** (tool, added with the tool changes) — discovers the configuration when none is named.
+- **LintCommand** (tool) — discovers the configuration when none is named.
 - Applications that embed the library.

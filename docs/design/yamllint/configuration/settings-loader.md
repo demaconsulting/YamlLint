@@ -89,6 +89,6 @@ are synchronous and not cancelable. I/O errors while reading a file (`IOExceptio
 
 #### Callers
 
-- **LintCommand** (tool, added with the tool changes) — loads the configuration that the user named or that was
+- **LintCommand** (tool) — loads the configuration that the user named or that was
   discovered.
 - Applications that embed the library.
