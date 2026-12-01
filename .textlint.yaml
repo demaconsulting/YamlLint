@@ -100,6 +100,16 @@ words:
   - yamlfix
   - yamldotnet
   - fixability
+  # Python and corpus terms of tools/YamlLint.Verify
+  - feff
+  - isinstance
+  - isoformat
+  - pythonioencoding
+  - pythonutf
+  - pyyaml
+  - realworld
+  - repr
+  - setrecursionlimit
 
 # Exclude common build artifacts, dependencies, and vendored third-party code
 ignorePaths:
@@ -112,6 +122,9 @@ ignorePaths:
   - "**/generated/**"
   - "**/AGENT_REPORT_*.md"
   - "**/.agent-logs/**"
+  # The git-ignored verification corpus and its manifest (tools/YamlLint.Verify)
+  - "**/.corpus/**"
+  - "**/corpus-sources.json"
   - "**/bin/**"
   - "**/obj/**"
   # ApiMark-generated API reference (regenerated on every build)
