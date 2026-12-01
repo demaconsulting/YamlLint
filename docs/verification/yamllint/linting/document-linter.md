@@ -21,7 +21,9 @@ N/A - standard test environment.
   not report.
 - A syntax problem is reported at error level without any enabled rule, together with the line-based findings, and is
   not suppressed by a directive or a rule ignore, but is skipped by `disable-file`.
-- `disable-line` with a rule suppresses only that rule on that line.
+- `disable-line` with a rule suppresses only that rule on that line, also for the token-based rules.
+- The first rule finding at the position of the syntax problem is dropped, and every other finding is kept; the
+  token-based rules run on the text before a syntax error.
 - A rule ignore skips matching paths only, does not apply to an unknown path or to another rule.
 - Problems are ordered by line, column, and rule identifier.
 - `null` arguments are rejected.
@@ -58,6 +60,22 @@ and the position of the error with no rule enabled. This scenario is tested by
 
 **DocumentLinter_Lint_SyntaxError_LineRulesStillRun**: A trailing space and a syntax error in one document are both
 reported. This scenario is tested by `DocumentLinter_Lint_SyntaxError_LineRulesStillRun`.
+
+**DocumentLinter_Lint_SyntaxError_TokenRulesStillRun**: A document without a start marker whose last line has an
+unclosed quote reports the missing marker and the syntax error. This scenario is tested by
+`DocumentLinter_Lint_SyntaxError_TokenRulesStillRun`.
+
+**DocumentLinter_Lint_FindingsAtSyntaxPosition_FirstIsDropped**: Two rule findings at the position of the syntax
+problem and one elsewhere leave the syntax problem, the finding elsewhere, and only the second finding at that
+position. This scenario is tested by `DocumentLinter_Lint_FindingsAtSyntaxPosition_FirstIsDropped`.
+
+**DocumentLinter_Lint_FindingsAwayFromSyntaxPosition_AreKept**: A finding at a position other than the syntax
+problem, and a finding in a document without a syntax problem, are kept. This scenario is tested by
+`DocumentLinter_Lint_FindingsAwayFromSyntaxPosition_AreKept`.
+
+**DocumentLinter_Lint_DirectiveForTokenRule_SuppressesItsFinding**: A disable-line comment on its own line, a
+disable comment, and a trailing disable-line comment each suppress the finding of `document-start` for their line.
+This scenario is tested by `DocumentLinter_Lint_DirectiveForTokenRule_SuppressesItsFinding`.
 
 **DocumentLinter_Lint_SyntaxError_NotSuppressedByDirectivesOrRuleIgnore**: After a disable-all directive, and with
 a rule that ignores the file, only the syntax problem remains. This scenario is tested by

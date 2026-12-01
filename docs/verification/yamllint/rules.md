@@ -62,14 +62,24 @@ created through the real catalog without options, with its own identifier and wi
 a problem that names an option that no rule has. This scenario is tested by
 `RulesSubsystem_ImplementedRules_CreateFromCatalog_AcceptDefaultsAndRejectUnknownOption`.
 
-**RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings**: A document with a trailing space and a
-carriage return and line feed on its first line, three blank lines, and a last line that is one character too long
-and has no final terminator is checked with every implemented rule; each rule reports its own finding at its own line
-and column. This scenario is tested by `RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings`.
+**RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings**: A document without a start marker, with a
+trailing space and a carriage return and line feed on its first line, three blank lines, and a last line that is one
+character too long and has no final terminator is checked with every implemented rule; each rule reports its own
+finding at its own line and column, the missing start marker at line 1 and the missing end marker at line 4. This
+scenario is tested by `RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings`.
 
-**RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports**: Five documents, each with exactly one kind of
-violation, are checked with every implemented rule; only the rule that the document violates reports. This scenario is
-tested by `RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports`.
+**RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports**: Seven documents, each with exactly one kind
+of violation, are checked with every implemented rule; only the rule that the document violates reports. This
+scenario is tested by `RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports`.
+
+**RulesSubsystem_TokenRules_OnTextWithSyntaxError_DoNotThrowAndStopAtFailure**: A document without a start marker
+and with an unclosed quote on its last line is checked with every implemented rule: the start marker is reported
+and, because the scanner never reached the end of the stream, no end marker. This scenario is tested by
+`RulesSubsystem_TokenRules_OnTextWithSyntaxError_DoNotThrowAndStopAtFailure`.
+
+**RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings**: Two documents with and without markers give the same
+findings of the marker rules with both line endings. This scenario is tested by
+`RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings`.
 
 **RulesSubsystem_Catalog_Lists_CannotBeChangedByCallers**: The lists of known and implemented rules are read-only when
 cast to `IList<string>`, and a rule is still created from an implemented name. This scenario is tested by
@@ -80,8 +90,8 @@ implemented accepts options of every kind, including a negative number, without 
 rule. This scenario is tested by `RulesSubsystem_UnimplementedRules_OptionsOfEveryKind_AreAcceptedWithoutRule`.
 
 **RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName**: For each option of
-`line-length`, `empty-lines`, and `new-lines`, a value of the wrong kind or out of range gives no rule and one
-problem that names the option. This scenario is tested by
+`line-length`, `empty-lines`, `new-lines`, `document-start`, and `document-end`, a value of the wrong kind or out of
+range gives no rule and one problem that names the option. This scenario is tested by
 `RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName`.
 
 **RulesSubsystem_ImplementedRulesWithoutOptions_AnyOption_IsReported**: `trailing-spaces` and

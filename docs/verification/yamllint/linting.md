@@ -19,7 +19,8 @@ working directory explicitly, so the tests do not depend on the current director
 - Every implemented rule has a sample text that makes it report through the engine, and the sample reports exactly
   that rule; a rule that is added to the catalog fails the test until its sample is added.
 - A syntax error is reported as an error-level `syntax` problem, together with the problems of the line-based rules
-  of the same file.
+  and of the token-based rules before the error; the first rule finding at the position of the syntax problem is
+  replaced by it.
 - Directive comments suppress by rule, by line, and by file, and do not suppress the syntax problem, except that a
   `disable-file` first line skips the whole file, as yamllint does, so that nothing is reported for it.
 - Ranges that are disabled and enabled again suppress only the lines in between, and directive-like text inside
@@ -98,3 +99,17 @@ interfaces. This scenario is tested by `LintingSubsystem_Result_ListsCannotBeCha
 Cancellation between two files or during a read cannot be triggered at a deterministic moment from a test, so only
 the already-canceled case is tested; the check of the token before each file and while a file is read is a design
 and review item. This scenario is tested by `LintingSubsystem_CanceledToken_ThrowsOperationCanceledException`.
+
+**LintingSubsystem_InvalidYaml_TokenRulesStillRunBeforeTheError**: A document without a start marker, with a trailing
+space and an unclosed quote, reports the missing marker, the trailing space, and the syntax error, in line and column
+order. This scenario is tested by `LintingSubsystem_InvalidYaml_TokenRulesStillRunBeforeTheError`.
+
+**LintingSubsystem_FindingAtSyntaxPosition_IsReplacedBySyntaxProblem**: A text that starts with a closing bracket has
+its syntax problem at 1:1, where `document-start` also reports; with that rule alone only the syntax problem remains,
+and with `document-end` enabled too, which reports at the same position and comes first, only the finding of
+`document-end` is dropped. This scenario is tested by
+`LintingSubsystem_FindingAtSyntaxPosition_IsReplacedBySyntaxProblem`.
+
+**LintingSubsystem_Directives_SuppressTokenRuleFindings**: Directives with a rule list, a disable-line, and a disable
+without a list each suppress the finding of `document-start`, and a directive for another rule does not. This
+scenario is tested by `LintingSubsystem_Directives_SuppressTokenRuleFindings`.

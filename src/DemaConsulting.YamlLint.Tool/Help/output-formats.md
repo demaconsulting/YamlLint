@@ -23,6 +23,7 @@ examples:
     save-as: bad.yaml
     description: A file with one error, a line of 98 characters.
     content: |
+      ---
       description: This sentence has many separate words, so this line is longer than eighty characters.
   - name: standard
     kind: command
@@ -30,21 +31,21 @@ examples:
     description: The default format, for people. Exits 1.
     content: '{{tool}} bad.yaml'
     exit: 1
-    expect: '1:81  error    line too long (98 > 80 characters)  (line-length)'
+    expect: '2:81  error    line too long (98 > 80 characters)  (line-length)'
   - name: parsable
     kind: command
     language: shell
     description: One line for each problem, for scripts. Exits 1.
     content: '{{tool}} -f parsable bad.yaml'
     exit: 1
-    expect: 'bad.yaml:1:81: [error] line too long (98 > 80 characters) (line-length)'
+    expect: 'bad.yaml:2:81: [error] line too long (98 > 80 characters) (line-length)'
   - name: github
     kind: command
     language: shell
     description: GitHub Actions annotations. Exits 1.
     content: '{{tool}} -f github bad.yaml'
     exit: 1
-    expect: '::error file=bad.yaml,line=1,col=81,title=line-length::'
+    expect: '::error file=bad.yaml,line=2,col=81,title=line-length::'
   - name: json
     kind: command
     language: shell
@@ -80,7 +81,7 @@ also go to the error output.
 
 ```text
 bad.yaml
-  1:81  error    line too long (98 > 80 characters)  (line-length)
+  2:81  error    line too long (98 > 80 characters)  (line-length)
 
 1 problem: 1 error, 0 warnings in 1 file
 Rule help: yamllint help line-length
@@ -91,14 +92,14 @@ All help topics: yamllint help
 problem, with no summary:
 
 ```text
-bad.yaml:1:81: [error] line too long (98 > 80 characters) (line-length)
+bad.yaml:2:81: [error] line too long (98 > 80 characters) (line-length)
 ```
 
 **github**: a workflow command for each problem, so that GitHub Actions
 marks the line in the pull request:
 
 ```text
-::error file=bad.yaml,line=1,col=81,title=line-length::line too long (98 > 80 characters) (line-length)
+::error file=bad.yaml,line=2,col=81,title=line-length::line too long (98 > 80 characters) (line-length)
 ```
 
 **json**: use it when you are an agent or a program. This is the shape:
@@ -109,7 +110,7 @@ marks the line in the pull request:
   "version": "<tool version>",
   "summary": { "filesChecked": 1, "errors": 1, "warnings": 0, "failures": 0, "exitCode": 1, "strict": false },
   "problems": [
-    { "file": "bad.yaml", "line": 1, "column": 81, "level": "error", "rule": "line-length",
+    { "file": "bad.yaml", "line": 2, "column": 81, "level": "error", "rule": "line-length",
       "message": "line too long (98 > 80 characters)", "helpCommand": "yamllint help line-length" }
   ],
   "failures": [],

@@ -17,11 +17,13 @@ examples:
     language: yaml
     save-as: no-final-newline.yaml
     description: A file whose last line, name, has no line feed after it. The tests supply this file.
-    content: 'name: demo'
+    content: |-
+      ---
+      name: demo
   - name: check-bad
     kind: command
     language: shell
-    description: Lint that file. The problem is at line 1, column 11. Exits 1.
+    description: Lint that file. The problem is at line 2, column 11. Exits 1.
     content: '{{tool}} no-final-newline.yaml'
     exit: 1
     expect: 'no new line character at the end of file'
@@ -30,7 +32,9 @@ examples:
     language: yaml
     save-as: final-newline.yaml
     description: The same text followed by a line feed.
-    content: 'name: demo'
+    content: |-
+      ---
+      name: demo
   - name: check-good
     kind: command
     language: shell
@@ -56,7 +60,8 @@ end with a line feed. Both `\n` and `\r\n` count as a line break. The rule is
 an error in the `default` and `relaxed` presets.
 
 **Reported as** `no new line character at the end of file` at the last line,
-one column after its last character: `name: demo` is `1:11`.
+one column after its last character: `name: demo` on the second line, after the
+line `---`, is `2:11`.
 
 **Options.** None. A configuration that gives this rule an option is an error.
 
@@ -66,6 +71,7 @@ tests supply `no-final-newline.yaml`; to try it, save the text without
 pressing Enter at the end.
 
 ```yaml
+---
 name: demo
 ```
 

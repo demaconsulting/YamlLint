@@ -341,8 +341,8 @@ sections:
 
       - id: YamlLint-System-TokenRules
         title: >-
-          The library shall check the document markers, the spacing around colons, commas, hyphens, braces, and
-          brackets, and the comments of a YAML file with the rules and messages of yamllint.
+          The library shall check the rules of yamllint that need the tokens of the YAML text, such as the document
+          markers, with the message and position of yamllint.
         tags: [system]
         justification: |
           These rules need the structure of the YAML text, not just its lines. A project that moves from yamllint
@@ -351,6 +351,7 @@ sections:
         children:
           - YamlLint-Rules-TokenView
           - YamlLint-Rules-CommentView
+          - YamlLint-Rules-DocumentMarkers
           - YamlLint-OTS-YamlDotNet-Tokens-Kinds
           - YamlLint-OTS-YamlDotNet-Tokens-Offsets
           - YamlLint-OTS-YamlDotNet-Tokens-Extents
@@ -358,6 +359,9 @@ sections:
           - YamlLint-OTS-YamlDotNet-Tokens-StartOffsets
           - YamlLint-OTS-YamlDotNet-Comments-BlockScalarHeader
           - YamlLint-OTS-YamlDotNet-Comments-Crlf
+        tests:
+          - YamlLint_Lint_TokenRuleViolations_ReportsProblems
+          - YamlLint_Lint_TokenRulePresets_FollowTheirDefinition
 
       - id: YamlLint-System-TokenRulesOnInvalidYaml
         title: >-
@@ -369,8 +373,12 @@ sections:
           is wrong.
         children:
           - YamlLint-Rules-TokenFailure
+          - YamlLint-Linting-TokenRulesDespiteSyntaxErrors
+          - YamlLint-Linting-SyntaxPosition
           - YamlLint-OTS-YamlDotNet-Tokens-TabAfterValue
           - YamlLint-OTS-YamlDotNet-Failure-GluedComment
+        tests:
+          - YamlLint_Lint_TokenRulesOnInvalidYaml_ReportsSyntaxAndEarlierProblems
 
       - id: YamlLint-System-Directives
         title: >-
@@ -388,8 +396,10 @@ sections:
           - YamlLint-Linting-DirectiveLine
           - YamlLint-Linting-DirectiveRuleLists
           - YamlLint-Linting-DirectiveCommentsOnly
+          - YamlLint-Linting-DirectivesTokenRules
         tests:
           - YamlLint_Lint_DirectiveComments_SuppressProblems
+          - YamlLint_Lint_TokenRulesAndDirectives_SuppressProblems
 
       - id: YamlLint-System-DisableFile
         title: >-

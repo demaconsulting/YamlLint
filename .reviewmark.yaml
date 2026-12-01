@@ -236,6 +236,7 @@ reviews:
       - "test/**/Linting/LintingSubsystemTests.cs"
       - "test/**/TestSupport/TempDirectory.cs"
       - "test/**/TestSupport/Yaml.cs"
+      - "test/**/TestSupport/TestSettings.cs"
 
   - id: YamlLint-Linting-YamlLinter
     title: Review that YamlLint Linting YamlLinter Implementation is Correct
@@ -466,6 +467,34 @@ reviews:
       - "docs/verification/yamllint/rules/new-lines-rule.md"
       - "src/**/Rules/NewLinesRule.cs"
       - "test/**/Rules/NewLinesRuleTests.cs"
+
+  - id: YamlLint-Rules-DocumentStartRule
+    title: Review that YamlLint Rules DocumentStartRule Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/document-start-rule.yaml"
+      - "docs/design/yamllint/rules/document-start-rule.md"
+      - "docs/verification/yamllint/rules/document-start-rule.md"
+      - "src/**/Rules/DocumentStartRule.cs"
+      - "test/**/Rules/DocumentStartRuleTests.cs"
+
+  - id: YamlLint-Rules-DocumentEndRule
+    title: Review that YamlLint Rules DocumentEndRule Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/document-end-rule.yaml"
+      - "docs/design/yamllint/rules/document-end-rule.md"
+      - "docs/verification/yamllint/rules/document-end-rule.md"
+      - "src/**/Rules/DocumentEndRule.cs"
+      - "test/**/Rules/DocumentEndRuleTests.cs"
 
   # YamlLintTool - Specials
   - id: YamlLintTool-Architecture

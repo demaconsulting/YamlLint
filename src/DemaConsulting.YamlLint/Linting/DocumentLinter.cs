@@ -35,10 +35,12 @@ namespace DemaConsulting.YamlLint.Linting;
 ///         ends the work: as in yamllint, the file is skipped, so it has no problems at all, a syntax
 ///         problem included. Otherwise it reports a YAML syntax error as the problem
 ///         <c>syntax</c> (always, at level error, and not suppressed by the other directives or by ignore
-///         patterns), runs every configured rule on the lines of the document
+///         patterns), runs every configured rule on the document, the line-based rules on every line and the
+///         token-based rules on the tokens that were read before the syntax error,
 ///         even when the document has a syntax error, drops the findings that the ignore patterns of a rule
-///         or the directive comments suppress, and returns the problems ordered by line, column, and rule
-///         identifier.
+///         or the directive comments suppress, drops the first rule finding at the position of the syntax
+///         problem (as yamllint does, the syntax problem takes its place), and returns the problems ordered by
+///         line, column, and rule identifier.
 ///     </para>
 ///     <para>
 ///         The unit is stateless and safe for concurrent use; the rules are immutable. It performs no I/O and
@@ -133,12 +135,15 @@ internal static class DocumentLinter
         var problems = new List<LintProblem>();
 
         // The syntax problem is not a rule: the rule directives and the ignore patterns do not apply to it
+        (int Line, int Column)? syntaxPosition = null;
         if (SyntaxChecker.Check(document.Text) is { } syntax)
         {
             problems.Add(new LintProblem(displayPath, syntax.Line, syntax.Column, RuleLevel.Error, SyntaxRuleId, syntax.Message));
+            syntaxPosition = (syntax.Line, syntax.Column);
         }
 
-        // The line-based rules run on every line, whether or not the text is well-formed YAML
+        // The rules run on the lines and on the tokens that were read before the syntax error, whether or not
+        // the text is well-formed YAML
         foreach (var configured in rules)
         {
             if (ignorePath is not null && configured.Ignore is { } ignore && ignore.IsIgnored(ignorePath))
@@ -153,6 +158,19 @@ internal static class DocumentLinter
         }
 
         problems.Sort(Compare);
+
+        // yamllint reports the syntax problem in place of the first rule finding at the same position, so the
+        // syntax problem is not shown twice in the same spot; later findings there stay
+        if (syntaxPosition is { } position)
+        {
+            var duplicate = problems.FindIndex(p =>
+                p.RuleId != SyntaxRuleId && p.Line == position.Line && p.Column == position.Column);
+            if (duplicate >= 0)
+            {
+                problems.RemoveAt(duplicate);
+            }
+        }
+
         return problems;
     }
 

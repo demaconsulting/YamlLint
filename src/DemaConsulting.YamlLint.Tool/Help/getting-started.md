@@ -70,6 +70,7 @@ examples:
     save-as: sample.yaml
     description: A file with one problem, a line of 98 characters.
     content: |
+      ---
       description: This sentence has many separate words, so this line is longer than eighty characters.
   - name: lint-sample
     kind: command
@@ -127,7 +128,7 @@ a temporary folder, for `--validate`.
 
    ```text
    sample.yaml
-     1:81  error    line too long (98 > 80 characters)  (line-length)
+     2:81  error    line too long (98 > 80 characters)  (line-length)
    ```
 
    Read it as `line:column  level  message  (rule)`. The exit code is 1

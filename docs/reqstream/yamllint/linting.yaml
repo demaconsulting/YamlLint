@@ -74,6 +74,41 @@ sections:
             tests:
               - LintingSubsystem_InvalidYaml_ReportsSyntaxProblemAndLineRulesStillRun
 
+          - id: YamlLint-Linting-TokenRulesDespiteSyntaxErrors
+            title: >-
+              The Linting subsystem shall run the token-based rules on the part of a document that precedes a
+              syntax error.
+            justification: |
+              The user must be told about the problems that can still be found before the error, so that one run
+              shows everything that is wrong.
+            children:
+              - YamlLint-DocumentLinter-TokenRulesDespiteSyntaxErrors
+            tests:
+              - LintingSubsystem_InvalidYaml_TokenRulesStillRunBeforeTheError
+
+          - id: YamlLint-Linting-SyntaxPosition
+            title: >-
+              The Linting subsystem shall report the syntax problem in place of the first rule finding at its
+              position.
+            justification: |
+              yamllint does not report the same spot twice, and the users of its output expect the same list.
+            children:
+              - YamlLint-DocumentLinter-SyntaxPosition
+              - YamlLint-DocumentLinter-SyntaxPositionOthers
+            tests:
+              - LintingSubsystem_FindingAtSyntaxPosition_IsReplacedBySyntaxProblem
+
+          - id: YamlLint-Linting-DirectivesTokenRules
+            title: >-
+              The Linting subsystem shall honor the directive comments for the token-based rules.
+            justification: |
+              A project silences a finding of any rule with a directive comment, whether the rule reads lines or
+              tokens.
+            children:
+              - YamlLint-DocumentLinter-DirectivesTokenRules
+            tests:
+              - LintingSubsystem_Directives_SuppressTokenRuleFindings
+
           - id: YamlLint-Linting-Directives
             title: >-
               The Linting subsystem shall honor `# yamllint disable` and `# yamllint enable` comments, which

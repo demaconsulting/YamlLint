@@ -217,7 +217,7 @@ public class YamlLintTests
         temp.WriteFile(".github/workflows/ci.yml", TrailingSpaceLine + "\n");
         temp.WriteFile("generated/skip.yaml", TrailingSpaceLine + "\n");
         temp.WriteFile("notes.txt", TrailingSpaceLine + "\n");
-        var settings = YamlLintSettings.Default with { Ignore = IgnorePatternSet.Parse("generated/") };
+        var settings = TestSettings.LineRules with { Ignore = IgnorePatternSet.Parse("generated/") };
 
         // Act: lint the working directory
         var result = await YamlLinter.LintFilesAsync(
@@ -234,15 +234,15 @@ public class YamlLintTests
     [Fact]
     public void YamlLint_Lint_LineRuleViolations_ReportsProblems()
     {
-        // Arrange: a text that violates all five implemented rules
+        // Arrange: a text that violates all five implemented line rules
         var text = "a: 1 \r\n\r\n\r\n\r\nb: " + new string('x', 40) + " " + new string('y', 40);
 
-        // Act: lint with the default settings
-        var problems = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Default).Problems;
+        // Act: lint with the default settings without the rules that read the tokens
+        var problems = YamlLinter.LintText(text, "a.yaml", TestSettings.LineRules).Problems;
 
-        // Assert: each implemented rule reports
+        // Assert: each line rule reports
         Assert.Equal(
-            RuleCatalog.ImplementedRuleIds,
+            ["empty-lines", "line-length", "new-line-at-end-of-file", "new-lines", "trailing-spaces"],
             problems.Select(p => p.RuleId).Distinct().Order(StringComparer.Ordinal));
     }
 
@@ -252,8 +252,8 @@ public class YamlLintTests
     [Fact]
     public void YamlLint_Lint_InvalidYaml_ReportsSyntaxProblem()
     {
-        // Arrange: a mapping with a wrongly indented key
-        var text = Yaml.Lines("a:", "  b: 1", " c: 2");
+        // Arrange: a mapping with a wrongly indented key, after a document start marker
+        var text = Yaml.Lines("---", "a:", "  b: 1", " c: 2");
 
         // Act: lint with the default settings
         var problems = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Default).Problems;
@@ -263,7 +263,7 @@ public class YamlLintTests
         Assert.Multiple(
             () => Assert.Equal("syntax", problem.RuleId),
             () => Assert.Equal(RuleLevel.Error, problem.Level),
-            () => Assert.Equal((3, 2), (problem.Line, problem.Column)));
+            () => Assert.Equal((4, 2), (problem.Line, problem.Column)));
     }
 
     /// <summary>
@@ -282,8 +282,8 @@ public class YamlLintTests
             "b: 2  # yamllint disable-line rule:trailing-spaces" + Yaml.Spaces(1),
             TrailingSpaceLine);
 
-        // Act: lint with the default settings
-        var problems = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Default).Problems;
+        // Act: lint with the default settings without the rules that read the tokens
+        var problems = YamlLinter.LintText(text, "a.yaml", TestSettings.LineRules).Problems;
 
         // Assert: only the uncovered line is reported
         Assert.Equal([7], problems.Select(p => p.Line));
@@ -319,8 +319,8 @@ public class YamlLintTests
         var text = Yaml.LinesWithoutFinalNewline("a: 1", "b: 2" + Yaml.Spaces(2));
 
         // Act: lint twice
-        var first = YamlLinter.LintText(text, "dir/a.yaml", YamlLintSettings.Default).Problems;
-        var second = YamlLinter.LintText(text, "dir/a.yaml", YamlLintSettings.Default).Problems;
+        var first = YamlLinter.LintText(text, "dir/a.yaml", TestSettings.LineRules).Problems;
+        var second = YamlLinter.LintText(text, "dir/a.yaml", TestSettings.LineRules).Problems;
 
         // Assert: every field is set and the order is the same in both runs
         Assert.Multiple(
@@ -348,7 +348,7 @@ public class YamlLintTests
         var result = await YamlLinter.LintFilesAsync(
             new LintFilesRequest
             {
-                Settings = YamlLintSettings.Default,
+                Settings = TestSettings.LineRules,
                 WorkingDirectory = temp.Path,
                 Paths = ["missing.yaml", "binary.yaml", "bad.yaml"]
             },
@@ -458,15 +458,16 @@ public class YamlLintTests
     [Fact]
     public void YamlLint_Lint_SyntaxErrorAndLineRule_ReportsBoth()
     {
-        // Arrange: a wrongly indented key (syntax) on a line that also has trailing spaces (line rule)
-        var text = Yaml.Lines("a:", "  b: 1", " c: 2" + Yaml.Spaces(1));
+        // Arrange: a wrongly indented key (syntax) on a line that also has trailing spaces (line rule), after a
+        // document start marker
+        var text = Yaml.Lines("---", "a:", "  b: 1", " c: 2" + Yaml.Spaces(1));
 
         // Act: lint with the default settings
         var problems = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Default).Problems;
 
         // Assert: both the syntax problem and the line-rule problem are returned, in line and column order
         Assert.Equal(
-            [("syntax", 3, 2), ("trailing-spaces", 3, 6)],
+            [("syntax", 4, 2), ("trailing-spaces", 4, 6)],
             problems.Select(p => (p.RuleId, p.Line, p.Column)));
     }
 
@@ -481,9 +482,9 @@ public class YamlLintTests
         var withDirective = Yaml.Lines(["# yamllint disable-file", .. body]);
         var withoutDirective = Yaml.Lines(body);
 
-        // Act: lint both with the default settings
-        var suppressed = YamlLinter.LintText(withDirective, "a.yaml", YamlLintSettings.Default).Problems;
-        var reported = YamlLinter.LintText(withoutDirective, "a.yaml", YamlLintSettings.Default).Problems;
+        // Act: lint both with the default settings without the rules that read the tokens
+        var suppressed = YamlLinter.LintText(withDirective, "a.yaml", TestSettings.LineRules).Problems;
+        var reported = YamlLinter.LintText(withoutDirective, "a.yaml", TestSettings.LineRules).Problems;
 
         // Assert: the same text reports problems without the directive and none with it
         Assert.Multiple(
@@ -501,9 +502,9 @@ public class YamlLintTests
         var invalid = Yaml.Lines("# yamllint disable-file", "a:", "  b: 1", " c: 2");
         var withoutDirective = Yaml.Lines("a:", "  b: 1", " c: 2");
 
-        // Act: lint both with the default settings
-        var skipped = YamlLinter.LintText(invalid, "a.yaml", YamlLintSettings.Default).Problems;
-        var reported = YamlLinter.LintText(withoutDirective, "a.yaml", YamlLintSettings.Default).Problems;
+        // Act: lint both with the default settings without the rules that read the tokens
+        var skipped = YamlLinter.LintText(invalid, "a.yaml", TestSettings.LineRules).Problems;
+        var reported = YamlLinter.LintText(withoutDirective, "a.yaml", TestSettings.LineRules).Problems;
 
         // Assert: the syntax problem is reported without the directive and nothing is reported with it
         Assert.Multiple(
@@ -521,7 +522,7 @@ public class YamlLintTests
         using var temp = new TempDirectory();
         temp.WriteFile("skip.yaml", TrailingSpaceLine + "\n");
         temp.WriteFile("keep.yaml", TrailingSpaceLine + "\n");
-        var settings = YamlLintSettings.Default.WithRule(
+        var settings = TestSettings.LineRules.WithRule(
             "trailing-spaces",
             RuleSettings.Enable() with { Ignore = IgnorePatternSet.Parse("skip.yaml") });
 
@@ -544,8 +545,11 @@ public class YamlLintTests
     [Fact]
     public void YamlLint_Lint_EachRule_ReportsMessageAndLocation()
     {
-        // Arrange: one text per rule, each violating only that rule under the default settings
-        var settings = YamlLintSettings.Default;
+        // Arrange: one text per rule, each violating only that rule; the line rules use the default settings
+        // without the rules that read the tokens, and the two document marker rules the default settings with
+        // document-end turned on, which the default settings leave off
+        var settings = TestSettings.LineRules;
+        var markerSettings = YamlLintSettings.Default.WithRule("document-end", RuleSettings.Enable(RuleLevel.Warning));
         var longLine = "b: " + new string('x', 40) + " " + new string('y', 40);
 
         // Act: lint each text
@@ -555,6 +559,8 @@ public class YamlLintTests
         var wrongNewLine = YamlLinter.LintText(Yaml.LinesCrlf("a: 1", "b: 2"), "w.yaml", settings).Problems;
         var emptyLines = YamlLinter.LintText(Yaml.Lines("a: 1", "", "", "", "b: 2"), "e.yaml", settings).Problems;
         var syntax = YamlLinter.LintText(Yaml.Lines("a:", "  b: 1", " c: 2"), "s.yaml", settings).Problems;
+        var noStart = YamlLinter.LintText(Yaml.Lines("a: 1", "..."), "ds.yaml", markerSettings).Problems;
+        var noEnd = YamlLinter.LintText(Yaml.Lines("---", "a: 1"), "de.yaml", markerSettings).Problems;
 
         // Assert: complete problems, with file, position, level, rule, and message
         Assert.Multiple(
@@ -565,6 +571,8 @@ public class YamlLintTests
                 [new LintProblem("w.yaml", 1, 5, RuleLevel.Error, "new-lines", "wrong new line character: expected \\n")],
                 wrongNewLine),
             () => Assert.Equal([new LintProblem("e.yaml", 4, 1, RuleLevel.Error, "empty-lines", "too many blank lines (3 > 2)")], emptyLines),
+            () => Assert.Equal([new LintProblem("ds.yaml", 1, 1, RuleLevel.Warning, "document-start", "missing document start \"---\"")], noStart),
+            () => Assert.Equal([new LintProblem("de.yaml", 2, 1, RuleLevel.Warning, "document-end", "missing document end \"...\"")], noEnd),
             () => Assert.Equal(("s.yaml", 3, 2, RuleLevel.Error, "syntax"), (syntax[0].FilePath, syntax[0].Line, syntax[0].Column, syntax[0].Level, syntax[0].RuleId)),
             () => Assert.False(string.IsNullOrWhiteSpace(syntax[0].Message)));
     }
@@ -585,5 +593,111 @@ public class YamlLintTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => YamlLinter.LintFilesAsync(
             new LintFilesRequest { Settings = YamlLintSettings.Default, WorkingDirectory = temp.Path },
             source.Token));
+    }
+
+    /// <summary>
+    ///     Test that the document marker rules report a missing and a forbidden marker with the yamllint message at
+    ///     the yamllint position.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_TokenRuleViolations_ReportsProblems()
+    {
+        // Arrange: a first document without a start marker followed by a second one, and the marker rules
+        // required in one set of settings and forbidden in another
+        var required = new YamlLintSettings()
+            .WithRule("document-start", RuleSettings.Enable(RuleLevel.Warning))
+            .WithRule("document-end", RuleSettings.Enable(RuleLevel.Error));
+        var forbidden = new YamlLintSettings()
+            .WithRule("document-start", RuleSettings.Enable(RuleLevel.Warning, ("present", OptionValue.Boolean(false))))
+            .WithRule("document-end", RuleSettings.Enable(RuleLevel.Error, ("present", OptionValue.Boolean(false))));
+        var missing = Yaml.Lines("a: 1", "---", "b: 2");
+        var present = Yaml.Lines("---", "a: 1", "...", "---", "b: 2", "...");
+
+        // Act: lint the texts
+        var missingProblems = YamlLinter.LintText(missing, "m.yaml", required).Problems;
+        var forbiddenProblems = YamlLinter.LintText(present, "f.yaml", forbidden).Problems;
+
+        // Assert: the messages, positions, and levels of yamllint
+        Assert.Multiple(
+            () => Assert.Equal(
+                [
+                    new LintProblem("m.yaml", 1, 1, RuleLevel.Warning, "document-start", "missing document start \"---\""),
+                    new LintProblem("m.yaml", 2, 1, RuleLevel.Error, "document-end", "missing document end \"...\""),
+                    new LintProblem("m.yaml", 3, 1, RuleLevel.Error, "document-end", "missing document end \"...\"")
+                ],
+                missingProblems),
+            () => Assert.Equal(
+                [
+                    new LintProblem("f.yaml", 1, 1, RuleLevel.Warning, "document-start", "found forbidden document start \"---\""),
+                    new LintProblem("f.yaml", 3, 1, RuleLevel.Error, "document-end", "found forbidden document end \"...\""),
+                    new LintProblem("f.yaml", 4, 1, RuleLevel.Warning, "document-start", "found forbidden document start \"---\""),
+                    new LintProblem("f.yaml", 6, 1, RuleLevel.Error, "document-end", "found forbidden document end \"...\"")
+                ],
+                forbiddenProblems));
+    }
+
+    /// <summary>
+    ///     Test that the token-based rules check the part of a file before a syntax error, and that the syntax
+    ///     problem is reported with them.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_TokenRulesOnInvalidYaml_ReportsSyntaxAndEarlierProblems()
+    {
+        // Arrange: a document without a start marker whose last line has a quoted scalar that is never closed
+        var text = Yaml.Lines("a: 1", "b: 'x");
+
+        // Act: lint with the default settings
+        var problems = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Default).Problems;
+
+        // Assert: the missing marker before the error and the syntax problem are both returned, in order
+        Assert.Equal(
+            [("document-start", 1, 1, RuleLevel.Warning), ("syntax", 2, 4, RuleLevel.Error)],
+            problems.Select(p => (p.RuleId, p.Line, p.Column, p.Level)));
+    }
+
+    /// <summary>
+    ///     Test that directive comments suppress the problems of the token-based rules.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_TokenRulesAndDirectives_SuppressProblems()
+    {
+        // Arrange: three documents that lack the start marker, each with a directive that covers the first line
+        // of content, and one that nothing covers
+        var covered = new[]
+        {
+            Yaml.Lines("# yamllint disable-line rule:document-start", "a: 1"),
+            Yaml.Lines("# yamllint disable rule:document-start", "a: 1"),
+            Yaml.Lines("a: 1  # yamllint disable-line rule:document-start")
+        };
+        var uncovered = Yaml.Lines("# yamllint disable rule:trailing-spaces", "a: 1");
+
+        // Act: lint all of them with the default settings
+        var suppressed = covered.Select(t => YamlLinter.LintText(t, "a.yaml", YamlLintSettings.Default).Problems).ToList();
+        var reported = YamlLinter.LintText(uncovered, "a.yaml", YamlLintSettings.Default).Problems;
+
+        // Assert: the covered documents have no problem, and the other still has the missing marker
+        Assert.Multiple(
+            () => Assert.All(suppressed, Assert.Empty),
+            () => Assert.Equal([("document-start", 2, 1)], reported.Select(p => (p.RuleId, p.Line, p.Column))));
+    }
+
+    /// <summary>
+    ///     Test that the presets follow their definitions for the document marker rules: the default settings
+    ///     require the start marker as a warning and leave the end marker off, and the relaxed settings leave both off.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_TokenRulePresets_FollowTheirDefinition()
+    {
+        // Arrange: a document without start and end markers
+        var text = Yaml.Lines("a: 1");
+
+        // Act: lint with both presets
+        var byDefault = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Default).Problems;
+        var relaxed = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Relaxed).Problems;
+
+        // Assert: only the default settings report, a warning from document-start
+        Assert.Multiple(
+            () => Assert.Equal([("document-start", RuleLevel.Warning)], byDefault.Select(p => (p.RuleId, p.Level))),
+            () => Assert.Empty(relaxed));
     }
 }

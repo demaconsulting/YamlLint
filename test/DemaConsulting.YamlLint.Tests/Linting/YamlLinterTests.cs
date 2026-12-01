@@ -38,7 +38,7 @@ public class YamlLinterTests
     /// <param name="text">The text.</param>
     /// <returns>The problems.</returns>
     private static IReadOnlyList<LintProblem> LintDefault(string text) =>
-        YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Default).Problems;
+        YamlLinter.LintText(text, "a.yaml", TestSettings.LineRules).Problems;
 
     /// <summary>
     ///     Reduces problems to line, column, and rule for compact assertions.
@@ -203,7 +203,7 @@ public class YamlLinterTests
     public void YamlLinter_LintText_RuleDisabledInSettings_ReportsNothing()
     {
         // Arrange: default settings with trailing-spaces disabled
-        var settings = YamlLintSettings.Default.WithRule("trailing-spaces", RuleSettings.Disable());
+        var settings = TestSettings.LineRules.WithRule("trailing-spaces", RuleSettings.Disable());
 
         // Act: lint a line with a trailing space
         var result = YamlLinter.LintText(Yaml.Lines("a: 1" + Yaml.Spaces(1)), "a.yaml", settings);
@@ -219,7 +219,7 @@ public class YamlLinterTests
     public void YamlLinter_LintText_RuleOptionsInSettings_ChangeResult()
     {
         // Arrange: line-length with a maximum of 5
-        var settings = YamlLintSettings.Default.WithRule(
+        var settings = TestSettings.LineRules.WithRule(
             "line-length",
             RuleSettings.Enable(RuleLevel.Error, ("max", OptionValue.Integer(5))));
 
@@ -275,7 +275,7 @@ public class YamlLinterTests
     public void YamlLinter_LintText_RuleIgnore_UsesDisplayPath(string displayPath, int expectedProblems)
     {
         // Arrange: a rule that ignores the generated directory
-        var settings = YamlLintSettings.Default.WithRule(
+        var settings = TestSettings.LineRules.WithRule(
             "trailing-spaces",
             RuleSettings.Enable() with { Ignore = IgnorePatternSet.Parse("generated/") });
 
@@ -296,7 +296,7 @@ public class YamlLinterTests
         var text = Yaml.Lines("a: 1" + Yaml.Spaces(1));
 
         // Act: lint under a path with a directory
-        var problems = YamlLinter.LintText(text, "config/app.yaml", YamlLintSettings.Default).Problems;
+        var problems = YamlLinter.LintText(text, "config/app.yaml", TestSettings.LineRules).Problems;
 
         // Assert: the problem has the path
         Assert.Equal("config/app.yaml", Assert.Single(problems).FilePath);

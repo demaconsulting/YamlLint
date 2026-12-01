@@ -183,7 +183,7 @@ public class ProgramTests
     {
         // Arrange: a temporary working directory with a clean file
         using var sandbox = new LintSandbox();
-        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        sandbox.Write(".yamllint.yaml", "---\nextends: default\n");
         sandbox.Write("a.yaml", LintSandbox.CleanYaml);
 
         // Act: execute the operation being tested

@@ -37,6 +37,7 @@ examples:
     save-as: long.yaml
     description: A line of 98 characters, which is over the maximum of 90 that the configuration sets.
     content: |
+      ---
       description: This sentence has many separate words, so this line is longer than eighty characters.
   - name: generated
     kind: source
@@ -44,6 +45,7 @@ examples:
     save-as: generated/big.yaml
     description: A file in a folder that the ignore list of the configuration skips.
     content: |
+      ---
       description: This sentence has many separate words, so this line is longer than eighty characters.
   - name: broken
     kind: source

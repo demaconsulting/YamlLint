@@ -37,6 +37,7 @@ examples:
     save-as: src/app.yaml
     description: A file in a folder, with one line of 98 characters.
     content: |
+      ---
       description: This sentence has many separate words, so this line is longer than eighty characters.
   - name: lint-directory
     kind: command

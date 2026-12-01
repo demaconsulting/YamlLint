@@ -42,9 +42,16 @@ the rule that a syntax problem is always reported, and it follows yamllint, whic
 directives (`disable`, `enable`, `disable-line`) and the ignore patterns of the rules are not consulted for it. (3) For each configured rule: skip it when `ignorePath` is not `null`
 and the rule's ignore set matches it; run it on the document, and for each finding that the directives do not
 disable for the finding's line, add a problem with the rule's identifier and level. (4) Sort the problems by line,
-then column, then rule identifier with ordinal comparison, then message.
+then column, then rule identifier with ordinal comparison, then message. (5) When there is a syntax problem, remove
+exactly one other problem that has the same line and column as it: the first one in the order of (4). yamllint
+reports the syntax problem in place of the first rule finding at its position, so a position is not reported twice;
+a second finding at the position stays. yamllint takes the first finding in the order in which it runs the rules,
+which is the order of the configuration; this unit takes the first in the order of the problems, which is the order
+of the rule identifiers, so they can differ when more than one rule reports at that position.
 
 The line-based rules run whether or not the document parsed, because they look at lines and not at YAML structure.
+The token-based rules run too, on the tokens that the scanner read before the syntax error; they check the text before
+the error.
 
 #### Error Handling
 
@@ -59,7 +66,7 @@ data. The unit is synchronous and not cancelable.
 - **DirectiveMap** — the suppressions.
 - **IgnorePatternSet** (file selection subsystem) — the per-rule ignore patterns.
 - **YamlLintSettings**, **RuleSettings**, **RuleLevel** (configuration subsystem) — what to run and at which level.
-- **SourceDocument** (rules subsystem) — the line view of the document.
+- **SourceDocument** (rules subsystem) — the line and token views of the document.
 
 #### Callers
 

@@ -39,11 +39,15 @@ namespace DemaConsulting.YamlLint.Rules;
 ///     </para>
 ///     <para>
 ///         <b>Implemented now:</b> the problems of these rules are reported; every other rule is accepted in
-///         configuration, with its options, but not checked. This table matches this version; the authority is
+///         configuration, with its options, but not checked. The line-based rules read the lines of a file; the rules
+///         <c>document-start</c> and <c>document-end</c> read the tokens of the YAML text, and on a file with a
+///         syntax error they check the text before the error. This table matches this version; the authority is
 ///         <c>RuleCatalog.ImplementedRuleIds</c>.
 ///     </para>
 ///     <list type="table">
 ///         <listheader><term>Rule id</term><description>Options (default) and what is reported</description></listheader>
+///         <item><term><c>document-end</c></term><description>Option <c>present</c> (boolean, default true). With <c>present</c> on, a document that is followed by another document or by the end of the file without the marker <c>...</c>; with it off, every marker <c>...</c>.</description></item>
+///         <item><term><c>document-start</c></term><description>Option <c>present</c> (boolean, default true). With <c>present</c> on, a document that does not start with the marker <c>---</c>; with it off, every marker <c>---</c>.</description></item>
 ///         <item><term><c>line-length</c></term><description>Options <c>max</c> (whole number from 0 to 2147483647, default 80), <c>allow-non-breakable-words</c> (boolean, default true), and <c>allow-non-breakable-inline-mappings</c> (boolean, default false). A line longer than <c>max</c> characters.</description></item>
 ///         <item><term><c>trailing-spaces</c></term><description>No options. Spaces at the end of a line.</description></item>
 ///         <item><term><c>new-line-at-end-of-file</c></term><description>No options. A non-empty file that does not end with a line break.</description></item>

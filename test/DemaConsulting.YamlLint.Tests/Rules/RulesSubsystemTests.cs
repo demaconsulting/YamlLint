@@ -275,6 +275,12 @@ public class RulesSubsystemTests
     [InlineData("new-lines", "type", "integer")]
     [InlineData("new-lines", "type", "text")]
     [InlineData("new-lines", "type", "list")]
+    [InlineData("document-start", "present", "integer")]
+    [InlineData("document-start", "present", "text")]
+    [InlineData("document-start", "present", "list")]
+    [InlineData("document-end", "present", "integer")]
+    [InlineData("document-end", "present", "text")]
+    [InlineData("document-end", "present", "list")]
     public void RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName(string ruleId, string option, string kind)
     {
         // Arrange: one option with a value that the rule cannot accept
@@ -336,6 +342,8 @@ public class RulesSubsystemTests
         Assert.Equal([new RuleFinding(5, 82, "no new line character at the end of file")], findings["new-line-at-end-of-file"]);
         Assert.Equal([new RuleFinding(5, 81, "line too long (81 > 80 characters)")], findings["line-length"]);
         Assert.Equal([new RuleFinding(4, 1, "too many blank lines (3 > 2)")], findings["empty-lines"]);
+        Assert.Equal([new RuleFinding(1, 1, "missing document start \"---\"")], findings["document-start"]);
+        Assert.Equal([new RuleFinding(4, 1, "missing document end \"...\"")], findings["document-end"]);
     }
 
     /// <summary>
@@ -345,14 +353,17 @@ public class RulesSubsystemTests
     [Fact]
     public void RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports()
     {
-        // Arrange: five documents, each with exactly one kind of violation
+        // Arrange: seven documents, each with exactly one kind of violation; every document that is not about the
+        // document markers starts with a marker and ends with an end marker
         var documents = new Dictionary<string, string>
         {
-            ["trailing-spaces"] = Yaml.Lines("a: 1 ", "b: 2"),
-            ["new-line-at-end-of-file"] = Yaml.LinesWithoutFinalNewline("a: 1", "b: 2"),
-            ["new-lines"] = Yaml.LinesCrlf("a: 1", "b: 2"),
-            ["line-length"] = Yaml.Lines("a: 1", "a " + new string('b', 79)),
-            ["empty-lines"] = Yaml.Lines("a: 1", string.Empty, string.Empty, string.Empty, "b: 2")
+            ["trailing-spaces"] = Yaml.Lines("---", "a: 1 ", "b: 2", "..."),
+            ["new-line-at-end-of-file"] = Yaml.LinesWithoutFinalNewline("---", "a: 1", "b: 2", "..."),
+            ["new-lines"] = Yaml.LinesCrlf("---", "a: 1", "b: 2", "..."),
+            ["line-length"] = Yaml.Lines("---", "a: 1", "b: " + new string('x', 78), "..."),
+            ["empty-lines"] = Yaml.Lines("---", "a: 1", string.Empty, string.Empty, string.Empty, "b: 2", "..."),
+            ["document-start"] = Yaml.Lines("a: 1", "b: 2", "..."),
+            ["document-end"] = Yaml.Lines("---", "a: 1", "b: 2")
         };
 
         // Act: check each document with every implemented rule
@@ -362,6 +373,45 @@ public class RulesSubsystemTests
         foreach (var (violated, byRule) in results)
         {
             Assert.All(byRule, r => Assert.Equal(r.Key == violated, r.Value.Count > 0));
+        }
+    }
+
+    /// <summary>
+    ///     Validates that the rules that read tokens do not throw on a document with a syntax error and report
+    ///     only on the tokens that were read before it.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_TokenRules_OnTextWithSyntaxError_DoNotThrowAndStopAtFailure()
+    {
+        // Arrange: a document without start marker whose last line has a quoted scalar that is never closed
+        var text = Yaml.Lines("a: 1", "b: 'x");
+
+        // Act: check with every implemented rule created from the catalog
+        var findings = CheckWithImplementedRules(text);
+
+        // Assert: the start marker is missing, and no end marker is reported because the stream never ended
+        Assert.Equal([new RuleFinding(1, 1, "missing document start \"---\"")], findings["document-start"]);
+        Assert.Empty(findings["document-end"]);
+    }
+
+    /// <summary>
+    ///     Validates that line feed and carriage return line feed endings give the same findings.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings()
+    {
+        // Arrange: the same documents with both line endings
+        string[][] documents = [["a: 1", "---", "b: 2"], ["---", "a: 1", "...", "---", "b: 2", "..."]];
+
+        foreach (var lines in documents)
+        {
+            // Act: check each with the token rules
+            var lf = CheckWithImplementedRules(Yaml.Lines(lines));
+            var crlf = CheckWithImplementedRules(Yaml.LinesCrlf(lines));
+
+            // Assert: the document marker rules report the same findings
+            Assert.Equal(lf["document-start"], crlf["document-start"]);
+            Assert.Equal(lf["document-end"], crlf["document-end"]);
         }
     }
 

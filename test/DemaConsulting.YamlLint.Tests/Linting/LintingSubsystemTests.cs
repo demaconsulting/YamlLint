@@ -39,11 +39,13 @@ public class LintingSubsystemTests
     /// </summary>
     private static readonly Dictionary<string, string> ViolationSamples = new(StringComparer.Ordinal)
     {
-        ["trailing-spaces"] = "a: 1 \n",
-        ["line-length"] = "a: " + new string('x', 40) + " " + new string('y', 40) + "\n",
-        ["new-line-at-end-of-file"] = "a: 1",
-        ["new-lines"] = "a: 1\r\n",
-        ["empty-lines"] = "a: 1\n\n\n\nb: 2\n"
+        ["trailing-spaces"] = "---\na: 1 \n...\n",
+        ["line-length"] = "---\na: " + new string('x', 40) + " " + new string('y', 40) + "\n...\n",
+        ["new-line-at-end-of-file"] = "---\na: 1\n...",
+        ["new-lines"] = "---\r\na: 1\r\n...\r\n",
+        ["empty-lines"] = "---\na: 1\n\n\n\nb: 2\n...\n",
+        ["document-start"] = "a: 1\n...\n",
+        ["document-end"] = "---\na: 1\n"
     };
 
     /// <summary>
@@ -52,13 +54,15 @@ public class LintingSubsystemTests
     [Fact]
     public void LintingSubsystem_ImplementedRules_EachReportsThroughEngine()
     {
-        // Arrange: a sample for every implemented rule and the default settings
+        // Arrange: a sample for every implemented rule, and the default settings with document-end turned on,
+        // which the default settings leave off
         var implemented = RuleCatalog.ImplementedRuleIds;
+        var settings = YamlLintSettings.Default.WithRule("document-end", RuleSettings.Enable(RuleLevel.Error));
 
         // Act: lint each sample
         var reported = implemented.ToDictionary(
             id => id,
-            id => YamlLinter.LintText(ViolationSamples[id], "a.yaml", YamlLintSettings.Default).Problems.Select(p => p.RuleId).ToList());
+            id => YamlLinter.LintText(ViolationSamples[id], "a.yaml", settings).Problems.Select(p => p.RuleId).ToList());
 
         // Assert: every implemented rule has a sample, and the sample reports exactly its rule
         Assert.Multiple(
@@ -76,12 +80,84 @@ public class LintingSubsystemTests
         var text = "a:\n  b: 1 \n c: 2";
 
         // Act: lint
-        var problems = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Default).Problems;
+        var problems = YamlLinter.LintText(text, "a.yaml", TestSettings.LineRules).Problems;
 
         // Assert: the line rules report and the syntax error is reported, all in order
         Assert.Equal(
             [(2, "trailing-spaces"), (3, "syntax"), (3, "new-line-at-end-of-file")],
             problems.Select(p => (p.Line, p.RuleId)));
+    }
+
+    /// <summary>
+    ///     Validates that the token-based rules report on the text before a syntax error, together with the syntax
+    ///     problem and the line rules.
+    /// </summary>
+    [Fact]
+    public void LintingSubsystem_InvalidYaml_TokenRulesStillRunBeforeTheError()
+    {
+        // Arrange: a document without start marker, a trailing space, and a quoted scalar that is never closed
+        var text = "a: 1 \nb: 'x\n";
+
+        // Act: lint with the default settings
+        var problems = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Default).Problems;
+
+        // Assert: the missing marker, the trailing space, and the syntax error, in line and column order
+        Assert.Equal(
+            [(1, 1, "document-start"), (1, 5, "trailing-spaces"), (2, 4, "syntax")],
+            problems.Select(p => (p.Line, p.Column, p.RuleId)));
+    }
+
+    /// <summary>
+    ///     Validates that a token-based rule finding at the position of the syntax problem is dropped, and that
+    ///     the syntax problem is kept, and that only the first finding there is dropped.
+    /// </summary>
+    [Fact]
+    public void LintingSubsystem_FindingAtSyntaxPosition_IsReplacedBySyntaxProblem()
+    {
+        // Arrange: a text that starts with a closing bracket, which is a syntax error at 1:1, where the start
+        // marker is missing and, with the end marker required too, the end marker is missing as well
+        var text = Yaml.Lines("]");
+        var startOnly = new YamlLintSettings().WithRule("document-start", RuleSettings.Enable(RuleLevel.Warning));
+        var both = startOnly.WithRule("document-end", RuleSettings.Enable(RuleLevel.Warning));
+
+        // Act: lint with each set of settings
+        var withStart = YamlLinter.LintText(text, "a.yaml", startOnly).Problems;
+        var withBoth = YamlLinter.LintText(text, "a.yaml", both).Problems;
+
+        // Assert: the finding is replaced by the syntax problem; with two findings there, the first in the order
+        // of the problems (document-end) is dropped and the second stays
+        Assert.Multiple(
+            () => Assert.Equal([("syntax", 1, 1)], withStart.Select(p => (p.RuleId, p.Line, p.Column))),
+            () => Assert.Equal(
+                [("document-start", 1, 1), ("syntax", 1, 1)],
+                withBoth.Select(p => (p.RuleId, p.Line, p.Column))));
+    }
+
+    /// <summary>
+    ///     Validates that directives suppress the findings of the token-based rules by rule, by line, and by
+    ///     range, and not the findings of other rules.
+    /// </summary>
+    [Fact]
+    public void LintingSubsystem_Directives_SuppressTokenRuleFindings()
+    {
+        // Arrange: three documents without the start marker, each with a directive for document-start, and one
+        // whose directive names another rule
+        var byRule = Yaml.Lines("# yamllint disable rule:document-start", "a: 1");
+        var byLine = Yaml.Lines("# yamllint disable-line rule:document-start", "a: 1");
+        var all = Yaml.Lines("# yamllint disable", "a: 1");
+        var other = Yaml.Lines("# yamllint disable rule:line-length", "a: 1");
+
+        // Act: lint each with the default settings
+        var results = new[] { byRule, byLine, all, other }
+            .Select(text => YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Default).Problems)
+            .ToArray();
+
+        // Assert: the first three are suppressed, and the directive for another rule does not suppress
+        Assert.Multiple(
+            () => Assert.Empty(results[0]),
+            () => Assert.Empty(results[1]),
+            () => Assert.Empty(results[2]),
+            () => Assert.Equal([("document-start", 2)], results[3].Select(p => (p.RuleId, p.Line))));
     }
 
     /// <summary>
@@ -98,7 +174,7 @@ public class LintingSubsystemTests
 
         // Act: lint each
         var results = new[] { byRule, byLine, byFile, syntax }
-            .Select(text => YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Default).Problems)
+            .Select(text => YamlLinter.LintText(text, "a.yaml", TestSettings.LineRules).Problems)
             .ToArray();
 
         // Assert: the rule list and the line are suppressed, the file is skipped, the syntax problem stays
@@ -124,6 +200,7 @@ public class LintingSubsystemTests
                 "    max: 20",
                 "    level: warning",
                 "  empty-lines: disable",
+                "  document-start: disable",
                 "  trailing-spaces:",
                 "    ignore: |",
                 "      legacy/"),
@@ -184,6 +261,7 @@ public class LintingSubsystemTests
                 "ignore: |",
                 "  generated/",
                 "rules:",
+                "  document-start: disable",
                 "  trailing-spaces:",
                 "    level: warning"));
         temp.WriteFile("project/generated/a.yaml", "a: 1 \n");
@@ -227,7 +305,7 @@ public class LintingSubsystemTests
         var result = await YamlLinter.LintFilesAsync(
             new LintFilesRequest
             {
-                Settings = YamlLintSettings.Default,
+                Settings = TestSettings.LineRules,
                 WorkingDirectory = temp.Path,
                 Paths = ["missing.yaml", "binary.yaml", "bad.yaml"]
             },
@@ -289,7 +367,7 @@ public class LintingSubsystemTests
 
         // Act: lint the file
         var result = await YamlLinter.LintFilesAsync(
-            new LintFilesRequest { Settings = YamlLintSettings.Default, WorkingDirectory = temp.Path },
+            new LintFilesRequest { Settings = TestSettings.LineRules, WorkingDirectory = temp.Path },
             TestContext.Current.CancellationToken);
 
         // Assert: the file was checked and the problem is where the text puts it
@@ -325,7 +403,7 @@ public class LintingSubsystemTests
         using var temp = new TempDirectory();
         temp.WriteFile("a.yaml", "a: 1 \n\n\n\nb: [1,\n");
         temp.WriteFile("sub/b.yaml", "b: 2 \n");
-        var settings = YamlLintSettings.Default;
+        var settings = TestSettings.LineRules;
         var request = new LintFilesRequest { Settings = settings, WorkingDirectory = temp.Path };
         var expectedFiles = await YamlLinter.LintFilesAsync(request, TestContext.Current.CancellationToken);
         var expectedText = YamlLinter.LintText("a: 1 \n", "t.yaml", settings);
@@ -371,7 +449,7 @@ public class LintingSubsystemTests
             "f: 4" + Yaml.Spaces(1));
 
         // Act: lint
-        var problems = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Default).Problems;
+        var problems = YamlLinter.LintText(text, "a.yaml", TestSettings.LineRules).Problems;
 
         // Assert: only the lines inside the range are suppressed
         Assert.Equal([1, 5, 6, 9, 10], problems.Select(p => p.Line));
@@ -393,7 +471,7 @@ public class LintingSubsystemTests
 
         // Act: lint the directory
         var result = await YamlLinter.LintFilesAsync(
-            new LintFilesRequest { Settings = YamlLintSettings.Default, WorkingDirectory = temp.Path },
+            new LintFilesRequest { Settings = TestSettings.LineRules, WorkingDirectory = temp.Path },
             TestContext.Current.CancellationToken);
 
         // Assert: files in ordinal order; line-length before trailing-spaces at the same line and column
@@ -415,7 +493,7 @@ public class LintingSubsystemTests
     public void LintingSubsystem_Result_ListsCannotBeChanged()
     {
         // Arrange: a result with a problem
-        var result = YamlLinter.LintText("a: 1 \n", "a.yaml", YamlLintSettings.Default);
+        var result = YamlLinter.LintText("a: 1 \n", "a.yaml", TestSettings.LineRules);
 
         // Act: try to change the lists through their collection interfaces
         var problems = (ICollection<LintProblem>)result.Problems;

@@ -34,20 +34,21 @@ namespace DemaConsulting.YamlLint.Tool.Tests.TestSupport;
 internal sealed class LintSandbox : IDisposable
 {
     /// <summary>
-    ///     The text of a file with a trailing-spaces problem on line 1 and nothing else wrong.
+    ///     The text of a file with a trailing-spaces problem on line 2 and nothing else wrong; it starts with
+    ///     the document start marker that the default preset requires.
     /// </summary>
-    public const string TrailingSpacesYaml = "key: value\u0020\u0020\u0020\nother: value\n";
+    public const string TrailingSpacesYaml = "---\nkey: value\u0020\u0020\u0020\nother: value\n";
 
     /// <summary>
-    ///     The text of a file with a line of 92 characters on line 1 and nothing else wrong.
+    ///     The text of a file with a line of 92 characters on line 2 and nothing else wrong.
     /// </summary>
     public static readonly string LongLineYaml =
-        "key: " + string.Join(' ', Enumerable.Repeat(new string('a', 10), 8)) + "\n";
+        "---\nkey: " + string.Join(' ', Enumerable.Repeat(new string('a', 10), 8)) + "\n";
 
     /// <summary>
     ///     The text of a file without a problem.
     /// </summary>
-    public const string CleanYaml = "key: value\nother: value\n";
+    public const string CleanYaml = "---\nkey: value\nother: value\n";
 
     /// <summary>
     ///     The current directory before the sandbox was created.

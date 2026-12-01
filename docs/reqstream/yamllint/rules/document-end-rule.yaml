@@ -1,0 +1,147 @@
+---
+# Software Unit Requirements for the DocumentEndRule Unit
+#
+# The DocumentEndRule unit implements the document-end rule: each document must end with the marker ..., or, with the
+# option turned off, must not.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        sections:
+          - title: DocumentEndRule Unit Requirements
+            requirements:
+              - id: YamlLint-DocumentEndRule-MissingAtEnd
+                title: >-
+                  The DocumentEndRule shall report the message "missing document end "..."" at column 1 of the last
+                  line of the text, once, when the text ends after a document that has no end marker and the option
+                  present is on.
+                justification: |
+                  A document at the end of the text without the marker is the violation that the rule exists to
+                  find, and yamllint reports it at the line of the last line feed.
+                tests:
+                  - DocumentEndRule_Check_NoOptions_RequiresMarkerAndReportsLastLine
+                  - DocumentEndRule_Check_EndOfText_ReportsLineOfLastLineFeed
+
+              - id: YamlLint-DocumentEndRule-SingleLine
+                title: >-
+                  The DocumentEndRule shall report a missing end marker of a text without any line break on line 1.
+                justification: |
+                  yamllint reports line 0 there, which is not a line of the file, so line 1 is the nearest line.
+                tests:
+                  - DocumentEndRule_Check_SingleLineWithoutLineBreak_IsReportedOnLineOne
+
+              - id: YamlLint-DocumentEndRule-MissingBeforeStart
+                title: >-
+                  The DocumentEndRule shall report the message "missing document end "..."" at column 1 of the line
+                  of a start marker that follows a document without an end marker.
+                justification: |
+                  The next document starts where the previous one should have ended, and yamllint reports it there.
+                tests:
+                  - DocumentEndRule_Check_DocumentFollowedByDocument_ReportsAtNextMarker
+
+              - id: YamlLint-DocumentEndRule-MarkerPresent
+                title: >-
+                  The DocumentEndRule shall report nothing for a document that ends with the marker, and for a start
+                  marker that follows the start of the text, an end marker, or a directive, when the option present is
+                  on.
+                justification: |
+                  A document that has the end marker complies, and a directive belongs before the next start marker.
+                tests:
+                  - DocumentEndRule_Check_MarkerPresent_ReportsNothing
+                  - DocumentEndRule_Check_DirectiveBeforeMarker_NeedsNoEndMarkerBeforeIt
+
+              - id: YamlLint-DocumentEndRule-NoContent
+                title: >-
+                  The DocumentEndRule shall report nothing for text without content, such as the empty text or
+                  comments only.
+                justification: |
+                  A file without a document has no end to mark.
+                tests:
+                  - DocumentEndRule_Check_NoContent_ReportsNothing
+
+              - id: YamlLint-DocumentEndRule-Duplicates
+                title: >-
+                  The DocumentEndRule shall report both findings when a start marker follows a document and the text
+                  ends right after it, at the same position.
+                justification: |
+                  yamllint reports the missing end of the document and the missing end of the empty document that
+                  follows, and the output must be the same.
+                tests:
+                  - DocumentEndRule_Check_EmptyDocumentAtEnd_ReportsTwiceAtSamePosition
+
+              - id: YamlLint-DocumentEndRule-Forbidden
+                title: >-
+                  The DocumentEndRule shall report the message "found forbidden document end "..."" at the position
+                  of each end marker when the option present is off.
+                justification: |
+                  Projects that never use the marker forbid it, and yamllint reports each one where it is.
+                tests:
+                  - DocumentEndRule_Check_PresentFalse_ReportsEachMarker
+
+              - id: YamlLint-DocumentEndRule-PresentOption
+                title: >-
+                  The DocumentEndRule shall accept the option present as true or false, and require the marker when
+                  it is not set.
+                justification: |
+                  The default value of the option in yamllint is that the marker is required once the rule is on.
+                tests:
+                  - DocumentEndRule_Check_PresentTrue_BehavesAsDefault
+                  - DocumentEndRule_Create_NoOptions_CreatesRuleWithId
+
+              - id: YamlLint-DocumentEndRule-OptionsInvalid
+                title: >-
+                  The DocumentEndRule shall reject a value of the option present that is not a boolean, naming the
+                  option.
+                justification: |
+                  A value that the rule cannot use must be reported where it was made, not replaced by a default.
+                tests:
+                  - DocumentEndRule_Create_PresentOfWrongKind_ReportsOptionProblem
+
+              - id: YamlLint-DocumentEndRule-OptionsUnknown
+                title: >-
+                  The DocumentEndRule shall reject an option that it does not have, and report it together with the
+                  invalid options.
+                justification: |
+                  A misspelled option that is silently ignored makes the rule behave differently from what the user
+                  configured.
+                tests:
+                  - DocumentEndRule_Create_UnknownAndInvalidOptions_AreReportedTogether
+
+              - id: YamlLint-DocumentEndRule-LineEndings
+                title: >-
+                  The DocumentEndRule shall give the same findings for carriage return and line feed line endings as
+                  for line feed line endings.
+                justification: |
+                  The findings must not depend on the line ending of the file.
+                tests:
+                  - DocumentEndRule_Check_CrlfAndLf_GiveSameFindings
+
+              - id: YamlLint-DocumentEndRule-Position
+                title: >-
+                  The DocumentEndRule shall report line numbers that are not shifted by a character outside the Basic
+                  Multilingual Plane in the text.
+                justification: |
+                  yamllint counts positions in characters, so such a character must not move a finding.
+                tests:
+                  - DocumentEndRule_Check_AstralCharacter_DoesNotShiftTheLine
+
+              - id: YamlLint-DocumentEndRule-SyntaxError
+                title: >-
+                  The DocumentEndRule shall check the tokens that were read before a syntax error and report nothing
+                  for the end of a stream that the scanner did not reach, without throwing.
+                justification: |
+                  A file with a syntax error is still checked up to the error, and the error must not stop the
+                  linter.
+                tests:
+                  - DocumentEndRule_Check_TextWithSyntaxError_ChecksTokensBeforeTheError
+
+              - id: YamlLint-DocumentEndRule-NullDocument
+                title: >-
+                  The DocumentEndRule shall throw an argument null exception when the document given to it is null,
+                  when it is called.
+                justification: |
+                  A missing document is a programming error of the caller, and it must show at the call and not when
+                  the findings are read.
+                tests:
+                  - DocumentEndRule_Check_NullDocument_ThrowsArgumentNullException

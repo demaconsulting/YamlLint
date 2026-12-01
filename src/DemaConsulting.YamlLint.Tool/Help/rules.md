@@ -24,6 +24,7 @@ examples:
     save-as: long.yaml
     description: A line of 98 characters, which line-length reports with the default settings.
     content: |
+      ---
       description: This sentence has many separate words, so this line is longer than eighty characters.
   - name: off
     kind: source
@@ -53,14 +54,14 @@ a name; the report names the rule of each problem in parentheses, and
 `warning`, and some rules have options. The presets `default` and `relaxed`
 set them; see [[configuration]].
 
-**Checked now.** These five rules report problems, and each has a card:
+**Checked now.** These seven rules report problems, and each has a card:
 
-- `line-length`, `trailing-spaces`, `new-line-at-end-of-file`, `new-lines`,
-  and `empty-lines`.
+- `document-start`, `document-end`, `line-length`, `trailing-spaces`,
+  `new-line-at-end-of-file`, `new-lines`, and `empty-lines`.
 - `syntax` is not one of the 23 rules. It reports YAML that cannot be
   parsed, and it is always on; see [[syntax]].
 
-**Accepted, not checked yet.** The other 18 rules are accepted in the
+**Accepted, not checked yet.** The other 16 rules are accepted in the
 configuration, with their options, so a configuration written for the Python
 yamllint loads. They report nothing until a later version checks them. More
 rules are coming; run `yamllint help rules` after an update.
@@ -74,8 +75,8 @@ rules are coming; run `yamllint help rules` after an update.
 | `commas` | error | not yet |
 | `comments` | warning | not yet |
 | `comments-indentation` | warning | not yet |
-| `document-end` | disabled | not yet |
-| `document-start` | warning | not yet |
+| `document-end` | disabled | yes: [[document-end]] |
+| `document-start` | warning | yes: [[document-start]] |
 | `empty-lines` | error | yes: [[empty-lines]] |
 | `empty-values` | disabled | not yet |
 | `float-values` | disabled | not yet |

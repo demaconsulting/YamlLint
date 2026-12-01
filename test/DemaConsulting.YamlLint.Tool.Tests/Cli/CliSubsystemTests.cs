@@ -536,11 +536,11 @@ public class CliSubsystemTests
     [Theory]
     [InlineData(
         "standard",
-        "a.yaml\n  1:11  error    trailing spaces  (trailing-spaces)\n\n" +
+        "a.yaml\n  2:11  error    trailing spaces  (trailing-spaces)\n\n" +
         "1 problem: 1 error, 0 warnings in 1 file\n" +
         "Rule help: yamllint help trailing-spaces\nAll help topics: yamllint help\n")]
-    [InlineData("parsable", "a.yaml:1:11: [error] trailing spaces (trailing-spaces)\n")]
-    [InlineData("github", "::error file=a.yaml,line=1,col=11,title=trailing-spaces::trailing spaces (trailing-spaces)\n")]
+    [InlineData("parsable", "a.yaml:2:11: [error] trailing spaces (trailing-spaces)\n")]
+    [InlineData("github", "::error file=a.yaml,line=2,col=11,title=trailing-spaces::trailing spaces (trailing-spaces)\n")]
     public void CliSubsystem_FormatFlow_TextFormat_ReportsProblemWithExactContract(string format, string expected)
     {
         // Arrange: a file with trailing spaces
@@ -587,7 +587,7 @@ public class CliSubsystemTests
 
         var problem = Assert.Single(root.GetProperty("problems").EnumerateArray());
         Assert.Equal("a.yaml", problem.GetProperty("file").GetString());
-        Assert.Equal(1, problem.GetProperty("line").GetInt32());
+        Assert.Equal(2, problem.GetProperty("line").GetInt32());
         Assert.Equal(11, problem.GetProperty("column").GetInt32());
         Assert.Equal("error", problem.GetProperty("level").GetString());
         Assert.Equal("trailing-spaces", problem.GetProperty("rule").GetString());
@@ -621,7 +621,7 @@ public class CliSubsystemTests
         // Assert: the command escapes the file property, and the JSON value is the original name
         Assert.Equal(1, githubExitCode);
         Assert.Equal(
-            "::error file=a%2Cb%25c.yaml,line=1,col=11,title=trailing-spaces::trailing spaces (trailing-spaces)\n",
+            "::error file=a%2Cb%25c.yaml,line=2,col=11,title=trailing-spaces::trailing spaces (trailing-spaces)\n",
             githubRaw.ReplaceLineEndings("\n"));
         Assert.Equal(1, jsonExitCode);
         Assert.Equal(name, document.RootElement.GetProperty("problems")[0].GetProperty("file").GetString());

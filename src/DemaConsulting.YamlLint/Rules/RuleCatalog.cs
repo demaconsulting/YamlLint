@@ -69,6 +69,8 @@ public static class RuleCatalog
     /// </summary>
     private static readonly RuleDescriptor[] ImplementedDescriptors =
     [
+        DocumentEndRule.Descriptor,
+        DocumentStartRule.Descriptor,
         EmptyLinesRule.Descriptor,
         LineLengthRule.Descriptor,
         NewLineAtEndOfFileRule.Descriptor,

@@ -18,6 +18,7 @@ examples:
     save-as: gaps.yaml
     description: Three blank lines between two keys, one more than the default maximum of 2.
     content: |
+      ---
       name: demo
 
 
@@ -27,16 +28,17 @@ examples:
   - name: check-bad
     kind: command
     language: shell
-    description: Lint it. The problem is at line 4, the last blank line of the run. Exits 1.
+    description: Lint it. The problem is at line 5, the last blank line of the run. Exits 1.
     content: '{{tool}} gaps.yaml'
     exit: 1
-    expect: '4:1'
+    expect: '5:1'
   - name: good
     kind: source
     language: yaml
     save-as: tidy.yaml
     description: One blank line between the keys.
     content: |
+      ---
       name: demo
 
       items:
@@ -103,9 +105,10 @@ case-sensitive, and an unknown name is an error. A run at the start uses
 blank lines uses both limits.
 
 **Failing YAML.** Three blank lines in a row (from `bad`; the problem is at
-line 4):
+line 5):
 
 ```yaml
+---
 name: demo
 
 
@@ -117,6 +120,7 @@ items:
 **Corrected YAML.** Keep one blank line, or none (from `good`):
 
 ```yaml
+---
 name: demo
 
 items:

@@ -70,7 +70,7 @@ public class LintCommandTests
         // Assert: the problem is on stdout, nothing is on stderr
         Assert.Equal(1, exitCode);
         Assert.Contains("a.yaml", sandbox.Output);
-        Assert.Contains("1:11", sandbox.Output);
+        Assert.Contains("2:11", sandbox.Output);
         Assert.Contains("(trailing-spaces)", sandbox.Output);
         Assert.Equal(string.Empty, sandbox.Error);
     }
@@ -590,7 +590,7 @@ public class LintCommandTests
         Assert.Equal(1, exitCode);
         Assert.Equal(string.Empty, sandbox.Output);
         Assert.Equal(string.Empty, sandbox.Error);
-        Assert.Contains("a.yaml:1:11: [error] trailing spaces (trailing-spaces)", File.ReadAllText(log));
+        Assert.Contains("a.yaml:2:11: [error] trailing spaces (trailing-spaces)", File.ReadAllText(log));
     }
 
     /// <summary>

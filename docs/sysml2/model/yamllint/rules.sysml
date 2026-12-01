@@ -8,6 +8,8 @@ package YamlLint_RulesSubsystem {
     public import YamlLint_NewLinesRule::*;
     public import YamlLint_LineLengthRule::*;
     public import YamlLint_EmptyLinesRule::*;
+    public import YamlLint_DocumentStartRule::*;
+    public import YamlLint_DocumentEndRule::*;
     private import SoftwareItemMetadata::*;
 
     part def RulesSubsystem {
@@ -29,5 +31,7 @@ package YamlLint_RulesSubsystem {
         part newLinesRule : NewLinesRule;
         part lineLengthRule : LineLengthRule;
         part emptyLinesRule : EmptyLinesRule;
+        part documentStartRule : DocumentStartRule;
+        part documentEndRule : DocumentEndRule;
     }
 }

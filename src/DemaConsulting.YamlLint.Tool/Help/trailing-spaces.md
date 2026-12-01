@@ -17,20 +17,21 @@ examples:
     language: yaml
     file: trailing-spaces/spaces.txt
     save-as: spaces.yaml
-    description: A file whose first line ends with three spaces after demo.
+    description: A file whose second line ends with three spaces after demo.
   - name: check-bad
     kind: command
     language: shell
-    description: Lint it. The problem is at line 1, column 11, the first trailing space. Exits 1.
+    description: Lint it. The problem is at line 2, column 11, the first trailing space. Exits 1.
     content: '{{tool}} spaces.yaml'
     exit: 1
-    expect: '1:11'
+    expect: '2:11'
   - name: good
     kind: source
     language: yaml
     save-as: clean.yaml
     description: The same file without the trailing spaces.
     content: |
+      ---
       name: demo
       items:
         - one
@@ -46,6 +47,7 @@ examples:
     save-as: no-trailing-check.yaml
     description: A configuration that turns the rule off. Save it as .yamllint.yaml to use it.
     content: |
+      ---
       extends: default
       rules:
         trailing-spaces: disable
@@ -61,14 +63,15 @@ run is the trailing part. The `\r` of a Windows line ending is not a trailing
 space. The rule is an error in the `default` and `relaxed` presets.
 
 **Reported as** `trailing spaces` at the line and at the column of the first
-trailing character: `name: demo` followed by three spaces is `1:11`.
+trailing character: `name: demo` followed by three spaces, after the line `---`, is `2:11`.
 
 **Options.** None. A configuration that gives this rule an option is an error.
 
-**Failing YAML.** The text below looks clean; line 1 ends with three spaces
+**Failing YAML.** The text below looks clean; line 2 ends with three spaces
 after `demo`. Print the file with `yamllint help trailing-spaces --example bad`:
 
 ```yaml
+---
 name: demo
 items:
   - one

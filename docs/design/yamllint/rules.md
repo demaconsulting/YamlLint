@@ -11,12 +11,12 @@ nothing about severity levels, files, configuration, or ignore patterns: they re
 document and report findings with a line, a column, and a message. The linting engine adds the level, the file,
 and the rule identifier.
 
-The subsystem contains the units `RuleCatalog` (the catalog, the rule contract, and the creation of rules from
-options), `RuleOptions` (the option values and the option reader), `SourceDocument` (the line view of a text, and
-the conversion of an offset into a position), `TokenStream` (the token view of a text), and one unit for each
-implemented rule: `TrailingSpacesRule`, `NewLineAtEndOfFileRule`, `NewLinesRule`,
-`LineLengthRule`, and `EmptyLinesRule`. Each rule is a class that implements the rule contract plus one entry in the
-catalog, so adding a rule is a local change.
+The subsystem contains the units `RuleCatalog` (the catalog, the rule contract, and the creation of rules from options),
+`RuleOptions` (the option values and the option reader), `SourceDocument` (the line view of a text, and the conversion
+of an offset into a position), `TokenStream` (the token view of a text), and one unit for each implemented rule:
+`TrailingSpacesRule`, `NewLineAtEndOfFileRule`, `NewLinesRule`, `LineLengthRule`, `EmptyLinesRule`, `DocumentStartRule`,
+and `DocumentEndRule`. Each rule is a class that implements the rule contract plus one entry in the catalog, so adding a
+rule is a local change. The first five rules read lines, and the last two read the tokens of the document.
 
 ### Interfaces
 
@@ -75,6 +75,8 @@ flowchart TD
     RuleCatalog --> NewLinesRule
     RuleCatalog --> LineLengthRule
     RuleCatalog --> EmptyLinesRule
+    RuleCatalog --> DocumentStartRule
+    RuleCatalog --> DocumentEndRule
     SourceDocument --> TokenStream
     TokenStream --> SourceDocument
     TokenStream --> YamlDotNet
@@ -88,6 +90,12 @@ flowchart TD
     LineLengthRule --> SourceDocument
     EmptyLinesRule --> RuleOptions
     EmptyLinesRule --> SourceDocument
+    DocumentStartRule --> RuleOptions
+    DocumentStartRule --> SourceDocument
+    DocumentStartRule --> TokenStream
+    DocumentEndRule --> RuleOptions
+    DocumentEndRule --> SourceDocument
+    DocumentEndRule --> TokenStream
 ```
 
 `RuleCatalog` is the only unit that other subsystems use to obtain rules. It depends on `RuleOptions` (the

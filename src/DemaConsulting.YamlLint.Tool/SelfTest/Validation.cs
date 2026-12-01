@@ -31,16 +31,20 @@ namespace DemaConsulting.YamlLint.Tool.SelfTest;
 internal static class Validation
 {
     /// <summary>
-    ///     The text of a file with a trailing-spaces problem on line 1 and a line-length problem on line 2.
+    ///     The text of a file with a trailing-spaces problem on line 2 and a line-length problem on line 3. It
+    ///     starts with a document start marker, which the default preset requires, so that these are its only
+    ///     problems.
     /// </summary>
     private static readonly string ProblemYaml =
+        "---\n" +
         "name: demo\u0020\u0020\u0020\n" +
         "description: " + string.Join(' ', Enumerable.Repeat("word", 20)) + "\n";
 
     /// <summary>
-    ///     The text of a file without any problem.
+    ///     The text of a file without any problem: it starts with the document start marker that the default
+    ///     preset requires.
     /// </summary>
-    private const string CleanYaml = "name: demo\nitems:\n  - one\n  - two\n";
+    private const string CleanYaml = "---\nname: demo\nitems:\n  - one\n  - two\n";
 
     /// <summary>
     ///     A configuration that makes line-length a warning and switches trailing-spaces off.

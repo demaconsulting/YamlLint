@@ -61,6 +61,8 @@ sections:
               - YamlLint-EmptyLinesRule-OptionsInvalid
               - YamlLint-NewLinesRule-OptionsInvalid
               - YamlLint-NewLinesRule-OptionsCase
+              - YamlLint-DocumentStartRule-OptionsInvalid
+              - YamlLint-DocumentEndRule-OptionsInvalid
             tests:
               - RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName
               - RulesSubsystem_CatalogToRules_InvalidOptions_ReportedBeforeChecking
@@ -75,6 +77,8 @@ sections:
             children:
               - YamlLint-TrailingSpacesRule-Options
               - YamlLint-NewLineAtEndOfFileRule-Options
+              - YamlLint-DocumentStartRule-OptionsUnknown
+              - YamlLint-DocumentEndRule-OptionsUnknown
             tests:
               - RulesSubsystem_ImplementedRules_CreateFromCatalog_AcceptDefaultsAndRejectUnknownOption
               - RulesSubsystem_ImplementedRulesWithoutOptions_AnyOption_IsReported
@@ -145,6 +149,8 @@ sections:
             children:
               - YamlLint-SourceDocument-Columns
               - YamlLint-SourceDocument-ColumnsOutOfRange
+              - YamlLint-DocumentStartRule-Position
+              - YamlLint-DocumentEndRule-Position
             tests:
               - RulesSubsystem_CatalogToRules_OptionsAndDocument_ProduceFindings
 
@@ -219,8 +225,41 @@ sections:
               - YamlLint-TokenStream-CheckLag
               - YamlLint-TokenStream-Complete
               - YamlLint-TokenStream-FailureArguments
+              - YamlLint-DocumentStartRule-SyntaxError
+              - YamlLint-DocumentEndRule-SyntaxError
             tests:
               - RulesSubsystem_TokenView_TextWithSyntaxError_KeepsTokensBeforeFailure
+              - RulesSubsystem_TokenRules_OnTextWithSyntaxError_DoNotThrowAndStopAtFailure
+
+          - id: YamlLint-Rules-DocumentMarkers
+            title: >-
+              The Rules subsystem shall check that each document of a YAML text starts with the marker --- and
+              ends with the marker ..., or, by option, that no document has them, and report each violation with
+              the message and position of yamllint.
+            justification: |
+              A stream of several documents, a document that follows an end marker, and the start and end of a
+              file are the places where the markers matter, and a project chooses whether it requires them.
+            children:
+              - YamlLint-DocumentStartRule-Missing
+              - YamlLint-DocumentStartRule-FirstLine
+              - YamlLint-DocumentStartRule-MarkerPresent
+              - YamlLint-DocumentStartRule-NoContent
+              - YamlLint-DocumentStartRule-AfterDocumentEnd
+              - YamlLint-DocumentStartRule-Forbidden
+              - YamlLint-DocumentStartRule-LineEndings
+              - YamlLint-DocumentStartRule-NullDocument
+              - YamlLint-DocumentEndRule-MissingAtEnd
+              - YamlLint-DocumentEndRule-SingleLine
+              - YamlLint-DocumentEndRule-MissingBeforeStart
+              - YamlLint-DocumentEndRule-MarkerPresent
+              - YamlLint-DocumentEndRule-NoContent
+              - YamlLint-DocumentEndRule-Duplicates
+              - YamlLint-DocumentEndRule-Forbidden
+              - YamlLint-DocumentEndRule-LineEndings
+              - YamlLint-DocumentEndRule-NullDocument
+            tests:
+              - RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings
+              - RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings
 
           - id: YamlLint-Rules-ImplementedRules
             title: >-
@@ -279,5 +318,7 @@ sections:
               - YamlLint-LineLengthRule-Options
               - YamlLint-EmptyLinesRule-Options
               - YamlLint-NewLinesRule-Options
+              - YamlLint-DocumentStartRule-PresentOption
+              - YamlLint-DocumentEndRule-PresentOption
             tests:
               - RulesSubsystem_ImplementedRules_CreateFromCatalog_AcceptDefaultsAndRejectUnknownOption

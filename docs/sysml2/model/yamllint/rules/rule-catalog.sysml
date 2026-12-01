@@ -29,4 +29,6 @@ package YamlLint_RuleCatalog {
     dependency RuleCatalog to YamlLint_NewLinesRule::NewLinesRule;
     dependency RuleCatalog to YamlLint_LineLengthRule::LineLengthRule;
     dependency RuleCatalog to YamlLint_EmptyLinesRule::EmptyLinesRule;
+    dependency RuleCatalog to YamlLint_DocumentStartRule::DocumentStartRule;
+    dependency RuleCatalog to YamlLint_DocumentEndRule::DocumentEndRule;
 }

@@ -18,6 +18,7 @@ examples:
     save-as: ranged.yaml
     description: One long line inside a disable and enable pair.
     content: |
+      ---
       # yamllint disable rule:line-length
       description: This sentence has many separate words, so this line is longer than eighty characters.
       # yamllint enable rule:line-length
@@ -33,22 +34,24 @@ examples:
     save-as: single.yaml
     description: Two long lines; only the one after the own-line comment is covered.
     content: |
+      ---
       # yamllint disable-line rule:line-length
       description: This sentence has many separate words, so this line is longer than eighty characters.
       summary: This second sentence also has many separate words, so it is longer than eighty characters.
   - name: check-single
     kind: command
     language: shell
-    description: Only the second long line, line 3, is reported. Exits 1.
+    description: Only the second long line, line 4, is reported. Exits 1.
     content: '{{tool}} single.yaml'
     exit: 1
-    expect: '3:81'
+    expect: '4:81'
   - name: inline
     kind: source
     language: yaml
     save-as: inline.yaml
     description: A disable-line comment at the end of the line it covers.
     content: |
+      ---
       description: This sentence has many separate words, so this line is longer than eighty characters.  # yamllint disable-line rule:line-length
   - name: check-inline
     kind: command

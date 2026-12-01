@@ -19,6 +19,7 @@ examples:
     save-as: unix-lines.yaml
     description: An ordinary file; the runner saves it with line feeds (LF).
     content: |
+      ---
       name: demo
       items:
         - one
@@ -35,7 +36,7 @@ examples:
   - name: check-bad
     kind: command
     language: shell
-    description: The LF file fails the dos setting. The problem is at line 1, column 11. Exits 1.
+    description: The LF file fails the dos setting. The problem is at line 1, column 4. Exits 1.
     content: '{{tool}} -c dos.yaml unix-lines.yaml'
     exit: 1
     expect: 'wrong new line character: expected \r\n'
