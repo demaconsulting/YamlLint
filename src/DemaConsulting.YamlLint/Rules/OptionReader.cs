@@ -125,6 +125,66 @@ internal sealed class OptionReader
     }
 
     /// <summary>
+    ///     Reads an option that must be either a whole number or one fixed word.
+    /// </summary>
+    /// <param name="name">The option name.</param>
+    /// <param name="defaultValue">The value used when the option is not set or is invalid; <see langword="null"/> stands for the word.</param>
+    /// <param name="word">The accepted word, compared case-sensitively.</param>
+    /// <param name="minimum">The smallest accepted whole number.</param>
+    /// <returns>The whole number, or <see langword="null"/> when the word is set, or <paramref name="defaultValue"/>.</returns>
+    public int? ReadIntegerOrWord(string name, int? defaultValue, string word, int minimum)
+    {
+        if (!_options.TryGetValue(name, out var option))
+        {
+            return defaultValue;
+        }
+
+        if (option.TryGetInteger(out var value) && value >= minimum)
+        {
+            return value;
+        }
+
+        if (option.TryGetText(out var text) && string.Equals(text, word, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        _problems.Add(new RuleOptionProblem(name, $"option \"{name}\" must be a whole number of at least {minimum} or {word}"));
+        return defaultValue;
+    }
+
+    /// <summary>
+    ///     Reads an option that must be a boolean or one of a fixed set of words.
+    /// </summary>
+    /// <param name="name">The option name.</param>
+    /// <param name="defaultValue">The value used when the option is not set or is invalid.</param>
+    /// <param name="words">The accepted words, compared case-sensitively.</param>
+    /// <returns>
+    ///     <c>true</c> or <c>false</c> for a boolean, the word for a word, or <paramref name="defaultValue"/>.
+    /// </returns>
+    public string ReadBooleanOrWord(string name, string defaultValue, params string[] words)
+    {
+        if (!_options.TryGetValue(name, out var option))
+        {
+            return defaultValue;
+        }
+
+        if (option.TryGetBoolean(out var flag))
+        {
+            return flag ? "true" : "false";
+        }
+
+        // The text must be exactly one of the words; a quoted true or false is text and is rejected as in the boolean options
+        if (option.TryGetText(out var text) && words.Contains(text, StringComparer.Ordinal))
+        {
+            return text;
+        }
+
+        _problems.Add(new RuleOptionProblem(name, $"option \"{name}\" must be true, false, or one of: {string.Join(", ", words)}"));
+        return defaultValue;
+    }
+
+    /// <summary>
     ///     Reads a text option that must be one of a fixed set of choices.
     /// </summary>
     /// <param name="name">The option name.</param>

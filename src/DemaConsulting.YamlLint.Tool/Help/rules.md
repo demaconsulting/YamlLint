@@ -89,7 +89,7 @@ rules are coming; run `yamllint help rules` after an update.
 | `empty-values` | disabled | disabled | not yet | no |
 | `float-values` | disabled | disabled | not yet | no |
 | `hyphens` | error | warning | yes: [[hyphens]] | yes |
-| `indentation` | error | warning | not yet | no |
+| `indentation` | error | warning | yes: [[indentation]] | no |
 | `key-duplicates` | error | error | not yet | no |
 | `key-ordering` | disabled | disabled | not yet | no |
 | `line-length` | error | warning | yes: [[line-length]] | partial |

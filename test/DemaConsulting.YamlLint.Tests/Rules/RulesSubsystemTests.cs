@@ -541,7 +541,7 @@ public class RulesSubsystemTests
     [Fact]
     public void RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports()
     {
-        // Arrange: fourteen documents, each with exactly one kind of violation; every document that is not about the
+        // Arrange: fifteen documents, each with exactly one kind of violation; every document that is not about the
         // document markers starts with a marker and ends with an end marker
         var documents = new Dictionary<string, string>
         {
@@ -557,6 +557,7 @@ public class RulesSubsystemTests
             ["comments-indentation"] = Yaml.Lines("---", "a: 1", "  # c", "b: 2", "..."),
             ["commas"] = Yaml.Lines("---", "a: [x,y]", "b: 2", "..."),
             ["hyphens"] = Yaml.Lines("---", "a:", "  -   x", "b: 2", "..."),
+            ["indentation"] = Yaml.Lines("---", "a:", "  b:", "     c: 1", "..."),
             ["document-start"] = Yaml.Lines("a: 1", "b: 2", "..."),
             ["document-end"] = Yaml.Lines("---", "a: 1", "b: 2")
         };
@@ -812,8 +813,8 @@ public class RulesSubsystemTests
         ];
         string[] tokenRules =
         [
-            "braces", "brackets", "colons", "commas", "comments", "comments-indentation", "hyphens", "document-start",
-            "document-end"
+            "braces", "brackets", "colons", "commas", "comments", "comments-indentation", "hyphens", "indentation",
+            "document-start", "document-end"
         ];
 
         foreach (var lines in documents)

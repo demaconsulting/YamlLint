@@ -47,7 +47,7 @@ internal sealed class HelpCommand
         "getting-started", "command-line", "configuration", "directives", "output-formats", "rules", "syntax",
         "self-validation", "fixing", "line-length", "trailing-spaces", "new-line-at-end-of-file", "new-lines",
         "empty-lines", "document-start", "document-end", "colons", "commas", "hyphens", "braces", "brackets",
-        "comments", "comments-indentation"
+        "comments", "comments-indentation", "indentation"
     ];
 
     /// <summary>

@@ -79,6 +79,7 @@ public static class RuleCatalog
         DocumentStartRule.Descriptor,
         EmptyLinesRule.Descriptor,
         HyphensRule.Descriptor,
+        IndentationRule.Descriptor,
         LineLengthRule.Descriptor,
         NewLineAtEndOfFileRule.Descriptor,
         NewLinesRule.Descriptor,

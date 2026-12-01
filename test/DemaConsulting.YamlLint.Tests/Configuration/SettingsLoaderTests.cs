@@ -357,7 +357,7 @@ public class SettingsLoaderTests
         // Arrange: options of rules that are known but not implemented, with values that no rule would accept
         var yaml = Lines(
             "rules:",
-            "  indentation:",
+            "  float-values:",
             "    spaces: 2",
             "    indent-sequences: true",
             "    nonsense: [a, b]",
@@ -369,10 +369,10 @@ public class SettingsLoaderTests
         var settings = Load(yaml);
 
         // Assert: the options are stored with their kinds
-        var indentation = settings.GetRule("indentation").Options;
-        Assert.Equal(OptionValue.Integer(2), indentation["spaces"]);
-        Assert.Equal(OptionValue.Boolean(true), indentation["indent-sequences"]);
-        Assert.Equal(OptionValue.List(["a", "b"]), indentation["nonsense"]);
+        var floatValues = settings.GetRule("float-values").Options;
+        Assert.Equal(OptionValue.Integer(2), floatValues["spaces"]);
+        Assert.Equal(OptionValue.Boolean(true), floatValues["indent-sequences"]);
+        Assert.Equal(OptionValue.List(["a", "b"]), floatValues["nonsense"]);
         Assert.Equal(OptionValue.List(["true", "false", "on"]), settings.GetRule("truthy").Options["allowed-values"]);
         Assert.Equal(RuleLevel.Warning, settings.GetRule("truthy").Level);
     }
@@ -579,15 +579,15 @@ public class SettingsLoaderTests
         // Arrange and act: options of several kinds on a rule that is not implemented
         var settings = Load(Lines(
             "rules:",
-            "  indentation:",
+            "  float-values:",
             "    spaces: 2",
             "    indent-sequences: consistent",
             "    check-multi-line-strings: false"));
 
         // Assert: the options are kept unchecked
-        Assert.Equal(OptionValue.Integer(2), settings.GetRule("indentation").Options["spaces"]);
-        Assert.Equal(OptionValue.Text("consistent"), settings.GetRule("indentation").Options["indent-sequences"]);
-        Assert.Equal(OptionValue.Boolean(false), settings.GetRule("indentation").Options["check-multi-line-strings"]);
+        Assert.Equal(OptionValue.Integer(2), settings.GetRule("float-values").Options["spaces"]);
+        Assert.Equal(OptionValue.Text("consistent"), settings.GetRule("float-values").Options["indent-sequences"]);
+        Assert.Equal(OptionValue.Boolean(false), settings.GetRule("float-values").Options["check-multi-line-strings"]);
     }
 
     /// <summary>

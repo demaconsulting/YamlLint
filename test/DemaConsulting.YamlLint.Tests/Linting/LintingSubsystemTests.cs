@@ -51,6 +51,7 @@ public class LintingSubsystemTests
         ["comments-indentation"] = "---\na: 1\n  # c\n...\n",
         ["commas"] = "---\na: [b,  c]\n...\n",
         ["hyphens"] = "---\n-   a\n...\n",
+        ["indentation"] = "---\na:\n  b:\n     c: 1\n...\n",
         ["document-start"] = "a: 1\n...\n",
         ["document-end"] = "---\na: 1\n"
     };

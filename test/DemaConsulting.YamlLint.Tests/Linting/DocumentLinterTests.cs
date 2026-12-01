@@ -170,6 +170,7 @@ public class DocumentLinterTests
         ("comments-indentation", "a: 1\n # c\n", 2, 2, "comment not indented like content"),
         ("commas", "[a,  b]\n", 1, 5, "too many spaces after comma"),
         ("hyphens", "-   a\n", 1, 4, "too many spaces after hyphen"),
+        ("indentation", "a:\n  b:\n     c: 1\n", 3, 6, "wrong indentation: expected 4 but found 5"),
         ("document-start", "a: 1\n", 1, 1, "missing document start \"---\""),
         ("document-end", "---\na: 1\n", 2, 1, "missing document end \"...\"")
     ];
@@ -232,13 +233,13 @@ public class DocumentLinterTests
     public void DocumentLinter_Lint_AllImplementedRulesEnabled_EachReportsItsOwnProblem()
     {
         // Arrange: a text that breaks every implemented rule once
-        var text = "a  : 1 \r\n" + "b: " + new string('x', 40) + " " + new string('y', 40) + "\r\n\r\n\r\n\r\nc: [x,  y]\r\nd:\r\n  -   z\r\ng: 1 #c\r\n # d\r\ne: { x: 1}\r\nf: [ y]";
+        var text = "a  : 1 \r\n" + "b: " + new string('x', 40) + " " + new string('y', 40) + "\r\n\r\n\r\n\r\nc: [x,  y]\r\nd:\r\n  -   z\r\ng: 1 #c\r\n # d\r\ne: { x: 1}\r\nf: [ y]\r\nk:\r\n  l:\r\n     m: 1";
         var settings = Enabling([.. RuleCatalog.ImplementedRuleIds]);
 
         // Act: lint
         var problems = Lint(text, settings);
 
-        // Assert: the problems of all fourteen rules are present
+        // Assert: the problems of all fifteen rules are present
         Assert.Equal(
             [.. RuleCatalog.ImplementedRuleIds.Order(StringComparer.Ordinal)],
             problems.Select(p => p.RuleId).Distinct().Order(StringComparer.Ordinal));
