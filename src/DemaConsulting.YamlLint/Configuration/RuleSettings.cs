@@ -62,15 +62,13 @@ public sealed record RuleSettings
     /// </summary>
     /// <remarks>
     ///     Assigning a dictionary copies it; names are compared with ordinal comparison. An assigned <see langword="null"/>
-    ///     is treated as no options.
+    ///     is treated as no options. Every name and value is validated on assignment, as <see cref="Enable"/> does.
     /// </remarks>
+    /// <exception cref="ArgumentNullException">Thrown when the dictionary that is assigned contains an entry with a <see langword="null"/> name or value.</exception>
     public IReadOnlyDictionary<string, OptionValue> Options
     {
         get => _options;
-        init => _options = value is null || value.Count == 0
-            ? NoOptions
-            : new ReadOnlyDictionary<string, OptionValue>(
-                new Dictionary<string, OptionValue>(value, StringComparer.Ordinal));
+        init => _options = Copy(value);
     }
 
     /// <summary>
@@ -107,4 +105,30 @@ public sealed record RuleSettings
     /// </summary>
     /// <returns>Settings with <see cref="Enabled"/> <see langword="false"/> and nothing else set.</returns>
     public static RuleSettings Disable() => new() { Enabled = false };
+
+    /// <summary>
+    ///     Copies an option dictionary into a read-only dictionary, rejecting a missing name or value.
+    /// </summary>
+    /// <param name="options">The options to copy, or <see langword="null"/> for none.</param>
+    /// <returns>A read-only copy that compares names with ordinal comparison.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="options"/> contains an entry with a <see langword="null"/> name or value.</exception>
+    private static ReadOnlyDictionary<string, OptionValue> Copy(IReadOnlyDictionary<string, OptionValue>? options)
+    {
+        if (options is null || options.Count == 0)
+        {
+            return NoOptions;
+        }
+
+        var map = new Dictionary<string, OptionValue>(StringComparer.Ordinal);
+        foreach (var (name, value) in options)
+        {
+            if (name is null || value is null)
+            {
+                throw new ArgumentNullException(nameof(options), "An option must have a name and a value.");
+            }
+            map[name] = value;
+        }
+
+        return new ReadOnlyDictionary<string, OptionValue>(map);
+    }
 }

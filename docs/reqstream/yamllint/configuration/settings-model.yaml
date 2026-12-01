@@ -86,12 +86,15 @@ sections:
               - id: YamlLint-SettingsModel-Immutable
                 title: >-
                   The SettingsModel shall copy the collections that are assigned to settings, so that a later
-                  change to a collection that the caller still holds does not change the settings.
+                  change to a collection that the caller still holds does not change the settings, and shall
+                  reject an option with a null name or value when the options are assigned.
                 justification: |
-                  Settings are shared between runs and threads.
+                  Settings are shared between runs and threads. A null option that was accepted would fail
+                  later with an unrelated null reference instead of a validation error at the assignment.
                 tests:
                   - YamlLintSettings_Immutable_AssignedCollectionsAreCopied
                   - RuleSettings_Factories_BuildEnabledAndDisabledSettings
+                  - RuleSettings_Options_NullNameOrValue_IsRejectedOnAssignment
 
               - id: YamlLint-SettingsModel-ReadOnlyViews
                 title: >-

@@ -31,12 +31,13 @@ of the settings that the file extends.
 - *Preconditions*: the name is one of the 23 rule names of `RuleCatalog`.
 - *Postconditions*: the original is unchanged; the result holds all 23 rules.
 
-**Rules initialization**: Assigning a rule dictionary validates every name against `RuleCatalog`, rejects a
-`null` value, and builds a complete dictionary in catalog order in which a missing rule is disabled. `YamlFiles`
-and the options of `RuleSettings` are copied when assigned, so a caller that keeps and changes its collection does
-not change the settings. The collections that the properties return (including the file patterns of the shared
-presets) are read-only wrappers (`ReadOnlyCollection<string>` and `ReadOnlyDictionary`), so casting them to an
-array, list, or dictionary cannot change the settings.
+**Rules initialization**: Assigning a rule dictionary validates every name against `RuleCatalog`, rejects a `null`
+value, and builds a complete dictionary in catalog order in which a missing rule is disabled. `YamlFiles` and the
+options of `RuleSettings` are copied when assigned, so a caller that keeps and changes its collection does not change
+the settings; an option with a `null` name or value is rejected with `ArgumentNullException` at the assignment, as
+`RuleSettings.Enable` does. The collections that the properties return (including the file patterns of the shared
+presets) are read-only wrappers (`ReadOnlyCollection<string>` and `ReadOnlyDictionary`), so casting them to an array,
+list, or dictionary cannot change the settings.
 
 **Presets**: `default` enables `anchors`, `braces`, `brackets`, `colons`, `commas`, `empty-lines`, `hyphens`,
 `indentation`, `key-duplicates`, `line-length`, `new-line-at-end-of-file`, `new-lines`, and `trailing-spaces` at

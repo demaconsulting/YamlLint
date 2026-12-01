@@ -353,6 +353,64 @@ public class SettingsModelTests
     }
 
     /// <summary>
+    ///     Validates that the options that are assigned directly are validated like those of
+    ///     <see cref="RuleSettings.Enable"/>: a missing name or value is rejected at the assignment instead of
+    ///     failing later.
+    /// </summary>
+    [Fact]
+    public void RuleSettings_Options_NullNameOrValue_IsRejectedOnAssignment()
+    {
+        // Arrange: option dictionaries with a null value and with a null name
+        var nullValue = new Dictionary<string, OptionValue> { ["max"] = null! };
+        var nullName = new NullKeyDictionary(OptionValue.Integer(1));
+        var valid = new Dictionary<string, OptionValue> { ["max"] = OptionValue.Integer(1) };
+
+        // Act and assert: both are rejected where they are assigned, and a valid dictionary is copied
+        Assert.Throws<ArgumentNullException>(() => new RuleSettings { Options = nullValue });
+        Assert.Throws<ArgumentNullException>(() => new RuleSettings { Options = nullName });
+        Assert.Equal(OptionValue.Integer(1), new RuleSettings { Options = valid }.Options["max"]);
+    }
+
+    /// <summary>
+    ///     A read-only dictionary with one entry whose name is <see langword="null"/>, which a
+    ///     <see cref="Dictionary{TKey, TValue}"/> cannot hold.
+    /// </summary>
+    /// <param name="value">The value of the single entry.</param>
+    private sealed class NullKeyDictionary(OptionValue value) : IReadOnlyDictionary<string, OptionValue>
+    {
+        /// <inheritdoc />
+        public int Count => 1;
+
+        /// <inheritdoc />
+        public IEnumerable<string> Keys => [null!];
+
+        /// <inheritdoc />
+        public IEnumerable<OptionValue> Values => [value];
+
+        /// <inheritdoc />
+        public OptionValue this[string key] => value;
+
+        /// <inheritdoc />
+        public bool ContainsKey(string key) => true;
+
+        /// <inheritdoc />
+        public bool TryGetValue(string key, out OptionValue result)
+        {
+            result = value;
+            return true;
+        }
+
+        /// <inheritdoc />
+        public IEnumerator<KeyValuePair<string, OptionValue>> GetEnumerator()
+        {
+            yield return new KeyValuePair<string, OptionValue>(null!, value);
+        }
+
+        /// <inheritdoc />
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+    }
+
+    /// <summary>
     ///     Validates that an overlay that disables a rule replaces everything the base said about it.
     /// </summary>
     [Fact]
