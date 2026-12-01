@@ -987,7 +987,7 @@ public class ColonsRuleTests
     ///     Validates that the block collection behind the colon of an explicit mapping value moves with its
     ///     content when the gap shrinks.
     /// </summary>
-    [Fact(Skip = "BUG: the fix of the gap after the colon of an explicit value does not reindent the block collection behind it, so the guard refuses it and the problem stays")]
+    [Fact]
     public void ColonsRule_Fix_ExplicitValueWithBlockCollection_IsReindented()
     {
         // Arrange: an explicit key whose value is a sequence that starts three spaces behind the colon
@@ -1005,7 +1005,7 @@ public class ColonsRuleTests
     ///     Validates that an alias key with a wide gap is reduced to the single space that keeps the colon out of
     ///     the alias name.
     /// </summary>
-    [Fact(Skip = "BUG: the fix of '*a  : x' writes '*a: x', where YAML 1.1 loaders such as PyYAML read the alias name 'a:'")]
+    [Fact]
     public void ColonsRule_Fix_AliasKeyWithWideGap_KeepsOneSpace()
     {
         // Arrange: an alias key with two spaces before the colon; without any space the colon would belong to

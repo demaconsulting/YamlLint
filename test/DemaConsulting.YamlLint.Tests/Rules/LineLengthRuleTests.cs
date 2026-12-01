@@ -770,7 +770,7 @@ public class LineLengthRuleTests
     ///     Validates that a line of a folded scalar that is indented further than the content is not broken in a way
     ///     that changes the value: the value of such a line keeps its line breaks.
     /// </summary>
-    [Fact(Skip = "BUG: a more indented line of a folded scalar is broken by the planner, so the guard refuses the fix and the problem stays; the line should be rewritten or left alone without a refused fix")]
+    [Fact]
     public void LineLengthRule_Fix_MoreIndentedFoldedLine_IsFixedWithoutChangingTheValue()
     {
         // Arrange: a folded scalar with a line that is indented further than the others

@@ -431,9 +431,9 @@ internal sealed class LineWrapPlanner
         if (token.ScalarStyle == TokenScalarStyle.Folded)
         {
             // In a folded scalar one line break is one space, so a single space is a place for a break; a line
-            // that starts with a space or a tab is more indented and keeps its breaks
+            // that is more indented than the scalar, or that starts with a tab, keeps its breaks
             var indent = LeadingSpaces(text);
-            if (indent < text.Length && text[indent] != '\t')
+            if (indent < text.Length && text[indent] != '\t' && indent <= ContentIndentOf(token))
             {
                 var breaks = GreedyBreaker.Break(text, SingleSpaces(text, indent + 1, text.Length), _max, indent);
                 edits = ToEdits(line, breaks, indent);
@@ -446,6 +446,32 @@ internal sealed class LineWrapPlanner
 
         var rewrite = RewriteBlockAsQuoted(tokenIndex, token);
         return rewrite.Count > 0 ? rewrite : edits;
+    }
+
+    /// <summary>
+    ///     Finds the indentation of the content of a block scalar: the indentation of its least indented line of text.
+    /// </summary>
+    /// <param name="token">The block scalar token.</param>
+    /// <returns>The number of spaces; lines that have more are more indented than the scalar.</returns>
+    private int ContentIndentOf(SourceToken token)
+    {
+        var indent = int.MaxValue;
+        for (var number = token.Start.Line + 1; number <= _document.Lines.Count; number++)
+        {
+            var line = _document.Lines[number - 1];
+            if (line.StartIndex >= token.End.Index)
+            {
+                break;
+            }
+
+            var spaces = LeadingSpaces(line.Text);
+            if (spaces < line.Text.Length)
+            {
+                indent = Math.Min(indent, spaces);
+            }
+        }
+
+        return indent;
     }
 
     /// <summary>

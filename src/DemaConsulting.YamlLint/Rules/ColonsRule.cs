@@ -126,21 +126,23 @@ internal sealed class ColonsRule : IFixableRule
 
             if (token.Kind == TokenKind.Value && !IsAliasKeyColon(previous, token))
             {
-                // The colon of a mapping: the gap to the key before it and to the value after it
+                // The colon of a mapping: the gap to the key before it and to the value after it. The name of an
+                // alias key may contain a colon, so the colon of an alias key keeps one space in front of it
                 var before = previous is null
                     ? null
                     : TokenSpacing.Evaluate(document, previous, token, TokenSpacing.Off, _maxBefore, string.Empty, "too many spaces before colon");
                 if (before is not null)
                 {
-                    yield return before.Value;
+                    yield return previous is { Kind: TokenKind.Alias } ? KeepOneSpace(before.Value) : before.Value;
                 }
 
+                // A block that starts behind the colon of an explicit value moves with the content when the gap shrinks
                 var after = next is null
                     ? null
                     : TokenSpacing.Evaluate(document, token, next, TokenSpacing.Off, _maxAfter, string.Empty, "too many spaces after colon");
                 if (after is not null)
                 {
-                    yield return after.Value;
+                    yield return FixEdits.WithReindent(after.Value, document, token, next!);
                 }
             }
             else if (token.IsExplicitKey && next is not null)
@@ -154,6 +156,23 @@ internal sealed class ColonsRule : IFixableRule
                 }
             }
         }
+    }
+
+    /// <summary>
+    ///     Makes a fix of the gap in front of the colon of an alias key leave one space, which is the one spacing
+    ///     that ends the name of the alias.
+    /// </summary>
+    /// <param name="fix">The fix of the gap.</param>
+    /// <returns>The fix with a replacement of at least one space; a fix without edits stays as it is.</returns>
+    private static RuleFix KeepOneSpace(RuleFix fix)
+    {
+        if (!fix.IsFixable || fix.Edits[0].Replacement.Length > 0)
+        {
+            return fix;
+        }
+
+        var gap = fix.Edits[0];
+        return new RuleFix(fix.Finding, [new TextEdit(gap.Start, gap.Length, " ")]);
     }
 
     /// <summary>
