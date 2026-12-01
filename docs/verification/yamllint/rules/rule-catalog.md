@@ -20,6 +20,8 @@ N/A - standard test environment.
 - Names are matched case-sensitively; `null` is neither known nor implemented.
 - Creating a rule with valid options returns a rule with the requested identifier; invalid options return all
   problems and no rule; a known rule that is not implemented returns neither; an unknown name throws.
+- The catalog reports the fixability of each implemented rule, none for any other name, and a fixability other than none
+  exactly for the rules that can fix.
 
 #### Test Scenarios
 
@@ -75,3 +77,16 @@ no rule, and the rule factory is not called. This scenario is tested by
 **RuleCreation_Factories_InvalidArguments_Throw**: A failure without problems throws `ArgumentException`, and
 `null` arguments throw `ArgumentNullException`. This scenario is tested by
 `RuleCreation_Factories_InvalidArguments_Throw`.
+
+**RuleCatalog_GetFixability_ImplementedRule_ReturnsItsFixability**: Each implemented rule gives the fixability that its
+help states: none, partial, or full. This scenario is tested by
+`RuleCatalog_GetFixability_ImplementedRule_ReturnsItsFixability`.
+
+**RuleCatalog_GetFixability_UnknownOrNull_ReturnsNone**: A name that is not an exact rule identifier, a name in another
+case, a name with a space, and `null` give none, and so does a rule that is known but not implemented. This scenario is
+tested by `RuleCatalog_GetFixability_UnknownOrNull_ReturnsNone` and
+`RuleCatalog_GetFixability_KnownButNotImplementedRule_ReturnsNone`.
+
+**RuleCatalog_Descriptors_FixabilityMatchesTheFixableContractOfTheRule**: For every implemented descriptor, a fixability
+other than none means that the rule implements the fixable contract, and the catalog agrees. This scenario is tested by
+`RuleCatalog_Descriptors_FixabilityMatchesTheFixableContractOfTheRule`.

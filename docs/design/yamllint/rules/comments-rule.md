@@ -10,8 +10,8 @@ or into the content before it, is hard to read, and one style for the whole proj
 
 #### Data Model
 
-`CommentsRule` is an internal sealed class that implements `ILintRule`. Its state is the option
-`require-starting-space` (default true), the option `ignore-shebangs` (default true), and the option
+`CommentsRule` is an internal sealed class that implements `IFixableRule` (which extends `ILintRule`). Its state is the
+option `require-starting-space` (default true), the option `ignore-shebangs` (default true), and the option
 `min-spaces-from-content` (default 2, a whole number of at least -1, where -1 switches that check off), so the instance
 is immutable. It exposes a static `RuleDescriptor` with the identifier `comments` that the catalog lists. The rule reads
 the comment view of the document (`SourceDocument.Tokens.Comments`) and the tokens before the comments; it does not read
@@ -41,6 +41,15 @@ number signs. The findings follow the output of yamllint 1.38. The comment view 
 comment on the last line of a text without a final line break is checked like any other; yamllint does not check an
 inline comment there (see Known differences in the design of the Rules subsystem).
 
+**Analyze(document, context)**: Yields one fix for each finding that `Check` reports, which returns the findings of
+`Analyze`. For a comment that lacks the space after its number signs, the edit inserts one space after the number signs
+(none when the option `require-starting-space` is off). For an inline comment that is too close to the content before
+it, the edit inserts the missing spaces in front of the comment, so that the distance becomes `min-spaces-from-content`;
+a comment on a line of its own has no distance fix. A comment with both problems has two fixes whose edits do not
+conflict. The shebang exemption of the check applies, so an exempt shebang has no fix. The fixes are in the layout
+phase, need no data relaxation, and the descriptor states the fixability full. A `null` document or context throws
+`ArgumentNullException` when the method is called.
+
 #### Error Handling
 
 An invalid option is data returned by `Create`. A `null` document throws `ArgumentNullException` when `Check` is
@@ -54,6 +63,7 @@ tokens that the scanner settled before it stopped.
 - **TokenStream** — the comments, the tokens before them, and the limit of the tokens that may be checked.
 - **TokenSpacing** — the value `-1` that switches a spacing check off.
 - **RuleCatalog** — the `ILintRule`, `RuleFinding`, and `RuleDescriptor` contract.
+- **FixableRule** — the fixable rule contract and the edits.
 
 #### Callers
 

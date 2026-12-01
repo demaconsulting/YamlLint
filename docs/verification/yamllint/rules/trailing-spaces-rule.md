@@ -22,6 +22,8 @@ N/A - standard test environment.
 - A run that starts with a form feed is not reported, as in yamllint.
 - Columns count a character outside the Basic Multilingual Plane once.
 - An option is reported as unknown; a `null` document is rejected.
+- The fix of a line with trailing whitespace deletes the whole run once per line, leaves the content of block scalars
+  alone, and the rule states the fixability partial.
 
 #### Test Scenarios
 
@@ -66,3 +68,22 @@ unknown. This scenario is tested by `TrailingSpacesRule_Create_Options_AcceptsNo
 
 **TrailingSpacesRule_Check_NullDocument_ThrowsArgumentNullException**: A `null` document is rejected when the method
 is called. This scenario is tested by `TrailingSpacesRule_Check_NullDocument_ThrowsArgumentNullException`.
+
+**TrailingSpacesRule_Analyze_TrailingWhitespace_DeletesTheWholeRun**: A line with spaces and tabs at its end has one fix
+that deletes the whole run; a line without trailing whitespace has none; each of several lines has one fix, and a
+surrogate pair before the run does not shift the edit. This scenario is tested by
+`TrailingSpacesRule_Analyze_TrailingWhitespace_DeletesTheWholeRun`,
+`TrailingSpacesRule_Analyze_SeveralLines_HaveOneFixEach`, `TrailingSpacesRule_Analyze_NoTrailingSpaces_ReturnsNoFixes`,
+`TrailingSpacesRule_Analyze_SurrogatePairBeforeSpaces_UsesUtf16OffsetsForTheEdit`,
+`TrailingSpacesRule_Fix_TrailingWhitespace_IsRemoved`, and `TrailingSpacesRule_Fix_TwoLines_AreReportedAsAppliedFixes`.
+
+**TrailingSpacesRule_Analyze_BlockScalarContent_HasNoFix**: The lines of block scalar content, including a blank line
+inside the scalar, have no fix and stay as unfixable problems, while the header line and the line after the scalar are
+fixed. This scenario is tested by `TrailingSpacesRule_Analyze_BlockScalarContent_HasNoFix`,
+`TrailingSpacesRule_Analyze_BlankLineInsideBlockScalar_HasNoFixButLineAfterHasOne`,
+`TrailingSpacesRule_Analyze_BlockScalarHeader_HasAFix`, and
+`TrailingSpacesRule_Fix_BlockScalarContent_StaysAndRemainsAsUnfixableProblem`.
+
+**TrailingSpacesRule_Analyze_Contract_PhaseRelaxationAndNullArguments**: The fixes are in the layout phase without a
+data relaxation, the descriptor states the fixability partial, and a null document or context is rejected by the call.
+This scenario is tested by `TrailingSpacesRule_Analyze_Contract_PhaseRelaxationAndNullArguments`.

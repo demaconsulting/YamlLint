@@ -17,4 +17,7 @@ package YamlLint_TrailingSpacesRule {
     dependency TrailingSpacesRule to YamlLint_RuleOptions::RuleOptions;
     // The rule checks the lines of the document
     dependency TrailingSpacesRule to YamlLint_SourceDocument::SourceDocument;
+    // The fix is built with the fixable rule contract, and the lines of block scalar content are left alone
+    dependency TrailingSpacesRule to YamlLint_FixableRule::FixableRule;
+    dependency TrailingSpacesRule to YamlLint_FixEdits::FixEdits;
 }

@@ -10,11 +10,11 @@ read, and one style for the whole project keeps files uniform.
 
 #### Data Model
 
-`CommasRule` is an internal sealed class that implements `ILintRule`. Its state is the three limits `max-spaces-before`
-(default 0), `min-spaces-after` (default 1), and `max-spaces-after` (default 1), each a whole number of at least -1,
-where -1 switches that check off, so the instance is immutable. It exposes a static `RuleDescriptor` with the identifier
-`commas` that the catalog lists. The rule reads the token view of the document (`SourceDocument.Tokens`); it does not
-read lines.
+`CommasRule` is an internal sealed class that implements `IFixableRule` (which extends `ILintRule`). Its state is the
+three limits `max-spaces-before` (default 0), `min-spaces-after` (default 1), and `max-spaces-after` (default 1), each a
+whole number of at least -1, where -1 switches that check off, so the instance is immutable. It exposes a static
+`RuleDescriptor` with the identifier `commas` that the catalog lists. The rule reads the token view of the document
+(`SourceDocument.Tokens`); it does not read lines.
 
 #### Key Methods
 
@@ -41,6 +41,15 @@ The measurements are done by `TokenSpacing.Between`. A comma before a closing br
 bracket or brace, because it is the next token. A comma inside a scalar is not a token and is not checked. The findings
 follow the output of yamllint 1.38.
 
+**Analyze(document, context)**: Yields one fix for each finding that `Check` reports, which returns the findings of
+`Analyze`. A gap before or after a comma is measured by `TokenSpacing.Evaluate`, which gives the finding together with
+the edit that replaces the gap by the allowed number of spaces. A comma that starts its line is reported as too far from
+the entry before it, and its fix has two edits: it inserts a comma at the end of the previous token, in front of any
+comment that follows it, and deletes the comma at the start of the line; the gap after the comma is then fixed as usual.
+When the limit before the comma is switched off, a comma that starts its line stays where it is and only the gap after
+it is checked. The fixes are in the layout phase, need no data relaxation, and the descriptor states the fixability
+full. A `null` document or context throws `ArgumentNullException` when the method is called.
+
 #### Error Handling
 
 An invalid option is data returned by `Create`. A `null` document throws `ArgumentNullException` when `Check` is
@@ -54,6 +63,7 @@ delivered before it stopped.
 - **TokenStream** — the kinds, extents, and positions of the tokens and the limit of the tokens that may be checked.
 - **TokenSpacing** — the measurement of the gap between two tokens.
 - **RuleCatalog** — the `ILintRule`, `RuleFinding`, and `RuleDescriptor` contract.
+- **FixableRule** — the fixable rule contract and the edits.
 
 #### Callers
 

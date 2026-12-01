@@ -17,4 +17,6 @@ package YamlLint_NewLineAtEndOfFileRule {
     dependency NewLineAtEndOfFileRule to YamlLint_RuleOptions::RuleOptions;
     // The rule checks the terminator of the last line of the document
     dependency NewLineAtEndOfFileRule to YamlLint_SourceDocument::SourceDocument;
+    // The fix is built with the fixable rule contract
+    dependency NewLineAtEndOfFileRule to YamlLint_FixableRule::FixableRule;
 }

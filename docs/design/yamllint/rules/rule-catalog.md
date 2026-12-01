@@ -18,12 +18,14 @@ rule.
   wrapper (`Array.AsReadOnly`) so that a caller cannot cast the list back to an array and change the catalog;
 - the descriptors of the implemented rules, as a fixed array (one entry per rule unit), and the
   ordinal-ordered list of their identifiers, exposed the same way;
-- `RuleDescriptor` (internal record): the rule identifier and a factory
-  `Func<IReadOnlyDictionary<string, OptionValue>, RuleCreation>`;
+- `RuleDescriptor` (internal record): the rule identifier, a factory
+  `Func<IReadOnlyDictionary<string, OptionValue>, RuleCreation>`, and the `RuleFixability` of the rule (none by
+  default); a rule that implements `IFixableRule` states partial or full;
 - `RuleCreation` (internal immutable class): the created `ILintRule` (or `null`) and the list of option problems;
   it has three outcomes, built through `Success`, `Failure`, and `NotImplemented`, plus `FromReader`, which
   turns an `OptionReader` and a rule factory into the right outcome;
-- `ILintRule` (internal interface): `Id` and `Check(SourceDocument)`;
+- `ILintRule` (internal interface): `Id` and `Check(SourceDocument)`; a rule that can fix its findings also implements
+  `IFixableRule` (see *FixableRule*);
 - `RuleFinding` (internal readonly record struct): the 1-based line, the 1-based column, and the message.
 
 Invariants: every implemented identifier is a known name; implemented identifiers are unique; a `RuleCreation`
@@ -36,6 +38,12 @@ to `string[]` or `IList<string>` cannot change the catalog (the list reports `Is
 
 **IsKnown / IsImplemented**: Return whether a name is in the respective list, by binary search with ordinal
 comparison, so names are case-sensitive; `null` is not found.
+
+**GetFixability(ruleId)**: Returns the `RuleFixability` that the descriptor of an implemented rule states: none,
+partial, or full. It is public, so that the help of a rule and the report of a lint run use the same answer. The value
+is none for a name that is not an exact rule identifier, for `null`, for a rule that is known but not implemented, and
+for the pseudo rule `syntax`. A test checks that the descriptors state a fixability other than none exactly for the
+rules that implement `IFixableRule`.
 
 **Create(id, options)**: Creates a rule from its name and the explicitly set options.
 

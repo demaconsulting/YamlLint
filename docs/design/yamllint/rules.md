@@ -14,12 +14,16 @@ and the rule identifier.
 The subsystem contains the units `RuleCatalog` (the catalog, the rule contract, and the creation of rules from options),
 `RuleOptions` (the option values and the option reader), `SourceDocument` (the line view of a text, and the conversion
 of an offset into a position), `TokenStream` (the token view of a text), `TokenSpacing` (the measurement of the space
-between two tokens that several rules share), `FlowCollectionRule` (the algorithm and the options that the rules for
-braces and brackets share), and one unit for each implemented rule: `TrailingSpacesRule`, `NewLineAtEndOfFileRule`,
-`NewLinesRule`, `LineLengthRule`, `EmptyLinesRule`, `DocumentStartRule`, `DocumentEndRule`, `ColonsRule`, `CommasRule`,
-`HyphensRule`, `BracesRule`, `BracketsRule`, `CommentsRule`, and `CommentsIndentationRule`. Each rule is a class
-that implements the rule contract plus one entry in the catalog, so adding a rule is a local change. The first five
-rules read lines, and the last nine read the tokens and comments of the document.
+between two tokens that several rules share, with the edit that fixes it), `FlowCollectionRule` (the algorithm and the
+options that the rules for braces and brackets share), `FixableRule` (the contract that lets a rule fix its findings:
+the fix, the edit, the context, the phase, the data relaxation, and the fixability), `FixEdits` (the edits that several
+fixes share and the lines of block scalar content), `ScalarResolver` (the YAML 1.1 value of a plain scalar),
+`LineWrapper` (the wrapping policy of the fix of long lines), and one unit for each implemented rule:
+`TrailingSpacesRule`, `NewLineAtEndOfFileRule`, `NewLinesRule`, `LineLengthRule`, `EmptyLinesRule`, `DocumentStartRule`,
+`DocumentEndRule`, `ColonsRule`, `CommasRule`, `HyphensRule`, `BracesRule`, `BracketsRule`, `CommentsRule`, and
+`CommentsIndentationRule`. Each rule is a class that implements the rule contract plus one entry in the catalog, so
+adding a rule is a local change. The first five rules read lines, and the last nine read the tokens and comments of the
+document.
 
 ### Interfaces
 
@@ -54,6 +58,25 @@ configuration loader and the linting engine.
   are then accepted without validation). `ILintRule.Check` returns the findings of one document.
 - *Constraints*: `Create` throws `ArgumentException` for a name that is not a rule name that yamllint defines;
   callers validate names first.
+
+**RuleCatalog.GetFixability, RuleFixability**: The public statement of how much of what a rule reports can be fixed.
+
+- *Type*: In-process .NET public static method of `RuleCatalog` and the public enumeration `RuleFixability`.
+- *Role*: Provider.
+- *Contract*: `GetFixability(id)` returns `None`, `Partial`, or `Full` for an implemented rule, as its descriptor states
+  it, and `None` for any other name, for `null`, and for a rule that is not implemented.
+- *Constraints*: Stateless and safe for concurrent use.
+
+**IFixableRule, RuleFix, TextEdit, FixContext, FixPhase, DataRelaxation**: The internal contract of a rule that can fix
+its findings.
+
+- *Type*: In-process .NET internal interface, records, and enumerations.
+- *Role*: Provider (to the rules) and consumer (the linting and fixing engines).
+- *Contract*: `Analyze(document, context)` yields one `RuleFix` for each finding that `Check` reports, with the edits
+  that remove it against the text that was checked; a finding that cannot be fixed has no edits. `Phase` orders the
+  fixes (content, layout, wrapping) and `Relaxation` declares the differences of the loaded data that the fixes may
+  cause on purpose.
+- *Constraints*: Implementations are immutable and safe for concurrent use and perform no I/O.
 
 **SourceDocument.Create, Tokens, GetPosition**: The internal views of a text.
 
@@ -134,6 +157,20 @@ flowchart TD
     CommentsIndentationRule --> RuleOptions
     CommentsIndentationRule --> SourceDocument
     CommentsIndentationRule --> TokenStream
+    RuleCatalog --> FixableRule
+    FixableRule --> SourceDocument
+    TrailingSpacesRule --> FixEdits
+    DocumentStartRule --> FixEdits
+    DocumentEndRule --> FixEdits
+    ColonsRule --> FixEdits
+    HyphensRule --> FixEdits
+    FixEdits --> FixableRule
+    TokenSpacing --> FixableRule
+    LineLengthRule --> LineWrapper
+    LineWrapper --> FixableRule
+    LineWrapper --> ScalarResolver
+    LineWrapper --> TokenStream
+    LineWrapper --> YamlDotNet
 ```
 
 `RuleCatalog` is the only unit that other subsystems use to obtain rules. It depends on `RuleOptions` (the
@@ -146,6 +183,15 @@ rule unit implements the contract of `RuleCatalog`, reads its options through `R
 with `TokenSpacing`, which depends on `TokenStream` for the tokens. `BracesRule` and `BracketsRule` derive from
 `FlowCollectionRule`, which holds their algorithm and options. The comment rules read the comment view of
 `TokenStream` and the tokens around each comment; `CommentsIndentationRule` also reads the lines of `SourceDocument`.
+
+A rule becomes fixable by implementing `IFixableRule`, which extends `ILintRule`: its one analysis yields every finding
+together with the edits that remove it, and its `Check` returns the findings of that analysis, so the report and the fix
+cannot disagree. The edits refer to the text that was checked, so the fixes of many rules can be collected and applied
+together by the `Fixing` subsystem, which also decides by the data that the text loads to whether a fix may stay. The
+helpers that fixes share are in `TokenSpacing` (the edit of a gap), `FixEdits` (the removal of a marker, the move of a
+block, and the lines of block scalar content), and `LineWrapper` (the shortening of long lines, with `ScalarResolver` to
+keep the type of a plain scalar). A rule states in its descriptor how much of what it reports it can fix; a rule that
+has no fix states none, and the design of the `Fixing` subsystem lists what making such a rule fixable takes.
 
 A rule is created once for a set of options and then checks many documents, so rule instances are immutable. All
 units of the subsystem are stateless or immutable and safe for concurrent use. The rules are synchronous, CPU

@@ -109,3 +109,67 @@ sections:
                 tests:
                   - EmptyLinesRule_Create_InvalidOptions_ReportsEveryProblem
                   - EmptyLinesRule_Create_SingleInvalidOption_ReportsThatOption
+
+              - id: YamlLint-EmptyLinesRule-FixSurplus
+                title: >-
+                  The EmptyLinesRule shall give for each run of blank lines that is too long one fix that deletes the
+                  surplus line terminators, so that the allowed number of blank lines is left, and no fix for a run that
+                  is allowed.
+                justification: |
+                  The run is clean when it has the allowed length, and the lines before and after it must not change.
+                tests:
+                  - EmptyLinesRule_Analyze_RunTooLong_DeletesTheSurplusTerminatorsAtTheEnd
+                  - EmptyLinesRule_Analyze_MaxBoundary_LeavesExactlyTheLimit
+                  - EmptyLinesRule_Analyze_NoRunTooLong_ReturnsNoFixes
+                  - EmptyLinesRule_Analyze_SeveralRuns_HaveOneFixEach
+                  - EmptyLinesRule_Fix_SurplusBlankLines_AreRemoved
+
+              - id: YamlLint-EmptyLinesRule-FixLimits
+                title: >-
+                  The EmptyLinesRule shall cut a run at the start of the text to the limit of max-start, a run at the
+                  end to the limit of max-end, a text of only blank lines to the limit of max-end, and any other run
+                  to the limit of max.
+                justification: |
+                  The fix has to leave exactly the number of blank lines that the options allow in each place.
+                tests:
+                  - EmptyLinesRule_Analyze_StartRun_IsCutToMaxStart
+                  - EmptyLinesRule_Analyze_EndRun_IsCutToMaxEnd
+                  - EmptyLinesRule_Analyze_OnlyBlankLines_AreCutToTheEndLimit
+                  - EmptyLinesRule_Fix_Options_AreHonored
+
+              - id: YamlLint-EmptyLinesRule-FixTerminators
+                title: >-
+                  The EmptyLinesRule shall delete the surplus terminators of a run whose lines end differently, counted
+                  from the end of the run.
+                justification: |
+                  Files with mixed line endings must be repaired without breaking a line terminator in two.
+                tests:
+                  - EmptyLinesRule_Analyze_MixedTerminatorsInRun_AreCutFromTheEnd
+
+              - id: YamlLint-EmptyLinesRule-FixScalars
+                title: >-
+                  The EmptyLinesRule shall leave the blank lines inside a block scalar or a multi-line quoted scalar
+                  alone, because they are data, and shall fix the blank lines after the scalar.
+                justification: |
+                  A fix must not change what the file loads to, and in a scalar every blank line counts.
+                tests:
+                  - EmptyLinesRule_Fix_BlankLinesInsideScalar_AreRefusedAndStay
+                  - EmptyLinesRule_Fix_BlankLinesBetweenBlockScalarAndNextKey_AreRemoved
+
+              - id: YamlLint-EmptyLinesRule-FixFixability
+                title: >-
+                  The EmptyLinesRule shall state its fixability as partial.
+                justification: |
+                  A run of blank lines inside a scalar is left for the user, and the help of the rule and the problems
+                  that it reports say so.
+                tests:
+                  - EmptyLinesRule_Analyze_Contract_PhaseRelaxationAndNullArguments
+
+              - id: YamlLint-EmptyLinesRule-FixNullArguments
+                title: >-
+                  The EmptyLinesRule shall throw an argument null exception when the document or the context given to
+                  its analysis is null, when it is called.
+                justification: |
+                  A missing value is a programming error of the caller, and it must show at the call.
+                tests:
+                  - EmptyLinesRule_Analyze_Contract_PhaseRelaxationAndNullArguments

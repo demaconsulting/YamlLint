@@ -20,4 +20,8 @@ package YamlLint_LineLengthRule {
     dependency LineLengthRule to YamlLint_RuleOptions::RuleOptions;
     // The rule measures the lines of the document
     dependency LineLengthRule to YamlLint_SourceDocument::SourceDocument;
+    // The fix is built with the fixable rule contract
+    dependency LineLengthRule to YamlLint_FixableRule::FixableRule;
+    // A long line is shortened by the wrapping policy
+    dependency LineLengthRule to YamlLint_LineWrapper::LineWrapper;
 }

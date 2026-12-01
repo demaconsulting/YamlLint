@@ -253,3 +253,65 @@ sections:
                   when the findings are read.
                 tests:
                   - ColonsRule_Check_NullDocument_ThrowsArgumentNullException
+
+              - id: YamlLint-ColonsRule-FixGap
+                title: >-
+                  The ColonsRule shall give for each gap that has too many spaces before or after a colon, or after a
+                  question mark, one fix that replaces the gap by the allowed number of spaces, and no fix for a
+                  gap that is allowed.
+                justification: |
+                  The colon is clean when its gap has the allowed width, and nothing else on the line may change.
+                tests:
+                  - ColonsRule_Analyze_TooManySpaces_ReplacesTheGapByTheAllowedSpaces
+                  - ColonsRule_Analyze_GapsOnBothSides_HaveOneFixEach
+                  - ColonsRule_Analyze_NothingToFix_ReturnsNoFixes
+                  - ColonsRule_Analyze_SurrogatePairKey_UsesUtf16Offsets
+                  - ColonsRule_Fix_Spacing_IsRepaired
+
+              - id: YamlLint-ColonsRule-FixOptions
+                title: >-
+                  The ColonsRule shall make the gap as wide as the options max-spaces-before and max-spaces-after allow.
+                justification: |
+                  The fix has to produce what the configuration of the project asks for.
+                tests:
+                  - ColonsRule_Analyze_Options_SetTheTargetGap
+                  - ColonsRule_Fix_Options_AreHonored
+
+              - id: YamlLint-ColonsRule-FixExplicitKey
+                title: >-
+                  The ColonsRule shall, when it shortens the gap behind a question mark or an explicit value colon in
+                  front of a block collection, move the lines of that collection by the same number of characters.
+                justification: |
+                  The lines of a block collection are indented relative to its first entry, so shortening the gap
+                  must not change the structure.
+                tests:
+                  - ColonsRule_Analyze_ExplicitKey_QuestionMarkGapIsFixedWithItsBlock
+                  - ColonsRule_Analyze_ExplicitKeyWithBlock_OneFixWithGapAndReindentEdits
+                  - ColonsRule_Fix_ExplicitValueWithBlockCollection_IsReindented
+
+              - id: YamlLint-ColonsRule-FixAliasKey
+                title: >-
+                  The ColonsRule shall leave one space before the colon of an alias key.
+                justification: |
+                  A colon that touches the name of an alias would become part of the name, so the single space is
+                  required.
+                tests:
+                  - ColonsRule_Analyze_AliasKey_SingleSpaceIsNotTouched
+                  - ColonsRule_Fix_AliasKeyWithWideGap_KeepsOneSpace
+
+              - id: YamlLint-ColonsRule-FixFixability
+                title: >-
+                  The ColonsRule shall state its fixability as full.
+                justification: |
+                  Every problem that the rule reports has a fix, and the help of the rule says so.
+                tests:
+                  - ColonsRule_Analyze_Contract_PhaseRelaxationAndNullArguments
+
+              - id: YamlLint-ColonsRule-FixNullArguments
+                title: >-
+                  The ColonsRule shall throw an argument null exception when the document or the context given to its
+                  analysis is null, when it is called.
+                justification: |
+                  A missing value is a programming error of the caller, and it must show at the call.
+                tests:
+                  - ColonsRule_Analyze_Contract_PhaseRelaxationAndNullArguments

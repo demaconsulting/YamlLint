@@ -12,9 +12,9 @@ they look at and in the words of their messages, so one class holds the algorith
 
 #### Data Model
 
-- `FlowCollectionRule` (internal abstract class, implements `ILintRule`): the identifier, the kinds of the opening and
-  the closing token, the message for a forbidden collection, the word of the spacing messages, and the validated
-  options. The instance is immutable.
+- `FlowCollectionRule` (internal abstract class, implements `IFixableRule` (which extends `ILintRule`)): the identifier,
+  the kinds of the opening and the closing token, the message for a forbidden collection, the word of the spacing
+  messages, and the validated options. The instance is immutable.
 - `FlowCollectionOptions` (internal readonly record struct): the value of `forbid` as a `ForbidMode`, and the four
   spacing options as written. A value of -1 for an option for an empty collection is resolved by the rule when it is
   created: the option for the collections that have something inside applies.
@@ -49,6 +49,15 @@ looked at, so a flow sequence inside a flow mapping is not checked by the rule f
 output of yamllint 1.38; the one case where the documentation of yamllint differs from its behavior is that the value
 -1 of an option for an empty collection means "use the option for the other collections".
 
+**Analyze(document, context)**: Yields one fix for each finding that `Check` reports, which returns the findings of
+`Analyze`. A gap inside the collection is measured by `TokenSpacing.Evaluate`, which gives the finding together with the
+edit that replaces the gap by the allowed number of spaces; it exists only where the two tokens are on one line, so a
+collection that spans lines is fixed only where its tokens share a line. A finding about a forbidden collection is
+yielded first and without edits, because turning a flow collection into a block collection is more than a fix of
+spacing; the finding about the spaces after a forbidden opening token is not made, as in `Check`. The fixes are in the
+layout phase and need no data relaxation; the descriptor of each subclass states the fixability partial. A `null`
+document or context throws `ArgumentNullException` when the method is called.
+
 #### Error Handling
 
 Invalid options are data returned by `CreateRule`. A `null` document throws `ArgumentNullException` when `Check` is
@@ -63,6 +72,7 @@ delivered before it stopped.
 - **TokenStream** — the kinds, extents, and positions of the tokens and the limit of the tokens that may be checked.
 - **TokenSpacing** — the measurement of the gap between two tokens.
 - **RuleCatalog** — the `ILintRule`, `RuleFinding`, and `RuleDescriptor` contract.
+- **FixableRule** — the fixable rule contract and the edits.
 
 #### Callers
 

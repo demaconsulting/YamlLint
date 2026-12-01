@@ -10,9 +10,9 @@ in YAML files.
 
 #### Data Model
 
-`TrailingSpacesRule` is an internal sealed class that implements `ILintRule`. It has no state: one shared instance
-serves every document. It exposes a static `RuleDescriptor` with the identifier `trailing-spaces` that the catalog
-lists. The rule has no options.
+`TrailingSpacesRule` is an internal sealed class that implements `IFixableRule` (which extends `ILintRule`). It has no
+state: one shared instance serves every document. It exposes a static `RuleDescriptor` with the identifier
+`trailing-spaces` that the catalog lists. The rule has no options.
 
 #### Key Methods
 
@@ -39,16 +39,25 @@ verifies it.
 
 The column is computed with `SourceLine.ColumnOf`, so a character outside the Basic Multilingual Plane counts once.
 
+**Analyze(document, context)**: Yields one fix for each finding that `Check` reports, in line order; `Check` returns the
+findings of `Analyze`, so the report and the fix cannot disagree. The edit of a finding deletes the whole run of
+trailing whitespace of the line, from the character that the finding names to the end of the line text, in UTF-16
+offsets. A line that is content of a block scalar (`BlockScalarContent.Lines`) is reported without edits, because its
+spaces are data, and a blank line inside the scalar is as well; the line of the scalar header is fixed. The fixes are
+in the layout phase and need no data relaxation, and the descriptor states the fixability partial.
+
 #### Error Handling
 
 An option is an error that is reported as data by `Create` (a `RuleOptionProblem` that names the option). A `null`
-document throws `ArgumentNullException`. There is no other failure mode: every text is valid input.
+document, and a `null` document or context given to `Analyze`, throw `ArgumentNullException`. There is no other
+failure mode: every text is valid input.
 
 #### Dependencies
 
 - **RuleOptions** — `OptionReader` to reject options, and `RuleCreation` for the creation result.
 - **SourceDocument** — the lines and `SourceLine.ColumnOf`.
 - **RuleCatalog** — the `ILintRule`, `RuleFinding`, and `RuleDescriptor` contract.
+- **FixableRule** and **FixEdits** — the fixable rule contract, the edits, and the lines of block scalar content.
 
 #### Callers
 

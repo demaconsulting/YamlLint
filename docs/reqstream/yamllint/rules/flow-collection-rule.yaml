@@ -325,3 +325,59 @@ sections:
                   the findings are read.
                 tests:
                   - FlowCollectionRule_Check_NullDocument_ThrowsArgumentNullException
+
+              - id: YamlLint-FlowCollectionRule-FixSpaces
+                title: >-
+                  The FlowCollectionRule shall give for each gap inside the brackets of a flow collection that has too
+                  many or too few spaces one fix that replaces the gap by the allowed number of spaces, and no fix for
+                  a gap that is allowed.
+                justification: |
+                  The collection is clean when the gaps inside it have the allowed widths, and nothing else on the line
+                  may change.
+                tests:
+                  - FlowCollectionRule_Analyze_SpacesInside_AreDeletedByDefault
+                  - FlowCollectionRule_Fix_SpacesInside_AreRemoved
+
+              - id: YamlLint-FlowCollectionRule-FixOptions
+                title: >-
+                  The FlowCollectionRule shall make the gaps as wide as the options of its limits allow, and use the
+                  limits for an empty collection for a collection that has nothing inside.
+                justification: |
+                  The fix has to produce what the configuration of the project asks for.
+                tests:
+                  - FlowCollectionRule_Analyze_Options_SetTheTargetSpaces
+                  - FlowCollectionRule_Analyze_EmptyCollection_UsesTheEmptyOptions
+                  - FlowCollectionRule_Fix_Options_AreHonored
+
+              - id: YamlLint-FlowCollectionRule-FixForbidden
+                title: >-
+                  The FlowCollectionRule shall report a forbidden flow collection without a fix, before the findings
+                  about the spaces inside it, and leave the collection in the text.
+                justification: |
+                  Rewriting a flow collection as a block collection is more than a fix of spacing, so it is left to the
+                  user.
+                tests:
+                  - FlowCollectionRule_Analyze_Forbidden_HasNoEdit
+                  - FlowCollectionRule_Analyze_ForbiddenWithSpaces_ReportsTheForbiddenFindingFirstWithoutEdit
+                  - FlowCollectionRule_Fix_Forbidden_StaysAndRemainsAsUnfixableProblem
+
+              - id: YamlLint-FlowCollectionRule-FixLines
+                title: >-
+                  The FlowCollectionRule shall fix a gap only where its two tokens are on one line, and shall not touch
+                  the tokens of a collection of the other kind inside it.
+                justification: |
+                  A gap that contains a line break is the layout of the collection and not a spacing problem, and
+                  each of the rules for flow collections owns its own collections.
+                tests:
+                  - FlowCollectionRule_Analyze_MultiLineCollection_IsFixedOnlyWhereTheTokensShareALine
+                  - FlowCollectionRule_Analyze_OtherKindInside_IsNotTouched
+
+              - id: YamlLint-FlowCollectionRule-FixContract
+                title: >-
+                  The FlowCollectionRule shall apply its fixes in the layout phase without a data relaxation, and shall
+                  throw an argument null exception when the document or the context given to its analysis is null,
+                  when it is called.
+                justification: |
+                  A missing value is a programming error of the caller, and it must show at the call.
+                tests:
+                  - FlowCollectionRule_Analyze_Contract_PhaseRelaxationAndNullArguments

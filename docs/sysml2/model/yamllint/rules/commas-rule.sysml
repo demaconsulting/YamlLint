@@ -21,4 +21,6 @@ package YamlLint_CommasRule {
     dependency CommasRule to YamlLint_TokenStream::TokenStream;
     // The rule measures the spaces between two tokens
     dependency CommasRule to YamlLint_TokenSpacing::TokenSpacing;
+    // The fix is built with the fixable rule contract
+    dependency CommasRule to YamlLint_FixableRule::FixableRule;
 }

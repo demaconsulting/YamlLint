@@ -31,6 +31,9 @@ N/A - standard test environment.
 - Line feed and carriage return line feed endings, a missing final line break, astral characters, and several
   documents give the expected findings.
 - A syntax error does not stop the rule from checking the text before it, and a `null` document is rejected.
+- The fix replaces a gap that is too wide by the allowed number of spaces, honors the options, keeps one space before
+  the colon of an alias key, moves the lines of a block collection behind a question mark or an explicit value colon,
+  and the rule states the fixability full.
 
 #### Test Scenarios
 
@@ -134,3 +137,28 @@ invalid one. This scenario is tested by `ColonsRule_Create_UnknownAndInvalidOpti
 **ColonsRule_Check_NullDocument_ThrowsArgumentNullException**: A null document is rejected when the rule is called,
 not when the findings are read. This scenario is tested by
 `ColonsRule_Check_NullDocument_ThrowsArgumentNullException`.
+
+**ColonsRule_Analyze_TooManySpaces_ReplacesTheGapByTheAllowedSpaces**: A gap that is too wide has one fix that replaces
+it by the allowed spaces, gaps on both sides have one fix each, a text without a problem has no fix, and a surrogate
+pair in the key does not shift the edit. This scenario is tested by
+`ColonsRule_Analyze_TooManySpaces_ReplacesTheGapByTheAllowedSpaces`,
+`ColonsRule_Analyze_GapsOnBothSides_HaveOneFixEach`, `ColonsRule_Analyze_NothingToFix_ReturnsNoFixes`,
+`ColonsRule_Analyze_SurrogatePairKey_UsesUtf16Offsets`, and `ColonsRule_Fix_Spacing_IsRepaired`.
+
+**ColonsRule_Analyze_Options_SetTheTargetGap**: The options max-spaces-before and max-spaces-after decide the width that
+the fix produces. This scenario is tested by `ColonsRule_Analyze_Options_SetTheTargetGap` and
+`ColonsRule_Fix_Options_AreHonored`.
+
+**ColonsRule_Analyze_ExplicitKey_QuestionMarkGapIsFixedWithItsBlock**: The gap behind a question mark is fixed together
+with the lines of the block collection that follows it, in one fix, and the lines behind an explicit value colon move
+too. This scenario is tested by `ColonsRule_Analyze_ExplicitKey_QuestionMarkGapIsFixedWithItsBlock`,
+`ColonsRule_Analyze_ExplicitKeyWithBlock_OneFixWithGapAndReindentEdits`, and
+`ColonsRule_Fix_ExplicitValueWithBlockCollection_IsReindented`.
+
+**ColonsRule_Analyze_AliasKey_SingleSpaceIsNotTouched**: The single space before the colon of an alias key stays, and a
+wider gap is shortened to one space. This scenario is tested by `ColonsRule_Analyze_AliasKey_SingleSpaceIsNotTouched`
+and `ColonsRule_Fix_AliasKeyWithWideGap_KeepsOneSpace`.
+
+**ColonsRule_Analyze_Contract_PhaseRelaxationAndNullArguments**: The fixes are in the layout phase without a data
+relaxation, the descriptor states the fixability full, and a null document or context is rejected by the call. This
+scenario is tested by `ColonsRule_Analyze_Contract_PhaseRelaxationAndNullArguments`.

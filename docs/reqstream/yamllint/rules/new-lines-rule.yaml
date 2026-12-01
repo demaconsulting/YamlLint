@@ -88,3 +88,53 @@ sections:
                   not another spelling of the same style.
                 tests:
                   - NewLinesRule_Create_IdentifierCaseAndNullDocument_AreChecked
+
+              - id: YamlLint-NewLinesRule-FixReplace
+                title: >-
+                  The NewLinesRule shall give for a text with a wrong line terminator one fix that replaces every wrong
+                  terminator by the expected one, and no fix for a text that has only expected terminators.
+                justification: |
+                  The problem is reported once for the text, so one fix repairs all of it.
+                tests:
+                  - NewLinesRule_Analyze_WrongTerminators_OneFindingWithOneEditEach
+                  - NewLinesRule_Analyze_ManyWrongTerminators_OneFindingWithManyExactEdits
+                  - NewLinesRule_Analyze_ExpectedTerminators_ReturnsNoFixes
+                  - NewLinesRule_Fix_WrongTerminators_AreReplaced
+                  - NewLinesRule_Fix_ManyWrongTerminators_IsOneAppliedFix
+
+              - id: YamlLint-NewLinesRule-FixLeavesAlone
+                title: >-
+                  The NewLinesRule shall not add a terminator to an unterminated last line and shall not treat a lone
+                  carriage return as a terminator.
+                justification: |
+                  Adding the final line break is the job of another rule, and a lone carriage return is not a line break
+                  for the rules.
+                tests:
+                  - NewLinesRule_Analyze_UnterminatedLastLine_IsNotAdded
+                  - NewLinesRule_Analyze_LoneCarriageReturn_IsNotATerminator
+
+              - id: YamlLint-NewLinesRule-FixPlatform
+                title: >-
+                  The NewLinesRule shall write for the type platform the line terminator of the platform that it runs
+                  on.
+                justification: |
+                  The type platform means the line ending of the system on which the file is fixed.
+                tests:
+                  - NewLinesRule_Analyze_PlatformType_ExpectsTheTerminatorOfThePlatform
+
+              - id: YamlLint-NewLinesRule-FixFixability
+                title: >-
+                  The NewLinesRule shall state its fixability as full.
+                justification: |
+                  Every problem that the rule reports has a fix, and the help of the rule says so.
+                tests:
+                  - NewLinesRule_Analyze_Contract_PhaseRelaxationAndNullArguments
+
+              - id: YamlLint-NewLinesRule-FixNullArguments
+                title: >-
+                  The NewLinesRule shall throw an argument null exception when the document or the context given to its
+                  analysis is null, when it is called.
+                justification: |
+                  A missing value is a programming error of the caller, and it must show at the call.
+                tests:
+                  - NewLinesRule_Analyze_Contract_PhaseRelaxationAndNullArguments

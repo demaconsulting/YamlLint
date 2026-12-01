@@ -24,4 +24,6 @@ package YamlLint_FlowCollectionRule {
     dependency FlowCollectionRule to YamlLint_TokenStream::TokenStream;
     // The rule measures the spaces between two tokens
     dependency FlowCollectionRule to YamlLint_TokenSpacing::TokenSpacing;
+    // The fix is built with the fixable rule contract
+    dependency FlowCollectionRule to YamlLint_FixableRule::FixableRule;
 }

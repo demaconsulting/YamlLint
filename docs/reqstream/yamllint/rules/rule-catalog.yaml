@@ -114,3 +114,32 @@ sections:
                 tests:
                   - RuleCatalog_Create_NullArguments_ThrowsArgumentNullException
                   - RuleCreation_Factories_InvalidArguments_Throw
+
+              - id: YamlLint-RuleCatalog-Fixability
+                title: >-
+                  The RuleCatalog shall report for a rule that it implements how much of what the rule reports can be
+                  fixed: none, partial, or full.
+                justification: |
+                  The help of a rule and the problems that a lint reports say whether a fix run repairs them, and both
+                  ask the catalog.
+                tests:
+                  - RuleCatalog_GetFixability_ImplementedRule_ReturnsItsFixability
+
+              - id: YamlLint-RuleCatalog-FixabilityOfOthers
+                title: >-
+                  The RuleCatalog shall report the fixability none for a name that is not an exact rule identifier,
+                  for a null name, and for a rule that it does not implement.
+                justification: |
+                  A rule that is not checked has no fix, and a question about a wrong name must not fail.
+                tests:
+                  - RuleCatalog_GetFixability_UnknownOrNull_ReturnsNone
+                  - RuleCatalog_GetFixability_KnownButNotImplementedRule_ReturnsNone
+
+              - id: YamlLint-RuleCatalog-FixabilityContract
+                title: >-
+                  The RuleCatalog shall list a fixability other than none for a rule exactly when that rule can fix the
+                  problems it reports.
+                justification: |
+                  A rule that promises fixes must have them, and a rule with fixes must say so.
+                tests:
+                  - RuleCatalog_Descriptors_FixabilityMatchesTheFixableContractOfTheRule

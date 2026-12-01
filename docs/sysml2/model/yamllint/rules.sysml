@@ -19,10 +19,14 @@ package YamlLint_RulesSubsystem {
     public import YamlLint_ColonsRule::*;
     public import YamlLint_CommasRule::*;
     public import YamlLint_HyphensRule::*;
+    public import YamlLint_FixableRule::*;
+    public import YamlLint_FixEdits::*;
+    public import YamlLint_ScalarResolver::*;
+    public import YamlLint_LineWrapper::*;
     private import SoftwareItemMetadata::*;
 
     part def RulesSubsystem {
-        doc /* The lint rule contract and catalog, the typed rule options, the line and token views of a document that rules check, and the implemented rules. */
+        doc /* The lint rule contract and catalog, the typed rule options, the line and token views of a document that rules check, the contract that lets a rule fix its findings with the helpers that fixes share, and the implemented rules. */
 
         metadata info : SoftwareInfo {
             testFiles = ("test/DemaConsulting.YamlLint.Tests/Rules/RulesSubsystemTests.cs");
@@ -51,5 +55,9 @@ package YamlLint_RulesSubsystem {
         part colonsRule : ColonsRule;
         part commasRule : CommasRule;
         part hyphensRule : HyphensRule;
+        part fixableRule : FixableRule;
+        part fixEdits : FixEdits;
+        part scalarResolver : ScalarResolver;
+        part lineWrapper : LineWrapper;
     }
 }

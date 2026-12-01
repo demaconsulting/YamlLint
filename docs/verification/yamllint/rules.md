@@ -44,6 +44,10 @@ N/A - standard test environment.
 - The comment rules require a space after the number signs of a comment and spaces before a comment that follows
   content, and require a comment on a line of its own to be indented like the content around it, with the message and
   position of yamllint.
+- A fixable rule gives for each finding the edits that remove it, against the text that was checked, so that applying
+  all edits of a document leaves nothing for the rule to report and does not change the data that the text loads to; a
+  finding that a rule leaves to the user, such as a forbidden flow collection, has no edits.
+- Every implemented rule states a fixability other than none exactly when it can fix, and the catalog reports it.
 - The spacing rules report spaces around colons, commas, and hyphens with the message and position of yamllint, and a
   limit of -1 switches that check off.
 
@@ -172,3 +176,19 @@ This scenario is tested by `RulesSubsystem_TokenView_Comments_ReportTextAndSurro
 quote has the failure at the quote, the tokens before it, a checked count that leaves out the last two tokens, and the
 comment before them. This scenario is tested by
 `RulesSubsystem_TokenView_TextWithSyntaxError_KeepsTokensBeforeFailure`.
+
+**RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData**: For each of the 14 fixable rules, created through
+the catalog with its defaults, a text that the rule reports is analyzed: every finding of `Check` has a fix, the edits
+of all fixes are applied, the rule reports nothing for the result, and the data that the text loads to is the same. The
+rows are the line rules, the document marker rules, the spacing rules, the flow collection rules, the comment rules, and
+the line-length rule, so this scenario proves the fixes of each group. This scenario is tested by
+`RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData`.
+
+**RulesSubsystem_FixableRules_ForbiddenFlowCollection_IsReportedWithoutFix**: With the option `forbid`, `braces` and
+`brackets` each report their collection and neither has an edit for it. This scenario is tested by
+`RulesSubsystem_FixableRules_ForbiddenFlowCollection_IsReportedWithoutFix`.
+
+**RulesSubsystem_ImplementedRules_FixabilityMatchesTheContract**: For every implemented rule created through the
+catalog, the fixability that the catalog reports is other than none exactly when the rule implements the fixable
+contract, and the pseudo rule `syntax` has none. This scenario is tested by
+`RulesSubsystem_ImplementedRules_FixabilityMatchesTheContract`.

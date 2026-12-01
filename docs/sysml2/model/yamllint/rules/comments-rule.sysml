@@ -21,4 +21,6 @@ package YamlLint_CommentsRule {
     dependency CommentsRule to YamlLint_TokenStream::TokenStream;
     // The rule names the limit that switches the spacing check off
     dependency CommentsRule to YamlLint_TokenSpacing::TokenSpacing;
+    // The fix is built with the fixable rule contract
+    dependency CommentsRule to YamlLint_FixableRule::FixableRule;
 }

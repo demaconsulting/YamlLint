@@ -22,6 +22,8 @@ N/A - standard test environment.
 - Blank lines with carriage return and line feed terminators, and runs of mixed terminators, are counted; lines of
   spaces are not blank.
 - Invalid values and unknown options are reported together; a `null` document is rejected.
+- The fix deletes the surplus terminators of a run to the limit that applies, also for mixed terminators, leaves blank
+  lines inside scalars alone, and the rule states the fixability partial.
 
 #### Test Scenarios
 
@@ -79,3 +81,28 @@ against a limit of 0. This scenario is tested by `EmptyLinesRule_Check_NoOptions
 
 **EmptyLinesRule_Check_NullDocument_ThrowsArgumentNullException**: A `null` document is rejected. This scenario is
 tested by `EmptyLinesRule_Check_NullDocument_ThrowsArgumentNullException`.
+
+**EmptyLinesRule_Analyze_RunTooLong_DeletesTheSurplusTerminatorsAtTheEnd**: A run that is too long has one fix that
+deletes the surplus terminators at its end, a run at the limit keeps exactly the limit, a text without a long run has no
+fix, and each of several runs has its own fix. This scenario is tested by
+`EmptyLinesRule_Analyze_RunTooLong_DeletesTheSurplusTerminatorsAtTheEnd`,
+`EmptyLinesRule_Analyze_MaxBoundary_LeavesExactlyTheLimit`, `EmptyLinesRule_Analyze_NoRunTooLong_ReturnsNoFixes`,
+`EmptyLinesRule_Analyze_SeveralRuns_HaveOneFixEach`, and `EmptyLinesRule_Fix_SurplusBlankLines_AreRemoved`.
+
+**EmptyLinesRule_Analyze_StartRun_IsCutToMaxStart**: A run at the start is cut to max-start, a run at the end to
+max-end, a text of only blank lines to the end limit, and a run in the middle to max, also when the options are changed.
+This scenario is tested by `EmptyLinesRule_Analyze_StartRun_IsCutToMaxStart`,
+`EmptyLinesRule_Analyze_EndRun_IsCutToMaxEnd`, `EmptyLinesRule_Analyze_OnlyBlankLines_AreCutToTheEndLimit`, and
+`EmptyLinesRule_Fix_Options_AreHonored`.
+
+**EmptyLinesRule_Analyze_MixedTerminatorsInRun_AreCutFromTheEnd**: A run of lines with different terminators is cut from
+its end. This scenario is tested by `EmptyLinesRule_Analyze_MixedTerminatorsInRun_AreCutFromTheEnd`.
+
+**EmptyLinesRule_Fix_BlankLinesInsideScalar_AreRefusedAndStay**: Blank lines inside a scalar are refused and stay, and
+blank lines between a block scalar and the next key are removed. This scenario is tested by
+`EmptyLinesRule_Fix_BlankLinesInsideScalar_AreRefusedAndStay` and
+`EmptyLinesRule_Fix_BlankLinesBetweenBlockScalarAndNextKey_AreRemoved`.
+
+**EmptyLinesRule_Analyze_Contract_PhaseRelaxationAndNullArguments**: The fixes are in the layout phase without a data
+relaxation, the descriptor states the fixability partial, and a null document or context is rejected by the call. This
+scenario is tested by `EmptyLinesRule_Analyze_Contract_PhaseRelaxationAndNullArguments`.

@@ -209,3 +209,54 @@ sections:
                   when the findings are read.
                 tests:
                   - CommasRule_Check_NullDocument_ThrowsArgumentNullException
+
+              - id: YamlLint-CommasRule-FixGap
+                title: >-
+                  The CommasRule shall give for each gap before or after a comma that is outside the allowed widths one
+                  fix that replaces the gap by the allowed number of spaces, and no fix for a gap that is allowed.
+                justification: |
+                  The comma is clean when its gaps have the allowed widths, and nothing else on the line may change.
+                tests:
+                  - CommasRule_Analyze_GapOutsideTheLimits_ReplacesTheGapByTheAllowedSpaces
+                  - CommasRule_Analyze_NothingToFix_ReturnsNoFixes
+                  - CommasRule_Analyze_SurrogatePairEntries_UseUtf16Offsets
+                  - CommasRule_Fix_Spacing_IsRepaired
+
+              - id: YamlLint-CommasRule-FixOptions
+                title: >-
+                  The CommasRule shall make the gaps as wide as the options max-spaces-before, min-spaces-after, and
+                  max-spaces-after allow.
+                justification: |
+                  The fix has to produce what the configuration of the project asks for.
+                tests:
+                  - CommasRule_Analyze_Options_SetTheTargetGaps
+                  - CommasRule_Fix_Options_AreHonored
+
+              - id: YamlLint-CommasRule-FixLeadingComma
+                title: >-
+                  The CommasRule shall move a comma that starts its line to the end of the previous entry, in front of a
+                  comment that follows it, and shall only fix the gap after it when the gap before is not checked.
+                justification: |
+                  A comma that starts a line has no gap before it on its line, so the fix puts it where it belongs
+                  without changing the entries.
+                tests:
+                  - CommasRule_Analyze_CommaStartsLine_MovesToTheEndOfThePreviousEntry
+                  - CommasRule_Analyze_CommaStartsLineWithComment_StaysBeforeTheComment
+                  - CommasRule_Analyze_CommaStartsLineAndBeforeOff_OnlyTheGapAfterIsChecked
+
+              - id: YamlLint-CommasRule-FixFixability
+                title: >-
+                  The CommasRule shall state its fixability as full.
+                justification: |
+                  Every problem that the rule reports has a fix, and the help of the rule says so.
+                tests:
+                  - CommasRule_Analyze_Contract_PhaseRelaxationAndNullArguments
+
+              - id: YamlLint-CommasRule-FixNullArguments
+                title: >-
+                  The CommasRule shall throw an argument null exception when the document or the context given to its
+                  analysis is null, when it is called.
+                justification: |
+                  A missing value is a programming error of the caller, and it must show at the call.
+                tests:
+                  - CommasRule_Analyze_Contract_PhaseRelaxationAndNullArguments

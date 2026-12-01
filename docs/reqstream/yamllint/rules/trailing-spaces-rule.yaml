@@ -87,3 +87,47 @@ sections:
                   silently ignored.
                 tests:
                   - TrailingSpacesRule_Create_Options_AcceptsNoneAndRejectsAny
+
+              - id: YamlLint-TrailingSpacesRule-FixRun
+                title: >-
+                  The TrailingSpacesRule shall give for each line with trailing whitespace one fix that deletes the
+                  whole run of trailing spaces and tabs, and no fix for a line without trailing whitespace.
+                justification: |
+                  The line is clean when the run is gone, and nothing else on the line may change.
+                tests:
+                  - TrailingSpacesRule_Analyze_TrailingWhitespace_DeletesTheWholeRun
+                  - TrailingSpacesRule_Analyze_SeveralLines_HaveOneFixEach
+                  - TrailingSpacesRule_Analyze_NoTrailingSpaces_ReturnsNoFixes
+                  - TrailingSpacesRule_Analyze_SurrogatePairBeforeSpaces_UsesUtf16OffsetsForTheEdit
+                  - TrailingSpacesRule_Fix_TrailingWhitespace_IsRemoved
+                  - TrailingSpacesRule_Fix_TwoLines_AreReportedAsAppliedFixes
+
+              - id: YamlLint-TrailingSpacesRule-FixBlockScalar
+                title: >-
+                  The TrailingSpacesRule shall give no fix for a line that is content of a block scalar, because its
+                  spaces are data, and shall fix the header line of the scalar.
+                justification: |
+                  A fix must not change what the file loads to, and in a block scalar every space counts.
+                tests:
+                  - TrailingSpacesRule_Analyze_BlockScalarContent_HasNoFix
+                  - TrailingSpacesRule_Analyze_BlankLineInsideBlockScalar_HasNoFixButLineAfterHasOne
+                  - TrailingSpacesRule_Analyze_BlockScalarHeader_HasAFix
+                  - TrailingSpacesRule_Fix_BlockScalarContent_StaysAndRemainsAsUnfixableProblem
+
+              - id: YamlLint-TrailingSpacesRule-FixFixability
+                title: >-
+                  The TrailingSpacesRule shall state its fixability as partial.
+                justification: |
+                  Some trailing whitespace, the content of block scalars, is left for the user, and the help of the rule
+                  and the problems that it reports say so.
+                tests:
+                  - TrailingSpacesRule_Analyze_Contract_PhaseRelaxationAndNullArguments
+
+              - id: YamlLint-TrailingSpacesRule-FixNullArguments
+                title: >-
+                  The TrailingSpacesRule shall throw an argument null exception when the document or the context given
+                  to its analysis is null, when it is called.
+                justification: |
+                  A missing value is a programming error of the caller, and it must show at the call.
+                tests:
+                  - TrailingSpacesRule_Analyze_Contract_PhaseRelaxationAndNullArguments

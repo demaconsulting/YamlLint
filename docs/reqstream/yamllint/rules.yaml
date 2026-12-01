@@ -665,3 +665,218 @@ sections:
               - YamlLint-FlowCollectionRule-ForbidValues
             tests:
               - RulesSubsystem_ImplementedRules_ValidOptionValue_IsAcceptedThroughCatalog
+
+          - id: YamlLint-Rules-FixContract
+            title: >-
+              The Rules subsystem shall let a rule give for each of its findings the edits that remove it, against the
+              text that was checked, so that the report of the rule and its fix come from the same finding.
+            justification: |
+              The fixing engine collects, orders, applies, and checks the edits of many rules, and a fix that is built
+              next to its finding cannot disagree with what the linter reports.
+            children:
+              - YamlLint-FixableRule-FixIsFindingWithEdits
+              - YamlLint-FixableRule-EditValues
+              - YamlLint-FixableRule-EditConflicts
+              - YamlLint-FixableRule-PhaseOrder
+              - YamlLint-FixableRule-RelaxationFlags
+              - YamlLint-FixableRule-ContextDefault
+              - YamlLint-FixableRule-ContextTerminator
+              - YamlLint-FixableRule-ContextNullArguments
+              - YamlLint-FixEdits-RemoveMarkerLine
+              - YamlLint-FixEdits-RemoveMarkerInline
+              - YamlLint-FixEdits-Reindent
+              - YamlLint-FixEdits-WithReindent
+              - YamlLint-FixEdits-NullArguments
+              - YamlLint-FixEdits-BlockScalarLines
+              - YamlLint-FixEdits-BlockScalarOfLine
+              - YamlLint-FixEdits-BlockScalarNullArguments
+              - YamlLint-ScalarResolver-TypedSpellings
+              - YamlLint-ScalarResolver-SameValue
+              - YamlLint-ScalarResolver-Text
+              - YamlLint-ScalarResolver-NullArguments
+              - YamlLint-TokenSpacing-EvaluateNoFinding
+              - YamlLint-TokenSpacing-EvaluateEdit
+              - YamlLint-TokenSpacing-EvaluateNoEdit
+              - YamlLint-TokenSpacing-EvaluateNullArguments
+              - YamlLint-TrailingSpacesRule-FixNullArguments
+              - YamlLint-NewLineAtEndOfFileRule-FixNullArguments
+              - YamlLint-NewLinesRule-FixNullArguments
+              - YamlLint-EmptyLinesRule-FixNullArguments
+              - YamlLint-DocumentStartRule-FixNullArguments
+              - YamlLint-DocumentEndRule-FixNullArguments
+              - YamlLint-ColonsRule-FixNullArguments
+              - YamlLint-CommasRule-FixNullArguments
+              - YamlLint-HyphensRule-FixNullArguments
+              - YamlLint-FlowCollectionRule-FixContract
+              - YamlLint-CommentsRule-FixNullArguments
+              - YamlLint-CommentsIndentationRule-FixNullArguments
+              - YamlLint-LineLengthRule-FixNullArguments
+            tests:
+              - RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData
+
+          - id: YamlLint-Rules-FixabilityStated
+            title: >-
+              The Rules subsystem shall state for each implemented rule how much of what it reports can be fixed: none,
+              partial, or full, and a fixability other than none exactly for the rules that can fix.
+            justification: |
+              The help of a rule and the problems that a lint reports tell the user whether a fix run repairs them, and
+              the statement must be true.
+            children:
+              - YamlLint-FixableRule-FixabilityValues
+              - YamlLint-RuleCatalog-Fixability
+              - YamlLint-RuleCatalog-FixabilityOfOthers
+              - YamlLint-RuleCatalog-FixabilityContract
+              - YamlLint-TrailingSpacesRule-FixFixability
+              - YamlLint-NewLineAtEndOfFileRule-FixFixability
+              - YamlLint-NewLinesRule-FixFixability
+              - YamlLint-EmptyLinesRule-FixFixability
+              - YamlLint-DocumentStartRule-FixFixability
+              - YamlLint-DocumentEndRule-FixFixability
+              - YamlLint-ColonsRule-FixFixability
+              - YamlLint-CommasRule-FixFixability
+              - YamlLint-HyphensRule-FixFixability
+              - YamlLint-BracesRule-FixFixability
+              - YamlLint-BracketsRule-FixFixability
+              - YamlLint-CommentsRule-FixFixability
+              - YamlLint-CommentsIndentationRule-FixFixability
+              - YamlLint-LineLengthRule-FixFixability
+            tests:
+              - RulesSubsystem_ImplementedRules_FixabilityMatchesTheContract
+
+          - id: YamlLint-Rules-FixLineRules
+            title: >-
+              The Rules subsystem shall fix the trailing whitespace, the missing final line terminator, the wrong line
+              terminators, and the surplus blank lines that the line-based rules report, without changing the data.
+            justification: |
+              These are the formatting problems that every YAML file collects, and fixing them by hand is tedious.
+            children:
+              - YamlLint-TrailingSpacesRule-FixRun
+              - YamlLint-TrailingSpacesRule-FixBlockScalar
+              - YamlLint-NewLineAtEndOfFileRule-FixAppend
+              - YamlLint-NewLineAtEndOfFileRule-FixTerminator
+              - YamlLint-NewLineAtEndOfFileRule-FixData
+              - YamlLint-NewLinesRule-FixReplace
+              - YamlLint-NewLinesRule-FixLeavesAlone
+              - YamlLint-NewLinesRule-FixPlatform
+              - YamlLint-EmptyLinesRule-FixSurplus
+              - YamlLint-EmptyLinesRule-FixLimits
+              - YamlLint-EmptyLinesRule-FixTerminators
+              - YamlLint-EmptyLinesRule-FixScalars
+            tests:
+              - RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData
+
+          - id: YamlLint-Rules-FixDocumentMarkers
+            title: >-
+              The Rules subsystem shall fix a missing document start or end marker by inserting it, and a forbidden
+              marker by removing it, except where the marker is needed to keep the data.
+            justification: |
+              The markers are the structure of a multi-document file, so the fix must never remove one that separates
+              documents.
+            children:
+              - YamlLint-DocumentStartRule-FixInsert
+              - YamlLint-DocumentStartRule-FixTerminator
+              - YamlLint-DocumentStartRule-FixRemove
+              - YamlLint-DocumentStartRule-FixSeparators
+              - YamlLint-DocumentEndRule-FixInsert
+              - YamlLint-DocumentEndRule-FixRemove
+              - YamlLint-DocumentEndRule-FixSeparators
+            tests:
+              - RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData
+
+          - id: YamlLint-Rules-FixSpacing
+            title: >-
+              The Rules subsystem shall fix the spaces around colons, commas, and hyphens to the widths that the options
+              allow, and keep the structure of a block collection that moves with its indicator.
+            justification: |
+              Spacing is the most common style problem of YAML, and fixing it must not change what the file means.
+            children:
+              - YamlLint-ColonsRule-FixGap
+              - YamlLint-ColonsRule-FixOptions
+              - YamlLint-ColonsRule-FixExplicitKey
+              - YamlLint-ColonsRule-FixAliasKey
+              - YamlLint-CommasRule-FixGap
+              - YamlLint-CommasRule-FixOptions
+              - YamlLint-CommasRule-FixLeadingComma
+              - YamlLint-HyphensRule-FixGap
+              - YamlLint-HyphensRule-FixBlock
+              - YamlLint-HyphensRule-FixRefused
+            tests:
+              - RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData
+
+          - id: YamlLint-Rules-FixFlowCollections
+            title: >-
+              The Rules subsystem shall fix the spaces inside braces and brackets to the widths that the options allow,
+              for each kind of collection by its own rule.
+            justification: |
+              Each of the two rules for flow collections can be configured on its own, so each fixes its own
+              collections.
+            children:
+              - YamlLint-FlowCollectionRule-FixSpaces
+              - YamlLint-FlowCollectionRule-FixOptions
+              - YamlLint-FlowCollectionRule-FixLines
+              - YamlLint-BracesRule-FixSpaces
+              - YamlLint-BracketsRule-FixSpaces
+            tests:
+              - RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData
+
+          - id: YamlLint-Rules-FixForbiddenCollections
+            title: >-
+              The Rules subsystem shall report a forbidden flow collection without a fix.
+            justification: |
+              Rewriting a flow collection as a block collection is more than a fix of spacing, so it is left to the
+              user, and the report must say that no fix exists.
+            children:
+              - YamlLint-FlowCollectionRule-FixForbidden
+              - YamlLint-BracesRule-FixForbidden
+              - YamlLint-BracketsRule-FixForbidden
+            tests:
+              - RulesSubsystem_FixableRules_ForbiddenFlowCollection_IsReportedWithoutFix
+
+          - id: YamlLint-Rules-FixComments
+            title: >-
+              The Rules subsystem shall fix comments that lack a space after their number signs or that follow content
+              too closely, and comments that are not indented like the content around them.
+            justification: |
+              Comment style is part of the style of a file, and the fix must keep the text of the comment.
+            children:
+              - YamlLint-CommentsRule-FixStartingSpace
+              - YamlLint-CommentsRule-FixDistance
+              - YamlLint-CommentsRule-FixBoth
+              - YamlLint-CommentsIndentationRule-FixIndent
+              - YamlLint-CommentsIndentationRule-FixConsecutive
+            tests:
+              - RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData
+
+          - id: YamlLint-Rules-FixLineLength
+            title: >-
+              The Rules subsystem shall shorten the lines that the line-length rule reports, wherever that is possible
+              without changing the data, and change no other line.
+            justification: |
+              Long lines are the problem that most often needs a human, so the fix wraps comments, scalars, and flow
+              collections, moves comments, and as the last resort rewrites a value as a quoted scalar.
+            children:
+              - YamlLint-LineLengthRule-FixLongLines
+              - YamlLint-LineLengthRule-FixLimit
+              - YamlLint-LineLengthRule-FixAccepted
+              - YamlLint-LineWrapper-CommentRewrap
+              - YamlLint-LineWrapper-CommentParagraph
+              - YamlLint-LineWrapper-ParagraphEnds
+              - YamlLint-LineWrapper-CommentLeftAlone
+              - YamlLint-LineWrapper-CommentProse
+              - YamlLint-LineWrapper-CommentWords
+              - YamlLint-LineWrapper-GreedyBreaks
+              - YamlLint-LineWrapper-LongWords
+              - YamlLint-LineWrapper-CodePoints
+              - YamlLint-LineWrapper-FoldedScalar
+              - YamlLint-LineWrapper-PlainScalar
+              - YamlLint-LineWrapper-QuotedScalar
+              - YamlLint-LineWrapper-ValueBehindKey
+              - YamlLint-LineWrapper-FlowCollection
+              - YamlLint-LineWrapper-InlineComment
+              - YamlLint-LineWrapper-LastResort
+              - YamlLint-LineWrapper-QuotedWriter
+              - YamlLint-LineWrapper-QuotedWriterWidth
+              - YamlLint-LineWrapper-OnlyLongLines
+              - YamlLint-LineWrapper-Unbreakable
+            tests:
+              - RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData

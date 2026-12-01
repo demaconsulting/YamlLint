@@ -28,6 +28,9 @@ N/A - standard test environment.
 - Line feed and carriage return line feed endings, a missing final line break, astral characters, and several
   documents give the expected findings.
 - A syntax error does not stop the rule from checking the text before it, and a `null` document is rejected.
+- The fix replaces a gap after a hyphen that is too wide by the allowed spaces, honors the option, moves the lines of a
+  block collection behind the hyphen, leaves a hyphen alone that would stop being a marker, and the rule states the
+  fixability full.
 
 #### Test Scenarios
 
@@ -93,3 +96,22 @@ invalid one. This scenario is tested by `HyphensRule_Create_UnknownAndInvalidOpt
 **HyphensRule_Check_NullDocument_ThrowsArgumentNullException**: A null document is rejected when the rule is called,
 not when the findings are read. This scenario is tested by
 `HyphensRule_Check_NullDocument_ThrowsArgumentNullException`.
+
+**HyphensRule_Analyze_TooManySpaces_ReplacesTheGapByTheAllowedSpaces**: A gap that is too wide has one fix that replaces
+it by the allowed spaces, only a gap above the limit is fixed, a text without a problem has no fix, and the option
+decides the width. This scenario is tested by `HyphensRule_Analyze_TooManySpaces_ReplacesTheGapByTheAllowedSpaces`,
+`HyphensRule_Analyze_MaxBoundary_FixesOnlyAboveTheLimit`, `HyphensRule_Analyze_NothingToFix_ReturnsNoFixes`,
+`HyphensRule_Fix_Spacing_IsRepaired`, and `HyphensRule_Fix_Option_IsHonored`.
+
+**HyphensRule_Analyze_BlockCollectionBehindHyphen_IsReindented**: A block collection behind the hyphen moves with it by
+the size of the shrink, and the lines after a scalar behind the hyphen do not move. This scenario is tested by
+`HyphensRule_Analyze_BlockCollectionBehindHyphen_IsReindented`,
+`HyphensRule_Analyze_OptionWithBlockCollection_ReindentsByTheSizeOfTheShrink`, and
+`HyphensRule_Analyze_ScalarBehindHyphen_DoesNotReindentFollowingLines`.
+
+**HyphensRule_Fix_NoSpaceAllowed_IsRefused**: With no space allowed the fix is refused and the problem stays. This
+scenario is tested by `HyphensRule_Fix_NoSpaceAllowed_IsRefused`.
+
+**HyphensRule_Analyze_Contract_PhaseRelaxationAndNullArguments**: The fixes are in the layout phase without a data
+relaxation, the descriptor states the fixability full, and a null document or context is rejected by the call. This
+scenario is tested by `HyphensRule_Analyze_Contract_PhaseRelaxationAndNullArguments`.

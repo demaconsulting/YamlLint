@@ -232,3 +232,55 @@ sections:
                   when the findings are read.
                 tests:
                   - CommentsRule_Check_NullDocument_ThrowsArgumentNullException
+
+              - id: YamlLint-CommentsRule-FixStartingSpace
+                title: >-
+                  The CommentsRule shall give for a comment without a space after its number signs one fix that
+                  inserts the space, and no fix for a comment that has it or for a shebang on the first line when
+                  shebangs are ignored.
+                justification: |
+                  The comment is clean when its text is separated from its number signs, and the text must not change.
+                tests:
+                  - CommentsRule_Analyze_MissingStartingSpace_InsertsItAfterTheNumberSigns
+                  - CommentsRule_Analyze_Compliant_ReturnsNoFixes
+                  - CommentsRule_Analyze_Shebang_IsFixedOnlyWhenNotExempt
+                  - CommentsRule_Analyze_SurrogatePairBeforeComment_UsesUtf16Offsets
+                  - CommentsRule_Fix_Comments_AreRepaired
+
+              - id: YamlLint-CommentsRule-FixDistance
+                title: >-
+                  The CommentsRule shall give for a comment that follows content too closely one fix that adds
+                  exactly the missing spaces in front of it, and no distance fix for a comment on a line of its own.
+                justification: |
+                  The comment is clean when it is the required distance from the content, and the content must not move.
+                tests:
+                  - CommentsRule_Analyze_MinSpacesFromContent_AddsExactlyTheMissingSpaces
+                  - CommentsRule_Analyze_OwnLineComment_HasNoDistanceFix
+
+              - id: YamlLint-CommentsRule-FixBoth
+                title: >-
+                  The CommentsRule shall give a comment that has both problems two fixes that do not conflict, and
+                  give no space after the number signs when the option require-starting-space is off.
+                justification: |
+                  Both problems have to be repaired in one pass, and a rule option that is off must not be fixed.
+                tests:
+                  - CommentsRule_Analyze_BothProblemsInOneComment_HaveTwoFixes
+                  - CommentsRule_Analyze_RequireStartingSpaceOff_InsertsNoSpaceAfterTheSigns
+                  - CommentsRule_Fix_Options_AreHonored
+
+              - id: YamlLint-CommentsRule-FixFixability
+                title: >-
+                  The CommentsRule shall state its fixability as full.
+                justification: |
+                  Every problem that the rule reports has a fix, and the help of the rule says so.
+                tests:
+                  - CommentsRule_Analyze_Contract_PhaseRelaxationAndNullArguments
+
+              - id: YamlLint-CommentsRule-FixNullArguments
+                title: >-
+                  The CommentsRule shall throw an argument null exception when the document or the context given to its
+                  analysis is null, when it is called.
+                justification: |
+                  A missing value is a programming error of the caller, and it must show at the call.
+                tests:
+                  - CommentsRule_Analyze_Contract_PhaseRelaxationAndNullArguments
