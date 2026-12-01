@@ -12,10 +12,13 @@ It is the glue between file selection, settings, decoding, and the checking of o
 
 - `LintProblem` (public sealed record): `FilePath`, `Line`, `Column`, `Level` (`RuleLevel`), `RuleId`, and
   `Message`.
-- `LintResult` (public sealed class): `Problems` and `Failures` (copies of the lists passed to the public
-  constructor), `FilesChecked`, `ErrorCount`, and `WarningCount` (computed from the levels).
-- `LintFilesRequest` (public sealed record): `Settings` (required), `Paths`, `WorkingDirectory`, and
-  `SettingsRoot`.
+- `LintResult` (public sealed class): `Problems` and `Failures` (read-only copies of the lists passed to the public
+  constructor, so neither the caller nor a consumer that casts the property can change them), `FilesChecked` (the
+  number of files that were read, decoded, and checked, whether or not they have problems; a selection failure, a
+  read failure, and a decoding failure are not counted, and a linted text counts as one), `ErrorCount`, and
+  `WarningCount` (computed from the levels).
+- `LintFilesRequest` (public sealed record): `Settings` (required), `Paths` (copied when assigned and read-only
+  afterwards; a null list or element is rejected at the assignment), `WorkingDirectory`, and `SettingsRoot`.
 
 The unit has no state of its own.
 
@@ -38,7 +41,8 @@ path, so no rule ignores it; (5) lint the document with `DocumentLinter.Lint`.
 
 - *Parameters*: the request and the cancellation token.
 - *Returns*: a task that gives a `LintResult`.
-- *Preconditions*: the request, its settings, and its paths are not `null`; the options of the enabled rules are
+- *Preconditions*: the request and its settings are not `null` (the paths cannot be, because the request rejects that
+  when they are assigned); the options of the enabled rules are
   valid.
 - *Postconditions*: problems are in selection order, each file's problems ordered as for `LintText`; a missing path
   or unreadable or undecodable file is a failure; the other files are linted.

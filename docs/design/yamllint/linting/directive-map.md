@@ -37,6 +37,12 @@ new set from the line of the comment on, so the comment's own line is already af
 the set of its target line: its own line when the comment trails other content on the line, the next line when the
 comment is alone on its line.
 
+Line endings: the lines are those of `SourceDocument`, which ends a line at a line feed and takes a carriage return
+directly before it as part of the ending. The supported endings are therefore the line feed and the carriage return
+followed by a line feed, and the last line needs no terminator. A lone carriage return is not a line ending: the
+scanner treats it as a break, but the line view does not, so a comment that follows one is not found on a line of the
+document and is ignored.
+
 **IsDisabled(ruleId, line)**: Answers for a rule and a 1-based line. It is disabled when the `disable-line` set of
 the line holds the rule, or when the set of the last change at or before the line (found by binary search) holds
 it. A name that is not a rule has no effect on the rules, and the pseudo-rule `syntax` is never in the all-rules

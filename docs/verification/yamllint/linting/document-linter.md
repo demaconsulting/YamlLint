@@ -83,3 +83,16 @@ come in rule order, before a later line. This scenario is tested by
 
 **DocumentLinter_Lint_NullArguments_ThrowArgumentNullException**: Each `null` argument is rejected. This scenario is
 tested by `DocumentLinter_Lint_NullArguments_ThrowArgumentNullException`.
+
+**DocumentLinter_Lint_EachImplementedRule_ReportsProblemWithAllFields**: For each implemented rule (`trailing-spaces`,
+`line-length`, `empty-lines`, `new-line-at-end-of-file`, and `new-lines`) a violating text is linted with only that
+rule enabled; one problem results, with the file, line, column, level, rule, and message of yamllint. This scenario is
+tested by `DocumentLinter_Lint_EachImplementedRule_ReportsProblemWithAllFields`.
+
+**DocumentLinter_Lint_RuleSamples_CoverEveryImplementedRule**: The rules of the samples are exactly the implemented
+rules, so that a new rule fails the test until it has a sample. This scenario is tested by
+`DocumentLinter_Lint_RuleSamples_CoverEveryImplementedRule`.
+
+**DocumentLinter_Lint_AllImplementedRulesEnabled_EachReportsItsOwnProblem**: A text that breaks every implemented rule
+is linted with all of them enabled; every rule reports. This scenario is tested by
+`DocumentLinter_Lint_AllImplementedRulesEnabled_EachReportsItsOwnProblem`.

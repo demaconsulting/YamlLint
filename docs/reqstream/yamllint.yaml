@@ -82,6 +82,7 @@ sections:
         children:
           - YamlLint-Configuration-InCodeSettings
           - YamlLint-Linting-LintText
+          - YamlLint-Linting-ConcurrentUse
         tests:
           - YamlLint_Settings_BuiltInCode_ControlLinting
 
@@ -128,6 +129,11 @@ sections:
           - YamlLint-FileSelection-UnreadableDirectories
           - YamlLint-FileSelection-FailuresContinue
           - YamlLint-Linting-LintFiles
+          - YamlLint-Linting-Encodings
+          - YamlLint-Linting-ByteOrderMark
+          - YamlLint-Linting-DecodingFailures
+          - YamlLint-Linting-FileFailures
+          - YamlLint-Linting-FailuresContinue
         tests:
           - YamlLint_LintFiles_MissingAndInvalidFiles_ReportFailures
 
@@ -142,6 +148,7 @@ sections:
           project's existing suppressions and fixes meaningful.
         children:
           - YamlLint-Linting-RunRules
+          - YamlLint-Linting-OptionPreflight
           - YamlLint-Rules-ImplementedRules
           - YamlLint-Rules-LineModel
           - YamlLint-Rules-RuleOptions
@@ -159,6 +166,7 @@ sections:
           shows everything that is wrong.
         children:
           - YamlLint-Linting-SyntaxProblems
+          - YamlLint-Linting-SyntaxWithLineRules
         tests:
           - YamlLint_Lint_InvalidYaml_ReportsSyntaxProblem
 
@@ -172,6 +180,10 @@ sections:
           comments must keep working so that a project can adopt the library without editing its files.
         children:
           - YamlLint-Linting-Directives
+          - YamlLint-Linting-DirectiveLine
+          - YamlLint-Linting-DisableFile
+          - YamlLint-Linting-DirectiveRuleLists
+          - YamlLint-Linting-DirectiveCommentsOnly
         tests:
           - YamlLint_Lint_DirectiveComments_SuppressProblems
 
@@ -186,6 +198,8 @@ sections:
           the results must follow it.
         children:
           - YamlLint-Linting-Levels
+          - YamlLint-Linting-DisabledRules
+          - YamlLint-Linting-RuleIgnore
         tests:
           - YamlLint_Lint_RuleLevelsAndDisable_AreHonored
 
@@ -200,6 +214,10 @@ sections:
           compared and tested.
         children:
           - YamlLint-Linting-ProblemModel
+          - YamlLint-Linting-ProblemCounts
+          - YamlLint-Linting-ProblemOrdering
+          - YamlLint-Linting-Immutable
+          - YamlLint-Linting-FilesChecked
         tests:
           - YamlLint_Lint_Problem_CarriesLocationLevelRuleAndMessage
 

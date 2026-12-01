@@ -50,7 +50,8 @@ The subsystem contains five units: `YamlLinter` (the public entry points and the
   implemented rule names, or `syntax`), and the message. A result holds the problems, the failures, the number of
   files checked, and the counts of errors and warnings; its constructor is public so that consumers can create
   results in tests.
-- *Constraints*: Immutable; the result copies its lists. Safe for concurrent use.
+- *Constraints*: Immutable; the result copies its lists and exposes them read-only, and the request copies its
+  paths. Safe for concurrent use.
 
 ### Design
 
@@ -69,8 +70,10 @@ flowchart TD
 consumer of the rule catalog: it turns the enabled rule settings into rules, runs them on the line view of the
 document, and turns findings into problems.
 
-The order of the checks for one document is fixed. A `disable-file` directive on the first line ends the work (the
-syntax check included). Otherwise the syntax problem is added, which no directive or ignore pattern can suppress,
+The order of the checks for one document is fixed. A `disable-file` directive on the first line ends the work: as in
+yamllint, the file is skipped, so it has no problem at all, a syntax problem included (this is how a template that is
+not valid YAML is excluded). Otherwise the syntax problem is added, which no other directive and no ignore pattern
+can suppress,
 and then each configured rule runs on the lines of the document, whether or not the text parsed, so that one run
 shows both the syntax error and the problems that the line-based rules can still find. A rule is skipped for a
 file that its `ignore` patterns match, relative to the settings root; a file outside the root is never ignored.

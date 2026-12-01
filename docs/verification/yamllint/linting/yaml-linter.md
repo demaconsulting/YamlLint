@@ -31,7 +31,8 @@ N/A - standard test environment with a writable temporary folder.
   other files are still linted and counted.
 - UTF-8 and UTF-16 files with a mark are linted without shifted columns.
 - A canceled token ends the run with an operation canceled exception.
-- A result copies its lists, counts levels, and rejects invalid arguments.
+- A result copies its lists, exposes them read-only, counts levels, and rejects invalid arguments; a files request
+  copies its paths and rejects null paths, and a linted text counts as one checked file.
 
 #### Test Scenarios
 
@@ -119,6 +120,20 @@ and counts errors and warnings. This scenario is tested by `LintResult_Construct
 **LintResult_Constructor_InvalidArguments_Throw**: `null` lists, `null` elements, and a negative count are rejected.
 This scenario is tested by `LintResult_Constructor_InvalidArguments_Throw`.
 
+**LintResult_Lists_AreReadOnlyWhenCast**: The lists of a result are not `List<T>` and refuse changes when a consumer
+casts them to a collection interface. This scenario is tested by `LintResult_Lists_AreReadOnlyWhenCast`.
+
+**YamlLinter_LintText_AnyText_CountsOneCheckedFile**: A clean text and a text with a problem each count as one
+checked file and have no failure. This scenario is tested by `YamlLinter_LintText_AnyText_CountsOneCheckedFile`.
+
+**YamlLinter_LintFilesAsync_RequestPaths_AreCopiedAndReadOnly**: Changing the list that was assigned to the request
+after creating it does not change the run, and the list of the request refuses changes. This scenario is tested by
+`YamlLinter_LintFilesAsync_RequestPaths_AreCopiedAndReadOnly`.
+
+**YamlLinter_LintFilesAsync_Failures_ListSelectionFailuresBeforeReadFailures**: A file that cannot be decoded is
+named before a missing path; the failure of the selection is listed first. This scenario is tested by
+`YamlLinter_LintFilesAsync_Failures_ListSelectionFailuresBeforeReadFailures`.
+
 **YamlLinter_LintFilesAsync_Directory_LintsYamlFilesWithDisplayPaths**: A directory with YAML files and a text file
 gives the problems of the YAML files only, in order, with relative display paths. This scenario is tested by
 `YamlLinter_LintFilesAsync_Directory_LintsYamlFilesWithDisplayPaths`.
@@ -161,8 +176,9 @@ the run. This scenario is tested by `YamlLinter_LintFilesAsync_CanceledToken_Thr
 call, not by the task. This scenario is tested by
 `YamlLinter_LintFilesAsync_InvalidRuleOptions_ThrowsArgumentExceptionFromCall`.
 
-**YamlLinter_LintFilesAsync_NullArguments_ThrowArgumentNullException**: A `null` request and a request with `null`
-paths are rejected by the call. This scenario is tested by
+**YamlLinter_LintFilesAsync_NullArguments_ThrowArgumentNullException**: A `null` request and a request without
+settings are rejected by the call; a `null` list of paths and a `null` path are rejected when they are assigned to
+the request. This scenario is tested by
 `YamlLinter_LintFilesAsync_NullArguments_ThrowArgumentNullException`.
 
 **YamlLinter_LintFilesAsync_CleanFile_IsCountedAsChecked**: A file without a problem counts as checked. This scenario

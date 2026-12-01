@@ -3,7 +3,7 @@
 #
 # The DocumentLinter unit creates the rules that settings enable and checks one document with them: it reports the
 # syntax problem, runs the rules, applies the levels, the per-rule ignore patterns, and the directives, and orders
-# the problems.
+# the problems. Each requirement states one observable behavior.
 
 sections:
   - title: YamlLint Requirements
@@ -14,19 +14,43 @@ sections:
             requirements:
               - id: YamlLint-DocumentLinter-RunsEnabledRules
                 title: >-
-                  The DocumentLinter shall create one rule for each enabled rule of the settings that this
-                  version implements, in catalog order, skip enabled rules that are not implemented, and run
-                  the created rules on a document, reporting each finding as a problem with the file, position,
-                  level, rule, and message.
+                  The DocumentLinter shall run every enabled rule that this version implements on a document,
+                  reporting each finding as a problem with the file, position, level, rule, and message.
                 justification: |
-                  The settings describe the run; the linter must do exactly that, in a fixed order, and must
-                  accept configurations that name rules that are not checked yet.
+                  The settings describe the run; the linter must do exactly that, for every implemented rule.
+                tests:
+                  - DocumentLinter_Lint_EnabledRule_ReportsProblemWithAllFields
+                  - DocumentLinter_Lint_EachImplementedRule_ReportsProblemWithAllFields
+                  - DocumentLinter_Lint_RuleSamples_CoverEveryImplementedRule
+                  - DocumentLinter_Lint_AllImplementedRulesEnabled_EachReportsItsOwnProblem
+
+              - id: YamlLint-DocumentLinter-CatalogOrder
+                title: >-
+                  The DocumentLinter shall configure the enabled rules in the order of the rule catalog, each
+                  with the level and the ignore patterns of its settings.
+                justification: |
+                  A fixed order keeps the work, and so the output, the same in every run.
+                tests:
+                  - DocumentLinter_Configure_EnabledRules_ReturnsRulesInCatalogOrderWithLevelAndIgnore
+
+              - id: YamlLint-DocumentLinter-NotImplementedRules
+                title: >-
+                  The DocumentLinter shall accept an enabled rule that this version does not implement and
+                  shall not check it.
+                justification: |
+                  Configurations that name rules that are not checked yet must still be accepted.
                 tests:
                   - DocumentLinter_Configure_NoRulesEnabled_ReturnsNoRules
-                  - DocumentLinter_Configure_EnabledRules_ReturnsRulesInCatalogOrderWithLevelAndIgnore
                   - DocumentLinter_Configure_EnabledRuleNotImplemented_IsSkipped
+
+              - id: YamlLint-DocumentLinter-NullArguments
+                title: >-
+                  The DocumentLinter shall reject null settings, a null document, a null display path, and null
+                  rules with an argument null exception.
+                justification: |
+                  A missing value is a caller error that must be reported at the call.
+                tests:
                   - DocumentLinter_Configure_NullSettings_ThrowsArgumentNullException
-                  - DocumentLinter_Lint_EnabledRule_ReportsProblemWithAllFields
                   - DocumentLinter_Lint_NullArguments_ThrowArgumentNullException
 
               - id: YamlLint-DocumentLinter-InvalidOptions
@@ -52,14 +76,29 @@ sections:
               - id: YamlLint-DocumentLinter-SyntaxAlwaysOn
                 title: >-
                   The DocumentLinter shall report a syntax error as the problem `syntax` at error level
-                  whatever the rule settings, and shall not suppress it by directives or ignore patterns, only
-                  by a `disable-file` directive.
+                  whatever the rule settings.
                 justification: |
-                  Invalid YAML is never acceptable and is not a rule that can be configured; a directive that
-                  silences a rule must not hide that the file does not parse.
+                  Invalid YAML is never acceptable and is not a rule that can be configured.
                 tests:
                   - DocumentLinter_Lint_SyntaxError_ReportedAlwaysAtErrorLevel
+
+              - id: YamlLint-DocumentLinter-SyntaxNotSuppressed
+                title: >-
+                  The DocumentLinter shall not suppress a syntax problem by the rule directives or by the
+                  ignore patterns of the rules.
+                justification: |
+                  A directive that silences a rule must not hide that the file does not parse.
+                tests:
                   - DocumentLinter_Lint_SyntaxError_NotSuppressedByDirectivesOrRuleIgnore
+
+              - id: YamlLint-DocumentLinter-DisableFile
+                title: >-
+                  The DocumentLinter shall report no problem at all, a syntax problem included, for a document
+                  whose first line is `# yamllint disable-file`.
+                justification: |
+                  yamllint skips such a file entirely, which is also how a template that is not valid YAML is
+                  excluded from the check.
+                tests:
                   - DocumentLinter_Lint_DisableFile_ReportsNothing
 
               - id: YamlLint-DocumentLinter-Levels
@@ -75,25 +114,47 @@ sections:
 
               - id: YamlLint-DocumentLinter-DisabledRules
                 title: >-
-                  The DocumentLinter shall not report problems of a rule that is not enabled in the settings,
-                  and shall not report the problems that a directive disables for the line.
+                  The DocumentLinter shall not report problems of a rule that is not enabled in the settings.
                 justification: |
-                  A disabled rule is off, and a directive turns a rule off for the lines it names.
+                  A disabled rule is off.
                 tests:
                   - DocumentLinter_Lint_RuleNotEnabled_ReportsNothing
+
+              - id: YamlLint-DocumentLinter-DirectiveSuppression
+                title: >-
+                  The DocumentLinter shall not report the problems of a rule that a directive disables for
+                  the line of the problem.
+                justification: |
+                  A directive turns a rule off for the lines it names, and only for those.
+                tests:
                   - DocumentLinter_Lint_DisableLineWithRule_SuppressesOnlyThatRuleOnThatLine
 
               - id: YamlLint-DocumentLinter-RuleIgnore
                 title: >-
                   The DocumentLinter shall not run a rule on a file whose path relative to the root of the
-                  settings matches the ignore patterns of that rule, shall not let the ignore patterns of one
-                  rule affect another rule, and shall run the rule when the file is outside the root.
+                  settings matches the ignore patterns of that rule.
                 justification: |
                   A rule may not apply to generated or vendored files. The decision is per rule and relative
                   to the configuration, as in yamllint.
                 tests:
                   - DocumentLinter_Lint_RuleIgnore_SkipsRuleForMatchingPathsOnly
+
+              - id: YamlLint-DocumentLinter-RuleIgnoreIsolated
+                title: >-
+                  The DocumentLinter shall not let the ignore patterns of one rule affect another rule.
+                justification: |
+                  Each rule has its own patterns, and a pattern that skips one rule must leave the others
+                  running.
+                tests:
                   - DocumentLinter_Lint_RuleIgnore_DoesNotAffectOtherRules
+
+              - id: YamlLint-DocumentLinter-RuleIgnoreOutsideRoot
+                title: >-
+                  The DocumentLinter shall run a rule on a file that is outside the root of the settings.
+                justification: |
+                  Patterns describe the tree below the configuration and say nothing about files elsewhere.
+                tests:
+                  - DocumentLinter_Lint_RuleIgnore_SkipsRuleForMatchingPathsOnly
 
               - id: YamlLint-DocumentLinter-Ordering
                 title: >-

@@ -35,9 +35,11 @@ for all problems at the end.
 - *Preconditions*: `document`, `displayPath`, and `rules` are not `null`; `ignorePath` is the path relative to the
   root of the settings with `/` separators, or `null` when the file is outside the root.
 
-Algorithm: (1) create the `DirectiveMap` of the document; when it says the file is disabled, return no problems.
-(2) Ask `SyntaxChecker` for a syntax error; if there is one, add the problem `syntax` at level error. No directive
-and no ignore pattern is consulted for it. (3) For each configured rule: skip it when `ignorePath` is not `null`
+Algorithm: (1) create the `DirectiveMap` of the document; when it says the file is disabled (a `disable-file`
+directive on the first line), return no problems at all, a syntax problem included: this is the single exception to
+the rule that a syntax problem is always reported, and it follows yamllint, which returns before it parses the file.
+(2) Ask `SyntaxChecker` for a syntax error; if there is one, add the problem `syntax` at level error. The other
+directives (`disable`, `enable`, `disable-line`) and the ignore patterns of the rules are not consulted for it. (3) For each configured rule: skip it when `ignorePath` is not `null`
 and the rule's ignore set matches it; run it on the document, and for each finding that the directives do not
 disable for the finding's line, add a problem with the rule's identifier and level. (4) Sort the problems by line,
 then column, then rule identifier with ordinal comparison, then message.

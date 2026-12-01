@@ -224,13 +224,13 @@ public class FileSelectionSubsystemTests
         directory.WriteFile("deep/x.generated.yaml");
         directory.WriteFile("build/one/tmp1/f.yaml");
         directory.WriteFile("build/one/keep/f.yaml");
-        directory.WriteFile("acache/f.yaml");
-        directory.WriteFile("bcache/f.yaml");
-        directory.WriteFile("ccache/f.yaml");
+        directory.WriteFile("bat/f.yaml");
+        directory.WriteFile("cat/f.yaml");
+        directory.WriteFile("hat/f.yaml");
         directory.WriteFile("#hash.yaml");
         directory.WriteFile("!bang.yaml");
         var ignore = IgnorePatternSet.Parse(
-            "# a comment\n*.generated.yaml\n/build/**/tmp?/\n[ab]cache/\n\\#hash.yaml\n\\!bang.yaml\n");
+            "# a comment\n*.generated.yaml\n/build/**/tmp?/\n[bc]at/\n\\#hash.yaml\n\\!bang.yaml\n");
 
         // Act: select from the working directory
         var result = Select(new FileSelectionRequest
@@ -242,7 +242,7 @@ public class FileSelectionSubsystemTests
 
         // Assert: the wildcard, class, and escaped patterns removed their files and no others
         Assert.Equal(
-            ["a.yaml", "build/one/keep/f.yaml", "ccache/f.yaml"],
+            ["a.yaml", "build/one/keep/f.yaml", "hat/f.yaml"],
             result.Files.Select(f => f.DisplayPath));
     }
 
