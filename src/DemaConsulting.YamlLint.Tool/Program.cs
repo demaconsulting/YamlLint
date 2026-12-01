@@ -188,7 +188,7 @@ internal static class Program
             return;
         }
 
-        // Priority 4: Lint the files (no banner)
+        // Priority 4: Lint (or, with --fix, fix) the files (no banner)
         LintCommand.RunWithCancellation(context, cancellationToken);
     }
 
@@ -213,7 +213,8 @@ internal static class Program
         context.WriteLine($"Usage: {HelpCommand.ToolName} [options] [paths...]");
         context.WriteLine($"       {HelpCommand.ToolName} help [topic]");
         context.WriteLine("");
-        context.WriteLine("Lints the YAML files in the given files and directories (default: the current directory).");
+        context.WriteLine("Lints the YAML files in the given files and directories (default: the current directory),");
+        context.WriteLine("or with --fix fixes the problems that have a fix, without changing what the YAML loads to.");
         context.WriteLine("");
         context.WriteLine("Options:");
         context.WriteLine("  -c, --config <file>        Use this configuration file");
@@ -221,6 +222,8 @@ internal static class Program
         context.WriteLine("  -f, --format <format>      Report format: standard, parsable, github, json (default: standard)");
         context.WriteLine("  -s, --strict               Exit with code 2 when only warnings are found");
         context.WriteLine("  --no-warnings              Do not report warnings");
+        context.WriteLine("  --fix                      Fix the problems that have a fix, and report the others");
+        context.WriteLine("  --dry-run                  With --fix: show the changes as a diff and write nothing; exit 1 if any");
         context.WriteLine("  --list-files               List the files that would be linted, and exit");
         context.WriteLine("  -v, --version              Display version information");
         context.WriteLine("  -?, -h, --help             Display this help message");

@@ -108,6 +108,16 @@ internal sealed class Context : IDisposable
     public bool ListFiles { get; private init; }
 
     /// <summary>
+    ///     Gets a value indicating whether the problems that have a fix are fixed instead of only reported.
+    /// </summary>
+    public bool Fix { get; private init; }
+
+    /// <summary>
+    ///     Gets a value indicating whether a fix run only shows what it would change and writes no file.
+    /// </summary>
+    public bool DryRun { get; private init; }
+
+    /// <summary>
     ///     Gets the proposed exit code for the application: 0 for success, 1 when an error was written or an
     ///     exit code of 1 was requested, and the highest code that was requested otherwise (2 for warnings
     ///     with <c>--strict</c>).
@@ -150,7 +160,9 @@ internal sealed class Context : IDisposable
             Format = parser.Format,
             Strict = parser.Strict,
             NoWarnings = parser.NoWarnings,
-            ListFiles = parser.ListFiles
+            ListFiles = parser.ListFiles,
+            Fix = parser.Fix,
+            DryRun = parser.DryRun
         };
 
         // Open log file if specified
@@ -327,6 +339,16 @@ internal sealed class Context : IDisposable
         public bool ListFiles { get; private set; }
 
         /// <summary>
+        ///     Gets a value indicating whether the fix flag was specified.
+        /// </summary>
+        public bool Fix { get; private set; }
+
+        /// <summary>
+        ///     Gets a value indicating whether the dry-run flag was specified.
+        /// </summary>
+        public bool DryRun { get; private set; }
+
+        /// <summary>
         ///     The recognized option tokens, none of which may be used as the value of an option that takes a
         ///     value. Must list every option handled by <see cref="ParseArgument"/>.
         /// </summary>
@@ -334,7 +356,7 @@ internal sealed class Context : IDisposable
         {
             "-v", "--version", "-?", "-h", "--help", "--silent", "--validate", "--log", "--results", "--result",
             "--depth", "--", "-c", "--config", "-d", "--config-data", "-f", "--format", "-s", "--strict",
-            "--no-warnings", "--list-files"
+            "--no-warnings", "--list-files", "--fix", "--dry-run"
         };
 
         /// <summary>
@@ -363,6 +385,17 @@ internal sealed class Context : IDisposable
             if (ConfigFile != null && ConfigData != null)
             {
                 throw new ArgumentException("--config and --config-data cannot be used together");
+            }
+
+            // A dry run is a way of fixing, and listing files is not linting at all
+            if (DryRun && !Fix)
+            {
+                throw new ArgumentException("--dry-run can only be used together with --fix");
+            }
+
+            if (Fix && ListFiles)
+            {
+                throw new ArgumentException("--fix and --list-files cannot be used together");
             }
         }
 
@@ -446,6 +479,14 @@ internal sealed class Context : IDisposable
 
                 case "--list-files":
                     ListFiles = true;
+                    return index;
+
+                case "--fix":
+                    Fix = true;
+                    return index;
+
+                case "--dry-run":
+                    DryRun = true;
                     return index;
 
                 default:
