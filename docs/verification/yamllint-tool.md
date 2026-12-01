@@ -207,7 +207,7 @@ help command. This scenario is tested by
 **YamlLintTool_RuleHelp_ReportedRuleId_HasHelpTopic**: A file that triggers every reportable
 problem (a syntax error, trailing spaces, blank lines, a long line, a missing final line feed, and a
 wrong line break) is linted in the JSON format. Each distinct rule id of the report is one of the
-five implemented rules or `syntax`, and the `helpCommand` of each problem, run as a process, exits
+implemented rules or `syntax`, and the `helpCommand` of each problem, run as a process, exits
 with code 0 and prints a card that has a *How to fix* section. This scenario is tested by
 `YamlLintTool_RuleHelp_ReportedRuleId_HasHelpTopic`.
 

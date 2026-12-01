@@ -154,3 +154,31 @@ bound, and perform no I/O; they cannot be canceled, and the linting engine obser
 The subsystem uses .NET base class library types, and YamlDotNet inside `TokenStream` only; no type of YamlDotNet
 appears in another unit or in a public signature. Its public types are `RuleCatalog`, `OptionValue`, and
 `OptionKind`; everything else is internal to the library.
+
+#### Known Differences from yamllint
+
+The rules reproduce the messages and positions of yamllint 1.38, which was compared with this library on the YAML files
+of the repository and on thousands of generated files, with the default options and with many other values. The
+differences that are known, and accepted, are these, each with its cause.
+
+- **A file that does not parse.** A few findings near the error differ: yamllint can report a finding that this library
+  does not, or the reverse. The library stops at the first failure of the YAML scanner and checks only the tokens that
+  are followed by two more tokens, because the scanner can still hold back tokens that depend on later text. yamllint
+  holds back tokens in a similar way, but not at the same place, and the YAML scanner of YamlDotNet is stricter in a few
+  places (for example a comment that follows a plain scalar and is followed by more text, or a comment glued to a
+  closing bracket), so it stops earlier.
+- **Text that YamlDotNet accepts.** The YAML parser accepts a bare document after the marker `...`, a tab after a value
+  (`a:<tab>1`, `a: 1<tab># c`), and a line that starts with `: value`, where yamllint reports a syntax error. YamlDotNet
+  follows YAML 1.2 where PyYAML follows YAML 1.1. The rules check such files and no `syntax` problem is reported, so a
+  finding that yamllint drops because it is at the position of the syntax problem is kept.
+- **A single line without a final line break.** `document-end` reports line 1, where yamllint reports line 0, which is
+  not a position.
+- **A comment on the last line of a text without a final line break.** `comments` checks it, where yamllint can miss
+  it (for example a comment that follows content on that line, or follows a block scalar). The library reads comments
+  from the text, so the missing line break makes no difference.
+- **A carriage return at the end of a file that is not followed by a line feed.** It is not a line break for the line
+  rules, while the YAML scanner reads it as one, so the lines and the tokens can disagree at the end of such a file.
+- **A value below -1 for an option that counts spaces** is a configuration error; yamllint accepts it and then reports
+  every line.
+- **Several findings at the position of the syntax problem.** The library drops the first in the sorted order, and
+  yamllint the first it generated; the number of findings is the same.
