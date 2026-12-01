@@ -35,6 +35,10 @@ carries the trim-compatibility marker. These checks verify analyzer configuratio
 linked to a requirement, because Native AOT support is a design constraint in this release and no
 Native AOT consumer is published or run.
 
+Correctness against Python yamllint and of the fixer is verified at development time by the corpus verifier
+`tools/YamlLint.Verify`, a non-shipping development tool that is not part of this system; see the verification
+introduction.
+
 ## Test Environment
 
 Package and project checks run in the build job on Windows, Linux, and macOS, against the package

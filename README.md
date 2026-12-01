@@ -443,6 +443,10 @@ Generated documentation includes:
 - **Requirements Justifications**: Detailed requirement rationale
 - **Trace Matrix**: Requirements to test traceability
 
+The development tool `tools/YamlLint.Verify` (not shipped) compares the library with Python yamllint over a corpus of
+real-world YAML and checks that fixes keep the data and comments; see
+[CONTRIBUTING.md](https://github.com/demaconsulting/YamlLint/blob/main/CONTRIBUTING.md) for how to run it.
+
 ## Contributing
 
 See [CONTRIBUTING.md](https://github.com/demaconsulting/YamlLint/blob/main/CONTRIBUTING.md) for

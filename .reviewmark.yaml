@@ -17,6 +17,11 @@ needs-review:
   - "src/**/Help/**"              # Built-in help cards
   - "!**/obj/**"                  # Exclude build output
   - "!**/bin/**"                  # Exclude build output
+  # tools/** is non-shipping development tooling (the corpus verifier YamlLint.Verify and its
+  # tests). It is not part of the YamlLint package or system, so it has no requirement, design,
+  # or verification items and no place in the review hierarchy. Its role and results are described
+  # in docs/design/introduction.md and docs/verification/, which are reviewed.
+  - "!tools/**"                   # Exclude non-shipping development tooling
   - "!node_modules/**"            # Exclude npm dependencies
   - "!**/.venv/**"                # Exclude Python virtual environment
 

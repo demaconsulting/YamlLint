@@ -45,6 +45,16 @@ The following topics are out of scope:
 
 - Design documents are not produced for the test projects or build pipeline CI configuration
 - The internal design of OTS software items is excluded; only integration and usage design is documented
+- The development tool `tools/YamlLint.Verify` and its test project. It is not part of the shipped system and is not a
+  software item: it has no requirements, design, or review set of its own.
+
+Verification tooling: the correctness of the linter against Python yamllint and of the fixer is verified at
+development time, not by run-time checks. The shipped tool contains no run-time comparison, proof, or re-check step.
+The corpus verifier `tools/YamlLint.Verify` is a non-shipping development tool: in `lint-diff` mode it runs the
+library and Python yamllint over a corpus of YAML files with the same configurations and reports, per rule, where they
+agree and disagree; in `fix-check` mode it fixes every file in memory and checks that the loaded data and the comments
+are unchanged, that a second fix changes nothing, and that the result lints clean. It is described in the verification
+documents, and its own tests run in the normal test pipeline.
 
 ## Software Structure
 
@@ -110,6 +120,7 @@ into problems that the tool reports and turns into an exit code](architecture.sv
     subsystem (`Cli/`, `SelfTest/`, `Utilities/`)
   - **OtsSoftwareTests/** - integration tests of the runtime OTS items, one test file per item
   - Each library and tool test project has a `TestSupport/` folder with its shared test helpers
+- **tools/** - non-shipping development tools (`YamlLint.Verify` and its tests); not software items
 
 ## Document Conventions
 
