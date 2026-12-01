@@ -18,8 +18,10 @@ N/A - standard test environment.
 - The shipped catalog passes validation with warnings treated as errors, and every card has a purpose tag from the
   closed vocabulary.
 - Every card prints in lines of at most 120 characters.
-- The root cards are the twenty-two topics, and a rule card exists for every rule the library checks and for `syntax`.
-- The `rules` card lists all 23 rules with the right status.
+- The root cards are the twenty-three topics, and a rule card exists for every rule the library checks and for `syntax`.
+- The `rules` card lists all 23 rules with the right status and fixability, and every rule card states its fixability
+  as the library reports it.
+- The `fixing` card and its three child cards are served, and the examples of the fixing card can be printed.
 - The help index names the tool package, the local and the global install, and the library and Python warnings, and
   the getting-started card gives the local and the global install command for the tool package.
 - Likely topic names print their card, no alias is a rule name or a card id, and every "Did you mean" suggestion
@@ -42,10 +44,10 @@ printed with its links and tokens expanded and a fixed, long prerelease version 
 build's version; each exits with code 0 and has no line longer than 120 characters. This scenario
 is tested by `HelpCommand_TryRun_EveryCard_FitsMaximumLineWidth`.
 
-**HelpCommand_RootCardIds_ShippedCatalog_AreTheTwentyTwoTopics**: The root cards of the shipped
-catalog and `RootCardIds` are compared with the expected twenty-two topics, the usage topics and the
-fourteen rule cards. This scenario is tested by
-`HelpCommand_RootCardIds_ShippedCatalog_AreTheTwentyTwoTopics`.
+**HelpCommand_RootCardIds_ShippedCatalog_AreTheTwentyThreeTopics**: The root cards of the shipped
+catalog and `RootCardIds` are compared with the expected twenty-three topics, the usage topics, the `fixing`
+topic, and the fourteen rule cards. This scenario is tested by
+`HelpCommand_RootCardIds_ShippedCatalog_AreTheTwentyThreeTopics`.
 
 **HelpCommand_CreateOptions_EveryImplementedRule_HasRuleCard**: For each id of
 `RuleCatalog.ImplementedRuleIds` and for `syntax`, the catalog has a root card with exactly that
@@ -62,9 +64,32 @@ the output lists the command of every rule card and of `syntax`. This scenario i
 `HelpCommand_TryRun_RuleTag_ListsRuleCards`.
 
 **HelpCommand_CreateOptions_RulesCard_ListsEveryRuleWithItsStatus**: The table of the `rules` card
-has one row for each of the 23 ids of `RuleCatalog.RuleIds`, and its status column says `yes` only
-for the implemented rules and `not yet` for all others. This scenario is tested by
+has one row for each of the 23 ids of `RuleCatalog.RuleIds`, its status column says `yes` only
+for the implemented rules and `not yet` for all others, and its fixable column holds the word of the
+fixability that `RuleCatalog.GetFixability` reports. This scenario is tested by
 `HelpCommand_CreateOptions_RulesCard_ListsEveryRuleWithItsStatus`.
+
+**HelpCommand_CreateOptions_EveryImplementedRule_CardStatesFixabilityOfTheLibrary**: The card of each implemented
+rule has one `**Fixable:**` line after the *Reported as* paragraph, with `yes`, `partial`, or `no` as the library
+reports for the rule, and mentions `yamllint --fix` in that line and in the *How to fix* list. This scenario is
+tested by `HelpCommand_CreateOptions_EveryImplementedRule_CardStatesFixabilityOfTheLibrary`.
+
+**HelpCommand_CreateOptions_SyntaxCard_StatesThatSyntaxErrorsAreNeverFixed**: The `syntax` card says `no` and that
+syntax errors are never fixed. This scenario is tested by
+`HelpCommand_CreateOptions_SyntaxCard_StatesThatSyntaxErrorsAreNeverFixed`.
+
+**HelpCommand_TryRun_FixingCard_IsRootCardFoundByAliasesAndSearch**: The `fixing` card is a root card with the tags
+`tutorial` and `reference` and the aliases `fix` and `autofix`; `help fix` and `help autofix` print it, and
+`help --search fix` lists it. This scenario is tested by
+`HelpCommand_TryRun_FixingCard_IsRootCardFoundByAliasesAndSearch`.
+
+**HelpCommand_TryRun_FixingChildCard_IsPrintedAndBelongsToFixing**: `fixing/rules`, `fixing/long-lines`, and
+`fixing/json` each print with exit code 0 and have the `fixing` card as parent. This scenario is tested by
+`HelpCommand_TryRun_FixingChildCard_IsPrintedAndBelongsToFixing`.
+
+**HelpCommand_TryRun_FixingCardExamples_ArePrintedByExampleOption**: Every example of the fixing card, among them
+`messy` and `apply`, is printed by `help fixing --example <name>`. This scenario is tested by
+`HelpCommand_TryRun_FixingCardExamples_ArePrintedByExampleOption`.
 
 **HelpCommand_TryRun_HelpVerb_NamesToolPackageAndInstallCommands**: `TryRun` is called with `["help"]`; the index
 contains `DemaConsulting.YamlLint.Tool`, `dotnet new tool-manifest`, the local and the global install commands, the

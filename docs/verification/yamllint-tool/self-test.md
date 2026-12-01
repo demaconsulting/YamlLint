@@ -17,30 +17,30 @@ N/A - standard test environment.
 
 - All integration tests pass with zero failures.
 - `Validation.Run` completes successfully with exit code 0 when no result file is requested, every
-  self-test is reported as passed, and the summary reads `Total Tests: 5`, `Passed: 5`, `Failed: 0`.
+  self-test is reported as passed, and the summary reads `Total Tests: 6`, `Passed: 6`, `Failed: 0`.
 - TRX and JUnit XML result files are generated, parse as XML with the correct root element, and hold a
-  passed result for each of the five self-tests, when valid file paths are supplied.
+  passed result for each of the six self-tests, when valid file paths are supplied.
 - An unsupported result file extension produces exit code 1 and no file is created.
 - A result file that cannot be written (missing directory) produces exit code 1 and no file.
-- The lint self-tests pass and appear, with their names, in the results file.
+- The lint and fix self-tests pass and appear, with their names, in the results file.
 
 ### Test Scenarios
 
 **SelfTestSubsystem_ValidationWorkflow_NoResultFiles_CompletesSuccessfully**:
 `Validation.Run` is called with a context that does not specify any results file and logs its output;
 validation completes without error, exit code is 0, the validate flag is set, the log reports each of the
-five self-tests as passed, and the summary is `Total Tests: 5`, `Passed: 5`, `Failed: 0`. This scenario is
+six self-tests as passed, and the summary is `Total Tests: 6`, `Passed: 6`, `Failed: 0`. This scenario is
 tested by `SelfTestSubsystem_ValidationWorkflow_NoResultFiles_CompletesSuccessfully`.
 
 **SelfTestSubsystem_ValidationWorkflow_WithTrxFile_GeneratesResults**: `Validation.Run` is
 called with a context whose `ResultsFile` points to a temporary `.trx` path; a TRX file is created, it
-parses as XML with a `TestRun` root and a `Passed` result for each of the five self-tests, and exit code
+parses as XML with a `TestRun` root and a `Passed` result for each of the six self-tests, and exit code
 is 0. This scenario is tested
 by `SelfTestSubsystem_ValidationWorkflow_WithTrxFile_GeneratesResults`.
 
 **SelfTestSubsystem_ValidationWorkflow_WithJUnitFile_GeneratesResults**: `Validation.Run` is
 called with a context whose `ResultsFile` points to a temporary `.xml` path; a JUnit XML file is created,
-it parses as XML with a `testsuites` root and a test case without failure for each of the five self-tests,
+it parses as XML with a `testsuites` root and a test case without failure for each of the six self-tests,
 and exit code is 0. This scenario is tested
 by `SelfTestSubsystem_ValidationWorkflow_WithJUnitFile_GeneratesResults`.
 
@@ -63,7 +63,7 @@ unsupported format is written via `context.WriteError`. This scenario is tested 
 
 **SelfTestSubsystem_ValidationWorkflow_LintTests_PassAndAppearInResults**: `Validation.Run` is
 called with a context that logs its output and writes a `.trx` file; the exit code is 0, the log
-reports each of `YamlLintTool_LintDetectsProblems`, `YamlLintTool_LintAcceptsCleanFile`, and
-`YamlLintTool_LintHonorsConfiguration` as passed, and the TRX file holds each of them with the
-outcome `Passed`. This scenario is tested by
+reports each of `YamlLintTool_LintDetectsProblems`, `YamlLintTool_LintAcceptsCleanFile`,
+`YamlLintTool_LintHonorsConfiguration`, and `YamlLintTool_FixRepairsProblems` as passed, and the TRX file holds
+each of them with the outcome `Passed`. This scenario is tested by
 `SelfTestSubsystem_ValidationWorkflow_LintTests_PassAndAppearInResults`.

@@ -19,6 +19,8 @@ package YamlLintTool_LintCommand {
     dependency LintCommand to YamlLint_FileSelector::FileSelector;
     // The files are linted by the library
     dependency LintCommand to YamlLint_YamlLinter::YamlLinter;
+    // With --fix the files are handed to the fix command
+    dependency LintCommand to YamlLintTool_FixCommand::FixCommand;
     // The result is written in the selected format
     dependency LintCommand to YamlLintTool_ProblemFormatter::ProblemFormatter;
     // The options, output channels, and exit code belong to the context

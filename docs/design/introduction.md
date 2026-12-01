@@ -98,7 +98,8 @@ into problems that the tool reports and turns into an exit code](architecture.sv
       is unchanged, and the diff of a dry run
   - **DemaConsulting.YamlLint.Tool/** - main application source
     - **Cli/** - command-line interface subsystem, including `HelpCommand.cs` for the built-in help,
-      `LintCommand.cs` for the lint command, and `ProblemFormatter.cs` for the output formats
+      `LintCommand.cs` for the lint command, `FixCommand.cs` for the fix command, and `ProblemFormatter.cs`
+      for the output formats
     - **Help/** - built-in help cards (Markdown with front matter), embedded in the assembly
     - **SelfTest/** - self-validation subsystem
     - **Utilities/** - shared utilities subsystem

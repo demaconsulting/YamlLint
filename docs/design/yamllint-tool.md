@@ -25,6 +25,7 @@ flowchart TD
         Context
         HelpCommand
         LintCommand
+        FixCommand
         ProblemFormatter
     end
     subgraph SelfTest
@@ -43,6 +44,9 @@ flowchart TD
     Program --> Validation
     LintCommand --> Context
     LintCommand --> ProblemFormatter
+    LintCommand --> FixCommand
+    FixCommand --> Context
+    FixCommand --> ProblemFormatter
     ProblemFormatter --> Context
     Validation --> Program
     Validation --> PathHelpers
@@ -55,7 +59,9 @@ flowchart TD
 subsystem, dispatches to `Validation` when `--validate` is passed, to the usage text when `--help`
 is passed, and to `LintCommand` in every other case, and returns the exit code from `Context`.
 `LintCommand` finds the configuration, calls the library to lint the files, and hands the result
-to `ProblemFormatter`, which writes it in the format that `--format` selects. `Validation` calls
+to `ProblemFormatter`, which writes it in the format that `--format` selects. With `--fix`,
+`LintCommand` hands the files to `FixCommand` instead, which calls the library to fix them, reports
+what changed, and hands the problems that remain to `ProblemFormatter`. `Validation` calls
 `Program.Run` recursively to exercise the tool during self-testing, and uses `PathHelpers` to
 construct safe temporary file paths.
 
@@ -68,16 +74,19 @@ construct safe temporary file paths.
 - *Contract*: Accepts the `help` command as the first argument (see Help Command below), or
   `yamllint [options] [paths...]` with the options `-c`/`--config <file>`,
   `-d`/`--config-data <preset-or-yaml>`, `-f`/`--format <standard|parsable|github|json>`,
-  `-s`/`--strict`, `--no-warnings`, `--list-files`, `-v`/`--version`, `-?`/`-h`/`--help`,
+  `-s`/`--strict`, `--no-warnings`, `--list-files`, `--fix`, `--dry-run`, `-v`/`--version`, `-?`/`-h`/`--help`,
   `--silent`, `--validate`, `--results <file>`, `--result <file>` (legacy alias for
   `--results`), `--depth <n>`, and `--log <file>`. `--` ends the options; every argument that is not
   an option is a path, and without paths the current directory is linted. Exit codes: 0 when no
   error-level problem was found (warnings are allowed), 1 for error-level problems and for any
   configuration, usage, or file failure, 2 when only warnings were found and `--strict` is set.
-  A run with `--no-warnings` does not report warnings, and they do not count for `--strict`.
+  A run with `--no-warnings` does not report warnings, and they do not count for `--strict`. With `--fix` the
+  files that have fixable problems are rewritten, and the exit code is that of the problems that remain
+  (with `--dry-run`, which writes nothing, at least 1 when a file would change).
 - *Constraints*: Unknown arguments cause exit code 1 and an error message on stderr. Argument
   errors are found before `--silent` and `--log` take effect, so they are always printed and never
-  logged. `--config` and `--config-data` cannot be used together. An option that takes a value
+  logged. `--config` and `--config-data` cannot be used together. `--dry-run` needs `--fix`, and `--fix`
+  cannot be used with `--list-files`. An option that takes a value
   (`--log`, `--results`, `--result`, `--depth`, `-c`, `--config`, `-d`, `--config-data`, `-f`,
   `--format`) takes the next argument as its value unless that argument is itself a recognized option
   (or `--`), in which case the command line is rejected with exit code 1: `--results --validate`
@@ -87,12 +96,11 @@ construct safe temporary file paths.
 
 - *Type*: CLI.
 - *Role*: Provider.
-- *Contract*: `yamllint help` prints the topic index and `yamllint help <topic>` prints a
-  topic card with its examples; HelpCards adds `--example`, `--search`, `--tag`, and `--json`. The
-  index has twenty-two topics, including one card for each rule that is checked, so that the id in a
-  problem report is also the topic: `yamllint help line-length`. Returns exit
-  code 0 for success, 2 for a wrong help argument or an unknown topic, and 70 for a defective card
-  catalog.
+- *Contract*: `yamllint help` prints the topic index and `yamllint help <topic>` prints a topic card with its examples;
+  HelpCards adds `--example`, `--search`, `--tag`, and `--json`. The index has twenty-three topics, including the
+  `fixing` topic and one card for each rule that is checked, so that the id in a problem report is also the topic:
+  `yamllint help line-length`. Returns exit code 0 for success, 2 for a wrong help argument or an unknown topic, and 70
+  for a defective card catalog.
 - *Constraints*: `help` must be the first argument. It is answered before the options are parsed,
   so `--silent` and `--log` do not apply and no banner is printed.
 
@@ -101,12 +109,14 @@ construct safe temporary file paths.
 - *Type*: Standard I/O.
 - *Role*: Provider.
 - *Contract*: Writes the version, the banner with the help text or the validation summary, or the
-  lint report, depending on the flags provided. A lint run prints no banner: its stdout is the
-  report in the selected format and nothing else, so that `parsable` and `json` output can be
+  lint report, depending on the flags provided. A lint or fix run prints no banner: its stdout is the
+  report in the selected format (with a fix run, the line of each changed file and the totals first, in
+  the text formats) and nothing else, so that `parsable` and `json` output can be
   parsed. Suppressed when `--silent` is active; the log file still receives all output.
 - *Constraints*: The `standard` format is for people. The `parsable`, `github`, and `json`
   formats are contracts: `file:line:column: [level] message (rule)`, GitHub Actions workflow
-  commands, and one JSON object (see the *ProblemFormatter* design).
+  commands, and one JSON object with a `fixable` field for each problem and, for a fix run, a `fix` object
+  (see the *ProblemFormatter* design).
 
 **Standard Error**: Error message output written to `Console.Error`.
 
@@ -114,7 +124,8 @@ construct safe temporary file paths.
 - *Role*: Provider.
 - *Contract*: Writes error messages in red when a failure occurs: configuration errors as
   `file(line,col): error: message`, files that could not be checked, and cancellation. Also
-  writes notes that are not failures, such as "No YAML files were found". Suppressed when
+  writes notes that are not failures, such as "No YAML files were found" and the fixes that
+  a fix run refused. Suppressed when
   `--silent` is active but the exit code is still set to 1 for errors.
 - *Constraints*: Color output requires a terminal that supports `ConsoleColor`.
 
@@ -127,6 +138,15 @@ construct safe temporary file paths.
 - *Constraints*: The path must be writable; failure to open the file raises an
   `InvalidOperationException` and causes exit code 1. A later write failure does not stop the run:
   the log is dropped, the loss is reported once on stderr, and the exit code is 1.
+
+**YAML Files (fix)**: The files that `--fix` rewrites.
+
+- *Type*: File.
+- *Role*: Provider.
+- *Contract*: With `--fix`, each selected file whose text changed is written by the library, with its
+  encoding, byte order mark, and line terminators kept. With `--dry-run` no file is written.
+- *Constraints*: A file with a syntax error is never changed. A file that cannot be written is a failure that
+  causes exit code 1; the other files are still fixed.
 
 **Results File**: Optional self-validation results file.
 
@@ -143,8 +163,8 @@ construct safe temporary file paths.
 
 - **DemaConsulting.YamlLint** (library, same repository): the tool depends on this project for
   all linting and fixing functionality. `LintCommand` calls `SettingsResolver`,
-  `FileSelector`, and `YamlLinter`, and `ProblemFormatter` reads the `LintResult` and `LintProblem`
-  types; see the *YamlLint* design.
+  `FileSelector`, and `YamlLinter`, `FixCommand` calls `YamlFixer`, and `ProblemFormatter` reads the
+  `LintResult`, `LintProblem`, and `FixResult` types; see the *YamlLint* design.
 - **DemaConsulting.TestResults** (runtime OTS): provides `TestResults`, `TestResult`, and `TestOutcome` for
   accumulating self-validation results, and `TrxSerializer` and `JUnitSerializer` (namespace
   `DemaConsulting.TestResults.IO`) for writing results files; used by `Validation` (see *TestResults*, the OTS
@@ -178,7 +198,11 @@ N/A - not a safety-classified software item.
      `.yamllint.yml` of the working directory or its parents, else the default settings), calls
      `YamlLinter.LintFilesAsync` (or `FileSelector.Select` for `--list-files`), writes the failures
      to stderr, hands the result to `ProblemFormatter`, and requests exit code 2 for warnings
-     with `--strict`.
+     with `--strict`. With `--fix` it calls `FixCommand` after the settings are loaded; the library
+     fixes the files and writes the ones that changed (not with `--dry-run`), `FixCommand` writes
+     the line of each changed file, the notes about refused fixes, and the remaining problems through
+     `ProblemFormatter`, and the exit code is that of the remaining problems (at least 1 for a dry run
+     that would change a file).
 5. `Program.Main` returns `context.ExitCode`: 0 if no errors were reported, 1 if an error or
    failure was reported, 2 if only warnings were found with `--strict`.
 

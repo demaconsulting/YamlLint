@@ -16,7 +16,7 @@ N/A - standard test environment.
 - All unit tests pass with zero failures.
 - Exit code 0 is returned for clean runs and for warnings without `--strict`; exit code 1 for
   errors, failures, and invalid arguments; exit code 2 for warnings only with `--strict`.
-- A lint run prints no banner.
+- A lint or fix run prints no banner.
 - Exit code 1 is returned when invalid arguments are supplied to `Program.Main`.
 - `Program.Version` returns a non-empty, non-null string.
 - `Program.Main` answers the `help` command before the options are parsed, and the usage
@@ -57,7 +57,7 @@ stdout nor stderr receives output and exit code is 0. This scenario is tested by
 
 **Program_Run_WithHelpFlag_ListsLintOptions**: `Program.Run` is called with a context from
 `["--help"]`; the output has the banner, the `[options] [paths...]` usage line, every lint option
-(`--config`, `--config-data`, `--format`, `--strict`, `--no-warnings`, `--list-files`), the
+(`--config`, `--config-data`, `--format`, `--strict`, `--no-warnings`, `--list-files`, `--fix`, `--dry-run`), the
 `--results, --result <file>` line that names the legacy alias, and the
 exit-code summary. This scenario is tested by `Program_Run_WithHelpFlag_ListsLintOptions`.
 
@@ -75,6 +75,20 @@ scenario is tested by `Program_RunWithCancellation_CanceledToken_ReportsCancella
 **Program_RequestCancellation_NullArguments_ThrowsArgumentNullException**: A null token source or a null
 callback throws an `ArgumentNullException`. This scenario is tested by
 `Program_RequestCancellation_NullArguments_ThrowsArgumentNullException`.
+
+**Program_RunWithCancellation_CanceledFixRun_ReportsFixCancellationAndKeepsFile**: A `--fix` run with a token
+canceled through the handler logic reports on stderr that the fix run was canceled, has exit code 1, and leaves
+the file as it was. This scenario is tested by
+`Program_RunWithCancellation_CanceledFixRun_ReportsFixCancellationAndKeepsFile`.
+
+**Program_Main_FixFile_ReturnsFixExitCode**: `Program.Main` is invoked with `--fix` on a clean file (exit code 0,
+file unchanged), with `--fix` on a file with a problem that a fix repairs (exit code 0, file holds the fixed text),
+and with `--fix --dry-run` on that file (exit code 1, file unchanged). This scenario is tested by
+`Program_Main_FixFile_ReturnsFixExitCode`.
+
+**Program_Main_FixFileWithRemainingError_ReturnsOne**: `Program.Main` is invoked with `--fix` on a file with a
+trailing space and a key too long to wrap; the exit code is 1 and the file has the trailing space removed. This
+scenario is tested by `Program_Main_FixFileWithRemainingError_ReturnsOne`.
 
 **Program_Main_LintFile_ReturnsLintExitCode**: `Program.Main` is invoked on a clean file, on a
 file with an error, and on a file with only a warning with `--strict`; the exit codes are 0, 1,

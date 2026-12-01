@@ -13,12 +13,16 @@ tool assembly. It is the only unit that references the HelpCards library.
 usage lines, the index preamble, and the `{{tool}}` token of the cards are derived from it.
 
 **RootCardIds**: `string[]` — the ids of the root cards, which are the topics that `yamllint help` lists. It is the one
-list of topics; a missing or extra root card fails the catalog. It holds twenty-two ids: the usage topics
+list of topics; a missing or extra root card fails the catalog. It holds twenty-three ids: the usage topics
 (`getting-started`, `command-line`, `configuration`, `directives`, `output-formats`, `rules`, `syntax`,
-`self-validation`) and one card for each rule that the library checks (`line-length`, `trailing-spaces`,
+`self-validation`), the `fixing` topic, and one card for each rule that the library checks (`line-length`,
+`trailing-spaces`,
 `new-line-at-end-of-file`, `new-lines`, `empty-lines`, `document-start`, `document-end`, `colons`, `commas`, `hyphens`,
 `braces`, `brackets`, `comments`, `comments-indentation`). The rule cards are root cards because HelpCards has no suffix
-lookup: `yamllint help line-length` must resolve to the card `line-length`.
+lookup: `yamllint help line-length` must resolve to the card `line-length`. The `fixing` card has the aliases `fix`
+and `autofix` and three child cards, `fixing/rules` (which rules are fixed and what is left), `fixing/long-lines`
+(how `line-length` is fixed), and `fixing/json` (the `fixable` field and the `fix` object); the children are not
+root cards, so they are reached with `yamllint help fixing rules`.
 
 **PurposeTags**: `string[]` (private) — `tutorial`, `reference`, and `troubleshooting`. Every card
 carries at least one of these tags.
@@ -51,14 +55,19 @@ immutable and keeps no state between calls.
 the HelpCards build targets. The rules for writing them are in the *Help Cards* section of
 `CONTRIBUTING.md`. Every rule card has the same skeleton so that an agent learns it once: what the
 rule checks, the exact message and column (*Reported as*), a table of options with defaults, the
-failing and the corrected YAML, and numbered *How to fix* steps. The data file
+failing and the corrected YAML, and numbered *How to fix* steps. After the *Reported as*
+paragraph, the card has the line `**Fixable:** yes`, `partial`, or `no`, which says whether `yamllint --fix` fixes
+the problems of the rule; the word is the one that the library reports for the rule (`RuleCatalog.GetFixability`),
+and a test fails when a card and the library disagree. The card of the `syntax` problem says `no` and that a file with a
+syntax error is never changed. The data file
 `Help/trailing-spaces/spaces.txt` holds the one example that needs trailing spaces, which a card
 cannot carry in its front matter; HelpCards saves it unchanged as `spaces.yaml`. Command examples
 cannot save a configuration under the name `.yamllint.yaml`, so they name their configuration
 files with `-c`.
 
 **Rule status**: the `rules` card lists all 23 yamllint rule ids, marks the checked ones with their
-card, and marks the others as accepted but not yet checked. A test compares this list with
+card, and marks the others as accepted but not yet checked, with a column that says whether `--fix` fixes the
+problems of the rule (`yes`, `partial`, or `no`, from the library). A test compares this list with
 `RuleCatalog`, so a rule that becomes checked cannot ship without its card and its entry.
 
 #### Key Methods

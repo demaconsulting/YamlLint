@@ -909,6 +909,21 @@ reviews:
       - "test/**/Cli/LintCommandTests.cs"
       - "test/**/TestSupport/LintSandbox.cs"
 
+  - id: YamlLintTool-Cli-FixCommand
+    title: Review that YamlLintTool Cli FixCommand Implementation is Correct
+    context:
+      - docs/design/yamllint-tool.md
+      - docs/reqstream/yamllint-tool.yaml
+      - docs/design/yamllint-tool/cli.md
+      - docs/reqstream/yamllint-tool/cli.yaml
+    paths:
+      - "docs/reqstream/yamllint-tool/cli/fix-command.yaml"
+      - "docs/design/yamllint-tool/cli/fix-command.md"
+      - "docs/verification/yamllint-tool/cli/fix-command.md"
+      - "src/**/Cli/FixCommand.cs"
+      - "test/**/Cli/FixCommandTests.cs"
+      - "test/**/TestSupport/LintSandbox.cs"
+
   - id: YamlLintTool-Cli-ProblemFormatter
     title: Review that YamlLintTool Cli ProblemFormatter Implementation is Correct
     context:

@@ -59,6 +59,7 @@ input-files:
   - docs/design/yamllint-tool/program.md
   - docs/design/yamllint-tool/cli.md
   - docs/design/yamllint-tool/cli/context.md
+  - docs/design/yamllint-tool/cli/fix-command.md
   - docs/design/yamllint-tool/cli/help-command.md
   - docs/design/yamllint-tool/cli/lint-command.md
   - docs/design/yamllint-tool/cli/problem-formatter.md

@@ -7,7 +7,7 @@
 `Program` is the entry point and execution orchestrator for the YamlLint Tool. Its single
 responsibility is to hand the `help` command to `HelpCommand`, otherwise create a `Context`
 from the command-line arguments, dispatch to the appropriate handler based on the parsed flags
-(version, help, self-validation, or linting), and return the exit code.
+(version, help, self-validation, or linting and fixing), and return the exit code.
 
 ### Data Model
 
@@ -44,8 +44,8 @@ that it can be tested without raising one.
 - *Returns*: `void`.
 - *Preconditions*: Neither argument is null; otherwise `ArgumentNullException` is thrown.
 - *Postconditions*: `setProcessCancel(true)` has been called and the source is canceled. The lint
-  command then reports the cancellation as a failure (exit code 1) instead of the process being killed
-  in the middle of a report.
+  or fix command then reports the cancellation as a failure (exit code 1) instead of the process being
+  killed in the middle of a report.
 
 **Run**: Dispatches execution based on parsed flags, with a token that is never canceled; it is
 `RunWithCancellation(context, CancellationToken.None)`. `Validation` and the tests call it.
@@ -61,8 +61,9 @@ that it can be tested without raising one.
 Inspects flags in priority order: (1) if `context.Version` is true, calls
 `context.WriteLine(Version)` and returns; (2) if `context.Help` is true, calls `PrintBanner` and
 `PrintHelp` and returns; (3) if `context.Validate` is true, calls `PrintBanner` and
-`Validation.Run(context)`; (4) otherwise calls `LintCommand.RunWithCancellation(context, token)`.
-A lint run prints no banner, so that its output can be parsed.
+`Validation.Run(context)`; (4) otherwise calls `LintCommand.RunWithCancellation(context, token)`, which lints
+or, with `--fix`, fixes the files.
+A lint or fix run prints no banner, so that its output can be parsed.
 
 **PrintBanner**: Writes the tool name, version, the NuGet package name (`DemaConsulting.YamlLint.Tool`) with the
 command name, and the copyright line to `context`.
@@ -72,7 +73,7 @@ command name, and the copyright line to `context`.
 
 **PrintHelp**: Writes the usage synopsis (`yamllint [options] [paths...]` and
 `yamllint help [topic]`), the options table including the lint options (with `--results, --result <file>`
-naming the legacy alias), the exit codes, and the install
+naming the legacy alias) and the fix options `--fix` and `--dry-run`, the exit codes, and the install
 instructions (`HelpCommand.InstallHeading` and `HelpCommand.InstallLines`: the package id, the local-manifest and the
 global install, and the notes that the library and Python's `yamllint` are different programs) to
 `context`, and ends with `HelpCommand.Default.Footer`, the pointer to the help command.

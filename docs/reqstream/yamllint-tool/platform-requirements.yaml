@@ -19,13 +19,14 @@ sections:
     requirements:
       - id: YamlLintTool-Platform-Windows
         title: >-
-          The tool shall pass its five self-validation tests (version display, help display, lint detects
-          problems, lint accepts a clean file, lint honors a configuration) on Windows platforms.
+          The tool shall pass its six self-validation tests (version display, help display, lint detects
+          problems, lint accepts a clean file, lint honors a configuration, fix repairs problems) on Windows
+          platforms.
         tags: [system]
         justification: |
           DEMA Consulting tools must support Windows as a major development platform. Support is defined by
           the self-validation tests passing on that platform, which cover the version and help output and
-          the three lint behaviors that make up the tool's function.
+          the lint and fix behaviors that make up the tool's function.
         tests:
           # Tests link to "windows" to ensure results come from Windows platform
           - "windows@YamlLintTool_VersionDisplay"
@@ -33,11 +34,13 @@ sections:
           - "windows@YamlLintTool_LintDetectsProblems"
           - "windows@YamlLintTool_LintAcceptsCleanFile"
           - "windows@YamlLintTool_LintHonorsConfiguration"
+          - "windows@YamlLintTool_FixRepairsProblems"
 
       - id: YamlLintTool-Platform-Linux
         title: >-
-          The tool shall pass its five self-validation tests (version display, help display, lint detects
-          problems, lint accepts a clean file, lint honors a configuration) on Linux platforms.
+          The tool shall pass its six self-validation tests (version display, help display, lint detects
+          problems, lint accepts a clean file, lint honors a configuration, fix repairs problems) on Linux
+          platforms.
         tags: [system]
         justification: |
           DEMA Consulting tools must support Linux for CI/CD and containerized environments. Support is
@@ -49,11 +52,13 @@ sections:
           - "ubuntu@YamlLintTool_LintDetectsProblems"
           - "ubuntu@YamlLintTool_LintAcceptsCleanFile"
           - "ubuntu@YamlLintTool_LintHonorsConfiguration"
+          - "ubuntu@YamlLintTool_FixRepairsProblems"
 
       - id: YamlLintTool-Platform-MacOS
         title: >-
-          The tool shall pass its five self-validation tests (version display, help display, lint detects
-          problems, lint accepts a clean file, lint honors a configuration) on macOS platforms.
+          The tool shall pass its six self-validation tests (version display, help display, lint detects
+          problems, lint accepts a clean file, lint honors a configuration, fix repairs problems) on macOS
+          platforms.
         tags: [system]
         justification: |
           DEMA Consulting tools must support macOS for developers using Apple platforms. Support is
@@ -65,11 +70,13 @@ sections:
           - "macos@YamlLintTool_LintDetectsProblems"
           - "macos@YamlLintTool_LintAcceptsCleanFile"
           - "macos@YamlLintTool_LintHonorsConfiguration"
+          - "macos@YamlLintTool_FixRepairsProblems"
 
       - id: YamlLintTool-Platform-Net10
         title: >-
-          The tool shall pass its five self-validation tests (version display, help display, lint detects
-          problems, lint accepts a clean file, lint honors a configuration) when run on the .NET 10 runtime.
+          The tool shall pass its six self-validation tests (version display, help display, lint detects
+          problems, lint accepts a clean file, lint honors a configuration, fix repairs problems) when run on the
+          .NET 10 runtime.
         tags: [system]
         justification: |
           .NET 10 is a Long-Term Support (LTS) release and the oldest supported .NET runtime,
@@ -81,3 +88,4 @@ sections:
           - "dotnet10.x@YamlLintTool_LintDetectsProblems"
           - "dotnet10.x@YamlLintTool_LintAcceptsCleanFile"
           - "dotnet10.x@YamlLintTool_LintHonorsConfiguration"
+          - "dotnet10.x@YamlLintTool_FixRepairsProblems"

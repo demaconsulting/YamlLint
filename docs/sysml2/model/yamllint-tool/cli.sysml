@@ -2,11 +2,12 @@ package YamlLintTool_CliSubsystem {
     public import YamlLintTool_Context::*;
     public import YamlLintTool_HelpCommand::*;
     public import YamlLintTool_LintCommand::*;
+    public import YamlLintTool_FixCommand::*;
     public import YamlLintTool_ProblemFormatter::*;
     private import SoftwareItemMetadata::*;
 
     part def CliSubsystem {
-        doc /* Command-line argument parsing, output-channel management, exit-code tracking, the built-in help command, and the lint command with its output formats. */
+        doc /* Command-line argument parsing, output-channel management, exit-code tracking, the built-in help command, and the lint and fix commands with their output formats. */
 
         metadata info : SoftwareInfo {
             testFiles = (
@@ -21,6 +22,7 @@ package YamlLintTool_CliSubsystem {
         part context : Context;
         part helpCommand : HelpCommand;
         part lintCommand : LintCommand;
+        part fixCommand : FixCommand;
         part problemFormatter : ProblemFormatter;
     }
 }

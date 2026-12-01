@@ -3,8 +3,8 @@
 ### Verification Approach
 
 The `Cli` subsystem is verified by integration tests defined in `CliSubsystemTests.cs`. Each
-test exercises `Context.Create` and `Program.Run` together (which includes `LintCommand` and
-`ProblemFormatter` for lint runs), treating them as the observable subsystem interface. Tests
+test exercises `Context.Create` and `Program.Run` together (which includes `LintCommand`, `FixCommand`, and
+`ProblemFormatter` for lint and fix runs), treating them as the observable subsystem interface. Tests
 pass controlled argument arrays and assert on captured console output, file-system side-effects,
 and exit codes. Lint scenarios run in a temporary working directory whose files are written from
 C# strings. `Validation` (part of the `SelfTest` subsystem)
@@ -28,6 +28,9 @@ N/A - standard test environment.
 - The `help` command prints a requested topic from the built-in help cards.
 - A lint run reports problems in the selected format, exits with 0, 1, or 2 as documented, reports
   configuration errors and failed paths on stderr, and prints no banner.
+- A fix run fixes the files that have fixable problems and writes only the files that changed, reports the
+  problems that remain in the selected format, exits as a lint run does for the remaining problems, changes
+  no file with `--dry-run` and exits with 1 when a file would change, and leaves a file with a syntax error alone.
 
 ### Test Scenarios
 
@@ -182,3 +185,49 @@ not run. This scenario is tested by `CliSubsystem_InvalidArgs_OptionInPlaceOfVal
 **CliSubsystem_LogFlow_LogWriteFails_FailsRunWithoutException**: A context whose log stream fails is
 run on `--version`; no exception escapes, the version is still shown, and the exit code is 1. This
 scenario is tested by `CliSubsystem_LogFlow_LogWriteFails_FailsRunWithoutException`.
+
+**CliSubsystem_FixFlow_FileWithProblem_FixesFileAndLintsCleanAfterwards**: A file with trailing spaces is
+linted (exit code 1), fixed with `--fix` (exit code 0, the line `a.yaml: fixed 1 problem (trailing-spaces 1)` and
+the total `Fixed 1 problem in 1 file.`, the file holds the fixed text), and linted again (exit code 0). This
+scenario is tested by `CliSubsystem_FixFlow_FileWithProblem_FixesFileAndLintsCleanAfterwards`.
+
+**CliSubsystem_FixFlow_DryRun_ShowsDiffLeavesFileAndExitsOne**: `--fix --dry-run` prints `would fix` and the
+unified diff, leaves the file as it was, and exits with 1. This scenario is tested by
+`CliSubsystem_FixFlow_DryRun_ShowsDiffLeavesFileAndExitsOne`.
+
+**CliSubsystem_FixFlow_JsonFormat_ReportsFixAndProblemsInOneObject**: `--fix -f json` on a file with a fixable
+problem and a long key that no fix wraps prints one object with the `summary`, the `fix` object (one applied fix), and
+the remaining problem with `fixable` false; the exit code is 1. This scenario is tested by
+`CliSubsystem_FixFlow_JsonFormat_ReportsFixAndProblemsInOneObject`.
+
+**CliSubsystem_FixFlow_Configuration_LimitsTheFix**: A configuration disables one rule and ignores one file; a
+directive exempts one line. Only the problem that the configuration enables and the directive allows is fixed,
+and the ignored file is not touched. This scenario is tested by
+`CliSubsystem_FixFlow_Configuration_LimitsTheFix`.
+
+**CliSubsystem_FixFlow_SyntaxError_LeavesFileAndExitsOne**: A file with an unclosed flow sequence and a
+trailing space is not changed; the `syntax` problem is reported and the exit code is 1. This scenario is tested
+by `CliSubsystem_FixFlow_SyntaxError_LeavesFileAndExitsOne`.
+
+**CliSubsystem_FixFlow_MissingPath_ReportsFailureAndFixesOtherPaths**: A missing path is reported on stderr,
+the other file is fixed, and the exit code is 1. This scenario is tested by
+`CliSubsystem_FixFlow_MissingPath_ReportsFailureAndFixesOtherPaths`.
+
+**CliSubsystem_FixFlow_RefusedFix_ReportsNoteAndKeepsExitCode**: A forbidden document start marker between two
+documents cannot be removed without changing the data; stderr has the note with the position and the rule, the
+warning remains in the report, the file is as it was, and the exit code is 0. This scenario is tested by
+`CliSubsystem_FixFlow_RefusedFix_ReportsNoteAndKeepsExitCode`.
+
+**CliSubsystem_FixFlow_RemainingWarnings_ExitCodeFollowsStrictAndNoWarnings**: After a fix, a remaining warning
+gives exit code 0, with `--strict` exit code 2, and with `--strict --no-warnings` exit code 0, the warning being
+absent from the third report. This scenario is tested by
+`CliSubsystem_FixFlow_RemainingWarnings_ExitCodeFollowsStrictAndNoWarnings`.
+
+**CliSubsystem_CancellationFlow_CanceledFixRun_ReportsFailureAndExitsOne**: The program runs `--fix` with a token
+that is already canceled; stderr says that the run was canceled, the exit code is 1, and the file is as it was.
+This scenario is tested by `CliSubsystem_CancellationFlow_CanceledFixRun_ReportsFailureAndExitsOne`.
+
+**CliSubsystem_InvalidArgs_FixOptionMisuse_ReportsErrorAndExitsOne**: `--dry-run` without `--fix`, and `--fix`
+with `--list-files`, are usage errors with the exit code 1 and the message that names both options; nothing is
+printed on stdout and no file is changed. This scenario is tested by
+`CliSubsystem_InvalidArgs_FixOptionMisuse_ReportsErrorAndExitsOne`.
