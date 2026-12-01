@@ -65,6 +65,17 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         <item><term><c>empty-lines</c></term><description>Options <c>max</c> (whole number from 0 to 2147483647, default 2), <c>max-start</c> (whole number from 0 to 2147483647, default 0), and <c>max-end</c> (whole number from 0 to 2147483647, default 0). Too many blank lines in a row, at the start, or at the end.</description></item>
 ///     </list>
 ///     <para>
+///         <b>Fixability.</b> <c>RuleCatalog.GetFixability</c> tells how much of what a rule reports the fixer (see
+///         <c>DemaConsulting.YamlLint.Fixing</c>) can fix, as a <c>RuleFixability</c>: <c>Full</c> for
+///         <c>new-line-at-end-of-file</c>, <c>new-lines</c>, <c>colons</c>, <c>commas</c>, <c>hyphens</c>,
+///         <c>comments</c>, and <c>comments-indentation</c>; <c>Partial</c> for <c>trailing-spaces</c> (not inside block
+///         scalars), <c>empty-lines</c> (not inside scalars), <c>document-start</c> and <c>document-end</c> (not a
+///         marker that separates documents), <c>braces</c> and <c>brackets</c> (not a forbidden collection), and
+///         <c>line-length</c> (not a key that is too long, an alias, or a comment that is a list, a URL, a directive,
+///         or commented-out YAML); and <c>None</c> for the rules that are accepted but not checked yet, which have no
+///         fix yet. The help card of each rule says the same as <c>Fixable: yes</c>, <c>partial</c>, or <c>no</c>.
+///     </para>
+///     <para>
 ///         <b>Valid option values.</b> Every option of an implemented rule is checked when settings are loaded or when
 ///         the rule is created: a whole number must be an <c>OptionValue.Integer</c> (in a configuration file an
 ///         unquoted number; a quoted number is text) inside the range above, so a negative number (below -1 for the spacing options of <c>braces</c>, <c>brackets</c>, <c>colons</c>, <c>commas</c>, <c>comments</c>, and <c>hyphens</c>, where -1 switches a check off), a fraction, or text
