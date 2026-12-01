@@ -171,6 +171,12 @@ with a results path in a directory that does not exist; the output reports `Fail
 file`, no file exists, and the exit code is non-zero. This scenario is tested by
 `YamlLintTool_ValidateWithUnwritableResults_DirectoryMissing_ReturnsNonZero`.
 
+**YamlLintTool_Validate_Run_CreatesFilesOnlyBelowTemporaryDirectory**: `--validate` runs as a process in an empty
+working directory with `TMP`, `TEMP`, and `TMPDIR` set to a temporary directory that does not exist yet. It exits with
+0; the temporary directory exists afterwards, because the tool created its own directories below it, and it is empty
+again; the working directory is still empty. This scenario is tested by
+`YamlLintTool_Validate_Run_CreatesFilesOnlyBelowTemporaryDirectory`.
+
 **YamlLintTool_Validate_Run_LeavesNoFilesInWorkingDirectory**: `--validate` runs as a process in an empty
 working directory; it exits with 0 and the directory is still empty. This scenario is tested by
 `YamlLintTool_Validate_Run_LeavesNoFilesInWorkingDirectory`.
@@ -204,11 +210,14 @@ is linted in the standard format; the output names `yamllint help` for each repo
 help command. This scenario is tested by
 `YamlLintTool_Lint_Problems_StandardOutputPointsToRuleHelp`.
 
-**YamlLintTool_RuleHelp_ReportedRuleId_HasHelpTopic**: A file that triggers every reportable
-problem (a syntax error, trailing spaces, blank lines, a long line, a missing final line feed, and a
-wrong line break) is linted in the JSON format. Each distinct rule id of the report is one of the
-implemented rules or `syntax`, and the `helpCommand` of each problem, run as a process, exits
-with code 0 and prints a card that has a *How to fix* section. This scenario is tested by
+**YamlLintTool_RuleHelp_ReportedRuleId_HasHelpTopic**: A file that triggers every reportable problem is linted
+in the JSON format, with the line break rule set to Windows line breaks and the document end rule turned on. The
+file has a syntax error, no document start marker, trailing spaces, three blank lines, a long line, spaces before
+a colon, after a comma, and after a hyphen, spaces inside a flow mapping and a flow sequence, a comment without a
+starting space, a comment that is indented like neither entry, and no final line feed and no document end marker.
+Together these cover all 14 implemented rules and `syntax`. Each distinct rule id of the report is one of the
+implemented rules or `syntax`, every one of the 15 ids is reported, and the `helpCommand` of each problem, run as a
+process, exits with code 0 and prints a card that has a *How to fix* section. This scenario is tested by
 `YamlLintTool_RuleHelp_ReportedRuleId_HasHelpTopic`.
 
 **YamlLintTool_ResultAlias_LegacyFlag_WritesResultsFile**: The `--validate` flag is

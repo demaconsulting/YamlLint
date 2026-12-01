@@ -65,16 +65,38 @@ sections:
 
               - id: YamlLintTool-LintCommand-ConfigErrors
                 title: >-
-                  The LintCommand class shall report configuration errors with file, line, and column on stderr
-                  and in the JSON report, lint nothing, and exit with code 1.
+                  The LintCommand class shall report each configuration error on stderr with its file, and with its
+                  line and column when the error has a position.
                 justification: |
                   A configuration that is misspelled must not silently disable checks. Positioned errors let
-                  a person or an AI agent fix the configuration, and the JSON report keeps stdout parsable
-                  when a program drives the tool.
+                  a person or an AI agent fix the configuration, and an error that has no position, such as a
+                  configuration file that cannot be read, is still reported with the file that it names.
                 tests:
                   - LintCommand_Run_InvalidConfiguration_WritesPositionedErrorsToStderrAndExitsOne
                   - LintCommand_Run_MissingConfigurationFile_ReportsErrorAndExitsOne
+
+              - id: YamlLintTool-LintCommand-ConfigErrorsJson
+                title: >-
+                  The LintCommand class shall list each configuration error in the JSON report with its file, and
+                  with its line and column when the error has a position.
+                justification: |
+                  The JSON report keeps stdout parsable when a program drives the tool, and a program must be able
+                  to tell an error that has a position from one that has none, so a missing position is left out
+                  and never invented.
+                tests:
                   - LintCommand_Run_InvalidConfigurationWithJson_ListsConfigurationFailure
+                  - LintCommand_Run_MissingConfigurationFileWithJson_ListsFailureWithoutPosition
+
+              - id: YamlLintTool-LintCommand-ConfigErrorsStop
+                title: >-
+                  The LintCommand class shall lint no file and exit with code 1 when the configuration has an
+                  error.
+                justification: |
+                  Linting with settings that could not be read would give results that the user did not ask for,
+                  and the exit code lets a script tell the failed run from a clean one.
+                tests:
+                  - LintCommand_Run_InvalidConfiguration_WritesPositionedErrorsToStderrAndExitsOne
+                  - LintCommand_Run_MissingConfigurationFile_ReportsErrorAndExitsOne
 
               - id: YamlLintTool-LintCommand-ExitCode
                 title: >-

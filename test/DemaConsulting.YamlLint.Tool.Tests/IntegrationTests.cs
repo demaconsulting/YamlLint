@@ -379,17 +379,19 @@ public class IntegrationTests
     public void YamlLintTool_RuleHelp_ReportedRuleId_HasHelpTopic()
     {
         // Arrange: a file that triggers every reportable problem: a syntax error, a missing document start,
-        // trailing spaces, three blank lines, a long line, spaces around a colon, a comma, and a hyphen, spaces inside braces and brackets, a close comment without a starting space, a comment that is indented
-        // like neither entry, and no
-        // final line feed or document end, with the line break rule set to Windows line breaks and the document
-        // end rule turned on
+        // trailing spaces, three blank lines, a long line, spaces around a colon, a comma, and a hyphen, spaces
+        // inside braces and brackets, a close comment without a starting space, a comment that is indented like
+        // neither entry, and no final line feed or document end, with the line break rule set to Windows line
+        // breaks and the document end rule turned on
         using var sandbox = new LintSandbox();
+        const string configuration = "{extends: default, rules: {new-lines: {type: dos}, document-end: enable}}";
+        var longLine = "d: " + string.Join(' ', Enumerable.Repeat("word", 25));
         sandbox.Write(
             "all.yaml",
-            "a  :\n  b: 1\u0020\u0020\n c: 2\n\n\n\nf: [x,  y]\ng:\n  -   x\nh: { z: 1}\ni: [ w]\nj: 1 #c\n # k\nd: " + string.Join(' ', Enumerable.Repeat("word", 25)));
+            "a  :\n  b: 1\u0020\u0020\n c: 2\n\n\n\nf: [x,  y]\ng:\n  -   x\nh: { z: 1}\ni: [ w]\nj: 1 #c\n # k\n" + longLine);
 
         // Act: lint with the JSON format, then ask for the help topic of each reported rule
-        var exitCode = Program.Main(["-f", "json", "-d", "{extends: default, rules: {new-lines: {type: dos}, document-end: enable}}", "all.yaml"]);
+        var exitCode = Program.Main(["-f", "json", "-d", configuration, "all.yaml"]);
         using var document = JsonDocument.Parse(sandbox.Output);
         var problems = document.RootElement.GetProperty("problems").EnumerateArray().ToList();
         var helps = problems
@@ -945,6 +947,44 @@ public class IntegrationTests
         Assert.NotEqual(0, exitCode);
         Assert.Contains("Failed to write results file", output);
         Assert.False(File.Exists(resultsFile), "No results file can exist in a missing directory");
+    }
+
+    /// <summary>
+    ///     Test that self-validation creates its files only below the temporary directory of the operating system.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_Validate_Run_CreatesFilesOnlyBelowTemporaryDirectory()
+    {
+        // Arrange: an empty working directory, and a temporary directory for the process that does not exist yet,
+        // so that it exists afterwards only if the tool created something below it
+        var directory = Directory.CreateTempSubdirectory("yamllint-tool-validate-").FullName;
+        var temporaryRoot = Path.Combine(Path.GetTempPath(), $"yamllint-tool-temp-{Guid.NewGuid():N}");
+        var environment = new Dictionary<string, string>
+        {
+            ["TMP"] = temporaryRoot,
+            ["TEMP"] = temporaryRoot,
+            ["TMPDIR"] = temporaryRoot
+        };
+        try
+        {
+            // Act: run self-validation in the working directory with the redirected temporary directory
+            var exitCode = Runner.RunWithEnvironment(out _, directory, environment, "dotnet", _dllPath, "--validate");
+
+            // Assert: validation succeeded, the temporary directory was used (the tool created it as the parent of
+            // its own directories) and was cleaned up, and nothing is in the working directory
+            Assert.Equal(0, exitCode);
+            Assert.True(Directory.Exists(temporaryRoot), "The tool did not create its files below the temporary directory");
+            Assert.Empty(Directory.EnumerateFileSystemEntries(temporaryRoot));
+            Assert.Empty(Directory.EnumerateFileSystemEntries(directory));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+            if (Directory.Exists(temporaryRoot))
+            {
+                Directory.Delete(temporaryRoot, recursive: true);
+            }
+        }
     }
 
     /// <summary>

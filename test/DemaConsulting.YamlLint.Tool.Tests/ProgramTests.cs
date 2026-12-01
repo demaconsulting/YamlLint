@@ -438,6 +438,16 @@ public class ProgramTests
     }
 
     /// <summary>
+    ///     Test that running the program logic without a context fails at the call.
+    /// </summary>
+    [Fact]
+    public void Program_RunWithCancellation_NullContext_ThrowsArgumentNullException()
+    {
+        // Act & Assert: the context is required
+        Assert.Throws<ArgumentNullException>(() => Program.RunWithCancellation(null!, CancellationToken.None));
+    }
+
+    /// <summary>
     ///     Test that the cancellation handler rejects null arguments.
     /// </summary>
     [Fact]

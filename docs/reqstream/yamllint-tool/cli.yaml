@@ -107,6 +107,7 @@ sections:
               - YamlLintTool-Context-LogOutput
               - YamlLintTool-Context-LogFailure
               - YamlLintTool-Context-LogWriteFailure
+              - YamlLintTool-Context-LogWriteNoThrow
             tests:
               - CliSubsystem_LogFlow_ContextAndProgram_WritesLogFile
               - CliSubsystem_LogFlow_LogWriteFails_FailsRunWithoutException
@@ -158,9 +159,11 @@ sections:
             children:
               - YamlLintTool-HelpCommand-HelpVerb
               - YamlLintTool-HelpCommand-ValidCards
+              - YamlLintTool-HelpCommand-PurposeTags
               - YamlLintTool-HelpCommand-LineWidth
               - YamlLintTool-HelpCommand-RuleTopics
               - YamlLintTool-HelpCommand-InstallInstructions
+              - YamlLintTool-HelpCommand-GettingStartedInstall
               - YamlLintTool-HelpCommand-InstallWarnings
               - YamlLintTool-HelpCommand-TopicLookup
               - YamlLintTool-HelpCommand-TopicAliases
@@ -220,12 +223,17 @@ sections:
               - CliSubsystem_ConfigFlow_ConfigFileAndConfigData_AreRejectedTogether
 
           - id: YamlLintTool-Cli-ConfigErrors
-            title: The Cli subsystem shall report configuration errors with file, line, and column and exit with code 1.
+            title: >-
+              The Cli subsystem shall report configuration errors with their file, and with line and column when
+              the error has a position, and exit with code 1.
             justification: |
               A configuration error that is silently ignored would disable checks without anyone
-              noticing; a positioned error lets the user fix it at once.
+              noticing; a positioned error lets the user fix it at once, and an error without a position,
+              such as a configuration file that cannot be read, must still be reported with its file.
             children:
               - YamlLintTool-LintCommand-ConfigErrors
+              - YamlLintTool-LintCommand-ConfigErrorsJson
+              - YamlLintTool-LintCommand-ConfigErrorsStop
             tests:
               - CliSubsystem_ConfigFlow_InvalidConfiguration_ReportsPositionedErrorAndExitsOne
 
@@ -246,6 +254,7 @@ sections:
               - YamlLintTool-ProblemFormatter-Json
               - YamlLintTool-ProblemFormatter-JsonCleanRun
               - YamlLintTool-ProblemFormatter-Escaping
+              - YamlLintTool-ProblemFormatter-PropertyEscaping
               - YamlLintTool-ProblemFormatter-NullArguments
             tests:
               - CliSubsystem_FormatFlow_TextFormat_ReportsProblemWithExactContract

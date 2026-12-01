@@ -162,6 +162,9 @@ internal static class Program
     /// </remarks>
     public static void RunWithCancellation(Context context, CancellationToken cancellationToken)
     {
+        // Fail at the call, not deep inside a handler, when the caller gives no context
+        ArgumentNullException.ThrowIfNull(context);
+
         // Priority 1: Version query
         if (context.Version)
         {

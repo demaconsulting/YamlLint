@@ -26,16 +26,25 @@ sections:
 
               - id: YamlLintTool-HelpCommand-ValidCards
                 title: >-
-                  The HelpCommand class shall serve only help cards that pass validation with the expected
-                  set of topics and purpose tags.
+                  The HelpCommand class shall serve only help cards that pass validation, with warnings treated
+                  as errors.
                 justification: |
-                  A defective card, a missing topic, or a card without a purpose would give users wrong
-                  or hard-to-find guidance. Validating the shipped catalog, with warnings treated as
-                  errors, keeps the help correct before release.
+                  A defective card would give users wrong guidance. Validating the shipped catalog, with
+                  warnings treated as errors, keeps the help correct before release.
                 children:
                   - YamlLint-OTS-HelpCards-Testing
                 tests:
                   - HelpCommand_CreateOptions_ShippedCatalog_PassesValidation
+
+              - id: YamlLintTool-HelpCommand-PurposeTags
+                title: >-
+                  The HelpCommand class shall tag every help card it serves with at least one purpose tag, and
+                  with no tag that is outside the closed tag vocabulary.
+                justification: |
+                  A card without a purpose would be hard to find with `yamllint help --tag`, and a tag that is
+                  not in the vocabulary would split the topics of one purpose into groups that nobody can guess.
+                tests:
+                  - HelpCommand_CreateOptions_EveryCard_HasPurposeTagFromTheVocabulary
 
               - id: YamlLintTool-HelpCommand-LineWidth
                 title: The HelpCommand class shall print every help card in lines of at most 120 characters.
@@ -59,8 +68,7 @@ sections:
 
               - id: YamlLintTool-HelpCommand-RuleCards
                 title: >-
-                  The HelpCommand class shall provide a help card for every rule that the library checks and
-                  for the `syntax` problem.
+                  The HelpCommand class shall provide a help card for every rule that the library checks.
                 justification: |
                   A report names the rule of each problem and points to `yamllint help <rule>`. A person or
                   an AI agent can fix the problem only if that command prints what the rule checks, its
@@ -69,6 +77,17 @@ sections:
                 tests:
                   - HelpCommand_CreateOptions_EveryImplementedRule_HasRuleCard
                   - HelpCommand_TryRun_RuleCardId_PrintsTheCard
+
+              - id: YamlLintTool-HelpCommand-SyntaxCard
+                title: >-
+                  The HelpCommand class shall provide a help card for the `syntax` problem that a report names
+                  when a file is not well-formed YAML.
+                justification: |
+                  A syntax problem is reported with the rule name `syntax` and the same pointer to
+                  `yamllint help <rule>` as the problems of the rules, so the command must print a card that
+                  says what a syntax problem is and how to fix it.
+                tests:
+                  - HelpCommand_TryRun_SyntaxCard_PrintsTheCardWithTheRuleTag
 
               - id: YamlLintTool-HelpCommand-RulesOverview
                 title: >-
@@ -82,14 +101,22 @@ sections:
               - id: YamlLintTool-HelpCommand-InstallInstructions
                 title: >-
                   The HelpCommand class shall name the NuGet package of the tool, `DemaConsulting.YamlLint.Tool`,
-                  and give the commands that install it as a local and as a global tool in the help index and in
-                  the getting-started card.
+                  and give the commands that install it as a local and as a global tool in the help index.
                 justification: |
                   Users and AI agents that have not installed the tool yet install the wrong program when the
                   package name is not obvious: the library package has a similar name, and the Python tool has
                   the same command name. The correct installation must therefore be impossible to miss.
                 tests:
                   - HelpCommand_TryRun_HelpVerb_NamesToolPackageAndInstallCommands
+
+              - id: YamlLintTool-HelpCommand-GettingStartedInstall
+                title: >-
+                  The HelpCommand class shall give the commands that install the tool package as a local and as
+                  a global tool in the getting-started card.
+                justification: |
+                  The getting-started card is the first card that a new user reads, and it must install the tool
+                  package, never the library or the Python tool, as a tool of the repository or of the machine.
+                tests:
                   - HelpCommand_CreateOptions_GettingStartedCard_InstallsTheToolPackage
 
               - id: YamlLintTool-HelpCommand-InstallWarnings
