@@ -27,8 +27,24 @@ N/A - standard test environment.
 **BracketsRule_Create_NoOptions_CreatesRuleWithId**: The rule has its identifier and is created without options. This
 scenario is tested by `BracketsRule_Create_NoOptions_CreatesRuleWithId`.
 
-**BracketsRule_Check_Messages_NameTheBrackets**: Each message of the rule has the words for brackets. This scenario is
-tested by `BracketsRule_Check_Messages_NameTheBrackets`.
+**BracketsRule_Check_ForbiddenMessage_NamesTheFlowSequence**: A flow sequence that the option `forbid` forbids is
+reported with the message `forbidden flow sequence`. This scenario is tested by
+`BracketsRule_Check_ForbiddenMessage_NamesTheFlowSequence`.
+
+**BracketsRule_Check_TooManyMessage_NamesTheBrackets**: Too many spaces inside a collection are reported with the
+message `too many spaces inside brackets`. This scenario is tested by
+`BracketsRule_Check_TooManyMessage_NamesTheBrackets`.
+
+**BracketsRule_Check_TooFewMessage_NamesTheBrackets**: Too few spaces inside a collection are reported with the message
+`too few spaces inside brackets`. This scenario is tested by `BracketsRule_Check_TooFewMessage_NamesTheBrackets`.
+
+**BracketsRule_Check_TooManyEmptyMessage_NamesTheEmptyBrackets**: Too many spaces inside an empty collection are
+reported with the message `too many spaces inside empty brackets`. This scenario is tested by
+`BracketsRule_Check_TooManyEmptyMessage_NamesTheEmptyBrackets`.
+
+**BracketsRule_Check_TooFewEmptyMessage_NamesTheEmptyBrackets**: Too few spaces inside an empty collection are reported
+with the message `too few spaces inside empty brackets`. This scenario is tested by
+`BracketsRule_Check_TooFewEmptyMessage_NamesTheEmptyBrackets`.
 
 **BracketsRule_Check_OtherCollections_AreNotChecked**: The rule neither checks nor forbids flow mappings. This
 scenario is tested by `BracketsRule_Check_OtherCollections_AreNotChecked`.

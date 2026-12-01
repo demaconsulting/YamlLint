@@ -65,9 +65,14 @@ file pattern, and a rule level is loaded, and the files of its folder are linted
 the ignored folder and the file that does not match are not linted, and the problem has the configured level. This
 scenario is tested by `LintingSubsystem_ConfigurationFile_LintsSelectedFiles`.
 
-**LintingSubsystem_MissingAndInvalidFiles_DoNotStopRun**: A missing path, a file with invalid bytes, and a file with
-a problem are linted together; two failures, one checked file, and one problem result. This scenario is tested by
+**LintingSubsystem_MissingAndInvalidFiles_DoNotStopRun**: A missing path, a file with invalid bytes, and a file with a
+problem are linted together; two failures, one checked file, and one problem result, and the failure of the file with
+invalid bytes names the encoding (UTF-8). This scenario is tested by
 `LintingSubsystem_MissingAndInvalidFiles_DoNotStopRun`.
+
+**LintingSubsystem_UnreadableFile_IsFailureAndDoesNotStopRun**: A file that another stream holds open exclusively and
+a file with a problem are linted together; the held file is a failure whose message starts with "cannot read the file",
+and the other file is checked. This scenario is tested by `LintingSubsystem_UnreadableFile_IsFailureAndDoesNotStopRun`.
 
 **LintingSubsystem_InvalidOptions_AreReportedTogetherBeforeAnyFileIsChecked**: Settings with invalid options for
 three rules are given to `LintText` and `LintFilesAsync`; both throw an exception whose message names all three
@@ -94,6 +99,11 @@ order, with the rule identifiers breaking the tie. This scenario is tested by
 
 **LintingSubsystem_Result_ListsCannotBeChanged**: The lists of a result refuse changes through their collection
 interfaces. This scenario is tested by `LintingSubsystem_Result_ListsCannotBeChanged`.
+
+**LintingSubsystem_RequestPaths_CannotBeChangedByCallerOrConsumer**: A request made from a list that the caller then
+changes keeps its own copy of the paths, its list refuses changes through the collection interface, and the run lints
+only the paths of the copy. This scenario is tested by
+`LintingSubsystem_RequestPaths_CannotBeChangedByCallerOrConsumer`.
 
 **LintingSubsystem_CanceledToken_ThrowsOperationCanceledException**: A token that is already canceled stops the run.
 Cancellation between two files or during a read cannot be triggered at a deterministic moment from a test, so only

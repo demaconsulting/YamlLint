@@ -402,10 +402,67 @@ public class LintingSubsystemTests
             },
             TestContext.Current.CancellationToken);
 
-        // Assert: two failures, one checked file, one problem
+        // Assert: two failures, one checked file, one problem, and the failure of the file names its encoding
         Assert.Multiple(
             () => Assert.Equal(["missing.yaml", "binary.yaml"], result.Failures.Select(f => f.Path)),
+            () => Assert.Contains("UTF-8", result.Failures[1].Message),
             () => Assert.Equal(1, result.FilesChecked),
+            () => Assert.Equal(["bad.yaml"], result.Problems.Select(p => p.FilePath)));
+    }
+
+    /// <summary>
+    ///     Validates that a file that cannot be read is a failure with the cannot-read message and does not stop
+    ///     the run.
+    /// </summary>
+    [Fact]
+    public async Task LintingSubsystem_UnreadableFile_IsFailureAndDoesNotStopRun()
+    {
+        // Arrange: a file that another stream holds open exclusively, and a file with a problem
+        using var temp = new TempDirectory();
+        var lockedPath = temp.WriteFile("locked.yaml", "a: 1\n");
+        temp.WriteFile("bad.yaml", "a: 1 \n");
+        using var hold = new FileStream(lockedPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+
+        // Act: lint the directory
+        var result = await YamlLinter.LintFilesAsync(
+            new LintFilesRequest { Settings = TestSettings.LineRules, WorkingDirectory = temp.Path },
+            TestContext.Current.CancellationToken);
+
+        // Assert: the locked file is a failure that says it cannot be read, and the other file is still linted
+        var failure = Assert.Single(result.Failures);
+        Assert.Multiple(
+            () => Assert.Equal("locked.yaml", failure.Path),
+            () => Assert.StartsWith("cannot read the file", failure.Message, StringComparison.Ordinal),
+            () => Assert.Equal(1, result.FilesChecked),
+            () => Assert.Equal(["bad.yaml"], result.Problems.Select(p => p.FilePath)));
+    }
+
+    /// <summary>
+    ///     Validates that the paths of a lint request cannot be changed by the caller who made it or by a
+    ///     consumer, also through a cast.
+    /// </summary>
+    [Fact]
+    public async Task LintingSubsystem_RequestPaths_CannotBeChangedByCallerOrConsumer()
+    {
+        // Arrange: a request made from a list that the caller keeps, and a file that the list names
+        using var temp = new TempDirectory();
+        temp.WriteFile("bad.yaml", "a: 1 \n");
+        temp.WriteFile("other.yaml", "b: 2 \n");
+        var callerList = new List<string> { "bad.yaml" };
+        var request = new LintFilesRequest { Settings = TestSettings.LineRules, WorkingDirectory = temp.Path, Paths = callerList };
+
+        // Act: change the caller's list, try to change the list of the request through its interface, and lint
+        callerList.Add("other.yaml");
+        callerList.Clear();
+        var paths = (ICollection<string>)request.Paths;
+        var result = await YamlLinter.LintFilesAsync(request, TestContext.Current.CancellationToken);
+
+        // Assert: the request still has its one path, refuses changes, and lints only that path
+        Assert.Multiple(
+            () => Assert.Equal(["bad.yaml"], request.Paths),
+            () => Assert.Throws<NotSupportedException>(() => paths.Add("other.yaml")),
+            () => Assert.Throws<NotSupportedException>(() => paths.Clear()),
+            () => Assert.Equal(["bad.yaml"], request.Paths),
             () => Assert.Equal(["bad.yaml"], result.Problems.Select(p => p.FilePath)));
     }
 

@@ -17,14 +17,17 @@ N/A - standard test environment.
 ### Acceptance Criteria
 
 - All subsystem tests pass with zero failures.
-- Every one of the 23 yamllint rule names can be created through the catalog without options and without
-  problems, whether or not the rule is implemented.
+- Every one of the 23 yamllint rule names, written out independently of the catalog, is known to the catalog, a name
+  that yamllint does not define is rejected, and every one can be created through the catalog without options and
+  without problems, whether or not the rule is implemented.
 - Invalid options are reported through the catalog, together, before any document is checked.
 - A rule created through the catalog from validated options reports findings with the line and column of the
   violation in a document made by `SourceDocument`.
 - Rules created from one catalog with different options do not influence each other.
 - Every implemented rule is created through the catalog with its defaults and rejects an option that it does not
   have.
+- Every option of every implemented rule accepts values of its documented kind and range through the catalog,
+  including -1 for the limits that it switches off.
 - A value of the wrong kind or out of range for an option of an implemented rule is reported with the option name,
   and the options of a rule that is not implemented are accepted without being checked.
 - The lists of the catalog cannot be changed by callers.
@@ -45,6 +48,13 @@ N/A - standard test environment.
   limit of -1 switches that check off.
 
 ### Test Scenarios
+
+**RulesSubsystem_Catalog_KnownNames_AreExactlyTheYamllintRules**: The 23 rule names of yamllint 1.38 are written out in
+the test, independent of the catalog. The catalog lists exactly those names in ordinal order, `IsKnown` accepts each
+and rejects names that yamllint does not define (an unknown name, a name in another case, the empty name, and a name
+with a trailing space), `Create` throws an `ArgumentException` for an unknown name, and every implemented rule is one of
+the 23. An omitted or extra name fails this scenario. This scenario is tested by
+`RulesSubsystem_Catalog_KnownNames_AreExactlyTheYamllintRules`.
 
 **RulesSubsystem_CatalogToRules_AllRuleIdsKnown_CreateWithoutProblems**: Every rule name of the catalog is
 created without options. No creation reports a problem; an implemented rule is created with its own identifier
@@ -68,6 +78,12 @@ different limits and both check the same document; each applies its own limit. T
 created through the real catalog without options, with its own identifier and without problems, and is rejected with
 a problem that names an option that no rule has. This scenario is tested by
 `RulesSubsystem_ImplementedRules_CreateFromCatalog_AcceptDefaultsAndRejectUnknownOption`.
+
+**RulesSubsystem_ImplementedRules_ValidOptionValue_IsAcceptedThroughCatalog**: For each option of each implemented rule
+that has options, values of the documented kind and range are given through the real catalog: whole numbers and -1 for
+the limits, both boolean values, the three types of `new-lines`, and `false`, `true`, and `non-empty` for `forbid`. Each
+creation gives the rule with its own identifier and no problem. This scenario is tested by
+`RulesSubsystem_ImplementedRules_ValidOptionValue_IsAcceptedThroughCatalog`.
 
 **RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings**: A document without a start marker, with a
 trailing space and a carriage return and line feed on its first line, three blank lines, and a last line that is one

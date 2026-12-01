@@ -102,3 +102,7 @@ end of the text is rejected. This scenario is tested by
 
 **SourceDocument_Tokens_SameInstanceEveryTime**: The token view is the same instance for every call, also from many
 threads. This scenario is tested by `SourceDocument_Tokens_SameInstanceEveryTime`.
+
+**SourceDocument_Tokens_ConcurrentFirstAccess_SharesOneInstance**: Sixteen threads, released together by a barrier, make
+the first access to the token view of a document at once. No thread fails and every thread receives the same instance
+that later access returns. This scenario is tested by SourceDocument_Tokens_ConcurrentFirstAccess_SharesOneInstance.

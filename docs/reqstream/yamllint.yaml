@@ -136,11 +136,13 @@ sections:
 
       - id: YamlLint-System-ReportConfigurationErrors
         title: >-
-          The library shall report every error of an invalid configuration with its file, line, and column.
+          The library shall report every error of an invalid configuration with its file, and with its line and column
+          when the error has a position.
         tags: [system]
         justification: |
           A mistake in a configuration must be reported where it was made, together with everything else
-          that is wrong, so that it can be corrected in one pass.
+          that is wrong, so that it can be corrected in one pass. An error that has no position in a file, such as
+          a configuration file that cannot be read, is still reported with the name of the file.
         children:
           - YamlLint-Configuration-ReportErrors
           - YamlLint-Configuration-ExtendsErrors
@@ -287,6 +289,7 @@ sections:
           - YamlLint-Rules-ImplementedRules
           - YamlLint-Rules-LineModel
           - YamlLint-Rules-RuleOptions
+          - YamlLint-Rules-RuleOptionValues
           - YamlLint-Linting-OptionPreflight
           - YamlLint-Rules-LineTerminators
           - YamlLint-Rules-LineMeasure
@@ -297,12 +300,18 @@ sections:
       - id: YamlLint-System-RuleMessages
         title: >-
           The library shall report each violation of a rule with the message of yamllint and the line and
-          column where yamllint reports it.
+          column where yamllint reports it, except in the cases of the known differences: a missing document end
+          marker in a text without a line break, which is reported on line 1 instead of line 0, a comment on the
+          last line of a text without a final line break, which is checked, a value below -1 for an option that
+          counts spaces, which is a configuration error, and the findings near a syntax error or in text that the
+          YAML parser accepts and yamllint rejects.
         tags: [system]
         justification: |
           Reporting the same message at the same position as yamllint makes the results familiar, lets
           editors and CI systems link to the problem, and keeps a project's existing suppressions and fixes
-          meaningful.
+          meaningful. The few cases where this library deliberately or unavoidably differs are listed in the
+          known differences of the Rules design, so that the requirement does not promise what the library does
+          not do.
         children:
           - YamlLint-Rules-FindingPosition
         tests:
@@ -351,12 +360,19 @@ sections:
         children:
           - YamlLint-Rules-TokenView
           - YamlLint-Rules-CommentView
+          - YamlLint-Rules-ImplementedTokenRules
           - YamlLint-Rules-DocumentMarkers
+          - YamlLint-Rules-DocumentEndMarkers
+          - YamlLint-Rules-ForbiddenDocumentMarkers
           - YamlLint-Rules-IndicatorSpacing
+          - YamlLint-Rules-CommaSpacing
+          - YamlLint-Rules-HyphenSpacing
           - YamlLint-Rules-SpacingLimits
           - YamlLint-Rules-FlowCollections
+          - YamlLint-Rules-FlowCollectionForbid
           - YamlLint-Rules-EmptyCollectionLimits
           - YamlLint-Rules-CommentStyle
+          - YamlLint-Rules-CommentSpacing
           - YamlLint-Rules-CommentIndentation
           - YamlLint-OTS-YamlDotNet-Tokens-Kinds
           - YamlLint-OTS-YamlDotNet-Tokens-Offsets

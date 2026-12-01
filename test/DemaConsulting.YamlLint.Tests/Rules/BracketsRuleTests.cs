@@ -56,35 +56,84 @@ public class BracketsRuleTests : FlowCollectionRuleTests
     }
 
     /// <summary>
-    ///     Validates that each message of the rule has the words for brackets.
+    ///     Validates that a collection that is forbidden is reported with the words for a flow sequence.
     /// </summary>
     [Fact]
-    public void BracketsRule_Check_Messages_NameTheBrackets()
+    public void BracketsRule_Check_ForbiddenMessage_NamesTheFlowSequence()
     {
-        // Arrange: a collection with spaces inside, an empty one with spaces, one without spaces where one is
-        // required, an empty one without spaces where one is required, and a forbidden one
-        var spaces = "a: { a }\nb: { }\n";
+        // Arrange: a collection with content and an empty one, written without spaces
         var tight = "a: {a}\nb: {}\n";
 
-        // Act: check with the defaults, with one space required, and with the collections forbidden
-        var many = Check(spaces);
-        var few = Check(tight, ("min-spaces-inside", OptionValue.Integer(1)), ("min-spaces-inside-empty", OptionValue.Integer(1)));
+        // Act: check with the collections forbidden
         var forbidden = Check(tight, ("forbid", OptionValue.Boolean(true)));
 
-        // Assert: the messages of yamllint
-        Assert.Equal(
-            [
-                "too many spaces inside brackets",
-                "too many spaces inside brackets",
-                "too many spaces inside empty brackets"
-            ],
-            many.Select(f => f.Message));
-        Assert.Equal(
-            ["too few spaces inside brackets", "too few spaces inside brackets", "too few spaces inside empty brackets"],
-            few.Select(f => f.Message));
+        // Assert: the message of yamllint, once for each collection
         Assert.Equal(["forbidden flow sequence", "forbidden flow sequence"], forbidden.Select(f => f.Message));
     }
 
+    /// <summary>
+    ///     Validates that too many spaces inside a collection are reported with the words for brackets.
+    /// </summary>
+    [Fact]
+    public void BracketsRule_Check_TooManyMessage_NamesTheBrackets()
+    {
+        // Arrange: a collection with a space inside on both sides
+        var spaces = "a: { a }\n";
+
+        // Act: check with the defaults
+        var many = Check(spaces);
+
+        // Assert: the message of yamllint, once for each side
+        Assert.Equal(["too many spaces inside brackets", "too many spaces inside brackets"], many.Select(f => f.Message));
+    }
+
+    /// <summary>
+    ///     Validates that too few spaces inside a collection are reported with the words for brackets.
+    /// </summary>
+    [Fact]
+    public void BracketsRule_Check_TooFewMessage_NamesTheBrackets()
+    {
+        // Arrange: a collection without spaces inside
+        var tight = "a: {a}\n";
+
+        // Act: check with one space required inside
+        var few = Check(tight, ("min-spaces-inside", OptionValue.Integer(1)));
+
+        // Assert: the message of yamllint, once for each side
+        Assert.Equal(["too few spaces inside brackets", "too few spaces inside brackets"], few.Select(f => f.Message));
+    }
+
+    /// <summary>
+    ///     Validates that too many spaces inside an empty collection are reported with the words for empty brackets.
+    /// </summary>
+    [Fact]
+    public void BracketsRule_Check_TooManyEmptyMessage_NamesTheEmptyBrackets()
+    {
+        // Arrange: an empty collection with a space inside
+        var spaces = "b: { }\n";
+
+        // Act: check with the defaults
+        var many = Check(spaces);
+
+        // Assert: the message of yamllint
+        Assert.Equal(["too many spaces inside empty brackets"], many.Select(f => f.Message));
+    }
+
+    /// <summary>
+    ///     Validates that too few spaces inside an empty collection are reported with the words for empty brackets.
+    /// </summary>
+    [Fact]
+    public void BracketsRule_Check_TooFewEmptyMessage_NamesTheEmptyBrackets()
+    {
+        // Arrange: an empty collection without spaces inside
+        var tight = "b: {}\n";
+
+        // Act: check with one space required inside an empty collection
+        var few = Check(tight, ("min-spaces-inside-empty", OptionValue.Integer(1)));
+
+        // Assert: the message of yamllint
+        Assert.Equal(["too few spaces inside empty brackets"], few.Select(f => f.Message));
+    }
     /// <summary>
     ///     Validates that the rule neither checks nor forbids flow mappings.
     /// </summary>

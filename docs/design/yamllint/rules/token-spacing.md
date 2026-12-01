@@ -51,3 +51,6 @@ validate their options when they are created.
 #### Callers
 
 - **ColonsRule**, **CommasRule**, and **HyphensRule** — measure the gap between an indicator and its neighbor.
+- **FlowCollectionRule** (and through it **BracesRule** and **BracketsRule**) — measures the gap between the opening
+  token of a collection and the first token inside it, and between the last token inside it and the closing token,
+  for the rules for braces and brackets.

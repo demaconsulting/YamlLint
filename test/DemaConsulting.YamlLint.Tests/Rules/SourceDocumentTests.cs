@@ -395,4 +395,46 @@ public class SourceDocumentTests
         Assert.All(results, r => Assert.Same(first, r));
         Assert.Same(first, document.Tokens);
     }
+
+    /// <summary>
+    ///     Validates that the first access to the token view from many threads at once creates one instance that
+    ///     every caller receives, without an initialization failure.
+    /// </summary>
+    [Fact]
+    public void SourceDocument_Tokens_ConcurrentFirstAccess_SharesOneInstance()
+    {
+        // Arrange: a document whose token view is not read yet, and a barrier that releases all threads together
+        const int threadCount = 16;
+        var document = SourceDocument.Create(Yaml.Lines("a: 1", "b: [x, y]", "c: 'z'"));
+        var results = new TokenStream?[threadCount];
+        var failures = new Exception?[threadCount];
+        using var barrier = new Barrier(threadCount);
+        var threads = Enumerable.Range(0, threadCount).Select(index => new Thread(() =>
+        {
+            try
+            {
+                // Every thread waits here until all are ready, so that all of them make the first access
+                barrier.SignalAndWait();
+                results[index] = document.Tokens;
+            }
+            catch (Exception exception)
+            {
+                failures[index] = exception;
+            }
+        })).ToList();
+
+        // Act: start the threads and wait for all of them, with a bound so that a deadlock fails the test
+        foreach (var thread in threads)
+        {
+            thread.Start();
+        }
+
+        var allFinished = threads.All(thread => thread.Join(TimeSpan.FromSeconds(30)));
+
+        // Assert: no thread failed, and all threads share the instance that later access returns
+        Assert.True(allFinished, "The threads did not finish within 30 seconds.");
+        Assert.All(failures, failure => Assert.Null(failure));
+        Assert.All(results, result => Assert.NotNull(result));
+        Assert.All(results, result => Assert.Same(document.Tokens, result));
+    }
 }

@@ -141,7 +141,7 @@ sections:
                   rules do not pay for it.
                 tests:
                   - SourceDocument_Tokens_SameInstanceEveryTime
-
+                  - SourceDocument_Tokens_ConcurrentFirstAccess_SharesOneInstance
               - id: YamlLint-SourceDocument-LineStart
                 title: >-
                   The SourceDocument shall give each line the offset, counted in UTF-16 units, of its first

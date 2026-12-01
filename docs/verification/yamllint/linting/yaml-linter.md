@@ -2,13 +2,13 @@
 
 #### Verification Approach
 
-`YamlLinter` is verified with unit tests in two classes. `YamlLinterTests.cs` lints texts with `LintText` and
-uses the real rules, so it also proves each of the five line rules end to end through the engine, and
-the directive edge cases that are visible at the public API. `YamlLinterFilesTests.cs` lints files with
-`LintFilesAsync`: it builds directory trees and files (including files in other encodings and a file that another
-stream holds open) in a unique temporary folder and passes the working directory explicitly. The real file selection,
-settings, rules, and syntax checker are used; nothing is mocked. The test of a file that cannot be read relies on the
-operating system refusing a read while another stream has the file open without sharing.
+`YamlLinter` is verified with unit tests in two classes. `YamlLinterTests.cs` lints texts with `LintText` and uses the
+real rules, so it also proves each of the five line rules and each of the nine token-based rules end to end through the
+engine, and the directive edge cases that are visible at the public API. `YamlLinterFilesTests.cs` lints files with
+`LintFilesAsync`: it builds directory trees and files (including files in other encodings and a file that another stream
+holds open) in a unique temporary folder and passes the working directory explicitly. The real file selection, settings,
+rules, and syntax checker are used; nothing is mocked. The test of a file that cannot be read relies on the operating
+system refusing a read while another stream has the file open without sharing.
 
 #### Test Environment
 
@@ -19,6 +19,9 @@ N/A - standard test environment with a writable temporary folder.
 - All unit tests pass with zero failures.
 - A clean document has no problems, and a violation of each of `trailing-spaces`, `line-length`,
   `new-line-at-end-of-file`, `new-lines`, and `empty-lines` is reported with the message and position of yamllint.
+- A violation of each of the token-based rules `braces`, `brackets`, `colons`, `comments`, `comments-indentation`,
+  `commas`, `hyphens`, `document-start`, and `document-end` is reported with the message, position, and level of
+  yamllint; the 14 implemented rules are therefore all proved through the engine at this level.
 - Levels and options come from the settings; the relaxed preset reports `line-length` as a warning.
 - A leading byte order mark does not change columns; the display path is reported as given and matches rule ignores.
 - Directive comments suppress by line, by range, for all rules, and for the file, are not found in block scalars,
@@ -58,6 +61,13 @@ scenario is tested by `YamlLinter_LintText_TooManyBlankLines_ReportsProblem`.
 
 **YamlLinter_LintText_ProblemsOfSeveralRules_AreInLineOrder**: Problems of three rules come in line order. This
 scenario is tested by `YamlLinter_LintText_ProblemsOfSeveralRules_AreInLineOrder`.
+
+**YamlLinter_LintText_TokenRuleViolation_ReportsProblemOfThatRule**: For each of the nine token-based rules
+(`braces`, `brackets`, `colons`, `comments`, `comments-indentation`, `commas`, `hyphens`, `document-start`, and
+`document-end`, the last turned on in the settings), a text that violates only that rule is linted with the default
+settings. Exactly one problem is reported, with the rule, the message and position of yamllint, and the level of the
+settings (a warning for `comments`, `comments-indentation`, and `document-start`; an error for the others). This
+scenario is tested by `YamlLinter_LintText_TokenRuleViolation_ReportsProblemOfThatRule`.
 
 **YamlLinter_LintText_RelaxedPreset_ReportsLineLengthAsWarning**: Under the relaxed preset a long line is a warning
 and a trailing space is an error, and the counts follow. This scenario is tested by

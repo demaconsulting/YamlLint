@@ -24,7 +24,7 @@ sections:
                 tests:
                   - FlowCollectionRule_Check_SpacesInside_ReportsAtLastSpace
                   - FlowCollectionRule_Check_SpacesOnBothSides_ReportsBothInOrder
-                  - FlowCollectionRule_Check_NoOptions_UsesDefaults
+                  - FlowCollectionRule_Create_NoOptions_UsesDefaults
 
               - id: YamlLint-FlowCollectionRule-TooFew
                 title: >-
@@ -80,24 +80,41 @@ sections:
               - id: YamlLint-FlowCollectionRule-OtherLine
                 title: >-
                   The FlowCollectionRule shall report nothing for the side of a collection whose neighboring token is
-                  on another line, and shall still check the other side.
+                  on another line.
                 justification: |
                   A line break is not a space, and a collection that is written over several lines is not
                   reported for the layout of its lines.
                 tests:
                   - FlowCollectionRule_Check_NeighborOnAnotherLine_ReportsNothing
+
+              - id: YamlLint-FlowCollectionRule-OtherLineKeepsOtherSide
+                title: >-
+                  The FlowCollectionRule shall still check the other side of a collection when the neighboring token
+                  of one side is on another line.
+                justification: |
+                  A line break on one side must not hide the spaces on the other side.
+                tests:
                   - FlowCollectionRule_Check_OneSideOnAnotherLine_ChecksTheOtherSide
 
               - id: YamlLint-FlowCollectionRule-ForbidAll
                 title: >-
                   The FlowCollectionRule shall report the message "forbidden flow mapping" or "forbidden flow
                   sequence", at the column after the opening token, for every collection of its kind when the option
-                  forbid is true, and shall not check the spaces after that opening token.
+                  forbid is true.
                 justification: |
                   Projects that use only block style forbid flow collections, and yamllint reports the collection at
                   its opening token.
                 tests:
                   - FlowCollectionRule_Check_ForbidTrue_ReportsEveryCollection
+
+              - id: YamlLint-FlowCollectionRule-ForbidOpening
+                title: >-
+                  The FlowCollectionRule shall not check the spaces after the opening token of a collection that the
+                  option forbid forbids.
+                justification: |
+                  yamllint reports the forbidden collection instead of the spaces after its opening token.
+                tests:
+                  - FlowCollectionRule_Check_ForbidTrue_StillChecksTheClosingToken
 
               - id: YamlLint-FlowCollectionRule-ForbidClosing
                 title: >-
@@ -112,12 +129,19 @@ sections:
               - id: YamlLint-FlowCollectionRule-ForbidNonEmpty
                 title: >-
                   The FlowCollectionRule shall report only the collections of its kind that have something inside
-                  when the option forbid is non-empty, and shall check the spaces inside an empty collection as
-                  for the option forbid set to false.
+                  when the option forbid is non-empty.
                 justification: |
                   Projects that allow an empty collection as the explicit value of nothing forbid the others.
                 tests:
                   - FlowCollectionRule_Check_ForbidNonEmpty_ReportsOnlyCollectionsWithContent
+
+              - id: YamlLint-FlowCollectionRule-ForbidNonEmptyChecksEmpty
+                title: >-
+                  The FlowCollectionRule shall check the spaces inside an empty collection as for the option forbid
+                  set to false when the option forbid is non-empty.
+                justification: |
+                  An empty collection that is allowed is still held to the limits for spaces.
+                tests:
                   - FlowCollectionRule_Check_ForbidNonEmpty_EmptyCollectionIsChecked
 
               - id: YamlLint-FlowCollectionRule-ForbidFalse
@@ -150,9 +174,18 @@ sections:
               - id: YamlLint-FlowCollectionRule-Off
                 title: >-
                   The FlowCollectionRule shall not check the limit of the option min-spaces-inside or
-                  max-spaces-inside that is -1, and shall still check the other.
+                  max-spaces-inside that is -1.
                 justification: |
-                  yamllint switches a check off with -1, and one check must not switch the other off.
+                  yamllint switches a check off with -1.
+                tests:
+                  - FlowCollectionRule_Check_MinusOneInside_SwitchesOffThatCheck
+
+              - id: YamlLint-FlowCollectionRule-OffKeepsOther
+                title: >-
+                  The FlowCollectionRule shall still check the other of the options min-spaces-inside and
+                  max-spaces-inside when one of them is -1.
+                justification: |
+                  One check must not switch the other off.
                 tests:
                   - FlowCollectionRule_Check_MinusOneInside_SwitchesOffThatCheck
 
@@ -231,11 +264,19 @@ sections:
               - id: YamlLint-FlowCollectionRule-LineEndings
                 title: >-
                   The FlowCollectionRule shall give the same findings for carriage return and line feed line endings
-                  as for line feed line endings, and for text without a final line break.
+                  as for line feed line endings.
                 justification: |
                   The findings must not depend on the line ending of the file.
                 tests:
                   - FlowCollectionRule_Check_CrlfAndLf_GiveSameFindings
+
+              - id: YamlLint-FlowCollectionRule-FinalLineBreak
+                title: >-
+                  The FlowCollectionRule shall give the same findings for a text without a final line break as for
+                  the same text with one.
+                justification: |
+                  The findings must not depend on whether the file ends with a line break.
+                tests:
                   - FlowCollectionRule_Check_NoFinalLineBreak_ReportsLikeWithOne
 
               - id: YamlLint-FlowCollectionRule-Position
@@ -257,13 +298,22 @@ sections:
 
               - id: YamlLint-FlowCollectionRule-SyntaxError
                 title: >-
-                  The FlowCollectionRule shall check the tokens that were read before a syntax error and report
-                  nothing for a text whose scanner failed before its first tokens were settled, without throwing.
+                  The FlowCollectionRule shall check the tokens that were read before a syntax error, without
+                  throwing.
                 justification: |
                   A file with a syntax error is still checked up to the error, and the error must not stop the
                   linter.
                 tests:
                   - FlowCollectionRule_Check_TextWithSyntaxError_ChecksTokensBeforeTheError
+
+              - id: YamlLint-FlowCollectionRule-SyntaxErrorNothingSettled
+                title: >-
+                  The FlowCollectionRule shall report nothing for a text whose scanner failed before its first tokens
+                  were settled, without throwing.
+                justification: |
+                  yamllint does not check the last tokens before an error, so a rule must not report on tokens that
+                  the scanner may still change.
+                tests:
                   - FlowCollectionRule_Check_FailureBeforeContent_ReportsNothing
 
               - id: YamlLint-FlowCollectionRule-NullDocument

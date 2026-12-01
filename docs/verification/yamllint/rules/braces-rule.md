@@ -27,8 +27,23 @@ N/A - standard test environment.
 **BracesRule_Create_NoOptions_CreatesRuleWithId**: The rule has its identifier and is created without options. This
 scenario is tested by `BracesRule_Create_NoOptions_CreatesRuleWithId`.
 
-**BracesRule_Check_Messages_NameTheBraces**: Each message of the rule has the words for braces. This scenario is
-tested by `BracesRule_Check_Messages_NameTheBraces`.
+**BracesRule_Check_ForbiddenMessage_NamesTheFlowMapping**: A flow mapping that the option `forbid` forbids is reported
+with the message `forbidden flow mapping`. This scenario is tested by
+`BracesRule_Check_ForbiddenMessage_NamesTheFlowMapping`.
+
+**BracesRule_Check_TooManyMessage_NamesTheBraces**: Too many spaces inside a collection are reported with the message
+`too many spaces inside braces`. This scenario is tested by `BracesRule_Check_TooManyMessage_NamesTheBraces`.
+
+**BracesRule_Check_TooFewMessage_NamesTheBraces**: Too few spaces inside a collection are reported with the message
+`too few spaces inside braces`. This scenario is tested by `BracesRule_Check_TooFewMessage_NamesTheBraces`.
+
+**BracesRule_Check_TooManyEmptyMessage_NamesTheEmptyBraces**: Too many spaces inside an empty collection are reported
+with the message `too many spaces inside empty braces`. This scenario is tested by
+`BracesRule_Check_TooManyEmptyMessage_NamesTheEmptyBraces`.
+
+**BracesRule_Check_TooFewEmptyMessage_NamesTheEmptyBraces**: Too few spaces inside an empty collection are reported
+with the message `too few spaces inside empty braces`. This scenario is tested by
+`BracesRule_Check_TooFewEmptyMessage_NamesTheEmptyBraces`.
 
 **BracesRule_Check_OtherCollections_AreNotChecked**: The rule neither checks nor forbids flow sequences. This scenario
 is tested by `BracesRule_Check_OtherCollections_AreNotChecked`.

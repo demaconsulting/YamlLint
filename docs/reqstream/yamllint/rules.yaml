@@ -32,6 +32,7 @@ sections:
               - YamlLint-RuleCatalog-Arguments
               - YamlLint-RuleCatalog-ReadOnlyLists
             tests:
+              - RulesSubsystem_Catalog_KnownNames_AreExactlyTheYamllintRules
               - RulesSubsystem_CatalogToRules_AllRuleIdsKnown_CreateWithoutProblems
               - RulesSubsystem_Catalog_Lists_CannotBeChangedByCallers
 
@@ -44,6 +45,9 @@ sections:
               they must still load, while the options of the rules that are checked must be understood.
             children:
               - YamlLint-RuleOptions-Values
+              - YamlLint-RuleOptions-ValueEquality
+              - YamlLint-RuleOptions-ValuePosition
+              - YamlLint-RuleOptions-ValueImmutable
               - YamlLint-RuleCatalog-ValidateOptions
               - YamlLint-RuleCatalog-NotImplementedOptions
             tests:
@@ -57,7 +61,7 @@ sections:
               A value that a rule cannot use must be reported where it was made, not silently replaced by a
               default, because the rule would then behave differently from what the user configured.
             children:
-              - YamlLint-RuleOptions-Validation
+              - YamlLint-RuleOptions-InvalidOptions
               - YamlLint-EmptyLinesRule-OptionsInvalid
               - YamlLint-NewLinesRule-OptionsInvalid
               - YamlLint-NewLinesRule-OptionsCase
@@ -68,7 +72,7 @@ sections:
               - YamlLint-HyphensRule-OptionsInvalid
               - YamlLint-FlowCollectionRule-ForbidInvalid
               - YamlLint-FlowCollectionRule-LimitsInvalid
-              - YamlLint-RuleOptions-ForbidChoice
+              - YamlLint-RuleOptions-ForbidChoiceInvalid
               - YamlLint-CommentsRule-OptionsInvalid
             tests:
               - RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName
@@ -82,6 +86,7 @@ sections:
               A misspelled option that is silently ignored makes a rule behave differently from what the user
               configured.
             children:
+              - YamlLint-RuleOptions-UnknownOptions
               - YamlLint-TrailingSpacesRule-Options
               - YamlLint-NewLineAtEndOfFileRule-Options
               - YamlLint-DocumentStartRule-OptionsUnknown
@@ -247,9 +252,11 @@ sections:
               - YamlLint-DocumentStartRule-SyntaxError
               - YamlLint-DocumentEndRule-SyntaxError
               - YamlLint-ColonsRule-SyntaxError
+              - YamlLint-ColonsRule-SyntaxErrorNothingSettled
               - YamlLint-CommasRule-SyntaxError
               - YamlLint-HyphensRule-SyntaxError
               - YamlLint-FlowCollectionRule-SyntaxError
+              - YamlLint-FlowCollectionRule-SyntaxErrorNothingSettled
               - YamlLint-CommentsRule-SyntaxError
               - YamlLint-CommentsIndentationRule-SyntaxError
             tests:
@@ -258,41 +265,64 @@ sections:
 
           - id: YamlLint-Rules-DocumentMarkers
             title: >-
-              The Rules subsystem shall check that each document of a YAML text starts with the marker --- and
-              ends with the marker ..., or, by option, that no document has them, and report each violation with
-              the message and position of yamllint.
+              The Rules subsystem shall check that each document of a YAML text starts with the marker ---, and
+              report each missing marker with the message and position of yamllint.
             justification: |
-              A stream of several documents, a document that follows an end marker, and the start and end of a
-              file are the places where the markers matter, and a project chooses whether it requires them.
+              A stream of several documents, a document that follows an end marker, and the start of a file are
+              the places where the start marker matters, and a project chooses whether it requires it.
             children:
               - YamlLint-DocumentStartRule-Missing
               - YamlLint-DocumentStartRule-FirstLine
               - YamlLint-DocumentStartRule-MarkerPresent
               - YamlLint-DocumentStartRule-NoContent
               - YamlLint-DocumentStartRule-AfterDocumentEnd
-              - YamlLint-DocumentStartRule-Forbidden
               - YamlLint-DocumentStartRule-LineEndings
               - YamlLint-DocumentStartRule-NullDocument
+            tests:
+              - RulesSubsystem_DocumentMarkerRules_TwoDocuments_EachRuleReportsItsFindings
+              - RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings
+              - RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings
+
+          - id: YamlLint-Rules-DocumentEndMarkers
+            title: >-
+              The Rules subsystem shall check that each document of a YAML text ends with the marker ..., and
+              report each missing marker with the message and position of yamllint.
+            justification: |
+              The end of a file and a document that is followed by another document are the places where the end
+              marker matters, and a project chooses whether it requires it.
+            children:
               - YamlLint-DocumentEndRule-MissingAtEnd
               - YamlLint-DocumentEndRule-SingleLine
               - YamlLint-DocumentEndRule-MissingBeforeStart
               - YamlLint-DocumentEndRule-MarkerPresent
               - YamlLint-DocumentEndRule-NoContent
               - YamlLint-DocumentEndRule-Duplicates
-              - YamlLint-DocumentEndRule-Forbidden
               - YamlLint-DocumentEndRule-LineEndings
               - YamlLint-DocumentEndRule-NullDocument
             tests:
+              - RulesSubsystem_DocumentMarkerRules_TwoDocuments_EachRuleReportsItsFindings
               - RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings
               - RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings
 
+          - id: YamlLint-Rules-ForbiddenDocumentMarkers
+            title: >-
+              The Rules subsystem shall report the document start and end markers that a text has, with the
+              message and position of yamllint, when the option present of the rule for that marker is false.
+            justification: |
+              A project that writes single-document files without markers forbids them, and a project that moves
+              from yamllint expects the same findings at the same places.
+            children:
+              - YamlLint-DocumentStartRule-Forbidden
+              - YamlLint-DocumentEndRule-Forbidden
+            tests:
+              - RulesSubsystem_DocumentMarkerRules_PresentFalse_ReportsForbiddenMarkers
+
           - id: YamlLint-Rules-IndicatorSpacing
             title: >-
-              The Rules subsystem shall check the spaces before and after the colons of mappings, the spaces
-              before and after the commas of flow collections, and the spaces after the hyphens of block
-              sequences, and report each violation with the message and position of yamllint.
+              The Rules subsystem shall check the spaces before and after the colons of mappings, and report each
+              violation with the message and position of yamllint.
             justification: |
-              Indicators that are too close to or too far from their neighbors make a file hard to read, and a
+              Colons that are too close to or too far from their neighbors make a file hard to read, and a
               project that moves from yamllint expects the same findings at the same places.
             children:
               - YamlLint-TokenSpacing-TooMany
@@ -308,10 +338,26 @@ sections:
               - YamlLint-ColonsRule-QuestionMark
               - YamlLint-ColonsRule-OtherLine
               - YamlLint-ColonsRule-KeyKinds
+              - YamlLint-ColonsRule-AliasKey
+              - YamlLint-ColonsRule-ValueKinds
+              - YamlLint-ColonsRule-FlowContext
               - YamlLint-ColonsRule-Compliant
               - YamlLint-ColonsRule-LineEndings
+              - YamlLint-ColonsRule-FinalLineBreak
               - YamlLint-ColonsRule-Documents
               - YamlLint-ColonsRule-NullDocument
+            tests:
+              - RulesSubsystem_SpacingRules_OneDocument_EachRuleReportsItsFindings
+              - RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings
+
+          - id: YamlLint-Rules-CommaSpacing
+            title: >-
+              The Rules subsystem shall check the spaces before and after the commas of flow collections, and
+              report each violation with the message and position of yamllint.
+            justification: |
+              Commas that are too close to or too far from their neighbors make a flow collection hard to read,
+              and a project that moves from yamllint expects the same findings at the same places.
+            children:
               - YamlLint-CommasRule-Before
               - YamlLint-CommasRule-LineStart
               - YamlLint-CommasRule-TooFew
@@ -323,6 +369,18 @@ sections:
               - YamlLint-CommasRule-LineEndings
               - YamlLint-CommasRule-Documents
               - YamlLint-CommasRule-NullDocument
+            tests:
+              - RulesSubsystem_SpacingRules_OneDocument_EachRuleReportsItsFindings
+              - RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings
+
+          - id: YamlLint-Rules-HyphenSpacing
+            title: >-
+              The Rules subsystem shall check the spaces after the hyphens of block sequences, and report each
+              violation with the message and position of yamllint.
+            justification: |
+              Hyphens that are followed by too many spaces make a block sequence hard to read, and a project that
+              moves from yamllint expects the same findings at the same places.
+            children:
               - YamlLint-HyphensRule-After
               - YamlLint-HyphensRule-NestedContent
               - YamlLint-HyphensRule-OtherLine
@@ -346,7 +404,9 @@ sections:
               - YamlLint-ColonsRule-BeforeLimit
               - YamlLint-ColonsRule-AfterLimit
               - YamlLint-ColonsRule-BeforeOff
+              - YamlLint-ColonsRule-BeforeOffKeepsAfter
               - YamlLint-ColonsRule-AfterOff
+              - YamlLint-ColonsRule-AfterOffKeepsBefore
               - YamlLint-CommasRule-BeforeLimit
               - YamlLint-CommasRule-MinLimit
               - YamlLint-CommasRule-MaxLimit
@@ -359,6 +419,7 @@ sections:
               - YamlLint-FlowCollectionRule-MaxLimit
               - YamlLint-FlowCollectionRule-MinLimit
               - YamlLint-FlowCollectionRule-Off
+              - YamlLint-FlowCollectionRule-OffKeepsOther
             tests:
               - RulesSubsystem_SpacingRules_MinusOne_SwitchesOffThatCheck
               - RulesSubsystem_FlowCollectionRules_MinusOne_SwitchOffOrInheritTheCheck
@@ -376,15 +437,14 @@ sections:
               - YamlLint-FlowCollectionRule-EmptyLimits
             tests:
               - RulesSubsystem_FlowCollectionRules_MinusOne_SwitchOffOrInheritTheCheck
+
           - id: YamlLint-Rules-FlowCollections
             title: >-
-              The Rules subsystem shall forbid flow mappings and flow sequences, by option, and limit the spaces
-              inside their braces and brackets, and report each violation with the message and position of
-              yamllint.
+              The Rules subsystem shall limit the spaces inside the braces of flow mappings and the brackets of flow
+              sequences, and report each violation with the message and position of yamllint.
             justification: |
-              A project that writes lists and mappings in block style forbids the flow style, and one that allows
-              it keeps the spaces inside the braces and brackets uniform. A project that moves from yamllint
-              expects the same findings at the same places.
+              A project that allows the flow style keeps the spaces inside the braces and brackets uniform. A
+              project that moves from yamllint expects the same findings at the same places.
             children:
               - YamlLint-FlowCollectionRule-TooMany
               - YamlLint-FlowCollectionRule-TooFew
@@ -393,29 +453,51 @@ sections:
               - YamlLint-FlowCollectionRule-OtherKind
               - YamlLint-FlowCollectionRule-Compliant
               - YamlLint-FlowCollectionRule-OtherLine
-              - YamlLint-FlowCollectionRule-ForbidAll
-              - YamlLint-FlowCollectionRule-ForbidClosing
-              - YamlLint-FlowCollectionRule-ForbidNonEmpty
-              - YamlLint-FlowCollectionRule-ForbidFalse
+              - YamlLint-FlowCollectionRule-OtherLineKeepsOtherSide
               - YamlLint-FlowCollectionRule-LineEndings
+              - YamlLint-FlowCollectionRule-FinalLineBreak
               - YamlLint-FlowCollectionRule-Documents
               - YamlLint-FlowCollectionRule-NullDocument
               - YamlLint-BracesRule-Messages
+              - YamlLint-BracesRule-TooManyMessage
+              - YamlLint-BracesRule-TooFewMessage
+              - YamlLint-BracesRule-TooManyEmptyMessage
+              - YamlLint-BracesRule-TooFewEmptyMessage
               - YamlLint-BracesRule-OtherCollections
               - YamlLint-BracketsRule-Messages
+              - YamlLint-BracketsRule-TooManyMessage
+              - YamlLint-BracketsRule-TooFewMessage
+              - YamlLint-BracketsRule-TooManyEmptyMessage
+              - YamlLint-BracketsRule-TooFewEmptyMessage
               - YamlLint-BracketsRule-OtherCollections
             tests:
               - RulesSubsystem_FlowCollectionRules_OneDocument_EachRuleReportsItsFindings
               - RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings
 
+          - id: YamlLint-Rules-FlowCollectionForbid
+            title: >-
+              The Rules subsystem shall report the flow mappings and flow sequences that the option forbid of the
+              rules for braces and brackets forbids, with the message and position of yamllint.
+            justification: |
+              A project that writes lists and mappings in block style forbids the flow style, and a project that
+              moves from yamllint expects the same findings at the same places.
+            children:
+              - YamlLint-FlowCollectionRule-ForbidAll
+              - YamlLint-FlowCollectionRule-ForbidOpening
+              - YamlLint-FlowCollectionRule-ForbidClosing
+              - YamlLint-FlowCollectionRule-ForbidNonEmpty
+              - YamlLint-FlowCollectionRule-ForbidNonEmptyChecksEmpty
+              - YamlLint-FlowCollectionRule-ForbidFalse
+            tests:
+              - RulesSubsystem_FlowCollectionRules_ForbidOption_ReportsForbiddenCollections
+
           - id: YamlLint-Rules-CommentStyle
             title: >-
               The Rules subsystem shall check that a comment has a space after its number signs, with an exemption
-              for the first line of a script, and that a comment that follows content on its line has a number of
-              spaces before it, by option, and report each violation with the message and position of yamllint.
+              for the first line of a script, and report each violation with the message and position of yamllint.
             justification: |
-              A comment that runs into its number sign or into its content is hard to read, and a project that moves
-              from yamllint expects the same findings at the same places.
+              A comment that runs into its number sign is hard to read, and a project that moves from yamllint
+              expects the same findings at the same places.
             children:
               - YamlLint-CommentsRule-MissingSpace
               - YamlLint-CommentsRule-StartingSpace
@@ -423,9 +505,6 @@ sections:
               - YamlLint-CommentsRule-ShebangElsewhere
               - YamlLint-CommentsRule-ShebangOption
               - YamlLint-CommentsRule-StartingSpaceOption
-              - YamlLint-CommentsRule-TooClose
-              - YamlLint-CommentsRule-FarEnough
-              - YamlLint-CommentsRule-OwnLine
               - YamlLint-CommentsRule-ScalarContent
               - YamlLint-CommentsRule-Order
               - YamlLint-CommentsRule-Compliant
@@ -436,6 +515,21 @@ sections:
             tests:
               - RulesSubsystem_CommentRules_OneDocument_EachRuleReportsItsFindings
               - RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings
+
+          - id: YamlLint-Rules-CommentSpacing
+            title: >-
+              The Rules subsystem shall check, by option, that a comment that follows content on its line has a
+              number of spaces before it, and report each violation with the message and position of yamllint.
+            justification: |
+              A comment that runs into the content before it is hard to read, and a project that moves from
+              yamllint expects the same findings at the same places.
+            children:
+              - YamlLint-CommentsRule-TooClose
+              - YamlLint-CommentsRule-FarEnough
+              - YamlLint-CommentsRule-OwnLine
+            tests:
+              - RulesSubsystem_CommentRules_OneDocument_EachRuleReportsItsFindings
+              - RulesSubsystem_CommentRules_MinusOne_SwitchesOffTheSpacesBeforeComments
 
           - id: YamlLint-Rules-CommentIndentation
             title: >-
@@ -462,8 +556,8 @@ sections:
 
           - id: YamlLint-Rules-ImplementedRules
             title: >-
-              The Rules subsystem shall check the line-based and token-based rules that this version implements,
-              each with the yamllint message and the line and column of the violation.
+              The Rules subsystem shall check the line-based rules that this version implements, each with the
+              yamllint message and the line and column of the violation.
             justification: |
               The implemented rules are what a user gets from the linter. Each must report the same finding at
               the same position as yamllint, so that existing suppressions and fixes stay meaningful.
@@ -496,6 +590,35 @@ sections:
             tests:
               - RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings
 
+          - id: YamlLint-Rules-ImplementedTokenRules
+            title: >-
+              The Rules subsystem shall check the token-based rules that this version implements (document-start,
+              document-end, colons, commas, hyphens, braces, brackets, comments, and comments-indentation), each
+              with the yamllint message and the line and column of the violation.
+            justification: |
+              The token-based rules are what a user gets from the linter beside the line-based rules. Each must
+              report the same finding at the same position as yamllint, so that existing suppressions and fixes
+              stay meaningful.
+            children:
+              - YamlLint-DocumentStartRule-Missing
+              - YamlLint-DocumentEndRule-MissingAtEnd
+              - YamlLint-ColonsRule-Before
+              - YamlLint-ColonsRule-After
+              - YamlLint-CommasRule-TooMany
+              - YamlLint-CommasRule-TooFew
+              - YamlLint-HyphensRule-After
+              - YamlLint-BracesRule-Messages
+              - YamlLint-BracketsRule-Messages
+              - YamlLint-CommentsRule-MissingSpace
+              - YamlLint-CommentsRule-TooClose
+              - YamlLint-CommentsIndentationRule-NotIndented
+            tests:
+              - RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings
+              - RulesSubsystem_SpacingRules_OneDocument_EachRuleReportsItsFindings
+              - RulesSubsystem_FlowCollectionRules_OneDocument_EachRuleReportsItsFindings
+              - RulesSubsystem_CommentRules_OneDocument_EachRuleReportsItsFindings
+              - RulesSubsystem_DocumentMarkerRules_TwoDocuments_EachRuleReportsItsFindings
+
           - id: YamlLint-Rules-IndependentRules
             title: >-
               The Rules subsystem shall let a document that violates one implemented rule produce no finding
@@ -509,24 +632,36 @@ sections:
           - id: YamlLint-Rules-RuleOptions
             title: >-
               The Rules subsystem shall create every implemented rule through the catalog with its defaults
-              when no option is set, and accept the documented options of each.
+              when no option is set.
             justification: |
-              Defaults must make a rule usable without any option, and the options that a rule documents must
-              be accepted.
+              Defaults must make a rule usable without any option.
             children:
+              - YamlLint-RuleOptions-Validation
               - YamlLint-LineLengthRule-Options
               - YamlLint-EmptyLinesRule-Options
               - YamlLint-NewLinesRule-Options
-              - YamlLint-DocumentStartRule-PresentOption
-              - YamlLint-DocumentEndRule-PresentOption
               - YamlLint-ColonsRule-Options
               - YamlLint-CommasRule-Options
               - YamlLint-HyphensRule-Options
               - YamlLint-FlowCollectionRule-Options
-              - YamlLint-FlowCollectionRule-ForbidValues
               - YamlLint-CommentsRule-Options
               - YamlLint-CommentsIndentationRule-Options
               - YamlLint-BracesRule-Id
               - YamlLint-BracketsRule-Id
             tests:
               - RulesSubsystem_ImplementedRules_CreateFromCatalog_AcceptDefaultsAndRejectUnknownOption
+
+          - id: YamlLint-Rules-RuleOptionValues
+            title: >-
+              The Rules subsystem shall accept, through the catalog, every documented option of every implemented
+              rule with values of its documented kind and range.
+            justification: |
+              The options that a rule documents must be accepted, or an existing yamllint configuration could not
+              be used.
+            children:
+              - YamlLint-RuleOptions-ForbidChoice
+              - YamlLint-DocumentStartRule-PresentOption
+              - YamlLint-DocumentEndRule-PresentOption
+              - YamlLint-FlowCollectionRule-ForbidValues
+            tests:
+              - RulesSubsystem_ImplementedRules_ValidOptionValue_IsAcceptedThroughCatalog
