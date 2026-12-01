@@ -49,6 +49,7 @@ This document covers the verification design for the following software items:
     - **ColonsRule** — the colons rule
     - **CommasRule** — the commas rule
     - **HyphensRule** — the hyphens rule
+    - **IndentationRule** — the indentation rule
     - **FlowCollectionRule** — the shared check of flow collections for the braces and brackets rules
     - **BracesRule** — the braces rule
     - **BracketsRule** — the brackets rule

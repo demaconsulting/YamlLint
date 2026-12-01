@@ -50,6 +50,9 @@ N/A - standard test environment.
 - Every implemented rule states a fixability other than none exactly when it can fix, and the catalog reports it.
 - The spacing rules report spaces around colons, commas, and hyphens with the message and position of yamllint, and a
   limit of -1 switches that check off.
+- The indentation rule reports lines that are not indented like their level with the message and position of yamllint,
+  its options `indent-sequences` and `check-multi-line-strings` change what it reports when set through the catalog, and
+  the indentation that it expects for every line is available to the library.
 
 ### Test Scenarios
 
@@ -95,7 +98,7 @@ character too long and has no final terminator is checked with every implemented
 finding at its own line and column, the missing start marker at line 1 and the missing end marker at line 4. This
 scenario is tested by `RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings`.
 
-**RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports**: Fourteen documents, each with exactly one kind
+**RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports**: Fifteen documents, each with exactly one kind
 of violation, are checked with every implemented rule; only the rule that the document violates reports. This
 scenario is tested by `RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports`.
 
@@ -132,6 +135,24 @@ tested by `RulesSubsystem_CommentRules_MinusOne_SwitchesOffTheSpacesBeforeCommen
 entries around it is reported by `comments-indentation` at its number sign, and `comments` reports nothing. This
 scenario is tested by `RulesSubsystem_CommentRules_CommentNotIndentedLikeContent_IsReported`.
 
+**RulesSubsystem_IndentationRule_OneDocument_ReportsItsFindings**: A document in which a nested key is indented one
+space too far, a list is indented as required, and a list under a key is not indented is checked with every implemented
+rule; `indentation` reports the two lines at their first character and no other rule reports. This scenario is tested by
+`RulesSubsystem_IndentationRule_OneDocument_ReportsItsFindings`.
+
+**RulesSubsystem_IndentationRule_IndentSequencesOption_ChangesWhatIsReported**: With `indent-sequences` set to `true`,
+`false`, `whatever`, and `consistent` through the catalog, a document with an indented list and then one that is not
+indented gives the findings of that value. This scenario is tested by
+`RulesSubsystem_IndentationRule_IndentSequencesOption_ChangesWhatIsReported`.
+
+**RulesSubsystem_IndentationRule_CheckMultiLineStringsOption_ChecksContinuationLines**: With `check-multi-line-strings`
+set through the catalog, the continuation lines of a literal and a quoted scalar are reported only when the option is
+true. This scenario is tested by `RulesSubsystem_IndentationRule_CheckMultiLineStringsOption_ChecksContinuationLines`.
+
+**RulesSubsystem_IndentationRule_ExpectedIndentation_ListsEveryLine**: The rule that the catalog creates gives the
+indentation that every line of a document has and should have. This scenario is tested by
+`RulesSubsystem_IndentationRule_ExpectedIndentation_ListsEveryLine`.
+
 **RulesSubsystem_TokenRules_OnTextWithSyntaxError_DoNotThrowAndStopAtFailure**: A document without a start marker,
 with spaces before a colon and a close comment without a starting space on its first line and an unclosed quote on its
 last line, is checked with every implemented rule: the start marker, the spaces before the colon, and the comment are
@@ -152,9 +173,9 @@ implemented accepts options of every kind, including a negative number, without 
 rule. This scenario is tested by `RulesSubsystem_UnimplementedRules_OptionsOfEveryKind_AreAcceptedWithoutRule`.
 
 **RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName**: For each option of `line-length`,
-`empty-lines`, `new-lines`, `document-start`, `document-end`, `colons`, `commas`, `hyphens`, `braces`, `brackets`, and
-`comments`, a value of the wrong kind or out of range (for the spacing options, below -1) gives no rule and one problem
-that names the option. This scenario is tested by
+`empty-lines`, `new-lines`, `document-start`, `document-end`, `colons`, `commas`, `hyphens`, `indentation`, `braces`,
+`brackets`, and `comments`, a value of the wrong kind or out of range (for the spacing options, below -1) gives no rule
+and one problem that names the option. This scenario is tested by
 `RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName`.
 
 **RulesSubsystem_ImplementedRulesWithoutOptions_AnyOption_IsReported**: `trailing-spaces`, `new-line-at-end-of-file`,

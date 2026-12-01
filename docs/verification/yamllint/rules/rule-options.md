@@ -18,6 +18,8 @@ N/A - standard test environment.
 - The reader returns defaults for unset options, returns valid values, treats the range boundaries as inclusive,
   and reports unknown options, wrong kinds, and out-of-range values together with the option name.
 - Option names are case-sensitive.
+- The options that are a whole number or a word, and a boolean or some words, give the number, the word, or the value,
+  give the default when they are not set, and report any other value with the option name and what is accepted.
 - The option that says which flow collections are forbidden accepts `true`, `false`, and the word `non-empty` only,
   defaults to `false`, and reports any other value with the option name and what is accepted.
 
@@ -91,3 +93,23 @@ rejected. This scenario is tested by `OptionReader_Constructor_NullArguments_Thr
 **OptionReader_ReadFlowForbid_OtherValues_ReportsProblem**: A number, other text, the word in another case, a quoted
 `true`, and a list are each reported with the option name and what is accepted, and give `No`. This scenario is tested
 by `OptionReader_ReadFlowForbid_OtherValues_ReportsProblem`.
+
+**OptionReader_ReadIntegerOrWord_AcceptedValues_ReturnTheNumberOrNull**: A whole number from the minimum, including the
+largest, gives the number, and the word gives `null`, without a problem. This scenario is tested by
+`OptionReader_ReadIntegerOrWord_AcceptedValues_ReturnTheNumberOrNull`.
+
+**OptionReader_ReadIntegerOrWord_NotSet_ReturnsTheDefault**: An option that is not set gives the default, whether it is
+a number or `null`, without a problem. This scenario is tested by
+`OptionReader_ReadIntegerOrWord_NotSet_ReturnsTheDefault`.
+
+**OptionReader_ReadIntegerOrWord_OtherValues_ReportsProblem**: A boolean, other text, the word in another case, a quoted
+number, a number below the minimum, and a list are each reported with the option name and what is accepted, and give the
+default. This scenario is tested by `OptionReader_ReadIntegerOrWord_OtherValues_ReportsProblem`.
+
+**OptionReader_ReadBooleanOrWord_AcceptedValues_ReturnTheValue**: `true`, `false`, and each word give `true`, `false`,
+or the word, and an option that is not set gives the default, without a problem. This scenario is tested by
+`OptionReader_ReadBooleanOrWord_AcceptedValues_ReturnTheValue`.
+
+**OptionReader_ReadBooleanOrWord_OtherValues_ReportsProblem**: A number, other text, a word in another case, a quoted
+`true`, and a list are each reported with the option name and what is accepted, and give the default. This scenario is
+tested by `OptionReader_ReadBooleanOrWord_OtherValues_ReportsProblem`.

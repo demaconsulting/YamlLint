@@ -73,7 +73,12 @@ sections:
               - YamlLint-FlowCollectionRule-ForbidInvalid
               - YamlLint-FlowCollectionRule-LimitsInvalid
               - YamlLint-RuleOptions-ForbidChoiceInvalid
+              - YamlLint-RuleOptions-IntegerOrWordInvalid
+              - YamlLint-RuleOptions-BooleanOrWordInvalid
               - YamlLint-CommentsRule-OptionsInvalid
+              - YamlLint-IndentationRule-SpacesInvalid
+              - YamlLint-IndentationRule-IndentSequencesInvalid
+              - YamlLint-IndentationRule-StringsInvalid
             tests:
               - RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName
               - RulesSubsystem_CatalogToRules_InvalidOptions_ReportedBeforeChecking
@@ -97,6 +102,7 @@ sections:
               - YamlLint-FlowCollectionRule-OptionsUnknown
               - YamlLint-CommentsRule-OptionsUnknown
               - YamlLint-CommentsIndentationRule-OptionsUnknown
+              - YamlLint-IndentationRule-OptionsUnknown
             tests:
               - RulesSubsystem_ImplementedRules_CreateFromCatalog_AcceptDefaultsAndRejectUnknownOption
               - RulesSubsystem_ImplementedRulesWithoutOptions_AnyOption_IsReported
@@ -259,6 +265,7 @@ sections:
               - YamlLint-FlowCollectionRule-SyntaxErrorNothingSettled
               - YamlLint-CommentsRule-SyntaxError
               - YamlLint-CommentsIndentationRule-SyntaxError
+              - YamlLint-IndentationRule-SyntaxError
             tests:
               - RulesSubsystem_TokenView_TextWithSyntaxError_KeepsTokensBeforeFailure
               - RulesSubsystem_TokenRules_OnTextWithSyntaxError_DoNotThrowAndStopAtFailure
@@ -554,6 +561,77 @@ sections:
               - RulesSubsystem_CommentRules_CommentNotIndentedLikeContent_IsReported
               - RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings
 
+          - id: YamlLint-Rules-Indentation
+            title: >-
+              The Rules subsystem shall check the indentation of the lines of block and flow collections against the
+              number of spaces of each level, and report each violation with the message and position of yamllint.
+            justification: |
+              Nested content that is not indented the same way at every level makes the structure of a file hard to
+              see, and a project that moves from yamllint expects the same findings at the same places.
+            children:
+              - YamlLint-IndentationRule-Mappings
+              - YamlLint-IndentationRule-Sequences
+              - YamlLint-IndentationRule-FlowCollections
+              - YamlLint-IndentationRule-ExplicitKeys
+              - YamlLint-IndentationRule-AnchorOrTag
+              - YamlLint-IndentationRule-Spaces
+              - YamlLint-IndentationRule-SpacesConsistent
+              - YamlLint-IndentationRule-SeparateChecks
+              - YamlLint-IndentationRule-UnknownIndentation
+              - YamlLint-IndentationRule-Comments
+              - YamlLint-IndentationRule-Documents
+              - YamlLint-IndentationRule-LineEndings
+              - YamlLint-IndentationRule-Position
+              - YamlLint-IndentationRule-NullDocument
+            tests:
+              - RulesSubsystem_IndentationRule_OneDocument_ReportsItsFindings
+              - RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings
+
+          - id: YamlLint-Rules-IndentSequences
+            title: >-
+              The Rules subsystem shall let the option indent-sequences of the indentation rule say whether a block
+              sequence that is the value of a mapping key has to be indented, must not be, may be either, or may be
+              either but in the same way throughout the document.
+            justification: |
+              Projects write the lists below their keys in either style, and existing yamllint configurations choose
+              one with this option.
+            children:
+              - YamlLint-IndentationRule-IndentSequencesTrue
+              - YamlLint-IndentationRule-IndentSequencesFalse
+              - YamlLint-IndentationRule-IndentSequencesWhatever
+              - YamlLint-IndentationRule-IndentSequencesConsistent
+            tests:
+              - RulesSubsystem_IndentationRule_IndentSequencesOption_ChangesWhatIsReported
+
+          - id: YamlLint-Rules-MultiLineStringIndentation
+            title: >-
+              The Rules subsystem shall check the continuation lines of plain, quoted, literal, and folded scalars
+              that span lines only when the option check-multi-line-strings of the indentation rule is true.
+            justification: |
+              The text of a scalar is content, so most projects do not constrain it, and a project that does sets
+              the option, as it does with yamllint.
+            children:
+              - YamlLint-IndentationRule-MultiLineStringsOff
+              - YamlLint-IndentationRule-PlainAndQuoted
+              - YamlLint-IndentationRule-BlockScalars
+              - YamlLint-IndentationRule-BlankLines
+            tests:
+              - RulesSubsystem_IndentationRule_CheckMultiLineStringsOption_ChecksContinuationLines
+
+          - id: YamlLint-Rules-ExpectedIndentation
+            title: >-
+              The Rules subsystem shall make the indentation that the indentation rule expects for every line of a
+              document available to the library, together with the indentation that the line has.
+            justification: |
+              A fix that re-indents a document needs the expected indentation of every line, and it must be the one
+              that the rule reports against.
+            children:
+              - YamlLint-IndentationRule-ExpectedIndentation
+              - YamlLint-IndentationRule-ExpectedContinuation
+              - YamlLint-IndentationRule-ExpectedNullDocument
+            tests:
+              - RulesSubsystem_IndentationRule_ExpectedIndentation_ListsEveryLine
+
           - id: YamlLint-Rules-ImplementedRules
             title: >-
               The Rules subsystem shall check the line-based rules that this version implements, each with the
@@ -593,8 +671,8 @@ sections:
           - id: YamlLint-Rules-ImplementedTokenRules
             title: >-
               The Rules subsystem shall check the token-based rules that this version implements (document-start,
-              document-end, colons, commas, hyphens, braces, brackets, comments, and comments-indentation), each
-              with the yamllint message and the line and column of the violation.
+              document-end, colons, commas, hyphens, indentation, braces, brackets, comments, and
+              comments-indentation), each with the yamllint message and the line and column of the violation.
             justification: |
               The token-based rules are what a user gets from the linter beside the line-based rules. Each must
               report the same finding at the same position as yamllint, so that existing suppressions and fixes
@@ -612,11 +690,13 @@ sections:
               - YamlLint-CommentsRule-MissingSpace
               - YamlLint-CommentsRule-TooClose
               - YamlLint-CommentsIndentationRule-NotIndented
+              - YamlLint-IndentationRule-Mappings
             tests:
               - RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings
               - RulesSubsystem_SpacingRules_OneDocument_EachRuleReportsItsFindings
               - RulesSubsystem_FlowCollectionRules_OneDocument_EachRuleReportsItsFindings
               - RulesSubsystem_CommentRules_OneDocument_EachRuleReportsItsFindings
+              - RulesSubsystem_IndentationRule_OneDocument_ReportsItsFindings
               - RulesSubsystem_DocumentMarkerRules_TwoDocuments_EachRuleReportsItsFindings
 
           - id: YamlLint-Rules-IndependentRules
@@ -646,6 +726,7 @@ sections:
               - YamlLint-FlowCollectionRule-Options
               - YamlLint-CommentsRule-Options
               - YamlLint-CommentsIndentationRule-Options
+              - YamlLint-IndentationRule-Options
               - YamlLint-BracesRule-Id
               - YamlLint-BracketsRule-Id
             tests:
@@ -660,6 +741,9 @@ sections:
               be used.
             children:
               - YamlLint-RuleOptions-ForbidChoice
+              - YamlLint-RuleOptions-IntegerOrWord
+              - YamlLint-RuleOptions-BooleanOrWord
+              - YamlLint-IndentationRule-OptionValues
               - YamlLint-DocumentStartRule-PresentOption
               - YamlLint-DocumentEndRule-PresentOption
               - YamlLint-FlowCollectionRule-ForbidValues

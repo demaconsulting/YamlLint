@@ -23,6 +23,7 @@ package YamlLint_RulesSubsystem {
     public import YamlLint_FixEdits::*;
     public import YamlLint_ScalarResolver::*;
     public import YamlLint_LineWrapper::*;
+    public import YamlLint_IndentationRule::*;
     private import SoftwareItemMetadata::*;
 
     part def RulesSubsystem {
@@ -59,5 +60,6 @@ package YamlLint_RulesSubsystem {
         part fixEdits : FixEdits;
         part scalarResolver : ScalarResolver;
         part lineWrapper : LineWrapper;
+        part indentationRule : IndentationRule;
     }
 }

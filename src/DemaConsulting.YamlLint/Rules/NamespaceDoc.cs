@@ -41,8 +41,8 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         <b>Implemented now:</b> the problems of these rules are reported; every other rule is accepted in
 ///         configuration, with its options, but not checked. The line-based rules read the lines of a file; the rules
 ///         <c>braces</c>, <c>brackets</c>, <c>colons</c>, <c>commas</c>, <c>comments</c>, <c>comments-indentation</c>,
-///         <c>hyphens</c>, <c>document-start</c>, and <c>document-end</c> read the tokens and comments of the YAML
-///         text, and on a file with a syntax error they check the text before the error. This table matches this version; the authority is
+///         <c>hyphens</c>, <c>indentation</c>, <c>document-start</c>, and <c>document-end</c> read the tokens and
+///         comments of the YAML text, and on a file with a syntax error they check the text before the error. This table matches this version; the authority is
 ///         <c>RuleCatalog.ImplementedRuleIds</c>. Which of these rules the presets <c>default</c> and <c>relaxed</c>
 ///         (<c>extends: default</c> and <c>extends: relaxed</c>) enable, and at which level, is the table in
 ///         <c>DemaConsulting.YamlLint.Configuration</c>.
@@ -58,6 +58,7 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         <item><term><c>document-end</c></term><description>Option <c>present</c> (boolean, default true). With <c>present</c> on, a document that is followed by another document or by the end of the file without the marker <c>...</c>; with it off, every marker <c>...</c>.</description></item>
 ///         <item><term><c>document-start</c></term><description>Option <c>present</c> (boolean, default true). With <c>present</c> on, a document that does not start with the marker <c>---</c>; with it off, every marker <c>---</c>.</description></item>
 ///         <item><term><c>hyphens</c></term><description>Option <c>max-spaces-after</c> (whole number from -1 to 2147483647, default 1); -1 switches the check off. Too many spaces after the hyphen of a block sequence entry.</description></item>
+///         <item><term><c>indentation</c></term><description>Options <c>spaces</c> (a whole number from 1 to 2147483647, or the word <c>consistent</c>, default <c>consistent</c>, which takes the number from the first nested level of the file), <c>indent-sequences</c> (<c>true</c>, <c>false</c>, <c>whatever</c>, or <c>consistent</c>, default <c>true</c>), and <c>check-multi-line-strings</c> (boolean, default false). A line of a block or flow collection that is not indented like its level, reported as <c>wrong indentation: expected N but found M</c>, or <c>expected at least N</c> when the number of spaces is not known yet; with <c>indent-sequences</c> <c>true</c> a sequence under a key has to be indented, with <c>false</c> it must not be, with <c>whatever</c> either is accepted, and with <c>consistent</c> the first sequence of the file decides; with <c>check-multi-line-strings</c> the continuation lines of scalars that span lines are checked too.</description></item>
 ///         <item><term><c>line-length</c></term><description>Options <c>max</c> (whole number from 0 to 2147483647, default 80), <c>allow-non-breakable-words</c> (boolean, default true), and <c>allow-non-breakable-inline-mappings</c> (boolean, default false). A line longer than <c>max</c> characters.</description></item>
 ///         <item><term><c>trailing-spaces</c></term><description>No options. Spaces at the end of a line.</description></item>
 ///         <item><term><c>new-line-at-end-of-file</c></term><description>No options. A non-empty file that does not end with a line break.</description></item>
@@ -84,7 +85,7 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         <c>braces</c> and <c>brackets</c> also accepts the text <c>non-empty</c>); a choice must be one of the
 ///         listed words, compared case-sensitively (<c>option "type" must be one of: unix, dos, platform</c>); and the
 ///         name of an option is case-sensitive, an unknown name is an error that lists the allowed names, and a rule
-///         without options rejects every option. A rule that is not implemented accepts any option unchecked.
+///         without options rejects every option. The option <c>spaces</c> of <c>indentation</c> is a whole number from 1 or the word <c>consistent</c>, and <c>indent-sequences</c> is a boolean or one of the words <c>whatever</c> and <c>consistent</c> (<c>option "spaces" must be a whole number of at least 1 or consistent</c>). A rule that is not implemented accepts any option unchecked.
 ///     </para>
 ///     <para>
 ///         Besides these, the pseudo-rule <c>syntax</c> reports YAML that does not parse, with the reason that the YAML

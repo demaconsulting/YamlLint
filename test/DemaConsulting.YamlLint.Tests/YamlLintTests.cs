@@ -751,6 +751,63 @@ public class YamlLintTests
     }
 
     /// <summary>
+    ///     Test that the indentation rule reports lines that are not indented like their level with the yamllint
+    ///     message at the yamllint position, at the level of the default settings, and that its options change what
+    ///     is reported.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_IndentationRuleViolations_ReportsProblems()
+    {
+        // Arrange: a nested key that is indented one space too far, and settings that set 4 spaces per level
+        var text = Yaml.Lines("---", "a:", "  b:", "     c: 1");
+        var fourSpaces = YamlLintSettings.Default.WithRule(
+            "indentation",
+            RuleSettings.Enable(RuleLevel.Warning, ("spaces", OptionValue.Integer(4))));
+
+        // Act: lint with the default settings and with the other settings
+        var problems = YamlLinter.LintText(text, "i.yaml", YamlLintSettings.Default).Problems;
+        var fourSpacesProblems = YamlLinter.LintText(text, "i.yaml", fourSpaces).Problems;
+
+        // Assert: the messages, positions, and levels of yamllint
+        Assert.Multiple(
+            () => Assert.Equal(
+                [new LintProblem("i.yaml", 4, 6, RuleLevel.Error, "indentation", "wrong indentation: expected 4 but found 5")],
+                problems),
+            () => Assert.Equal(
+                [
+                    new LintProblem("i.yaml", 3, 3, RuleLevel.Warning, "indentation", "wrong indentation: expected 4 but found 2"),
+                    new LintProblem("i.yaml", 4, 6, RuleLevel.Warning, "indentation", "wrong indentation: expected 6 but found 5")
+                ],
+                fourSpacesProblems));
+    }
+
+    /// <summary>
+    ///     Test that the presets follow their definitions for the indentation rule: the default settings report an
+    ///     error and require sequences under keys to be indented, and the relaxed settings report a warning and let the
+    ///     first sequence of the file decide.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_IndentationRulePresets_FollowTheirDefinition()
+    {
+        // Arrange: a document in which every sequence under a key is not indented
+        var text = Yaml.Lines("---", "a:", "- x", "b:", "- y");
+
+        // Act: lint with both presets
+        var byDefault = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Default).Problems;
+        var relaxed = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Relaxed).Problems;
+
+        // Assert: the default settings report both sequences as errors, and the relaxed settings accept them
+        Assert.Multiple(
+            () => Assert.Equal(
+                [
+                    new LintProblem("a.yaml", 3, 1, RuleLevel.Error, "indentation", "wrong indentation: expected at least 1"),
+                    new LintProblem("a.yaml", 5, 1, RuleLevel.Error, "indentation", "wrong indentation: expected at least 1")
+                ],
+                byDefault),
+            () => Assert.Empty(relaxed));
+    }
+
+    /// <summary>
     ///     Test that the comment rules report comments with the yamllint message at the yamllint position, and that
     ///     the options change what is reported.
     /// </summary>

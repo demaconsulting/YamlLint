@@ -42,6 +42,17 @@ names or says that the rule has no options. Names are case-sensitive.
 when the option is not set is `No`. Any other value (a number, other text, a quoted `true`, or a list) adds a problem
 that says `option "name" must be true, false, or non-empty` and gives `No`.
 
+**OptionReader.ReadIntegerOrWord(name, default, word, minimum)**: Reads an option that is a whole number of at least
+`minimum` or one word. A whole number gives the number, the word (compared case-sensitively) gives `null`, and the
+default (a number or `null`) is returned when the option is not set. Any other value (a boolean, other text, the word in
+another case, a quoted number, a number below the minimum, or a list) adds a problem that says
+`option "name" must be a whole number of at least N or word` and gives the default.
+
+**OptionReader.ReadBooleanOrWord(name, default, words)**: Reads an option that is a boolean or one of some words. A
+boolean gives `true` or `false` as text, a word (compared case-sensitively) gives the word, and the default is returned
+when the option is not set. Any other value (a number, other text, a word in another case, a quoted `true`, or a list)
+adds a problem that says `option "name" must be true, false, or one of: words` and gives the default.
+
 **OptionReader.ReadBoolean / ReadInteger / ReadChoice / ReadList**: Return the explicitly set value, or the
 default when the option is not set. When the value has the wrong kind, or an integer is outside the inclusive
 range, or a text is not one of the choices, they add a problem that names the option and what is accepted and

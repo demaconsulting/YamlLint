@@ -316,6 +316,15 @@ public class RulesSubsystemTests
     [InlineData("commas", "max-spaces-after", "integer:2")]
     [InlineData("hyphens", "max-spaces-after", "integer:-1")]
     [InlineData("hyphens", "max-spaces-after", "integer:4")]
+    [InlineData("indentation", "spaces", "integer:1")]
+    [InlineData("indentation", "spaces", "integer:4")]
+    [InlineData("indentation", "spaces", "text:consistent")]
+    [InlineData("indentation", "indent-sequences", "boolean:true")]
+    [InlineData("indentation", "indent-sequences", "boolean:false")]
+    [InlineData("indentation", "indent-sequences", "text:whatever")]
+    [InlineData("indentation", "indent-sequences", "text:consistent")]
+    [InlineData("indentation", "check-multi-line-strings", "boolean:true")]
+    [InlineData("indentation", "check-multi-line-strings", "boolean:false")]
     [InlineData("braces", "forbid", "boolean:true")]
     [InlineData("braces", "forbid", "boolean:false")]
     [InlineData("braces", "forbid", "text:non-empty")]
@@ -406,6 +415,15 @@ public class RulesSubsystemTests
     [InlineData("commas", "max-spaces-after", "below")]
     [InlineData("hyphens", "max-spaces-after", "text")]
     [InlineData("hyphens", "max-spaces-after", "below")]
+    [InlineData("indentation", "spaces", "boolean")]
+    [InlineData("indentation", "spaces", "text")]
+    [InlineData("indentation", "spaces", "negative")]
+    [InlineData("indentation", "spaces", "list")]
+    [InlineData("indentation", "indent-sequences", "integer")]
+    [InlineData("indentation", "indent-sequences", "text")]
+    [InlineData("indentation", "indent-sequences", "list")]
+    [InlineData("indentation", "check-multi-line-strings", "integer")]
+    [InlineData("indentation", "check-multi-line-strings", "text")]
     [InlineData("braces", "forbid", "integer")]
     [InlineData("braces", "forbid", "text")]
     [InlineData("braces", "forbid", "list")]
@@ -772,6 +790,103 @@ public class RulesSubsystemTests
         Assert.Equal([new RuleFinding(3, 3, "comment not indented like content")], findings["comments-indentation"]);
         Assert.Empty(findings["comments"]);
     }
+
+    /// <summary>
+    ///     Validates that the indentation rule, created through the catalog with its defaults, reports the lines that
+    ///     are not indented like their level.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_IndentationRule_OneDocument_ReportsItsFindings()
+    {
+        // Arrange: a mapping whose nested key is indented one space too far, a list that is indented as required, and
+        // a list that is not indented under a key, in a document with both markers
+        var text = Yaml.Lines("---", "a:", "  b:", "     c: 1", "  d:", "    - e", "f:", "- g", "...");
+
+        // Act: check with every implemented rule created from the catalog
+        var findings = CheckWithImplementedRules(text);
+
+        // Assert: the indentation rule reports the two lines at their first character, and no other rule reports
+        Assert.Equal(
+            [
+                new RuleFinding(4, 6, "wrong indentation: expected 4 but found 5"),
+                new RuleFinding(8, 1, "wrong indentation: expected 2 but found 0")
+            ],
+            findings["indentation"]);
+        Assert.All(findings.Where(f => f.Key != "indentation"), f => Assert.Empty(f.Value));
+    }
+
+    /// <summary>
+    ///     Validates that the option <c>indent-sequences</c>, set through the catalog, changes which sequences under a
+    ///     key the indentation rule reports.
+    /// </summary>
+    [Theory]
+    [InlineData("true", "4:1 expected 2 but found 0")]
+    [InlineData("false", "2:3 expected 0 but found 2")]
+    [InlineData("whatever", "")]
+    [InlineData("consistent", "4:1 expected 2 but found 0")]
+    public void RulesSubsystem_IndentationRule_IndentSequencesOption_ChangesWhatIsReported(string value, string expected)
+    {
+        // Arrange: a sequence that is indented, then one that is not, and the rule created through the catalog with
+        // the option
+        OptionValue option = value is "true" or "false" ? OptionValue.Boolean(value == "true") : OptionValue.Text(value);
+        var rule = RuleCatalog.Create("indentation", new Dictionary<string, OptionValue> { ["indent-sequences"] = option }).Rule!;
+        var document = SourceDocument.Create(Yaml.Lines("a:", "  - x", "b:", "- y"));
+
+        // Act: check the document
+        var findings = rule.Check(document).Select(f => $"{f.Line}:{f.Column} {f.Message["wrong indentation: ".Length..]}");
+
+        // Assert: the findings of the option
+        Assert.Equal(expected, string.Join("|", findings));
+    }
+
+    /// <summary>
+    ///     Validates that the option <c>check-multi-line-strings</c>, set through the catalog, makes the indentation rule
+    ///     check the continuation lines of scalars.
+    /// </summary>
+    [Theory]
+    [InlineData(true, "3:4 expected 2 but found 3|5:3 expected 4 but found 2")]
+    [InlineData(false, "")]
+    public void RulesSubsystem_IndentationRule_CheckMultiLineStringsOption_ChecksContinuationLines(bool value, string expected)
+    {
+        // Arrange: a literal scalar and a single-quoted scalar with a wrongly indented continuation line each, and the
+        // rule created through the catalog with the option
+        var rule = RuleCatalog.Create(
+            "indentation",
+            new Dictionary<string, OptionValue> { ["check-multi-line-strings"] = OptionValue.Boolean(value) }).Rule!;
+        var document = SourceDocument.Create(Yaml.Lines("a: |", "  x", "   y", "b: 'p", "  q'"));
+
+        // Act: check the document
+        var findings = rule.Check(document).Select(f => $"{f.Line}:{f.Column} {f.Message["wrong indentation: ".Length..]}");
+
+        // Assert: the continuation lines are reported only when the option is true
+        Assert.Equal(expected, string.Join("|", findings));
+    }
+
+    /// <summary>
+    ///     Validates that the rule created through the catalog gives the expected indentation of every line, for a
+    ///     caller that re-indents a document.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_IndentationRule_ExpectedIndentation_ListsEveryLine()
+    {
+        // Arrange: the rule created through the catalog with two spaces, and a document with one line that is too far
+        var rule = Assert.IsType<IndentationRule>(
+            RuleCatalog.Create("indentation", new Dictionary<string, OptionValue> { ["spaces"] = OptionValue.Integer(2) }).Rule);
+        var document = SourceDocument.Create(Yaml.Lines("a:", "    b: 1", "c: 2"));
+
+        // Act: compute the expected indentation
+        var lines = rule.GetExpectedIndentation(document);
+
+        // Assert: every line is listed with what it has and what it should have
+        Assert.Equal(
+            [
+                new IndentationRule.IndentedLine(1, 0, 0, false),
+                new IndentationRule.IndentedLine(2, 4, 2, false),
+                new IndentationRule.IndentedLine(3, 0, 0, false)
+            ],
+            lines);
+    }
+
     /// <summary>
     ///     Validates that the rules that read tokens do not throw on a document with a syntax error and report
     ///     only on the tokens that were read before it.

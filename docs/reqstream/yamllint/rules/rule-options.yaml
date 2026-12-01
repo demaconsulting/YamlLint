@@ -109,3 +109,42 @@ sections:
                   A misspelled word must not silently forbid nothing.
                 tests:
                   - OptionReader_ReadFlowForbid_OtherValues_ReportsProblem
+
+              - id: YamlLint-RuleOptions-IntegerOrWord
+                title: >-
+                  The RuleOptions unit shall read an option that is a whole number of at least a given minimum or one
+                  given word, and give the default when the option is not set.
+                justification: |
+                  The indentation rule accepts a whole number or the word consistent for one option, which none of the
+                  other option readers accepts.
+                tests:
+                  - OptionReader_ReadIntegerOrWord_AcceptedValues_ReturnTheNumberOrNull
+                  - OptionReader_ReadIntegerOrWord_NotSet_ReturnsTheDefault
+
+              - id: YamlLint-RuleOptions-IntegerOrWordInvalid
+                title: >-
+                  The RuleOptions unit shall report any other value of an option that is a whole number or one given
+                  word, naming the option and what is accepted.
+                justification: |
+                  A misspelled word or a number below the minimum must not silently take the default.
+                tests:
+                  - OptionReader_ReadIntegerOrWord_OtherValues_ReportsProblem
+
+              - id: YamlLint-RuleOptions-BooleanOrWord
+                title: >-
+                  The RuleOptions unit shall read an option that is a boolean or one of some given words, and give the
+                  default when the option is not set.
+                justification: |
+                  The indentation rule accepts a boolean or one of two words for one option, which none of the other
+                  option readers accepts.
+                tests:
+                  - OptionReader_ReadBooleanOrWord_AcceptedValues_ReturnTheValue
+
+              - id: YamlLint-RuleOptions-BooleanOrWordInvalid
+                title: >-
+                  The RuleOptions unit shall report any other value of an option that is a boolean or one of some given
+                  words, naming the option and what is accepted.
+                justification: |
+                  A misspelled word must not silently take the default.
+                tests:
+                  - OptionReader_ReadBooleanOrWord_OtherValues_ReportsProblem

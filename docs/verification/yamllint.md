@@ -72,9 +72,9 @@ temporary folder for each test. No services or special configuration are require
 - Settings built in code control which rules run and at which level.
 - Settings shared by 16 threads give every one of 200 concurrent runs the problems of a sequential run.
 - Linting a directory selects the YAML files, including those in hidden folders, and honors the ignore patterns.
-- All 14 implemented rules report through the public API (the five line rules, and the rules for document markers,
-  spacing, flow collections, and comments, each with its own system test); invalid YAML is a `syntax` problem with a
-  position; directive comments suppress problems; levels and disabled rules are honored.
+- All 15 implemented rules report through the public API (the five line rules, and the rules for document markers,
+  spacing, indentation, flow collections, and comments, each with its own system test); invalid YAML is a `syntax`
+  problem with a position; directive comments suppress problems; levels and disabled rules are honored.
 - A file with a syntax error and a line-rule violation reports both problems.
 - A first-line `disable-file` directive suppresses the problems of the rules; this system test does not assert
   how syntax problems are treated.
@@ -194,6 +194,15 @@ gives exactly one error-level problem with the full yamllint message at the yaml
 **YamlLint_Lint_TokenRuleViolations_ReportsProblems**: A first document without a start marker followed by a second one
 is linted with the marker rules required, and a text with both markers is linted with them forbidden; each reports its
 message at the position of yamllint. This scenario is tested by `YamlLint_Lint_TokenRuleViolations_ReportsProblems`.
+
+**YamlLint_Lint_IndentationRuleViolations_ReportsProblems**: A nested key that is indented one space too far is linted
+with the default settings and with settings that set four spaces and the level of a warning; the findings have the
+message and position of yamllint and the level of the settings. This scenario is tested by
+`YamlLint_Lint_IndentationRuleViolations_ReportsProblems`.
+
+**YamlLint_Lint_IndentationRulePresets_FollowTheirDefinition**: A document in which no sequence under a key is indented
+gives two errors with the default settings, which require indented sequences, and nothing with the relaxed settings,
+whose first sequence decides. This scenario is tested by `YamlLint_Lint_IndentationRulePresets_FollowTheirDefinition`.
 
 **YamlLint_Lint_TokenRulePresets_FollowTheirDefinition**: The default settings require the start marker as a warning and
 leave the end marker off, and the relaxed settings leave both off. This scenario is tested by

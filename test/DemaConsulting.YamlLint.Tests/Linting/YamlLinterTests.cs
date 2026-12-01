@@ -193,6 +193,7 @@ public class YamlLinterTests
     [InlineData("comments-indentation", "---\na: 1\n  # c\n...\n", 3, 3, "Warning", "comment not indented like content")]
     [InlineData("commas", "---\na: [b,  c]\n...\n", 2, 8, "Error", "too many spaces after comma")]
     [InlineData("hyphens", "---\n-   a\n...\n", 2, 4, "Error", "too many spaces after hyphen")]
+    [InlineData("indentation", "---\na:\n  b:\n     c: 1\n...\n", 4, 6, "Error", "wrong indentation: expected 4 but found 5")]
     [InlineData("document-start", "a: 1\n...\n", 1, 1, "Warning", "missing document start \"---\"")]
     [InlineData("document-end", "---\na: 1\n", 2, 1, "Error", "missing document end \"...\"")]
     public void YamlLinter_LintText_TokenRuleViolation_ReportsProblemOfThatRule(

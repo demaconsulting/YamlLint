@@ -219,13 +219,13 @@ is linted in the standard format; the output names `yamllint help` for each repo
 help command. This scenario is tested by
 `YamlLintTool_Lint_Problems_StandardOutputPointsToRuleHelp`.
 
-**YamlLintTool_RuleHelp_ReportedRuleId_HasHelpTopic**: A file that triggers every reportable problem is linted
-in the JSON format, with the line break rule set to Windows line breaks and the document end rule turned on. The
-file has a syntax error, no document start marker, trailing spaces, three blank lines, a long line, spaces before
-a colon, after a comma, and after a hyphen, spaces inside a flow mapping and a flow sequence, a comment without a
-starting space, a comment that is indented like neither entry, and no final line feed and no document end marker.
-Together these cover all 14 implemented rules and `syntax`. Each distinct rule id of the report is one of the
-implemented rules or `syntax`, every one of the 15 ids is reported, and the `helpCommand` of each problem, run as a
+**YamlLintTool_RuleHelp_ReportedRuleId_HasHelpTopic**: A file that triggers every reportable problem is linted in the
+JSON format, with the line break rule set to Windows line breaks and the document end rule turned on. The file has a
+syntax error, no document start marker, a nested key that is indented too far, trailing spaces, three blank lines, a
+long line, spaces before a colon, after a comma, and after a hyphen, spaces inside a flow mapping and a flow sequence, a
+comment without a starting space, a comment that is indented like neither entry, and no final line feed and no document
+end marker. Together these cover all 15 implemented rules and `syntax`. Each distinct rule id of the report is one of
+the implemented rules or `syntax`, every one of the 16 ids is reported, and the `helpCommand` of each problem, run as a
 process, exits with code 0 and prints a card that has a *How to fix* section. This scenario is tested by
 `YamlLintTool_RuleHelp_ReportedRuleId_HasHelpTopic`.
 

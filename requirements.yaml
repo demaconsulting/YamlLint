@@ -35,6 +35,7 @@ includes:
   - docs/reqstream/yamllint/rules/colons-rule.yaml
   - docs/reqstream/yamllint/rules/commas-rule.yaml
   - docs/reqstream/yamllint/rules/hyphens-rule.yaml
+  - docs/reqstream/yamllint/rules/indentation-rule.yaml
   - docs/reqstream/yamllint/rules/flow-collection-rule.yaml
   - docs/reqstream/yamllint/rules/braces-rule.yaml
   - docs/reqstream/yamllint/rules/brackets-rule.yaml

@@ -67,10 +67,10 @@ namespace DemaConsulting.YamlLint.Configuration;
 ///         <b>What the presets enable.</b> <c>YamlLintSettings.Default</c> is yamllint's <c>default</c> configuration
 ///         and <c>YamlLintSettings.Relaxed</c> is <c>relaxed</c>, which is <c>default</c> with some rules softened or
 ///         off, as <c>extends: relaxed</c> does in a configuration file. A new <c>YamlLintSettings</c> enables no rule.
-///         The levels of the 14 rules that this version checks are these; the options that a preset sets are in the
+///         The levels of the 15 rules that this version checks are these; the options that a preset sets are in the
 ///         last column, and every option that is not listed has the default of the rule (see
 ///         <c>DemaConsulting.YamlLint.Rules</c>). Rules that this version does not check are accepted but report
-///         nothing, whatever the preset says; <c>default</c> enables <c>anchors</c>, <c>indentation</c>,
+///         nothing, whatever the preset says; <c>default</c> enables <c>anchors</c>,
 ///         <c>key-duplicates</c>, and <c>truthy</c> (the last as a warning), and <c>relaxed</c> disables
 ///         <c>truthy</c>.
 ///     </para>
@@ -86,6 +86,7 @@ namespace DemaConsulting.YamlLint.Configuration;
 ///         <item><term><c>document-start</c></term><description>warning / off</description></item>
 ///         <item><term><c>empty-lines</c></term><description>error / warning</description></item>
 ///         <item><term><c>hyphens</c></term><description>error / warning</description></item>
+///         <item><term><c>indentation</c></term><description>error / warning (<c>indent-sequences</c> consistent)</description></item>
 ///         <item><term><c>line-length</c></term><description>error / warning (<c>allow-non-breakable-inline-mappings</c> true)</description></item>
 ///         <item><term><c>new-line-at-end-of-file</c></term><description>error / error</description></item>
 ///         <item><term><c>new-lines</c></term><description>error / error</description></item>

@@ -37,8 +37,8 @@ agents read the rule help][workflow]
 
 The project currently provides:
 
-- **YAML Linting**: Lints files and folders with 14 yamllint rules (lines, document markers, spacing around
-  colons, commas, and hyphens, flow collections, and comments), yamllint-compatible configuration (presets,
+- **YAML Linting**: Lints files and folders with 15 yamllint rules (lines, document markers, spacing around
+  colons, commas, and hyphens, indentation, flow collections, and comments), yamllint-compatible configuration (presets,
   `extends`, `ignore`, `yaml-files`, per-rule levels and options), and `# yamllint` directive comments
 - **Four Report Formats**: `standard`, `parsable`, `github` (workflow annotations), and `json`, with exit codes
   for CI (`--strict`, `--no-warnings`)
@@ -199,7 +199,7 @@ for a line, `# yamllint disable` and `# yamllint enable` (optionally with `rule:
 
 ## Supported Rules
 
-These 14 rules report problems in this version, and each has a help topic (`yamllint help <rule>`):
+These 15 rules report problems in this version, and each has a help topic (`yamllint help <rule>`):
 
 | Rule | Checks | Level in `default` |
 | --- | --- | --- |
@@ -213,6 +213,7 @@ These 14 rules report problems in this version, and each has a help topic (`yaml
 | `colons` | Too many spaces before or after a colon, or after a question mark | error |
 | `commas` | Too many spaces before a comma, too few or too many after it | error |
 | `hyphens` | Too many spaces after the hyphen of a list entry | error |
+| `indentation` | Lines that are not indented consistently (options `spaces`, `indent-sequences`) | error |
 | `braces` | Forbidden flow mappings, or spaces inside `{` and `}` | error |
 | `brackets` | Forbidden flow sequences, or spaces inside `[` and `]` | error |
 | `comments` | A comment without a space after `#`, or too close to its content | warning |

@@ -555,6 +555,20 @@ reviews:
       - "src/**/Rules/HyphensRule.cs"
       - "test/**/Rules/HyphensRuleTests.cs"
 
+  - id: YamlLint-Rules-IndentationRule
+    title: Review that YamlLint Rules IndentationRule Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/indentation-rule.yaml"
+      - "docs/design/yamllint/rules/indentation-rule.md"
+      - "docs/verification/yamllint/rules/indentation-rule.md"
+      - "src/**/Rules/IndentationRule.cs"
+      - "test/**/Rules/IndentationRuleTests.cs"
+
   - id: YamlLint-Rules-FlowCollectionRule
     title: Review that YamlLint Rules FlowCollectionRule Implementation is Correct
     context:

@@ -387,6 +387,148 @@ public class RuleOptionsTests
         Assert.Equal("forbid", problem.OptionName);
         Assert.Equal("option \"forbid\" must be true, false, or non-empty", problem.Message);
     }
+
+    /// <summary>
+    ///     Validates that the option that is a whole number or one word accepts a whole number from the minimum, the
+    ///     word, and gives the default when it is not set.
+    /// </summary>
+    [Theory]
+    [InlineData("1", 1)]
+    [InlineData("4", 4)]
+    [InlineData("2147483647", int.MaxValue)]
+    [InlineData("consistent", null)]
+    public void OptionReader_ReadIntegerOrWord_AcceptedValues_ReturnTheNumberOrNull(string value, int? expected)
+    {
+        // Arrange: a reader over the option set to a whole number or the word
+        OptionValue option = int.TryParse(value, out var number) ? OptionValue.Integer(number) : OptionValue.Text(value);
+        var reader = new OptionReader(Options(("spaces", option)), "spaces");
+
+        // Act: read the option with the default 7 and the minimum 1
+        var result = reader.ReadIntegerOrWord("spaces", 7, "consistent", 1);
+
+        // Assert: the number, or null for the word, and nothing is reported
+        Assert.Equal(expected, result);
+        Assert.Empty(reader.Problems);
+    }
+
+    /// <summary>
+    ///     Validates that the option that is a whole number or one word gives the default, whether a number or the
+    ///     word, when it is not set.
+    /// </summary>
+    [Theory]
+    [InlineData(7)]
+    [InlineData(null)]
+    public void OptionReader_ReadIntegerOrWord_NotSet_ReturnsTheDefault(int? defaultValue)
+    {
+        // Arrange: a reader over no options
+        var reader = new OptionReader(Options(), "spaces");
+
+        // Act: read the option with the default
+        var result = reader.ReadIntegerOrWord("spaces", defaultValue, "consistent", 1);
+
+        // Assert: the default and nothing is reported
+        Assert.Equal(defaultValue, result);
+        Assert.Empty(reader.Problems);
+    }
+
+    /// <summary>
+    ///     Validates that any other value of the option that is a whole number or one word is reported with the
+    ///     option name and what is accepted, and gives the default.
+    /// </summary>
+    [Theory]
+    [InlineData("boolean")]
+    [InlineData("text")]
+    [InlineData("case")]
+    [InlineData("quoted")]
+    [InlineData("below")]
+    [InlineData("list")]
+    public void OptionReader_ReadIntegerOrWord_OtherValues_ReportsProblem(string kind)
+    {
+        // Arrange: a value that is neither a whole number from 1 nor the word
+        OptionValue value = kind switch
+        {
+            "boolean" => OptionValue.Boolean(true),
+            "text" => OptionValue.Text("many"),
+            "case" => OptionValue.Text("Consistent"),
+            "quoted" => OptionValue.Text("2"),
+            "below" => OptionValue.Integer(0),
+            _ => OptionValue.List(["consistent"])
+        };
+        var reader = new OptionReader(Options(("spaces", value)), "spaces");
+
+        // Act: read the option with the default 7
+        var result = reader.ReadIntegerOrWord("spaces", 7, "consistent", 1);
+
+        // Assert: the default is returned and the problem names the option and the accepted values
+        Assert.Equal(7, result);
+        var problem = Assert.Single(reader.Problems);
+        Assert.Equal("spaces", problem.OptionName);
+        Assert.Equal("option \"spaces\" must be a whole number of at least 1 or consistent", problem.Message);
+    }
+
+    /// <summary>
+    ///     Validates that the option that is a boolean or one of some words accepts both booleans and each word, and
+    ///     gives the default when it is not set.
+    /// </summary>
+    [Theory]
+    [InlineData("true", "true")]
+    [InlineData("false", "false")]
+    [InlineData("whatever", "whatever")]
+    [InlineData("consistent", "consistent")]
+    [InlineData("", "default")]
+    public void OptionReader_ReadBooleanOrWord_AcceptedValues_ReturnTheValue(string value, string expected)
+    {
+        // Arrange: a reader over the option set to a boolean or a word, or over no option for the empty row
+        OptionValue? option = value switch
+        {
+            "true" => OptionValue.Boolean(true),
+            "false" => OptionValue.Boolean(false),
+            "" => null,
+            _ => OptionValue.Text(value)
+        };
+        var reader = new OptionReader(option is null ? Options() : Options(("sequences", option)), "sequences");
+
+        // Act: read the option with the default and the two words
+        var result = reader.ReadBooleanOrWord("sequences", "default", "whatever", "consistent");
+
+        // Assert: the boolean as true or false, the word, or the default, and nothing is reported
+        Assert.Equal(expected, result);
+        Assert.Empty(reader.Problems);
+    }
+
+    /// <summary>
+    ///     Validates that any other value of the option that is a boolean or one of some words is reported with the
+    ///     option name and what is accepted, and gives the default.
+    /// </summary>
+    [Theory]
+    [InlineData("integer")]
+    [InlineData("text")]
+    [InlineData("case")]
+    [InlineData("quoted")]
+    [InlineData("list")]
+    public void OptionReader_ReadBooleanOrWord_OtherValues_ReportsProblem(string kind)
+    {
+        // Arrange: a value that is neither a boolean nor one of the words
+        OptionValue value = kind switch
+        {
+            "integer" => OptionValue.Integer(1),
+            "text" => OptionValue.Text("maybe"),
+            "case" => OptionValue.Text("Whatever"),
+            "quoted" => OptionValue.Text("true"),
+            _ => OptionValue.List(["whatever"])
+        };
+        var reader = new OptionReader(Options(("sequences", value)), "sequences");
+
+        // Act: read the option with the default
+        var result = reader.ReadBooleanOrWord("sequences", "default", "whatever", "consistent");
+
+        // Assert: the default is returned and the problem names the option and the accepted values
+        Assert.Equal("default", result);
+        var problem = Assert.Single(reader.Problems);
+        Assert.Equal("sequences", problem.OptionName);
+        Assert.Equal("option \"sequences\" must be true, false, or one of: whatever, consistent", problem.Message);
+    }
+
     /// <summary>
     ///     Validates that the list of a list value cannot be used to change the value.
     /// </summary>

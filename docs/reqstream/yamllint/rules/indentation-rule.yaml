@@ -1,0 +1,329 @@
+---
+# Software Unit Requirements for the IndentationRule Unit
+#
+# The IndentationRule unit implements the indentation rule: it requires the lines of block and flow collections to be
+# indented consistently, by the number of spaces of the option spaces, with the sequences under mapping keys indented
+# as the option indent-sequences says, and, by option, the continuation lines of multi-line scalars.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        sections:
+          - title: IndentationRule Unit Requirements
+            requirements:
+              - id: YamlLint-IndentationRule-Mappings
+                title: >-
+                  The IndentationRule shall report the message "wrong indentation: expected N but found M" at the
+                  first character of a line that starts a key of a block mapping when M, the spaces before it, is not
+                  the indentation N that the level of the mapping requires.
+                justification: |
+                  Keys that are not aligned with their siblings and parents make the structure of a file unclear, and
+                  yamllint reports the line at the first character of its content.
+                tests:
+                  - IndentationRule_Check_BlockMappings_ReportsWrongIndentation
+
+              - id: YamlLint-IndentationRule-Sequences
+                title: >-
+                  The IndentationRule shall report the message "wrong indentation: expected N but found M" at the
+                  first character of a line that starts an entry of a block sequence, or the content that follows a
+                  hyphen on a line of its own, when M is not the indentation N that the level requires.
+                justification: |
+                  Entries of a list that are not aligned, and nested lists and mappings that are not indented from
+                  their hyphen, are the most common indentation mistakes.
+                tests:
+                  - IndentationRule_Check_BlockSequences_ReportsWrongIndentation
+
+              - id: YamlLint-IndentationRule-IndentSequencesTrue
+                title: >-
+                  The IndentationRule shall report a block sequence that is the value of a mapping key and is not
+                  indented when the option indent-sequences is true.
+                justification: |
+                  A project that indents its lists below their keys requires it everywhere, and true is the default of
+                  yamllint.
+                tests:
+                  - IndentationRule_Check_IndentSequencesTrue_RequiresIndentedSequences
+
+              - id: YamlLint-IndentationRule-IndentSequencesFalse
+                title: >-
+                  The IndentationRule shall report a block sequence that is the value of a mapping key and is
+                  indented when the option indent-sequences is false.
+                justification: |
+                  A project that writes its lists at the indentation of their keys forbids the other style.
+                tests:
+                  - IndentationRule_Check_IndentSequencesFalse_RequiresUnindentedSequences
+
+              - id: YamlLint-IndentationRule-IndentSequencesWhatever
+                title: >-
+                  The IndentationRule shall accept a block sequence that is the value of a mapping key, indented
+                  or not, when the option indent-sequences is whatever.
+                justification: |
+                  A project that mixes both styles does not want either to be reported.
+                tests:
+                  - IndentationRule_Check_IndentSequencesWhatever_AcceptsBoth
+
+              - id: YamlLint-IndentationRule-IndentSequencesConsistent
+                title: >-
+                  The IndentationRule shall require every block sequence that is the value of a mapping key to be
+                  indented as the first one of the document is, when the option indent-sequences is consistent.
+                justification: |
+                  A project that accepts both styles, but not in the same file, lets the first list decide.
+                tests:
+                  - IndentationRule_Check_IndentSequencesConsistent_RequiresTheSameWay
+
+              - id: YamlLint-IndentationRule-FlowCollections
+                title: >-
+                  The IndentationRule shall check the lines inside a flow mapping or flow sequence that spans lines,
+                  and report a closing bracket or brace that starts its line and is not at the indentation of the
+                  line that opened the collection.
+                justification: |
+                  Flow collections that are written over several lines are indented like block collections, and
+                  yamllint checks them in the same way.
+                tests:
+                  - IndentationRule_Check_FlowCollections_ReportsWrongIndentation
+
+              - id: YamlLint-IndentationRule-ExplicitKeys
+                title: >-
+                  The IndentationRule shall check the keys and values of block mappings that are written with the
+                  question mark and colon indicators.
+                justification: |
+                  Explicit keys can hold collections and scalars on further lines, and their content is indented
+                  from the indicators.
+                tests:
+                  - IndentationRule_Check_ExplicitKeys_ReportsWrongIndentation
+
+              - id: YamlLint-IndentationRule-AnchorOrTag
+                title: >-
+                  The IndentationRule shall indent the value of a mapping key that starts with an anchor or a tag that
+                  ends its line like the value after it, and like the anchor or tag when the value is on the same line.
+                justification: |
+                  An anchor or tag is not content of its own, and yamllint indents the value that it describes.
+                tests:
+                  - IndentationRule_Check_AnchorOrTagBeforeValue_ReportsWrongIndentation
+
+              - id: YamlLint-IndentationRule-Spaces
+                title: >-
+                  The IndentationRule shall require each level of nesting to be indented by the number of spaces of
+                  the option spaces when it is a whole number of at least 1.
+                justification: |
+                  A project that indents by two or four spaces requires it, and a level that is indented by another
+                  number is reported.
+                tests:
+                  - IndentationRule_Check_Spaces_SetsTheIndentationOfEveryLevel
+
+              - id: YamlLint-IndentationRule-SpacesConsistent
+                title: >-
+                  The IndentationRule shall take the number of spaces of each level from the first nested level of the
+                  document when the option spaces is consistent, and require it for every other level of the document.
+                justification: |
+                  A project that does not care how far it indents, but wants it the same everywhere, lets the first
+                  level decide, and consistent is the default of yamllint.
+                tests:
+                  - IndentationRule_Check_SpacesConsistent_TakesTheFirstNestedLevel
+                  - IndentationRule_Check_NoOptions_UsesDefaults
+
+              - id: YamlLint-IndentationRule-SeparateChecks
+                title: >-
+                  The IndentationRule shall not carry the number of spaces or the style of sequences that one
+                  document showed over to the next document that it checks.
+                justification: |
+                  A rule is created once and checks many files, so the findings for a file must not depend on the files
+                  that were checked before it.
+                tests:
+                  - IndentationRule_Check_SameRuleTwice_DoesNotShareState
+
+              - id: YamlLint-IndentationRule-UnknownIndentation
+                title: >-
+                  The IndentationRule shall report the message "wrong indentation: expected at least N" for a block
+                  sequence under a mapping key that is not indented when the number of spaces is not known yet, where N
+                  is one more than the spaces found.
+                justification: |
+                  Nothing in the document says yet how far the sequence has to be indented, but it has to be indented,
+                  and yamllint reports it so.
+                tests:
+                  - IndentationRule_Check_SequenceNotIndentedBeforeSpacesKnown_ReportsExpectedAtLeast
+                  - IndentationRule_GetExpectedIndentation_UnknownIndentation_IsNegative
+
+              - id: YamlLint-IndentationRule-MultiLineStringsOff
+                title: >-
+                  The IndentationRule shall not check the continuation lines of scalars that span lines when the option
+                  check-multi-line-strings is false, which is the default.
+                justification: |
+                  The text of a scalar is content, and most projects do not constrain how it is wrapped.
+                tests:
+                  - IndentationRule_Check_MultiLineStringsOff_ReportsNothingForContinuationLines
+
+              - id: YamlLint-IndentationRule-PlainAndQuoted
+                title: >-
+                  The IndentationRule shall report a continuation line of a plain scalar that is not indented like the
+                  first character of the scalar, and of a quoted scalar that is not indented like the first character
+                  after its quote, when the option check-multi-line-strings is true.
+                justification: |
+                  A wrapped scalar is easier to read when its lines are aligned with its first line.
+                tests:
+                  - IndentationRule_Check_MultiLineStringsOn_PlainAndQuoted_ChecksContinuationLines
+
+              - id: YamlLint-IndentationRule-BlockScalars
+                title: >-
+                  The IndentationRule shall report a line of the content of a literal or folded scalar that is not
+                  indented by the number of spaces from its parent, when the option check-multi-line-strings is true.
+                justification: |
+                  The content of a block scalar is indented like a nested level, and a project that checks the content
+                  of multi-line strings checks it for every kind of scalar.
+                tests:
+                  - IndentationRule_Check_MultiLineStringsOn_BlockScalars_ChecksContent
+
+              - id: YamlLint-IndentationRule-BlankLines
+                title: >-
+                  The IndentationRule shall not treat a blank line inside a scalar as a continuation line, with either
+                  line ending.
+                justification: |
+                  A blank line has no indentation to check, and the finding must not depend on whether the file ends
+                  its lines with a carriage return and a line feed.
+                tests:
+                  - IndentationRule_Check_BlankLineInScalar_IsNotChecked
+
+              - id: YamlLint-IndentationRule-Comments
+                title: >-
+                  The IndentationRule shall not check the indentation of comments, and shall not take text that looks
+                  like a comment inside a scalar for one.
+                justification: |
+                  The comments-indentation rule checks comments, and yamllint does not report them here.
+                tests:
+                  - IndentationRule_Check_Comments_AreNotChecked
+
+              - id: YamlLint-IndentationRule-Documents
+                title: >-
+                  The IndentationRule shall check every document of a text that has several documents from column 0,
+                  and report nothing for an empty text, a text of comments, and a text of document markers.
+                justification: |
+                  A file with several documents is checked as a whole, and text without content has no lines to check.
+                tests:
+                  - IndentationRule_Check_Documents_ChecksEachDocumentFromZero
+
+              - id: YamlLint-IndentationRule-Options
+                title: >-
+                  The IndentationRule shall take the number of spaces from the document, require sequences under
+                  mapping keys to be indented, and not check multi-line scalars when the options are not set.
+                justification: |
+                  The defaults of yamllint make the rule usable without any option.
+                tests:
+                  - IndentationRule_Create_NoOptions_CreatesRuleWithId
+                  - IndentationRule_Check_NoOptions_UsesDefaults
+
+              - id: YamlLint-IndentationRule-OptionValues
+                title: >-
+                  The IndentationRule shall accept the values that yamllint documents for its options: the word
+                  consistent or a whole number of at least 1 for spaces, and true, false, whatever, or consistent for
+                  indent-sequences.
+                justification: |
+                  An existing yamllint configuration must load.
+                tests:
+                  - IndentationRule_Create_IndentSequencesValue_IsAccepted
+                  - IndentationRule_Create_SpacesBoundary_IsAccepted
+
+              - id: YamlLint-IndentationRule-SpacesInvalid
+                title: >-
+                  The IndentationRule shall reject a value of the option spaces that is neither the word consistent nor
+                  a whole number of at least 1, naming the option.
+                justification: |
+                  A value that the rule cannot use must be reported where it was made, not replaced by a default. Zero
+                  or fewer spaces have no meaning for a nested level.
+                tests:
+                  - IndentationRule_Create_SpacesInvalid_ReportsOptionProblem
+
+              - id: YamlLint-IndentationRule-IndentSequencesInvalid
+                title: >-
+                  The IndentationRule shall reject a value of the option indent-sequences that is neither a boolean nor
+                  one of the words whatever and consistent, naming the option.
+                justification: |
+                  A value that the rule cannot use must be reported where it was made, not replaced by a default.
+                tests:
+                  - IndentationRule_Create_IndentSequencesInvalid_ReportsOptionProblem
+
+              - id: YamlLint-IndentationRule-StringsInvalid
+                title: >-
+                  The IndentationRule shall reject a value of the option check-multi-line-strings that is not a
+                  boolean, naming the option.
+                justification: |
+                  A value that the rule cannot use must be reported where it was made, not replaced by a default.
+                tests:
+                  - IndentationRule_Create_CheckMultiLineStringsInvalid_ReportsOptionProblem
+
+              - id: YamlLint-IndentationRule-OptionsUnknown
+                title: >-
+                  The IndentationRule shall reject an option that it does not have, and report it together with the
+                  invalid options.
+                justification: |
+                  A misspelled option that is silently ignored makes the rule behave differently from what the user
+                  configured.
+                tests:
+                  - IndentationRule_Create_UnknownAndInvalidOptions_AreReportedTogether
+
+              - id: YamlLint-IndentationRule-LineEndings
+                title: >-
+                  The IndentationRule shall give the same findings for carriage return and line feed line endings as
+                  for line feed line endings, and for text without a final line break.
+                justification: |
+                  The findings must not depend on the line ending of the file.
+                tests:
+                  - IndentationRule_Check_CrlfAndLf_GiveSameFindings
+                  - IndentationRule_Check_NoFinalLineBreak_ReportsLikeWithOne
+
+              - id: YamlLint-IndentationRule-Position
+                title: >-
+                  The IndentationRule shall report columns that are not shifted by a character outside the Basic
+                  Multilingual Plane in the text.
+                justification: |
+                  yamllint counts positions in characters, so such a character must not move a finding.
+                tests:
+                  - IndentationRule_Check_Unicode_CountsCodePoints
+
+              - id: YamlLint-IndentationRule-SyntaxError
+                title: >-
+                  The IndentationRule shall check the tokens that were read before a syntax error and report nothing
+                  for a text whose scanner failed before its first tokens were settled, without throwing.
+                justification: |
+                  A file with a syntax error is still checked up to the error, and the error must not stop the linter.
+                tests:
+                  - IndentationRule_Check_TextWithSyntaxError_ChecksTokensBeforeTheError
+                  - IndentationRule_Check_FailureBeforeContent_ReportsNothing
+
+              - id: YamlLint-IndentationRule-NullDocument
+                title: >-
+                  The IndentationRule shall throw an argument null exception when the document given to it is null,
+                  when it is called.
+                justification: |
+                  A missing document is a programming error of the caller, and it must show at the call and not when
+                  the findings are read.
+                tests:
+                  - IndentationRule_Check_NullDocument_ThrowsArgumentNullException
+
+              - id: YamlLint-IndentationRule-ExpectedIndentation
+                title: >-
+                  The IndentationRule shall give, for every line that it checks, the number of spaces that the line has
+                  and the number that it should have, in the order of the tokens.
+                justification: |
+                  A fix that re-indents a document needs the indentation that the rule expects for each line, not only
+                  the lines that differ, and it must not have to compute the rule a second time.
+                tests:
+                  - IndentationRule_GetExpectedIndentation_Document_ListsFoundAndExpectedPerLine
+
+              - id: YamlLint-IndentationRule-ExpectedContinuation
+                title: >-
+                  The IndentationRule shall mark the lines that continue a scalar in the expected indentation that it
+                  gives, when the option check-multi-line-strings is true.
+                justification: |
+                  A fix changes the text of a scalar differently from the indentation of a line of content, so it has to
+                  tell them apart.
+                tests:
+                  - IndentationRule_GetExpectedIndentation_MultiLineStrings_ListsContinuationLines
+
+              - id: YamlLint-IndentationRule-ExpectedNullDocument
+                title: >-
+                  The IndentationRule shall throw an argument null exception when the document given to the method that
+                  gives the expected indentation is null.
+                justification: |
+                  A missing document is a programming error of the caller.
+                tests:
+                  - IndentationRule_GetExpectedIndentation_NullDocument_ThrowsArgumentNullException

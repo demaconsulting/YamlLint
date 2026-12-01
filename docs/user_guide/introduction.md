@@ -219,11 +219,11 @@ yamllint help line-length
 There are 23 topics: `getting-started`, `command-line`, `configuration`, `directives`, `output-formats`, `rules`,
 `syntax`, `fixing`, `self-validation`, and one for each rule that is checked (`line-length`, `trailing-spaces`,
 `new-line-at-end-of-file`, `new-lines`, `empty-lines`, `document-start`, `document-end`, `colons`, `commas`, `hyphens`,
-`braces`, `brackets`, `comments`, and `comments-indentation`). Every rule that appears in a report has a topic with the
-rule's name: it says what the rule checks, lists its options with their defaults, shows a failing and a corrected
-example, and explains how to fix the problem. The `rules` topic lists all 23 yamllint rules and which of them are
-checked, and `syntax` explains the problem that is reported for YAML that cannot be parsed. `--tag rule` lists the rule
-topics.
+`braces`, `brackets`, `comments`, `comments-indentation`, and `indentation`). Every rule that appears in a report has a
+topic with the rule's name: it says what the rule checks, lists its options with their defaults, shows a failing and a
+corrected example, and explains how to fix the problem. The `rules` topic lists all 23 yamllint rules and which of them
+are checked, and `syntax` explains the problem that is reported for YAML that cannot be parsed. `--tag rule` lists the
+rule topics.
 
 Add `--search <words>` to find a topic, `--example <name>` to print one example of a topic, and
 `--json` to get any help answer as JSON. `help` is a command, not an option: it must be the first
@@ -259,7 +259,7 @@ warnings and larger limits. A configuration without `extends` starts with no rul
 the base option by option.
 
 This table gives the level of each rule that is checked now in each preset (a rule that is off reports nothing). The
-nine rules that are not checked yet are accepted and listed by `yamllint help rules`.
+eight rules that are not checked yet are accepted and listed by `yamllint help rules`.
 
 | Rule | `default` | `relaxed` |
 | :--- | :--- | :--- |
@@ -273,6 +273,7 @@ nine rules that are not checked yet are accepted and listed by `yamllint help ru
 | `document-start` | warning | off |
 | `empty-lines` | error | warning |
 | `hyphens` | error | warning |
+| `indentation` | error | warning (`indent-sequences: consistent`) |
 | `line-length` | error | warning (`allow-non-breakable-inline-mappings: true`) |
 | `new-line-at-end-of-file` | error | error |
 | `new-lines` | error | error |
@@ -340,6 +341,7 @@ Every rule has a name, a level, and optionally options. `yamllint help <rule>` e
 | `colons` | Spaces before a colon (more than 0) or after it (more than 1), and after a question mark | error |
 | `commas` | Spaces before a comma (more than 0), or after it (fewer than 1 or more than 1) | error |
 | `hyphens` | More than 1 space after the hyphen of a list entry | error |
+| `indentation` | A line not indented like its level (by `spaces`, default `consistent`) | error |
 | `braces` | A flow mapping `{...}` that is forbidden, or has spaces inside the braces | error |
 | `brackets` | A flow sequence `[...]` that is forbidden, or has spaces inside the brackets | error |
 | `comments` | A comment with no space after `#`, or fewer than 2 spaces after content | warning |
@@ -352,6 +354,8 @@ The options of `line-length` are `max`, `allow-non-breakable-words` (default `tr
 - `colons`: `max-spaces-before` (0) and `max-spaces-after` (1).
 - `commas`: `max-spaces-before` (0), `min-spaces-after` (1), and `max-spaces-after` (1).
 - `hyphens`: `max-spaces-after` (1).
+- `indentation`: `spaces` (`consistent`; or a whole number from 1), `indent-sequences` (`true`; `false`, `whatever`, or
+  `consistent`), and `check-multi-line-strings` (`false`).
 - `braces` and `brackets`: `forbid` (`false`; `true` or `non-empty`), `min-spaces-inside` (0),
   `max-spaces-inside` (0), `min-spaces-inside-empty` (-1), and `max-spaces-inside-empty` (-1).
 - `comments`: `require-starting-space` (`true`), `ignore-shebangs` (`true`), and `min-spaces-from-content` (2).
@@ -359,18 +363,19 @@ The options of `line-length` are `max`, `allow-non-breakable-words` (default `tr
 
 Every option that counts spaces is an unquoted whole number from -1 up, and -1 switches that check off. For the
 empty-collection options of `braces` and `brackets`, -1 means that the option for a collection that is not empty
-applies. The `forbid` option takes `true`, `false`, or the word `non-empty`; `present`, `require-starting-space`,
-and `ignore-shebangs` take `true` or `false`. A value below -1, a fraction, a quoted number, or a word where a number
-is expected is a configuration error that names the option. The `default` preset makes `document-start`,
-`comments`, and `comments-indentation` warnings and leaves `document-end` off; the `relaxed` preset turns `comments`,
-`comments-indentation`, and `document-start` off and allows one space inside braces and brackets.
+applies. The `forbid` option takes `true`, `false`, or the word `non-empty`; `present`, `require-starting-space`, and
+`ignore-shebangs` take `true` or `false`. A value below -1, a fraction, a quoted number, or a word where a number is
+expected is a configuration error that names the option. `spaces` of `indentation` is a whole number from 1 or the word
+`consistent`, and `indent-sequences` takes `true`, `false`, `whatever`, or `consistent`. The `default` preset makes
+`document-start`, `comments`, and `comments-indentation` warnings and leaves `document-end` off; the `relaxed` preset
+turns `comments`, `comments-indentation`, and `document-start` off and allows one space inside braces and brackets.
 
 The always-on `syntax` problem reports YAML that cannot be parsed. Its column is approximate for some errors, and
 only `# yamllint disable-file` suppresses it.
 
 ## Rules Accepted But Not Yet Checked
 
-The following 9 rules are accepted in the configuration, with their options, so that a configuration written for
+The following 8 rules are accepted in the configuration, with their options, so that a configuration written for
 Python's yamllint loads and an unknown name is still caught. They are enabled and do nothing until a later
 version checks them; until then they have no fix either:
 
@@ -379,7 +384,6 @@ version checks them; until then they have no fix either:
 | `anchors` | error |
 | `empty-values` | disabled |
 | `float-values` | disabled |
-| `indentation` | error |
 | `key-duplicates` | error |
 | `key-ordering` | disabled |
 | `octal-values` | disabled |
@@ -403,7 +407,9 @@ The rules report the message and position of Python's yamllint 1.38. The differe
 - A carriage return that is not followed by a line feed, at the end of a file, is not a line break for the line rules,
   and the YAML parser reads it as one.
 - A value below -1 for an option that counts spaces is a configuration error; yamllint accepts it and then reports
-  every line.
+  every line. The same holds for a `spaces` of `indentation` below 1.
+- With `check-multi-line-strings`, a blank line with a carriage return inside a multi-line scalar is not a continuation
+  line for `indentation`, where yamllint reports it as not indented in a file with carriage return line feed endings.
 
 # Directives
 

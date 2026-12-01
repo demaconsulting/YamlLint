@@ -110,6 +110,7 @@ flowchart TD
     RuleCatalog --> ColonsRule
     RuleCatalog --> CommasRule
     RuleCatalog --> HyphensRule
+    RuleCatalog --> IndentationRule
     SourceDocument --> TokenStream
     TokenStream --> SourceDocument
     TokenStream --> YamlDotNet
@@ -141,6 +142,9 @@ flowchart TD
     HyphensRule --> SourceDocument
     HyphensRule --> TokenStream
     HyphensRule --> TokenSpacing
+    IndentationRule --> RuleOptions
+    IndentationRule --> SourceDocument
+    IndentationRule --> TokenStream
     TokenSpacing --> TokenStream
     BracesRule --> FlowCollectionRule
     BracesRule --> TokenStream
@@ -173,16 +177,17 @@ flowchart TD
     LineWrapper --> YamlDotNet
 ```
 
-`RuleCatalog` is the only unit that other subsystems use to obtain rules. It depends on `RuleOptions` (the
-creation result carries option problems, and rules are created from option values), on `SourceDocument` (the
-rule contract takes a document), and on the descriptor of each implemented rule. `RuleOptions` does not depend on any
-other unit of the subsystem. `SourceDocument` and `TokenStream` depend on each other: the document owns its token
-view and creates it on first use, and the token view uses the text and the position conversion of the document. Each
-rule unit implements the contract of `RuleCatalog`, reads its options through `RuleOptions`, and checks a
-`SourceDocument`; the rules for colons, commas, and hyphens, and `FlowCollectionRule`, measure the space between tokens
-with `TokenSpacing`, which depends on `TokenStream` for the tokens. `BracesRule` and `BracketsRule` derive from
-`FlowCollectionRule`, which holds their algorithm and options. The comment rules read the comment view of
-`TokenStream` and the tokens around each comment; `CommentsIndentationRule` also reads the lines of `SourceDocument`.
+`RuleCatalog` is the only unit that other subsystems use to obtain rules. It depends on `RuleOptions` (the creation
+result carries option problems, and rules are created from option values), on `SourceDocument` (the rule contract takes
+a document), and on the descriptor of each implemented rule. `RuleOptions` does not depend on any other unit of the
+subsystem. `SourceDocument` and `TokenStream` depend on each other: the document owns its token view and creates it on
+first use, and the token view uses the text and the position conversion of the document. Each rule unit implements the
+contract of `RuleCatalog`, reads its options through `RuleOptions`, and checks a `SourceDocument`; the rules for colons,
+commas, and hyphens, and `FlowCollectionRule`, measure the space between tokens with `TokenSpacing`, which depends on
+`TokenStream` for the tokens. `IndentationRule` reads the tokens and the text of the document, and also gives the
+indentation that it expects for every line to the library, for a fix. `BracesRule` and `BracketsRule` derive from
+`FlowCollectionRule`, which holds their algorithm and options. The comment rules read the comment view of `TokenStream`
+and the tokens around each comment; `CommentsIndentationRule` also reads the lines of `SourceDocument`.
 
 A rule becomes fixable by implementing `IFixableRule`, which extends `ILintRule`: its one analysis yields every finding
 together with the edits that remove it, and its `Check` returns the findings of that analysis, so the report and the fix
@@ -211,8 +216,9 @@ differences that are known, and accepted, are these, each with its cause.
   does not, or the reverse. The library stops at the first failure of the YAML scanner and checks only the tokens that
   are followed by two more tokens, because the scanner can still hold back tokens that depend on later text. yamllint
   holds back tokens in a similar way, but not at the same place, and the YAML scanner of YamlDotNet is stricter in a few
-  places (for example a comment that follows a plain scalar and is followed by more text, or a comment glued to a
-  closing bracket), so it stops earlier.
+  places (for example a comment that follows a plain scalar and is followed by more text, a comment glued to a
+  closing bracket, or the lines of a flow collection that start at the column of the block collection around it), so
+  it stops earlier.
 - **Text that YamlDotNet accepts.** The YAML parser accepts a bare document after the marker `...`, a tab after a value
   (`a:<tab>1`, `a: 1<tab># c`), and a line that starts with `: value`, where yamllint reports a syntax error. YamlDotNet
   follows YAML 1.2 where PyYAML follows YAML 1.1. The rules check such files and no `syntax` problem is reported, so a
@@ -224,7 +230,11 @@ differences that are known, and accepted, are these, each with its cause.
   from the text, so the missing line break makes no difference.
 - **A carriage return at the end of a file that is not followed by a line feed.** It is not a line break for the line
   rules, while the YAML scanner reads it as one, so the lines and the tokens can disagree at the end of such a file.
-- **A value below -1 for an option that counts spaces** is a configuration error; yamllint accepts it and then reports
-  every line.
+- **A value below -1 for an option that counts spaces**, and a `spaces` of `indentation` below 1, is a configuration
+  error; yamllint accepts it and then reports every line.
+- **A blank line with a carriage return inside a scalar**, which `indentation` does not check as a continuation line
+  with `check-multi-line-strings`; yamllint reports it in a file with carriage return line feed endings.
+- **A colon without a key** (`: value`), for which yamllint reports `cannot infer indentation: unexpected token`; the
+  scanner of YamlDotNet reads an empty key, so `indentation` has nothing to report.
 - **Several findings at the position of the syntax problem.** The library drops the first in the sorted order, and
   yamllint the first it generated; the number of findings is the same.
