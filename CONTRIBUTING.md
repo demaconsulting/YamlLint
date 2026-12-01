@@ -176,7 +176,7 @@ dotnet run --project src/DemaConsulting.YamlLint.Tool \
 
 `tools/YamlLint.Verify` compares the library with Python yamllint and checks the fixer over a corpus of real YAML. It
 is a development tool, not part of the shipped package, and needs `git` and `python` with `yamllint` and `PyYAML`
-installed (`pip install -r pip-requirements.txt` installs both).
+installed (for example `pip install yamllint PyYAML`; the repository's own lint and fix scripts do not use Python).
 
 ```pwsh
 # Fetch the corpus into .corpus (git-ignored, never committed; shallow, capped, commit SHAs recorded)
