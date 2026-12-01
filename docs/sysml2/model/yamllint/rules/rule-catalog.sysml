@@ -27,4 +27,6 @@ package YamlLint_RuleCatalog {
     dependency RuleCatalog to YamlLint_TrailingSpacesRule::TrailingSpacesRule;
     dependency RuleCatalog to YamlLint_NewLineAtEndOfFileRule::NewLineAtEndOfFileRule;
     dependency RuleCatalog to YamlLint_NewLinesRule::NewLinesRule;
+    dependency RuleCatalog to YamlLint_LineLengthRule::LineLengthRule;
+    dependency RuleCatalog to YamlLint_EmptyLinesRule::EmptyLinesRule;
 }

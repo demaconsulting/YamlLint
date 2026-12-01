@@ -26,6 +26,8 @@ input-files:
   - docs/verification/yamllint/rules/trailing-spaces-rule.md
   - docs/verification/yamllint/rules/new-line-at-end-of-file-rule.md
   - docs/verification/yamllint/rules/new-lines-rule.md
+  - docs/verification/yamllint/rules/line-length-rule.md
+  - docs/verification/yamllint/rules/empty-lines-rule.md
   - docs/verification/yamllint-tool.md
   - docs/verification/yamllint-tool/program.md
   - docs/verification/yamllint-tool/cli.md

@@ -53,11 +53,11 @@ created through the real catalog without options, with its own identifier and wi
 a problem that names an option that no rule has. This scenario is tested by
 `RulesSubsystem_ImplementedRules_CreateFromCatalog_AcceptDefaultsAndRejectUnknownOption`.
 
-**RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings**: A document with a trailing space, a
-carriage return and line feed on its first line, and no final terminator is checked with every implemented rule; each
-rule reports its own finding at its own line and column. This scenario is tested by
-`RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings`.
+**RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings**: A document with a trailing space and a
+carriage return and line feed on its first line, three blank lines, and a last line that is one character too long
+and has no final terminator is checked with every implemented rule; each rule reports its own finding at its own line
+and column. This scenario is tested by `RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings`.
 
-**RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports**: Three documents, each with exactly one kind of
+**RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports**: Five documents, each with exactly one kind of
 violation, are checked with every implemented rule; only the rule that the document violates reports. This scenario is
 tested by `RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports`.

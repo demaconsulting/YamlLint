@@ -1,0 +1,74 @@
+---
+# Software Unit Requirements for the LineLengthRule Unit
+#
+# The LineLengthRule unit implements the line-length rule: a line must not be longer than a limit, with
+# exceptions for words that cannot be broken. The recognition of a block mapping entry with a value that
+# has no space belongs to the unit.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        sections:
+          - title: LineLengthRule Unit Requirements
+            requirements:
+              - id: YamlLint-LineLengthRule-Detect
+                title: >-
+                  The LineLengthRule shall report the message "line too long (N > M characters)" for every line
+                  that is longer than the limit M in Unicode code points, without the line terminator, at the
+                  column M plus one, accepting a line of exactly M characters.
+                justification: |
+                  Long lines are hard to read and review. The reported length and column let the user see how
+                  far over the limit a line is, and counting characters rather than UTF-16 units and leaving
+                  out the terminator gives the same result as yamllint on every kind of text.
+                tests:
+                  - LineLengthRule_Check_DefaultLimit_ReportsLinesOverEighty
+                  - LineLengthRule_Check_MaxBoundary_IsInclusive
+                  - LineLengthRule_Check_AstralCharacters_CountOnceEach
+                  - LineLengthRule_Check_Terminators_AreNotCounted
+                  - LineLengthRule_Check_SeveralLongLines_ReportsEachInOrder
+                  - LineLengthRule_Check_LastLineWithoutTerminatorAndEmptyText_AreHandled
+                  - LineLengthRule_Check_SpacesInsideLongLine_IsReported
+                  - LineLengthRule_Check_OnlySpaces_IsReported
+                  - LineLengthRule_Check_NullDocument_ThrowsArgumentNullException
+
+              - id: YamlLint-LineLengthRule-NonBreakableWords
+                title: >-
+                  The LineLengthRule shall accept a line that is longer than the limit when it consists of one
+                  word without spaces, optionally after indentation and a comment marker or sequence marker,
+                  unless the option allow-non-breakable-words is false.
+                justification: |
+                  A long URL cannot be split across lines without changing its meaning, so a line that holds
+                  nothing else must not be reported. The same marker skipping as yamllint keeps the results
+                  the same.
+                tests:
+                  - LineLengthRule_Check_NonBreakableWord_AcceptedByDefault
+                  - LineLengthRule_Check_NonBreakableWordsDisabled_ReportsLongWord
+                  - LineLengthRule_Check_MarkerSkip_FollowsYamllint
+
+              - id: YamlLint-LineLengthRule-InlineMappings
+                title: >-
+                  The LineLengthRule shall, when the option allow-non-breakable-inline-mappings is true, also
+                  accept a line that is a block mapping entry whose value is a plain or quoted scalar without
+                  spaces, and shall then also allow non-breakable words.
+                justification: |
+                  A mapping entry with a long URL as its value has a space after the colon and cannot be split
+                  either. yamllint accepts such entries when asked to, and the option implies the one for
+                  words.
+                tests:
+                  - LineLengthRule_Check_InlineMapping_ReportedUnlessAllowed
+                  - LineLengthRule_Check_InlineMappingsImplyWords_AcceptsPlainWord
+                  - LineLengthRule_Check_InlineMappingForms_AcceptedOrReported
+                  - LineLengthRule_InlineMappingScanner_Forms_AreRecognized
+
+              - id: YamlLint-LineLengthRule-Options
+                title: >-
+                  The LineLengthRule shall accept the options max (a whole number of at least 0, default 80),
+                  allow-non-breakable-words (default true), and allow-non-breakable-inline-mappings (default
+                  false), and shall report every invalid value and every unknown option together.
+                justification: |
+                  A misspelled option or a value out of range must be reported when the configuration is
+                  loaded, not silently ignored, and defaults must make the rule usable without options.
+                tests:
+                  - LineLengthRule_Create_NoOptionsAndValidOptions_CreatesRule
+                  - LineLengthRule_Create_InvalidOptions_ReportsEveryProblem

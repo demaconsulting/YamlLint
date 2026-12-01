@@ -29,6 +29,8 @@ This document covers the verification design for the following software items:
     - **TrailingSpacesRule** — the trailing-spaces rule
     - **NewLineAtEndOfFileRule** — the new-line-at-end-of-file rule
     - **NewLinesRule** — the new-lines rule
+    - **LineLengthRule** — the line-length rule
+    - **EmptyLinesRule** — the empty-lines rule
 - **YamlLintTool** — system, subsystem, and unit verification:
   - **Program** — entry point and execution orchestrator
   - **Cli** subsystem

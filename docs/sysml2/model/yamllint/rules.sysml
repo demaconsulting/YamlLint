@@ -5,6 +5,8 @@ package YamlLint_RulesSubsystem {
     public import YamlLint_TrailingSpacesRule::*;
     public import YamlLint_NewLineAtEndOfFileRule::*;
     public import YamlLint_NewLinesRule::*;
+    public import YamlLint_LineLengthRule::*;
+    public import YamlLint_EmptyLinesRule::*;
     private import SoftwareItemMetadata::*;
 
     part def RulesSubsystem {
@@ -23,5 +25,7 @@ package YamlLint_RulesSubsystem {
         part trailingSpacesRule : TrailingSpacesRule;
         part newLineAtEndOfFileRule : NewLineAtEndOfFileRule;
         part newLinesRule : NewLinesRule;
+        part lineLengthRule : LineLengthRule;
+        part emptyLinesRule : EmptyLinesRule;
     }
 }

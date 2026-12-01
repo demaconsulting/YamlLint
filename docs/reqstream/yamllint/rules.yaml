@@ -66,6 +66,11 @@ sections:
               - YamlLint-NewLineAtEndOfFileRule-Detect
               - YamlLint-NewLinesRule-Detect
               - YamlLint-NewLinesRule-Platform
+              - YamlLint-LineLengthRule-Detect
+              - YamlLint-LineLengthRule-NonBreakableWords
+              - YamlLint-LineLengthRule-InlineMappings
+              - YamlLint-EmptyLinesRule-Detect
+              - YamlLint-EmptyLinesRule-StartAndEnd
             tests:
               - RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings
               - RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports
@@ -83,5 +88,7 @@ sections:
               - YamlLint-TrailingSpacesRule-Options
               - YamlLint-NewLineAtEndOfFileRule-Options
               - YamlLint-NewLinesRule-Options
+              - YamlLint-LineLengthRule-Options
+              - YamlLint-EmptyLinesRule-Options
             tests:
               - RulesSubsystem_ImplementedRules_CreateFromCatalog_AcceptDefaultsAndRejectUnknownOption

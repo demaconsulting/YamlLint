@@ -215,6 +215,35 @@ reviews:
       - "src/**/Rules/TrailingSpacesRule.cs"
       - "test/**/Rules/TrailingSpacesRuleTests.cs"
 
+  - id: YamlLint-Rules-LineLengthRule
+    title: Review that YamlLint Rules LineLengthRule Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/line-length-rule.yaml"
+      - "docs/design/yamllint/rules/line-length-rule.md"
+      - "docs/verification/yamllint/rules/line-length-rule.md"
+      - "src/**/Rules/LineLengthRule.cs"
+      - "src/**/Rules/InlineMappingScanner.cs"
+      - "test/**/Rules/LineLengthRuleTests.cs"
+
+  - id: YamlLint-Rules-EmptyLinesRule
+    title: Review that YamlLint Rules EmptyLinesRule Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/empty-lines-rule.yaml"
+      - "docs/design/yamllint/rules/empty-lines-rule.md"
+      - "docs/verification/yamllint/rules/empty-lines-rule.md"
+      - "src/**/Rules/EmptyLinesRule.cs"
+      - "test/**/Rules/EmptyLinesRuleTests.cs"
+
   - id: YamlLint-Rules-NewLineAtEndOfFileRule
     title: Review that YamlLint Rules NewLineAtEndOfFileRule Implementation is Correct
     context:

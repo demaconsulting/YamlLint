@@ -1,0 +1,51 @@
+### EmptyLinesRule
+
+![Rules Structure](RulesView.svg)
+
+#### Purpose
+
+`EmptyLinesRule` implements the yamllint rule `empty-lines`: a document must not contain too many consecutive blank
+lines. It limits the size of gaps inside a document and, separately, the blank lines at its start and its end.
+
+#### Data Model
+
+`EmptyLinesRule` is an internal sealed immutable class that implements `ILintRule`. It holds the three limits and
+exposes a static `RuleDescriptor` with the identifier `empty-lines`. The options are `max` (default 2), `max-start`
+(default 0), and `max-end` (default 0), each a whole number of at least 0.
+
+#### Key Methods
+
+**Descriptor.Create(options)**: Reads the three options through an `OptionReader` that knows exactly their names, so
+that an unknown option and a negative or non-numeric value are all reported together.
+
+**Check(document)**: Returns one finding for each run of blank lines that is longer than the limit that applies, on
+the last blank line of the run, in column 1, with the message `too many blank lines (N > M)`. The null check is done
+when the method is called.
+
+Algorithm, which follows yamllint and works on the text of the document with the offset of each line: a line is blank
+when it has no characters before its terminator and has a terminator (a line of spaces is not blank). (1) A blank
+line followed by another blank line with the same kind of terminator (the text at its offset starts with two line
+feeds, or with two carriage return and line feed pairs) is inside a run and is skipped, so only the last blank line of
+a run is examined; a different terminator kind in a run therefore ends the run for the purpose of reporting.
+(2) For the last blank line, count the line terminators in front of it: first the carriage return and line feed pairs,
+then the line feeds, which gives the number of blank lines in the run (the terminator that ends the line before the
+run is counted instead of the first blank line). (3) When the count reaches the start of the text, add one (the first
+line has no terminator in front of it) and use `max-start` instead of `max`. (4) When the terminator of the line is the
+last thing in the text, use `max-end`, which wins over `max-start`; the document that consists of one terminator is
+accepted. (5) Report when the count is larger than the limit.
+
+#### Error Handling
+
+Invalid options are reported as data by `Create`. A `null` document throws `ArgumentNullException`. There is no other
+failure mode.
+
+#### Dependencies
+
+- **RuleOptions** — `OptionReader` for the options, and `RuleCreation` for the creation result.
+- **SourceDocument** — the lines, their terminators, and the text of the document.
+- **RuleCatalog** — the `ILintRule`, `RuleFinding`, and `RuleDescriptor` contract.
+
+#### Callers
+
+- **RuleCatalog** — lists the descriptor and creates the rule.
+- **DocumentLinter** (linting subsystem, added with the engine) — runs the rule through the catalog.

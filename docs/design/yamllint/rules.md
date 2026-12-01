@@ -13,8 +13,9 @@ and the rule identifier.
 
 The subsystem contains the units `RuleCatalog` (the catalog, the rule contract, and the creation of rules from
 options), `RuleOptions` (the option values and the option reader), and `SourceDocument` (the line view of a text),
-and one unit for each implemented rule: `TrailingSpacesRule`, `NewLineAtEndOfFileRule`, and `NewLinesRule`. Each rule
-is a class that implements the rule contract plus one entry in the catalog, so adding a rule is a local change.
+and one unit for each implemented rule: `TrailingSpacesRule`, `NewLineAtEndOfFileRule`, `NewLinesRule`,
+`LineLengthRule`, and `EmptyLinesRule`. Each rule is a class that implements the rule contract plus one entry in the
+catalog, so adding a rule is a local change.
 
 ### Interfaces
 
@@ -64,12 +65,18 @@ flowchart TD
     RuleCatalog --> TrailingSpacesRule
     RuleCatalog --> NewLineAtEndOfFileRule
     RuleCatalog --> NewLinesRule
+    RuleCatalog --> LineLengthRule
+    RuleCatalog --> EmptyLinesRule
     TrailingSpacesRule --> RuleOptions
     TrailingSpacesRule --> SourceDocument
     NewLineAtEndOfFileRule --> RuleOptions
     NewLineAtEndOfFileRule --> SourceDocument
     NewLinesRule --> RuleOptions
     NewLinesRule --> SourceDocument
+    LineLengthRule --> RuleOptions
+    LineLengthRule --> SourceDocument
+    EmptyLinesRule --> RuleOptions
+    EmptyLinesRule --> SourceDocument
 ```
 
 `RuleCatalog` is the only unit that other subsystems use to obtain rules. It depends on `RuleOptions` (the

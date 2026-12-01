@@ -215,9 +215,9 @@ public class RulesSubsystemTests
     [Fact]
     public void RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings()
     {
-        // Arrange: a first line with a trailing space and a carriage return and line feed, and a last line without
-        // any terminator
-        var text = "a: 1 \r\nb: 2";
+        // Arrange: a first line with a trailing space and a carriage return and line feed, three blank lines, and
+        // a last line that is one character too long and has no terminator
+        var text = "a: 1 \r\n" + "\n\n\n" + "b: " + new string('x', 78);
 
         // Act: check with every implemented rule created from the catalog
         var findings = CheckWithImplementedRules(text);
@@ -225,7 +225,9 @@ public class RulesSubsystemTests
         // Assert: each rule reports its own finding at its own position
         Assert.Equal([new RuleFinding(1, 5, "trailing spaces")], findings["trailing-spaces"]);
         Assert.Equal([new RuleFinding(1, 6, "wrong new line character: expected \\n")], findings["new-lines"]);
-        Assert.Equal([new RuleFinding(2, 5, "no new line character at the end of file")], findings["new-line-at-end-of-file"]);
+        Assert.Equal([new RuleFinding(5, 82, "no new line character at the end of file")], findings["new-line-at-end-of-file"]);
+        Assert.Equal([new RuleFinding(5, 81, "line too long (81 > 80 characters)")], findings["line-length"]);
+        Assert.Equal([new RuleFinding(4, 1, "too many blank lines (3 > 2)")], findings["empty-lines"]);
     }
 
     /// <summary>
@@ -235,12 +237,14 @@ public class RulesSubsystemTests
     [Fact]
     public void RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports()
     {
-        // Arrange: three documents, each with exactly one kind of violation
+        // Arrange: five documents, each with exactly one kind of violation
         var documents = new Dictionary<string, string>
         {
             ["trailing-spaces"] = Yaml.Lines("a: 1 ", "b: 2"),
             ["new-line-at-end-of-file"] = Yaml.LinesWithoutFinalNewline("a: 1", "b: 2"),
-            ["new-lines"] = Yaml.LinesCrlf("a: 1", "b: 2")
+            ["new-lines"] = Yaml.LinesCrlf("a: 1", "b: 2"),
+            ["line-length"] = Yaml.Lines("a: 1", "a " + new string('b', 79)),
+            ["empty-lines"] = Yaml.Lines("a: 1", string.Empty, string.Empty, string.Empty, "b: 2")
         };
 
         // Act: check each document with every implemented rule
