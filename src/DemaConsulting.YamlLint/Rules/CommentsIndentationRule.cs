@@ -41,8 +41,12 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         a failure, and only those that follow a token that is followed by two more tokens. The rule instance
 ///         is immutable and safe for concurrent use; it is synchronous and cannot be canceled.
 ///     </para>
+///     <para>
+///         The fix indents the comment like the content after it, or like the content before it when that is
+///         nearer to the current indentation.
+///     </para>
 /// </remarks>
-internal sealed class CommentsIndentationRule : ILintRule
+internal sealed class CommentsIndentationRule : IFixableRule
 {
     /// <summary>
     ///     Initializes a new instance of the <see cref="CommentsIndentationRule"/> class.
@@ -58,25 +62,40 @@ internal sealed class CommentsIndentationRule : ILintRule
     {
         var reader = new OptionReader(options);
         return RuleCreation.FromReader(reader, () => new CommentsIndentationRule());
-    });
+    }, RuleFixability.Full);
 
     /// <inheritdoc/>
     public string Id => "comments-indentation";
+
+    /// <inheritdoc/>
+    public FixPhase Phase => FixPhase.Layout;
+
+    /// <inheritdoc/>
+    public DataRelaxation Relaxation => DataRelaxation.None;
 
     /// <inheritdoc/>
     public IEnumerable<RuleFinding> Check(SourceDocument document)
     {
         // Validate eagerly: an iterator method would only throw when the sequence is first enumerated
         ArgumentNullException.ThrowIfNull(document);
-        return CheckComments(document);
+        return AnalyzeComments(document).Select(fix => fix.Finding);
+    }
+
+    /// <inheritdoc/>
+    public IEnumerable<RuleFix> Analyze(SourceDocument document, FixContext context)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(context);
+        return AnalyzeComments(document);
     }
 
     /// <summary>
-    ///     Finds the comments on lines of their own that are not indented like the content around them.
+    ///     Finds the comments on lines of their own that are not indented like the content around them and the
+    ///     edits that indent them.
     /// </summary>
     /// <param name="document">The document.</param>
-    /// <returns>The findings in comment order.</returns>
-    private static IEnumerable<RuleFinding> CheckComments(SourceDocument document)
+    /// <returns>The fixes in comment order.</returns>
+    private static IEnumerable<RuleFix> AnalyzeComments(SourceDocument document)
     {
         var stream = document.Tokens;
         foreach (var comment in stream.Comments)
@@ -108,7 +127,12 @@ internal sealed class CommentsIndentationRule : ILintRule
             var indent = comment.Start.Column - 1;
             if (indent != previous && indent != next)
             {
-                yield return new RuleFinding(comment.Start.Line, comment.Start.Column, "comment not indented like content");
+                // The fix moves the comment to the nearer of the two accepted indentations, to the content after
+                // it when both are as near
+                var target = Math.Abs(indent - previous) < Math.Abs(indent - next) ? previous : next;
+                var line = document.Lines[comment.Start.Line - 1];
+                var finding = new RuleFinding(comment.Start.Line, comment.Start.Column, "comment not indented like content");
+                yield return RuleFix.Of(finding, TextEdit.Replace(line.StartIndex, comment.Start.Index, new string(' ', target)));
             }
         }
     }

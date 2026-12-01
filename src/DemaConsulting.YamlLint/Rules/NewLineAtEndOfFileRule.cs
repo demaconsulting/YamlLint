@@ -28,9 +28,10 @@ namespace DemaConsulting.YamlLint.Rules;
 ///     just after its last character. A file that is empty, or that ends with a line feed (or a carriage return
 ///     and line feed), complies. A last line that consists only of spaces is still a line without a terminator
 ///     and is reported. The rule has no options. It is stateless, so the one instance is immutable and safe for
-///     concurrent use; it is synchronous and cannot be canceled.
+///     concurrent use; it is synchronous and cannot be canceled. The fix appends the line terminator that the
+///     file already uses.
 /// </remarks>
-internal sealed class NewLineAtEndOfFileRule : ILintRule
+internal sealed class NewLineAtEndOfFileRule : IFixableRule
 {
     /// <summary>
     ///     The only instance of the rule, which has no state.
@@ -51,16 +52,40 @@ internal sealed class NewLineAtEndOfFileRule : ILintRule
     {
         var reader = new OptionReader(options);
         return RuleCreation.FromReader(reader, () => Instance);
-    });
+    }, RuleFixability.Full);
 
     /// <inheritdoc/>
     public string Id => "new-line-at-end-of-file";
 
     /// <inheritdoc/>
+    public FixPhase Phase => FixPhase.Layout;
+
+    /// <inheritdoc/>
+    public DataRelaxation Relaxation => DataRelaxation.None;
+
+    /// <inheritdoc/>
     public IEnumerable<RuleFinding> Check(SourceDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
+        return AnalyzeLast(document, FixContext.Default).Select(fix => fix.Finding);
+    }
 
+    /// <inheritdoc/>
+    public IEnumerable<RuleFix> Analyze(SourceDocument document, FixContext context)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(context);
+        return AnalyzeLast(document, context);
+    }
+
+    /// <summary>
+    ///     Checks the last line of the document.
+    /// </summary>
+    /// <param name="document">The document to check.</param>
+    /// <param name="context">The context that gives the terminator to append.</param>
+    /// <returns>The fix of the missing terminator, or nothing when the document complies.</returns>
+    private static List<RuleFix> AnalyzeLast(SourceDocument document, FixContext context)
+    {
         // Only the last line can lack a terminator, and a last line without a terminator is never empty
         if (document.Lines.Count == 0)
         {
@@ -68,8 +93,12 @@ internal sealed class NewLineAtEndOfFileRule : ILintRule
         }
 
         var last = document.Lines[^1];
-        return last.Terminator.Length == 0
-            ? [new RuleFinding(last.Number, last.Length + 1, "no new line character at the end of file")]
-            : [];
+        if (last.Terminator.Length > 0)
+        {
+            return [];
+        }
+
+        var finding = new RuleFinding(last.Number, last.Length + 1, "no new line character at the end of file");
+        return [RuleFix.Of(finding, TextEdit.Insert(document.Text.Length, context.NewLine))];
     }
 }

@@ -43,8 +43,13 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         that are followed by two more tokens. The rule instance is immutable and safe for concurrent use; it is
 ///         synchronous and cannot be canceled.
 ///     </para>
+///     <para>
+///         The fix replaces the gap with the allowed number of spaces. A fix that would make a plain key and its
+///         value one scalar (a limit of 0 after the colon of a block mapping) changes the loaded data and is
+///         refused by the fixing engine.
+///     </para>
 /// </remarks>
-internal sealed class ColonsRule : ILintRule
+internal sealed class ColonsRule : IFixableRule
 {
     /// <summary>
     ///     The most characters allowed before a colon, or <see cref="TokenSpacing.Off"/>.
@@ -77,26 +82,42 @@ internal sealed class ColonsRule : ILintRule
         var maxBefore = reader.ReadInteger("max-spaces-before", 0, minimum: TokenSpacing.Off);
         var maxAfter = reader.ReadInteger("max-spaces-after", 1, minimum: TokenSpacing.Off);
         return RuleCreation.FromReader(reader, () => new ColonsRule(maxBefore, maxAfter));
-    });
+    }, RuleFixability.Full);
 
     /// <inheritdoc/>
     public string Id => "colons";
+
+    /// <inheritdoc/>
+    public FixPhase Phase => FixPhase.Layout;
+
+    /// <inheritdoc/>
+    public DataRelaxation Relaxation => DataRelaxation.None;
 
     /// <inheritdoc/>
     public IEnumerable<RuleFinding> Check(SourceDocument document)
     {
         // Validate eagerly: an iterator method would only throw when the sequence is first enumerated
         ArgumentNullException.ThrowIfNull(document);
-        return CheckTokens(document.Tokens);
+        return AnalyzeTokens(document).Select(fix => fix.Finding);
+    }
+
+    /// <inheritdoc/>
+    public IEnumerable<RuleFix> Analyze(SourceDocument document, FixContext context)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(context);
+        return AnalyzeTokens(document);
     }
 
     /// <summary>
-    ///     Finds the colons and question marks that have too many spaces around them.
+    ///     Finds the colons and question marks that have too many spaces around them and the edits that remove
+    ///     the surplus spaces.
     /// </summary>
-    /// <param name="stream">The token view of the document.</param>
-    /// <returns>The findings in token order.</returns>
-    private IEnumerable<RuleFinding> CheckTokens(TokenStream stream)
+    /// <param name="document">The document to check.</param>
+    /// <returns>The fixes in token order.</returns>
+    private IEnumerable<RuleFix> AnalyzeTokens(SourceDocument document)
     {
+        var stream = document.Tokens;
         for (var i = 0; i < stream.CheckedCount; i++)
         {
             var token = stream.Tokens[i];
@@ -108,7 +129,7 @@ internal sealed class ColonsRule : ILintRule
                 // The colon of a mapping: the gap to the key before it and to the value after it
                 var before = previous is null
                     ? null
-                    : TokenSpacing.Between(previous, token, TokenSpacing.Off, _maxBefore, string.Empty, "too many spaces before colon");
+                    : TokenSpacing.Evaluate(document, previous, token, TokenSpacing.Off, _maxBefore, string.Empty, "too many spaces before colon");
                 if (before is not null)
                 {
                     yield return before.Value;
@@ -116,7 +137,7 @@ internal sealed class ColonsRule : ILintRule
 
                 var after = next is null
                     ? null
-                    : TokenSpacing.Between(token, next, TokenSpacing.Off, _maxAfter, string.Empty, "too many spaces after colon");
+                    : TokenSpacing.Evaluate(document, token, next, TokenSpacing.Off, _maxAfter, string.Empty, "too many spaces after colon");
                 if (after is not null)
                 {
                     yield return after.Value;
@@ -124,11 +145,12 @@ internal sealed class ColonsRule : ILintRule
             }
             else if (token.IsExplicitKey && next is not null)
             {
-                // The question mark of an explicit key follows the same limit as the colon
-                var after = TokenSpacing.Between(token, next, TokenSpacing.Off, _maxAfter, string.Empty, "too many spaces after question mark");
+                // The question mark of an explicit key follows the same limit as the colon; a block that starts
+                // behind it moves with the content when the gap shrinks
+                var after = TokenSpacing.Evaluate(document, token, next, TokenSpacing.Off, _maxAfter, string.Empty, "too many spaces after question mark");
                 if (after is not null)
                 {
-                    yield return after.Value;
+                    yield return FixEdits.WithReindent(after.Value, document, token, next);
                 }
             }
         }

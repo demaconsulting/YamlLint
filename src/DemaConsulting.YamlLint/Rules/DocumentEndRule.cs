@@ -41,8 +41,13 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         that are followed by two more tokens. The rule instance is immutable and safe for concurrent use; it is
 ///         synchronous and cannot be canceled.
 ///     </para>
+///     <para>
+///         The fix adds the marker on a line of its own, in front of the next start marker or at the end of the
+///         text, or removes the forbidden marker. A marker that is the only thing that separates two documents is
+///         needed, so removing it would change the loaded data and the fixing engine refuses that pass.
+///     </para>
 /// </remarks>
-internal sealed class DocumentEndRule : ILintRule
+internal sealed class DocumentEndRule : IFixableRule
 {
     /// <summary>
     ///     Whether the marker must be present (otherwise it must be absent).
@@ -64,25 +69,40 @@ internal sealed class DocumentEndRule : ILintRule
         var reader = new OptionReader(options, "present");
         var present = reader.ReadBoolean("present", true);
         return RuleCreation.FromReader(reader, () => new DocumentEndRule(present));
-    });
+    }, RuleFixability.Partial);
 
     /// <inheritdoc/>
     public string Id => "document-end";
+
+    /// <inheritdoc/>
+    public FixPhase Phase => FixPhase.Layout;
+
+    /// <inheritdoc/>
+    public DataRelaxation Relaxation => DataRelaxation.None;
 
     /// <inheritdoc/>
     public IEnumerable<RuleFinding> Check(SourceDocument document)
     {
         // Validate eagerly: an iterator method would only throw when the sequence is first enumerated
         ArgumentNullException.ThrowIfNull(document);
-        return CheckTokens(document);
+        return AnalyzeTokens(document, FixContext.Default).Select(fix => fix.Finding);
+    }
+
+    /// <inheritdoc/>
+    public IEnumerable<RuleFix> Analyze(SourceDocument document, FixContext context)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(context);
+        return AnalyzeTokens(document, context);
     }
 
     /// <summary>
-    ///     Finds the documents that violate the rule.
+    ///     Finds the documents that violate the rule and the edits that add or remove the marker.
     /// </summary>
     /// <param name="document">The document to check.</param>
-    /// <returns>The findings in token order.</returns>
-    private IEnumerable<RuleFinding> CheckTokens(SourceDocument document)
+    /// <param name="context">The context that gives the terminator to write with an added marker.</param>
+    /// <returns>The fixes in token order.</returns>
+    private IEnumerable<RuleFix> AnalyzeTokens(SourceDocument document, FixContext context)
     {
         var stream = document.Tokens;
         for (var i = 0; i < stream.CheckedCount; i++)
@@ -93,21 +113,30 @@ internal sealed class DocumentEndRule : ILintRule
             {
                 if (token.Kind == TokenKind.DocumentEnd)
                 {
-                    yield return new RuleFinding(token.Start.Line, token.Start.Column, "found forbidden document end \"...\"");
+                    var finding = new RuleFinding(token.Start.Line, token.Start.Column, "found forbidden document end \"...\"");
+                    yield return RuleFix.Of(finding, FixEdits.RemoveMarker(document, token));
                 }
             }
             else if (token.Kind == TokenKind.DocumentStart
                      && previous is not (TokenKind.StreamStart or TokenKind.DocumentEnd or TokenKind.Directive))
             {
-                // A marker that follows content ends the document before it without an end marker
-                yield return new RuleFinding(token.Start.Line, 1, "missing document end \"...\"");
+                // A marker that follows content ends the document before it without an end marker; the end
+                // marker goes on a line of its own in front of the line of the next start marker
+                var finding = new RuleFinding(token.Start.Line, 1, "missing document end \"...\"");
+                var lineStart = document.Lines[token.Start.Line - 1].StartIndex;
+                yield return RuleFix.Of(finding, TextEdit.Insert(lineStart, "..." + context.NewLine));
             }
             else if (token.Kind == TokenKind.StreamEnd
                      && previous is not (TokenKind.StreamStart or TokenKind.DocumentEnd))
             {
-                // The end of the stream is reported on the line of the last line feed, and not before line 1
+                // The end of the stream is reported on the line of the last line feed, and not before line 1; the
+                // end marker goes at the end of the text, after a line break when the text lacks one
                 var lineFeeds = document.Lines.Count(line => line.Terminator.Length > 0);
-                yield return new RuleFinding(Math.Max(1, lineFeeds), 1, "missing document end \"...\"");
+                var finding = new RuleFinding(Math.Max(1, lineFeeds), 1, "missing document end \"...\"");
+                var needsBreak = document.Lines.Count > 0 && document.Lines[^1].Terminator.Length == 0;
+                yield return RuleFix.Of(
+                    finding,
+                    TextEdit.Insert(document.Text.Length, (needsBreak ? context.NewLine : string.Empty) + "..." + context.NewLine));
             }
         }
     }

@@ -46,8 +46,15 @@ namespace DemaConsulting.YamlLint.Rules;
 ///     <para>
 ///         The rule instance is immutable and safe for concurrent use; it is synchronous and cannot be canceled.
 ///     </para>
+///     <para>
+///         The fix shortens a line without changing the data: it re-wraps comments, breaks plain, quoted, and
+///         folded scalars at single spaces, breaks flow collections after commas, moves a comment behind content
+///         to a line of its own, and as a last resort writes a value as a double-quoted scalar with escaped line
+///         breaks (<see cref="LineWrapPlanner"/>). A line that is none of these, such as a key that is too long, has
+///         no fix.
+///     </para>
 /// </remarks>
-internal sealed class LineLengthRule : ILintRule
+internal sealed class LineLengthRule : IFixableRule
 {
     /// <summary>
     ///     The longest accepted line, in characters.
@@ -90,10 +97,16 @@ internal sealed class LineLengthRule : ILintRule
 
         // Allowing inline mappings implies allowing non-breakable words
         return RuleCreation.FromReader(reader, () => new LineLengthRule(max, words || inlineMappings, inlineMappings));
-    });
+    }, RuleFixability.Partial);
 
     /// <inheritdoc/>
     public string Id => "line-length";
+
+    /// <inheritdoc/>
+    public FixPhase Phase => FixPhase.Wrapping;
+
+    /// <inheritdoc/>
+    public DataRelaxation Relaxation => DataRelaxation.None;
 
     /// <inheritdoc/>
     public IEnumerable<RuleFinding> Check(SourceDocument document)
@@ -101,6 +114,14 @@ internal sealed class LineLengthRule : ILintRule
         // Validate eagerly: an iterator method would only throw when the sequence is first enumerated
         ArgumentNullException.ThrowIfNull(document);
         return CheckLines(document);
+    }
+
+    /// <inheritdoc/>
+    public IEnumerable<RuleFix> Analyze(SourceDocument document, FixContext context)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(context);
+        return AnalyzeLines(document, context);
     }
 
     /// <summary>
@@ -113,6 +134,23 @@ internal sealed class LineLengthRule : ILintRule
         foreach (var line in document.Lines.Where(l => l.Length > _max && !IsAccepted(l.Text)))
         {
             yield return new RuleFinding(line.Number, _max + 1, $"line too long ({line.Length} > {_max} characters)");
+        }
+    }
+
+    /// <summary>
+    ///     Finds the lines that are too long and plans the edits that shorten them.
+    /// </summary>
+    /// <param name="document">The document to check.</param>
+    /// <param name="context">The context that gives the line terminator to write.</param>
+    /// <returns>One fix per line that is too long and not accepted, in line order; a line without a way to shorten it has no edits.</returns>
+    private IEnumerable<RuleFix> AnalyzeLines(SourceDocument document, FixContext context)
+    {
+        // The planner reads the tokens of the document, so it is only created when a line needs it
+        LineWrapPlanner? planner = null;
+        foreach (var finding in CheckLines(document))
+        {
+            planner ??= new LineWrapPlanner(document, _max, IsAccepted, context.NewLine);
+            yield return new RuleFix(finding, planner.Plan(document.Lines[finding.Line - 1]));
         }
     }
 

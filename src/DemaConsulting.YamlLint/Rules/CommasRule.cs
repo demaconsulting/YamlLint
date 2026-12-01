@@ -40,8 +40,12 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         that are followed by two more tokens. The rule instance is immutable and safe for concurrent use; it is
 ///         synchronous and cannot be canceled.
 ///     </para>
+///     <para>
+///         The fix replaces a gap with the allowed number of spaces, and moves a comma that starts its line to the
+///         end of the entry before it.
+///     </para>
 /// </remarks>
-internal sealed class CommasRule : ILintRule
+internal sealed class CommasRule : IFixableRule
 {
     /// <summary>
     ///     The most characters allowed before a comma, or <see cref="TokenSpacing.Off"/>.
@@ -82,26 +86,41 @@ internal sealed class CommasRule : ILintRule
         var minAfter = reader.ReadInteger("min-spaces-after", 1, minimum: TokenSpacing.Off);
         var maxAfter = reader.ReadInteger("max-spaces-after", 1, minimum: TokenSpacing.Off);
         return RuleCreation.FromReader(reader, () => new CommasRule(maxBefore, minAfter, maxAfter));
-    });
+    }, RuleFixability.Full);
 
     /// <inheritdoc/>
     public string Id => "commas";
+
+    /// <inheritdoc/>
+    public FixPhase Phase => FixPhase.Layout;
+
+    /// <inheritdoc/>
+    public DataRelaxation Relaxation => DataRelaxation.None;
 
     /// <inheritdoc/>
     public IEnumerable<RuleFinding> Check(SourceDocument document)
     {
         // Validate eagerly: an iterator method would only throw when the sequence is first enumerated
         ArgumentNullException.ThrowIfNull(document);
-        return CheckTokens(document.Tokens);
+        return AnalyzeTokens(document).Select(fix => fix.Finding);
+    }
+
+    /// <inheritdoc/>
+    public IEnumerable<RuleFix> Analyze(SourceDocument document, FixContext context)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(context);
+        return AnalyzeTokens(document);
     }
 
     /// <summary>
-    ///     Finds the commas that have too many or too few spaces around them.
+    ///     Finds the commas that have too many or too few spaces around them and the edits that fix the gaps.
     /// </summary>
-    /// <param name="stream">The token view of the document.</param>
-    /// <returns>The findings in token order.</returns>
-    private IEnumerable<RuleFinding> CheckTokens(TokenStream stream)
+    /// <param name="document">The document to check.</param>
+    /// <returns>The fixes in token order.</returns>
+    private IEnumerable<RuleFix> AnalyzeTokens(SourceDocument document)
     {
+        var stream = document.Tokens;
         for (var i = 0; i < stream.CheckedCount; i++)
         {
             var token = stream.Tokens[i];
@@ -113,14 +132,19 @@ internal sealed class CommasRule : ILintRule
             var previous = TokenSpacing.Previous(stream, i);
             if (previous is not null && previous.End.Line < token.Start.Line && _maxBefore != TokenSpacing.Off)
             {
-                // A comma that starts its line is always too far from the entry before it, whatever the limit is
-                yield return new RuleFinding(token.Start.Line, Math.Max(1, token.Start.Column - 1), "too many spaces before comma");
+                // A comma that starts its line is always too far from the entry before it, whatever the limit is;
+                // the fix moves the comma to the end of that entry
+                var finding = new RuleFinding(token.Start.Line, Math.Max(1, token.Start.Column - 1), "too many spaces before comma");
+                yield return RuleFix.Of(
+                    finding,
+                    TextEdit.Insert(previous.End.Index, ","),
+                    TextEdit.Delete(token.Start.Index, token.End.Index));
             }
             else
             {
                 var before = previous is null
                     ? null
-                    : TokenSpacing.Between(previous, token, TokenSpacing.Off, _maxBefore, string.Empty, "too many spaces before comma");
+                    : TokenSpacing.Evaluate(document, previous, token, TokenSpacing.Off, _maxBefore, string.Empty, "too many spaces before comma");
                 if (before is not null)
                 {
                     yield return before.Value;
@@ -130,7 +154,7 @@ internal sealed class CommasRule : ILintRule
             var next = TokenSpacing.Next(stream, i);
             var after = next is null
                 ? null
-                : TokenSpacing.Between(token, next, _minAfter, _maxAfter, "too few spaces after comma", "too many spaces after comma");
+                : TokenSpacing.Evaluate(document, token, next, _minAfter, _maxAfter, "too few spaces after comma", "too many spaces after comma");
             if (after is not null)
             {
                 yield return after.Value;

@@ -38,8 +38,13 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         accepted. The rule instance is immutable and safe for concurrent use; it is synchronous and cannot be
 ///         canceled.
 ///     </para>
+///     <para>
+///         The fix deletes the surplus blank lines of the run. The fix of a run that is part of a block scalar or
+///         of a multi-line quoted scalar would change the loaded data, so the fixing engine refuses it and the
+///         problem stays.
+///     </para>
 /// </remarks>
-internal sealed class EmptyLinesRule : ILintRule
+internal sealed class EmptyLinesRule : IFixableRule
 {
     /// <summary>
     ///     The most blank lines allowed in a row inside the document.
@@ -80,25 +85,39 @@ internal sealed class EmptyLinesRule : ILintRule
         var maxStart = reader.ReadInteger("max-start", 0);
         var maxEnd = reader.ReadInteger("max-end", 0);
         return RuleCreation.FromReader(reader, () => new EmptyLinesRule(max, maxStart, maxEnd));
-    });
+    }, RuleFixability.Partial);
 
     /// <inheritdoc/>
     public string Id => "empty-lines";
+
+    /// <inheritdoc/>
+    public FixPhase Phase => FixPhase.Layout;
+
+    /// <inheritdoc/>
+    public DataRelaxation Relaxation => DataRelaxation.None;
 
     /// <inheritdoc/>
     public IEnumerable<RuleFinding> Check(SourceDocument document)
     {
         // Validate eagerly: an iterator method would only throw when the sequence is first enumerated
         ArgumentNullException.ThrowIfNull(document);
-        return CheckLines(document);
+        return AnalyzeLines(document).Select(fix => fix.Finding);
+    }
+
+    /// <inheritdoc/>
+    public IEnumerable<RuleFix> Analyze(SourceDocument document, FixContext context)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(context);
+        return AnalyzeLines(document);
     }
 
     /// <summary>
-    ///     Finds the runs of blank lines that are too long.
+    ///     Finds the runs of blank lines that are too long and the edits that delete the surplus lines.
     /// </summary>
     /// <param name="document">The document to check.</param>
-    /// <returns>One finding per run that is too long, in line order.</returns>
-    private IEnumerable<RuleFinding> CheckLines(SourceDocument document)
+    /// <returns>One fix per run that is too long, in line order.</returns>
+    private IEnumerable<RuleFix> AnalyzeLines(SourceDocument document)
     {
         var text = document.Text;
         var offset = 0;
@@ -107,10 +126,10 @@ internal sealed class EmptyLinesRule : ILintRule
             // Only a blank line that ends with a terminator can end a run
             if (line.Text.Length == 0 && line.Terminator.Length > 0 && !ContinuesRun(text, offset))
             {
-                var finding = CheckRunEnd(text, offset, line.Number);
-                if (finding is not null)
+                var fix = CheckRunEnd(text, offset, line);
+                if (fix is not null)
                 {
-                    yield return finding.Value;
+                    yield return fix.Value;
                 }
             }
 
@@ -135,9 +154,9 @@ internal sealed class EmptyLinesRule : ILintRule
     /// </summary>
     /// <param name="text">The text of the document.</param>
     /// <param name="offset">The offset of the last blank line of the run in the text.</param>
-    /// <param name="lineNumber">The number of the last blank line of the run.</param>
-    /// <returns>The finding, or <see langword="null"/> when the run is allowed.</returns>
-    private RuleFinding? CheckRunEnd(string text, int offset, int lineNumber)
+    /// <param name="last">The last blank line of the run.</param>
+    /// <returns>The fix, or <see langword="null"/> when the run is allowed.</returns>
+    private RuleFix? CheckRunEnd(string text, int offset, SourceLine last)
     {
         // Count the terminators in front of the line: each belongs to one line of the run, and the first of them
         // ends the line before the run
@@ -176,9 +195,22 @@ internal sealed class EmptyLinesRule : ILintRule
             limit = _maxEnd;
         }
 
-        return blankLines > limit
-            ? new RuleFinding(lineNumber, 1, $"too many blank lines ({blankLines} > {limit})")
-            : null;
+        if (blankLines <= limit)
+        {
+            return null;
+        }
+
+        // The fix deletes the surplus terminators from the end of the run, which leaves the allowed number of
+        // blank lines and keeps the terminator of the line in front of the run
+        var finding = new RuleFinding(last.Number, 1, $"too many blank lines ({blankLines} > {limit})");
+        var end = offset + last.Terminator.Length;
+        var deleteFrom = end;
+        for (var surplus = blankLines - limit; surplus > 0 && deleteFrom > 0; surplus--)
+        {
+            deleteFrom -= deleteFrom >= 2 && text[deleteFrom - 2] == '\r' && text[deleteFrom - 1] == '\n' ? 2 : 1;
+        }
+
+        return RuleFix.Of(finding, TextEdit.Delete(deleteFrom, end));
     }
 
     /// <summary>

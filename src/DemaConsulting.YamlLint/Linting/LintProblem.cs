@@ -44,10 +44,18 @@ namespace DemaConsulting.YamlLint.Linting;
 /// <param name="Level">The level at which the problem is reported.</param>
 /// <param name="RuleId">The identifier of the rule that found the problem, such as <c>line-length</c>, or <c>syntax</c>.</param>
 /// <param name="Message">The message that describes the problem, using the wording of yamllint.</param>
+/// <param name="Fixable">
+///     <see langword="true"/> when the fixing engine has a fix for this problem, so that <c>YamlFixer</c> (in the
+///     <c>DemaConsulting.YamlLint.Fixing</c> namespace) will try it; <see langword="false"/> otherwise, which is
+///     the value of every problem of a rule without a fix, of a kind of problem that the fix of a rule leaves
+///     to the user, and of the <c>syntax</c> problem. The fix of a problem is still refused when it would change
+///     the loaded data of the file. The default is <see langword="false"/>.
+/// </param>
 public sealed record LintProblem(
     string FilePath,
     int Line,
     int Column,
     RuleLevel Level,
     string RuleId,
-    string Message);
+    string Message,
+    bool Fixable = false);

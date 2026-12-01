@@ -32,8 +32,10 @@ namespace DemaConsulting.YamlLint.Rules;
 ///     reported. The carriage return of a carriage return and line feed terminator is not part of the line
 ///     and is never reported. The rule has no options. It is stateless, so the one instance is immutable and
 ///     safe for concurrent use; it is synchronous and cannot be canceled.
+///     The fix deletes the run of whitespace that ends the line. The lines of block scalar content have no fix,
+///     because their trailing spaces are part of the loaded data.
 /// </remarks>
-internal sealed class TrailingSpacesRule : ILintRule
+internal sealed class TrailingSpacesRule : IFixableRule
 {
     /// <summary>
     ///     The characters that Python's <c>string.whitespace</c> contains, which yamllint treats as whitespace
@@ -60,26 +62,42 @@ internal sealed class TrailingSpacesRule : ILintRule
     {
         var reader = new OptionReader(options);
         return RuleCreation.FromReader(reader, () => Instance);
-    });
+    }, RuleFixability.Partial);
 
     /// <inheritdoc/>
     public string Id => "trailing-spaces";
+
+    /// <inheritdoc/>
+    public FixPhase Phase => FixPhase.Layout;
+
+    /// <inheritdoc/>
+    public DataRelaxation Relaxation => DataRelaxation.None;
 
     /// <inheritdoc/>
     public IEnumerable<RuleFinding> Check(SourceDocument document)
     {
         // Validate eagerly: an iterator method would only throw when the sequence is first enumerated
         ArgumentNullException.ThrowIfNull(document);
-        return CheckLines(document);
+        return AnalyzeLines(document).Select(fix => fix.Finding);
+    }
+
+    /// <inheritdoc/>
+    public IEnumerable<RuleFix> Analyze(SourceDocument document, FixContext context)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(context);
+        return AnalyzeLines(document);
     }
 
     /// <summary>
-    ///     Finds the lines that end with spaces or tabs.
+    ///     Finds the lines that end with spaces or tabs and the edits that remove the spaces.
     /// </summary>
     /// <param name="document">The document to check.</param>
-    /// <returns>One finding per line with trailing spaces, in line order.</returns>
-    private static IEnumerable<RuleFinding> CheckLines(SourceDocument document)
+    /// <returns>One fix per line with trailing spaces, in line order.</returns>
+    private static IEnumerable<RuleFix> AnalyzeLines(SourceDocument document)
     {
+        // The block scalar lines are only looked up when a finding needs them
+        HashSet<int>? blockLines = null;
         foreach (var line in document.Lines)
         {
             // Walk back over the whitespace that ends the line; the run only counts as trailing spaces when it
@@ -93,7 +111,13 @@ internal sealed class TrailingSpacesRule : ILintRule
 
             if (start != text.Length && text[start] is ' ' or '\t')
             {
-                yield return new RuleFinding(line.Number, line.ColumnOf(start), "trailing spaces");
+                var finding = new RuleFinding(line.Number, line.ColumnOf(start), "trailing spaces");
+                blockLines ??= BlockScalarContent.Lines(document);
+
+                // The trailing spaces of block scalar content are data, so nothing is deleted there
+                yield return blockLines.Contains(line.Number)
+                    ? RuleFix.Unfixable(finding)
+                    : RuleFix.Of(finding, TextEdit.Delete(line.StartIndex + start, line.StartIndex + text.Length));
             }
         }
     }

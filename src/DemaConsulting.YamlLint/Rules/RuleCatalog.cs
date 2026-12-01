@@ -130,6 +130,20 @@ public static class RuleCatalog
         ruleId is not null && Array.BinarySearch(ImplementedIds, ruleId, StringComparer.Ordinal) >= 0;
 
     /// <summary>
+    ///     Gets how much of what a rule reports the fixing engine can fix.
+    /// </summary>
+    /// <param name="ruleId">The rule name; compared case-sensitively.</param>
+    /// <returns>
+    ///     The fixability of the rule; <see cref="RuleFixability.None"/> for a rule that is not implemented yet,
+    ///     for a name that is not a rule, and for <see langword="null"/>.
+    /// </returns>
+    public static RuleFixability GetFixability(string ruleId) =>
+        ruleId is null
+            ? RuleFixability.None
+            : ImplementedDescriptors.FirstOrDefault(d => string.Equals(d.Id, ruleId, StringComparison.Ordinal))?.Fixability
+              ?? RuleFixability.None;
+
+    /// <summary>
     ///     Creates a rule from its name and explicitly set options.
     /// </summary>
     /// <param name="id">The rule name. Must be a name in <see cref="RuleIds"/>.</param>

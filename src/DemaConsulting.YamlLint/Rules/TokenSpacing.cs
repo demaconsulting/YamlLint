@@ -94,6 +94,55 @@ internal static class TokenSpacing
     }
 
     /// <summary>
+    ///     Checks the characters between two neighboring tokens and builds the edit that puts the gap right.
+    /// </summary>
+    /// <param name="document">The document that the tokens were read from. Must not be <see langword="null"/>.</param>
+    /// <param name="first">The token on the left. Must not be <see langword="null"/>.</param>
+    /// <param name="second">The token on the right. Must not be <see langword="null"/>.</param>
+    /// <param name="minimum">The fewest characters allowed between the tokens, or <see cref="Off"/>.</param>
+    /// <param name="maximum">The most characters allowed between the tokens, or <see cref="Off"/>.</param>
+    /// <param name="tooFew">The message when there are fewer characters than <paramref name="minimum"/>.</param>
+    /// <param name="tooMany">The message when there are more characters than <paramref name="maximum"/>.</param>
+    /// <returns>
+    ///     <see langword="null"/> when <see cref="Between"/> finds nothing; otherwise the finding of
+    ///     <see cref="Between"/> with the edit that replaces the gap by the allowed number of spaces (the
+    ///     maximum for a gap that is too wide, the minimum for one that is too narrow). The finding has no edit
+    ///     when the gap is not made of spaces and tabs only.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">
+    ///     Thrown when <paramref name="document"/>, <paramref name="first"/>, <paramref name="second"/>,
+    ///     <paramref name="tooFew"/>, or <paramref name="tooMany"/> is <see langword="null"/>.
+    /// </exception>
+    public static RuleFix? Evaluate(
+        SourceDocument document,
+        SourceToken first,
+        SourceToken second,
+        int minimum,
+        int maximum,
+        string tooFew,
+        string tooMany)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+
+        var finding = Between(first, second, minimum, maximum, tooFew, tooMany);
+        if (finding is null)
+        {
+            return null;
+        }
+
+        // Only a gap of blanks is replaced, so that a fix can never delete content
+        var gapStart = first.End.Index;
+        var gapEnd = second.Start.Index;
+        if (gapEnd < gapStart || document.Text.AsSpan(gapStart, gapEnd - gapStart).ContainsAnyExcept(' ', '\t'))
+        {
+            return RuleFix.Unfixable(finding.Value);
+        }
+
+        var target = maximum != Off && gapEnd - gapStart > maximum ? maximum : minimum;
+        return RuleFix.Of(finding.Value, TextEdit.Replace(gapStart, gapEnd, new string(' ', target)));
+    }
+
+    /// <summary>
     ///     Gets the token before a token of a stream.
     /// </summary>
     /// <param name="stream">The token view. Must not be <see langword="null"/>.</param>

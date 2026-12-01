@@ -51,5 +51,5 @@ internal sealed class BracketsRule : FlowCollectionRule
     ///     <c>forbid</c>, <c>min-spaces-inside</c>, <c>max-spaces-inside</c>, <c>min-spaces-inside-empty</c>, and
     ///     <c>max-spaces-inside-empty</c>.
     /// </summary>
-    public static RuleDescriptor Descriptor { get; } = new("brackets", options => CreateRule(options, o => new BracketsRule(o)));
+    public static RuleDescriptor Descriptor { get; } = new("brackets", options => CreateRule(options, o => new BracketsRule(o)), RuleFixability.Partial);
 }

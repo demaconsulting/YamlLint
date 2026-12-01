@@ -104,6 +104,32 @@ internal static class SourceReader
     }
 
     /// <summary>
+    ///     Encodes a text in the encoding of the file that it was read from, with the same byte order mark.
+    /// </summary>
+    /// <param name="text">The text to encode. Must not be <see langword="null"/>.</param>
+    /// <param name="original">
+    ///     The bytes that the text was decoded from; they decide the encoding and the byte order mark. Must not
+    ///     be <see langword="null"/>.
+    /// </param>
+    /// <returns>
+    ///     The bytes of the text: the byte order mark of <paramref name="original"/> when it has one, followed by
+    ///     the text in the same encoding (UTF-8 when there was no mark).
+    /// </returns>
+    /// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
+    public static byte[] Encode(string text, byte[] original)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        ArgumentNullException.ThrowIfNull(original);
+
+        var (encoding, markLength, _) = Detect(original);
+        var body = encoding.GetBytes(text);
+        var result = new byte[markLength + body.Length];
+        original.AsSpan(0, markLength).CopyTo(result);
+        body.CopyTo(result, markLength);
+        return result;
+    }
+
+    /// <summary>
     ///     Finds the encoding of the bytes from their byte order mark.
     /// </summary>
     /// <param name="bytes">The content of the file.</param>

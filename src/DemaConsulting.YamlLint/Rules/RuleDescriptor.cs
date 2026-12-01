@@ -34,6 +34,12 @@ namespace DemaConsulting.YamlLint.Rules;
 ///     The factory that validates the explicitly set options (rule defaults apply to options that are absent)
 ///     and creates the rule.
 /// </param>
+/// <param name="Fixability">
+///     How much of what the rule reports the fixing engine can fix; <see cref="RuleFixability.None"/> for a
+///     rule that does not implement <see cref="IFixableRule"/>. A rule that implements the interface must
+///     state <see cref="RuleFixability.Partial"/> or <see cref="RuleFixability.Full"/>.
+/// </param>
 internal sealed record RuleDescriptor(
     string Id,
-    Func<IReadOnlyDictionary<string, OptionValue>, RuleCreation> Create);
+    Func<IReadOnlyDictionary<string, OptionValue>, RuleCreation> Create,
+    RuleFixability Fixability = RuleFixability.None);
