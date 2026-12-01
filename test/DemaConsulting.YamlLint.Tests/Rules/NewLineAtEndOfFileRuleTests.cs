@@ -179,4 +179,171 @@ public class NewLineAtEndOfFileRuleTests
         Assert.Equal("type", Assert.Single(rejected.Problems).OptionName);
         Assert.Throws<ArgumentNullException>(() => created.Rule!.Check(null!));
     }
+
+    /// <summary>
+    ///     Analyzes a text with the rule and the given fix context.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="context">The fix context, or <see langword="null"/> for the one that fits the document.</param>
+    /// <returns>The fixes.</returns>
+    private static List<RuleFix> Analyze(string text, FixContext? context = null) =>
+        RuleFixing.Analyze(NewLineAtEndOfFileRule.Descriptor, text, context ?? FixContext.For(SourceDocument.Create(text)));
+
+    /// <summary>
+    ///     Validates that the fix appends the line terminator of the context at the end of the text.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 1", "\n", "a: 1\n")]
+    [InlineData("a: 1", "\r\n", "a: 1\r\n")]
+    [InlineData("a: 1\nb: 2", "\n", "a: 1\nb: 2\n")]
+    [InlineData("a: 1\r\nb: 2", "\r\n", "a: 1\r\nb: 2\r\n")]
+    [InlineData("a: 1\r\nb: 2", "\n", "a: 1\r\nb: 2\n")]
+    [InlineData("   ", "\n", "   \n")]
+    [InlineData("# comment", "\n", "# comment\n")]
+    [InlineData("a: \U0001F600", "\n", "a: \U0001F600\n")]
+    public void NewLineAtEndOfFileRule_Analyze_MissingFinalTerminator_AppendsTheContextTerminator(string text, string newLine, string expected)
+    {
+        // Arrange: a document whose last line has no terminator
+
+        // Act: analyze with a context that writes the given terminator
+        var fixes = Analyze(text, new FixContext(newLine));
+
+        // Assert: one fixable finding, whose only edit is the insertion at the end of the text
+        var fix = Assert.Single(fixes);
+        Assert.True(fix.IsFixable);
+        Assert.Equal([TextEdit.Insert(text.Length, newLine)], fix.Edits);
+        Assert.Equal(expected, RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates that the context made for the document writes the terminator that the document uses.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 1\nb: 2", "\n")]
+    [InlineData("a: 1\r\nb: 2", "\r\n")]
+    [InlineData("a: 1", "\n")]
+    public void NewLineAtEndOfFileRule_Analyze_ContextOfDocument_UsesTheDocumentsTerminator(string text, string newLine)
+    {
+        // Arrange: a document with no final terminator
+
+        // Act: analyze with the context that is made for the document
+        var fix = Assert.Single(Analyze(text));
+
+        // Assert: the terminator of the document is appended
+        Assert.Equal([TextEdit.Insert(text.Length, newLine)], fix.Edits);
+    }
+
+    /// <summary>
+    ///     Validates that a document that ends with a terminator, and the empty document, have no fix.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 1\n")]
+    [InlineData("a: 1\r\n")]
+    [InlineData("\n")]
+    [InlineData("")]
+    [InlineData("a: 1\n\n\n")]
+    public void NewLineAtEndOfFileRule_Analyze_FinalTerminatorPresent_ReturnsNoFixes(string text)
+    {
+        // Arrange: a text that ends with a terminator, or is empty
+
+        // Act: analyze
+        var fixes = Analyze(text);
+
+        // Assert: nothing
+        Assert.Empty(fixes);
+    }
+
+    /// <summary>
+    ///     Validates the contract of a fixable rule: layout phase, no relaxation, and null arguments rejected.
+    /// </summary>
+    [Fact]
+    public void NewLineAtEndOfFileRule_Analyze_Contract_PhaseRelaxationAndNullArguments()
+    {
+        // Arrange: the rule and a document
+        var rule = RuleFixing.Create(NewLineAtEndOfFileRule.Descriptor);
+        var document = SourceDocument.Create("a: 1\n");
+
+        // Act and assert: phase, relaxation, and the named null arguments
+        Assert.Equal(FixPhase.Layout, rule.Phase);
+        Assert.Equal(DataRelaxation.None, rule.Relaxation);
+        Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!, FixContext.Default)).ParamName);
+        Assert.Equal("context", Assert.Throws<ArgumentNullException>(() => rule.Analyze(document, null!)).ParamName);
+    }
+
+    /// <summary>
+    ///     Validates that the fix adds the terminator and leaves nothing to report.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 1", "a: 1\n")]
+    [InlineData("a: 1\r\nb: 2", "a: 1\r\nb: 2\r\n")]
+    [InlineData("a: 1\n---\nb: 2", "a: 1\n---\nb: 2\n")]
+    [InlineData("a: [1, 2]", "a: [1, 2]\n")]
+    [InlineData("a: 1 # note", "a: 1 # note\n")]
+    [InlineData("a: 'x\n  y'", "a: 'x\n  y'\n")]
+    [InlineData("- a\n- b", "- a\n- b\n")]
+    [InlineData("a: 1\n", "a: 1\n")]
+    [InlineData("", "")]
+    public void NewLineAtEndOfFileRule_Fix_MissingFinalTerminator_IsAppended(string text, string expected)
+    {
+        // Arrange: a document in block, flow, multi-document, and CRLF forms
+
+        // Act: fix with only this rule enabled
+        var fixedFile = FixSupport.FixOnly(text, "new-line-at-end-of-file");
+
+        // Assert: the terminator of the document is at the end, and nothing remains
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+    }
+
+    /// <summary>
+    ///     Validates that the text of a block scalar that ends the document is fixed or refused, but that the data
+    ///     is never changed.
+    /// </summary>
+    [Fact]
+    public void NewLineAtEndOfFileRule_Fix_BlockScalarAtEndOfText_NeverChangesTheData()
+    {
+        // Arrange: a literal scalar whose last line has no terminator
+        const string text = "a: |\n  x";
+
+        // Act: fix with only this rule enabled; the shared checks verify that the loaded data is the same
+        var fixedFile = FixSupport.FixOnly(text, "new-line-at-end-of-file");
+
+        // Assert: either the terminator was added, or the fix was refused and the text stayed
+        Assert.True(
+            fixedFile.FixedText == "a: |\n  x\n" || (fixedFile.FixedText == text && fixedFile.RefusedFixes.Count > 0),
+            "The terminator must be added or the fix refused.");
+    }
+
+    /// <summary>
+    ///     Validates that a rule that is disabled by a directive is not fixed.
+    /// </summary>
+    [Fact]
+    public void NewLineAtEndOfFileRule_Fix_DisabledByDirective_LeavesTheTextUnchanged()
+    {
+        // Arrange: a document without a final terminator, in a region where the rule is disabled
+        var text = Yaml.LinesWithoutFinalNewline("# yamllint disable rule:new-line-at-end-of-file", "a: 1");
+
+        // Act: fix
+        var fixedFile = FixSupport.FixOnly(text, "new-line-at-end-of-file");
+
+        // Assert: unchanged
+        Assert.Equal(text, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+    }
+
+    /// <summary>
+    ///     Validates that a document with a syntax error is not changed.
+    /// </summary>
+    [Fact]
+    public void NewLineAtEndOfFileRule_Fix_SyntaxError_LeavesTheTextUnchanged()
+    {
+        // Arrange: an unclosed flow sequence without a final terminator
+        const string text = "a: [1, 2";
+
+        // Act: fix
+        var fixedFile = FixSupport.FixOnly(text, "new-line-at-end-of-file");
+
+        // Assert: unchanged
+        Assert.Equal(text, fixedFile.FixedText);
+    }
 }

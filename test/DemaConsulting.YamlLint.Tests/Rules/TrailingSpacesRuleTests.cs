@@ -264,4 +264,272 @@ public class TrailingSpacesRuleTests
         // Act and assert: the call itself throws
         Assert.Throws<ArgumentNullException>(() => rule.Check(null!));
     }
+
+    /// <summary>
+    ///     Analyzes a text with the rule, through the contract of the fixable rules.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The fixes.</returns>
+    private static List<RuleFix> Analyze(string text) => RuleFixing.Analyze(TrailingSpacesRule.Descriptor, text);
+
+    /// <summary>
+    ///     Validates that the fix of trailing spaces deletes exactly the run of whitespace at the end of the line.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 1   \nb: 2\n", 4, 7)]
+    [InlineData("a: 1\t\n", 4, 5)]
+    [InlineData("a: 1 \t \t\n", 4, 8)]
+    [InlineData("a: 1   \r\nb: 2\r\n", 4, 7)]
+    [InlineData("a: 1  ", 4, 6)]
+    [InlineData("   \n", 0, 3)]
+    [InlineData("a: 1 \f\n", 4, 6)]
+    [InlineData("a: 1 \v \n", 4, 7)]
+    public void TrailingSpacesRule_Analyze_TrailingWhitespace_DeletesTheWholeRun(string text, int start, int end)
+    {
+        // Arrange: a line that ends with a run of spaces, tabs, or other whitespace
+
+        // Act: analyze the document
+        var fixes = Analyze(text);
+
+        // Assert: one fixable finding whose edit deletes the run and not the line terminator
+        var fix = Assert.Single(fixes);
+        Assert.True(fix.IsFixable);
+        Assert.Equal([TextEdit.Delete(start, end)], fix.Edits);
+    }
+
+    /// <summary>
+    ///     Validates that every line with trailing spaces has its own fix.
+    /// </summary>
+    [Fact]
+    public void TrailingSpacesRule_Analyze_SeveralLines_HaveOneFixEach()
+    {
+        // Arrange: three lines of which two end with spaces
+        var text = Yaml.Lines("a: 1  ", "b: 2", "c: 3 ");
+
+        // Act: analyze and apply
+        var fixes = Analyze(text);
+
+        // Assert: two fixes, and the text without the spaces
+        Assert.Equal([1, 3], fixes.Select(f => f.Finding.Line));
+        Assert.All(fixes, f => Assert.Single(f.Edits));
+        Assert.Equal(Yaml.Lines("a: 1", "b: 2", "c: 3"), RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates that a line that is not a trailing-space problem has no fix: a lone form feed, a line that
+    ///     ends with text, and the empty file.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 1\f\n")]
+    [InlineData("a: 1\n\n")]
+    [InlineData("")]
+    public void TrailingSpacesRule_Analyze_NoTrailingSpaces_ReturnsNoFixes(string text)
+    {
+        // Arrange: a text without trailing spaces
+
+        // Act: analyze the document
+        var fixes = Analyze(text);
+
+        // Assert: nothing
+        Assert.Empty(fixes);
+    }
+
+    /// <summary>
+    ///     Validates that the offsets of the edit are UTF-16 offsets while the column of the finding counts code
+    ///     points.
+    /// </summary>
+    [Fact]
+    public void TrailingSpacesRule_Analyze_SurrogatePairBeforeSpaces_UsesUtf16OffsetsForTheEdit()
+    {
+        // Arrange: a key outside the basic plane, followed by spaces at the end of the line
+        var text = Yaml.Lines("\U0001F600: 1  ");
+
+        // Act: analyze the document
+        var fix = Assert.Single(Analyze(text));
+
+        // Assert: the column counts the pair once, the edit starts after both units
+        Assert.Equal(new RuleFinding(1, 5, "trailing spaces"), fix.Finding);
+        Assert.Equal([TextEdit.Delete(5, 7)], fix.Edits);
+    }
+
+    /// <summary>
+    ///     Validates that trailing spaces of the content of a block scalar are reported without a fix, for literal
+    ///     and for folded scalars, with LF and with CRLF.
+    /// </summary>
+    [Theory]
+    [InlineData("|", "\n")]
+    [InlineData(">", "\n")]
+    [InlineData("|", "\r\n")]
+    [InlineData("|+", "\n")]
+    public void TrailingSpacesRule_Analyze_BlockScalarContent_HasNoFix(string indicator, string newLine)
+    {
+        // Arrange: a block scalar whose content line ends with two spaces
+        var text = "a: " + indicator + newLine + "  x  " + newLine + "b: 1" + newLine;
+
+        // Act: analyze the document
+        var fix = Assert.Single(Analyze(text));
+
+        // Assert: the finding is there and cannot be fixed
+        Assert.Equal(2, fix.Finding.Line);
+        Assert.False(fix.IsFixable);
+    }
+
+    /// <summary>
+    ///     Validates that a line of only spaces inside a block scalar is content, and that a line after the scalar is
+    ///     not.
+    /// </summary>
+    [Fact]
+    public void TrailingSpacesRule_Analyze_BlankLineInsideBlockScalar_HasNoFixButLineAfterHasOne()
+    {
+        // Arrange: a literal scalar with a line of spaces inside it, and a key with trailing spaces after it
+        var text = Yaml.Lines("a: |", "  x", "   ", "  y", "b: 1  ");
+
+        // Act: analyze the document
+        var fixes = Analyze(text);
+
+        // Assert: the blank line in the scalar is not fixable, the key line is
+        Assert.Equal([3, 5], fixes.Select(f => f.Finding.Line));
+        Assert.Equal([false, true], fixes.Select(f => f.IsFixable));
+    }
+
+    /// <summary>
+    ///     Validates that trailing spaces on the header line of a block scalar are fixed, because the header is not
+    ///     content.
+    /// </summary>
+    [Fact]
+    public void TrailingSpacesRule_Analyze_BlockScalarHeader_HasAFix()
+    {
+        // Arrange: a literal scalar whose header line ends with spaces
+        var text = Yaml.Lines("a: |  ", "  x");
+
+        // Act: analyze the document
+        var fix = Assert.Single(Analyze(text));
+
+        // Assert: fixable
+        Assert.True(fix.IsFixable);
+        Assert.Equal(Yaml.Lines("a: |", "  x"), RuleFixing.Apply(text, [fix]));
+    }
+
+    /// <summary>
+    ///     Validates the contract of a fixable rule: it has a layout phase, no data relaxation, and rejects null
+    ///     arguments.
+    /// </summary>
+    [Fact]
+    public void TrailingSpacesRule_Analyze_Contract_PhaseRelaxationAndNullArguments()
+    {
+        // Arrange: the rule and a document
+        var rule = RuleFixing.Create(TrailingSpacesRule.Descriptor);
+        var document = SourceDocument.Create("a: 1\n");
+
+        // Act and assert: the phase and the relaxation, and the null checks that fire when the method is called
+        Assert.Equal(FixPhase.Layout, rule.Phase);
+        Assert.Equal(DataRelaxation.None, rule.Relaxation);
+        Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!, FixContext.Default)).ParamName);
+        Assert.Equal("context", Assert.Throws<ArgumentNullException>(() => rule.Analyze(document, null!)).ParamName);
+    }
+
+    /// <summary>
+    ///     Validates that the fix removes the trailing whitespace of every kind and leaves nothing to report.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 1   \nb: 2\t\nc: 3\n", "a: 1\nb: 2\nc: 3\n")]
+    [InlineData("a: 1   \r\nb: 2\t\r\n", "a: 1\r\nb: 2\r\n")]
+    [InlineData("a: 1  ", "a: 1")]
+    [InlineData("   \n", "\n")]
+    [InlineData("a: 1 # note   \n", "a: 1 # note\n")]
+    [InlineData("a: 1\n---\nb: 2  \n", "a: 1\n---\nb: 2\n")]
+    [InlineData("a: [1,   \n  2]  \n", "a: [1,\n  2]\n")]
+    [InlineData("a: \"x  \n  y\"\n", "a: \"x\n  y\"\n")]
+    [InlineData("a: x  \n  y\n", "a: x\n  y\n")]
+    [InlineData("", "")]
+    public void TrailingSpacesRule_Fix_TrailingWhitespace_IsRemoved(string text, string expected)
+    {
+        // Arrange: a document with trailing whitespace in block, flow, comment, and multi-line scalar positions
+
+        // Act: fix with only this rule enabled (the shared checks of the fix run inside)
+        var fixedFile = FixSupport.FixOnly(text, "trailing-spaces");
+
+        // Assert: the whitespace is gone, everything else is as it was, and nothing remains to report
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+        Assert.Empty(fixedFile.RefusedFixes);
+    }
+
+    /// <summary>
+    ///     Validates that each fixed line is reported once as an applied fix of the rule.
+    /// </summary>
+    [Fact]
+    public void TrailingSpacesRule_Fix_TwoLines_AreReportedAsAppliedFixes()
+    {
+        // Arrange: two lines with trailing spaces
+        var text = Yaml.Lines("a: 1  ", "b: 2 ");
+
+        // Act: fix
+        var fixedFile = FixSupport.FixOnly(text, "trailing-spaces");
+
+        // Assert: two applied fixes of the rule, on lines 1 and 2
+        Assert.Equal([("trailing-spaces", 1), ("trailing-spaces", 2)], fixedFile.AppliedFixes.Select(f => (f.RuleId, f.Line)));
+    }
+
+    /// <summary>
+    ///     Validates that trailing spaces in block scalar content stay, and are reported as problems that cannot be
+    ///     fixed, while the other lines of the document are fixed.
+    /// </summary>
+    [Fact]
+    public void TrailingSpacesRule_Fix_BlockScalarContent_StaysAndRemainsAsUnfixableProblem()
+    {
+        // Arrange: a literal scalar whose content ends with spaces, and a key line that does as well
+        var text = Yaml.Lines("a: |", "  x  ", "b: 1  ");
+
+        // Act: fix
+        var fixedFile = FixSupport.FixOnly(text, "trailing-spaces");
+
+        // Assert: only the key line changed; the scalar line is a problem that is marked as not fixable
+        Assert.Equal(Yaml.Lines("a: |", "  x  ", "b: 1"), fixedFile.FixedText);
+        var remaining = Assert.Single(fixedFile.RemainingProblems);
+        Assert.Equal("trailing-spaces", remaining.RuleId);
+        Assert.Equal(2, remaining.Line);
+        Assert.False(remaining.Fixable);
+    }
+
+    /// <summary>
+    ///     Validates that a rule that is turned off by a directive comment is not fixed in the region.
+    /// </summary>
+    [Fact]
+    public void TrailingSpacesRule_Fix_DisabledByDirective_IsNotFixedInTheDisabledRegion()
+    {
+        // Arrange: trailing spaces before, inside, and after a region where the rule is disabled
+        var text = Yaml.Lines(
+            "a: 1  ",
+            "# yamllint disable rule:trailing-spaces",
+            "b: 2  ",
+            "# yamllint enable rule:trailing-spaces",
+            "c: 3  ");
+
+        // Act: fix
+        var fixedFile = FixSupport.FixOnly(text, "trailing-spaces");
+
+        // Assert: only the lines outside of the region are fixed
+        Assert.Equal(
+            Yaml.Lines("a: 1", "# yamllint disable rule:trailing-spaces", "b: 2  ", "# yamllint enable rule:trailing-spaces", "c: 3"),
+            fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+    }
+
+    /// <summary>
+    ///     Validates that a document with a syntax error is never changed.
+    /// </summary>
+    [Fact]
+    public void TrailingSpacesRule_Fix_SyntaxError_LeavesTheTextUnchanged()
+    {
+        // Arrange: a document with an unclosed flow sequence and trailing spaces
+        var text = Yaml.Lines("a: 1  ", "b: [1, 2  ");
+
+        // Act: fix
+        var fixedFile = FixSupport.FixOnly(text, "trailing-spaces");
+
+        // Assert: the text is as it was, and the syntax error is still reported
+        Assert.Equal(text, fixedFile.FixedText);
+        Assert.Contains(fixedFile.RemainingProblems, p => p.RuleId == "syntax");
+    }
 }

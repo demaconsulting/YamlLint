@@ -422,4 +422,331 @@ public class EmptyLinesRuleTests
         // Act and assert: the call itself throws
         Assert.Throws<ArgumentNullException>(() => rule.Check(null!));
     }
+
+    /// <summary>
+    ///     Analyzes a text with the rule created from the given options.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="options">The options as pairs of name and value.</param>
+    /// <returns>The fixes.</returns>
+    private static List<RuleFix> Analyze(string text, params (string Name, int Value)[] options) =>
+        RuleFixing.Analyze(EmptyLinesRule.Descriptor, text, [.. options.Select(o => RuleFixing.Int(o.Name, o.Value))]);
+
+    /// <summary>
+    ///     Validates the exact edit that deletes the surplus terminators of a run: the last ones of the run, so that
+    ///     the terminator of the line in front of the run stays.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 1\n\n\n\nb: 2\n", 4, 3, 7, 8)]
+    [InlineData("a\n\n\n\n\n\nb\n", 6, 5, 4, 7)]
+    [InlineData("a\r\n\r\n\r\n\r\nb\r\n", 4, 3, 7, 9)]
+    [InlineData("a\r\n\r\n\r\n\r\n\r\n\r\nb\r\n", 6, 5, 7, 13)]
+    public void EmptyLinesRule_Analyze_RunTooLong_DeletesTheSurplusTerminatorsAtTheEnd(string text, int line, int count, int start, int end)
+    {
+        // Arrange: a run of blank lines in the middle of a document, longer than the default maximum of two
+
+        // Act: analyze with the defaults
+        var fix = Assert.Single(Analyze(text));
+
+        // Assert: one finding at the last blank line, whose fix deletes as many terminators as there are too many
+        Assert.Equal(Finding(line, count, 2), fix.Finding);
+        Assert.Equal([TextEdit.Delete(start, end)], fix.Edits);
+    }
+
+    /// <summary>
+    ///     Validates the boundary of <c>max</c>: a run at the limit has no fix, a run one above it has a fix that
+    ///     leaves exactly the limit.
+    /// </summary>
+    [Theory]
+    [InlineData(0, 0, "a\nb\n", false)]
+    [InlineData(0, 1, "a\n\nb\n", true)]
+    [InlineData(1, 1, "a\n\nb\n", false)]
+    [InlineData(1, 2, "a\n\n\nb\n", true)]
+    [InlineData(2, 2, "a\n\n\nb\n", false)]
+    [InlineData(2, 3, "a\n\n\n\nb\n", true)]
+    [InlineData(5, 5, "a\n\n\n\n\n\nb\n", false)]
+    [InlineData(5, 6, "a\n\n\n\n\n\n\nb\n", true)]
+    public void EmptyLinesRule_Analyze_MaxBoundary_LeavesExactlyTheLimit(int max, int blanks, string text, bool expectFix)
+    {
+        // Arrange: a run of the given number of blank lines in the middle of a document
+        Assert.Equal(blanks, text.Count(c => c == '\n') - 2);
+
+        // Act: analyze with the given maximum
+        var fixes = Analyze(text, ("max", max));
+
+        // Assert: nothing at the limit; above it the run is cut to the limit
+        Assert.Equal(expectFix, fixes.Count == 1);
+        Assert.Equal("a\n" + new string('\n', Math.Min(blanks, max)) + "b\n", RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates that the run at the start of the document is cut to <c>max-start</c>, with the first blank line
+    ///     counted, and that a run of exactly <c>max-start</c> lines is accepted.
+    /// </summary>
+    [Theory]
+    [InlineData("\na: 1\n", 0, "a: 1\n")]
+    [InlineData("\n\n\na: 1\n", 0, "a: 1\n")]
+    [InlineData("\n\n\na: 1\n", 1, "\na: 1\n")]
+    [InlineData("\n\n\na: 1\n", 2, "\n\na: 1\n")]
+    [InlineData("\n\n\na: 1\n", 3, "\n\n\na: 1\n")]
+    [InlineData("\r\n\r\n\r\na: 1\r\n", 1, "\r\na: 1\r\n")]
+    public void EmptyLinesRule_Analyze_StartRun_IsCutToMaxStart(string text, int maxStart, string expected)
+    {
+        // Arrange: blank lines in front of the first line
+
+        // Act: analyze with the given limit for the start (the maximum of two is not what limits here)
+        var fixes = Analyze(text, ("max-start", maxStart), ("max", 5));
+
+        // Assert: the start run is cut to the limit
+        Assert.Equal(expected, RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates that the run at the end of the document is cut to <c>max-end</c>.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 1\n\n", 0, "a: 1\n")]
+    [InlineData("a: 1\n\n\n\n", 0, "a: 1\n")]
+    [InlineData("a: 1\n\n\n\n", 1, "a: 1\n\n")]
+    [InlineData("a: 1\n\n\n\n", 3, "a: 1\n\n\n\n")]
+    [InlineData("a: 1\r\n\r\n\r\n", 1, "a: 1\r\n\r\n")]
+    [InlineData("a: 1\n\n\n\n", 2, "a: 1\n\n\n")]
+    public void EmptyLinesRule_Analyze_EndRun_IsCutToMaxEnd(string text, int maxEnd, string expected)
+    {
+        // Arrange: blank lines at the end of the document
+
+        // Act: analyze with the given limit for the end (the maximum of two is not what limits here)
+        var fixes = Analyze(text, ("max-end", maxEnd), ("max", 5));
+
+        // Assert: the end run is cut to the limit
+        Assert.Equal(expected, RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates the documents of nothing but blank lines: the one with a single terminator is accepted, the
+    ///     others are cut to the end limit.
+    /// </summary>
+    [Theory]
+    [InlineData("", 0, "")]
+    [InlineData("\n", 0, "\n")]
+    [InlineData("\n\n", 0, "")]
+    [InlineData("\n\n\n", 0, "")]
+    [InlineData("\n\n\n", 1, "\n")]
+    [InlineData("\r\n\r\n", 0, "")]
+    public void EmptyLinesRule_Analyze_OnlyBlankLines_AreCutToTheEndLimit(string text, int maxEnd, string expected)
+    {
+        // Arrange: a document of blank lines only
+
+        // Act: analyze
+        var fixes = Analyze(text, ("max-end", maxEnd));
+
+        // Assert: the text after the fix
+        Assert.Equal(expected, RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates that a document without a too long run, with lines of spaces, or with a final line that has
+    ///     no terminator has no fix.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 1\n\nb: 2\n")]
+    [InlineData("a: 1\n\n\nb: 2\n")]
+    [InlineData("a: 1\n  \n  \n  \n  \nb: 2\n")]
+    [InlineData("a: 1\n\n\nb: 2")]
+    [InlineData("")]
+    public void EmptyLinesRule_Analyze_NoRunTooLong_ReturnsNoFixes(string text)
+    {
+        // Arrange: a text with at most two blank lines in a row, or with lines that are not blank
+
+        // Act: analyze with the defaults
+        var fixes = Analyze(text);
+
+        // Assert: nothing
+        Assert.Empty(fixes);
+    }
+
+    /// <summary>
+    ///     Validates that terminators of both kinds in one run are counted together and cut from the end.
+    /// </summary>
+    [Fact]
+    public void EmptyLinesRule_Analyze_MixedTerminatorsInRun_AreCutFromTheEnd()
+    {
+        // Arrange: a run of three blank lines with a line feed, a pair, and a line feed
+        const string text = "a\r\n\n\r\n\nb\r\n";
+
+        // Act: analyze with the defaults
+        var fixes = Analyze(text);
+
+        // Assert: the terminator of the last blank line goes
+        Assert.Equal("a\r\n\n\r\nb\r\n", RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates that several runs get one fix each.
+    /// </summary>
+    [Fact]
+    public void EmptyLinesRule_Analyze_SeveralRuns_HaveOneFixEach()
+    {
+        // Arrange: two long runs, one run within the limit between them, and one at the end
+        var text = Yaml.Lines("a: 1", string.Empty, string.Empty, string.Empty, "b: 2", string.Empty, "c: 3", string.Empty, string.Empty, string.Empty, string.Empty, "d: 4", string.Empty, string.Empty);
+
+        // Act: analyze
+        var fixes = Analyze(text);
+
+        // Assert: three findings (two inside, one at the end), all fixable, and the result complies
+        Assert.Equal([4, 11, 14], fixes.Select(f => f.Finding.Line));
+        Assert.All(fixes, f => Assert.True(f.IsFixable));
+        Assert.Equal(Yaml.Lines("a: 1", string.Empty, string.Empty, "b: 2", string.Empty, "c: 3", string.Empty, string.Empty, "d: 4"), RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates the contract of a fixable rule: layout phase, no relaxation, and null arguments rejected.
+    /// </summary>
+    [Fact]
+    public void EmptyLinesRule_Analyze_Contract_PhaseRelaxationAndNullArguments()
+    {
+        // Arrange: the rule and a document
+        var rule = RuleFixing.Create(EmptyLinesRule.Descriptor);
+        var document = SourceDocument.Create("a: 1\n");
+
+        // Act and assert: phase, relaxation, and the named null arguments
+        Assert.Equal(FixPhase.Layout, rule.Phase);
+        Assert.Equal(DataRelaxation.None, rule.Relaxation);
+        Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!, FixContext.Default)).ParamName);
+        Assert.Equal("context", Assert.Throws<ArgumentNullException>(() => rule.Analyze(document, null!)).ParamName);
+    }
+
+    /// <summary>
+    ///     Validates that the fix removes the surplus blank lines wherever the data allows it.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 1\n\n\n\nb: 2\n", "a: 1\n\n\nb: 2\n")]
+    [InlineData("a: 1\r\n\r\n\r\n\r\nb: 2\r\n", "a: 1\r\n\r\n\r\nb: 2\r\n")]
+    [InlineData("\n\na: 1\n", "a: 1\n")]
+    [InlineData("a: 1\n\n\n", "a: 1\n")]
+    [InlineData("a: 1\n\n\n\n---\n\n\n\nb: 2\n", "a: 1\n\n\n---\n\n\nb: 2\n")]
+    [InlineData("a: [1,\n\n\n\n  2]\n", "a: [1,\n\n\n  2]\n")]
+    [InlineData("# one\n\n\n\n# two\n", "# one\n\n\n# two\n")]
+    [InlineData("a: |\n  x\n\n\n", "a: |\n  x\n")]
+    [InlineData("", "")]
+    public void EmptyLinesRule_Fix_SurplusBlankLines_AreRemoved(string text, string expected)
+    {
+        // Arrange: documents with runs in the middle, at the start, at the end, in documents, flows, and comments
+
+        // Act: fix with only this rule enabled
+        var fixedFile = FixSupport.FixOnly(text, "empty-lines");
+
+        // Assert: the runs are cut to the limit, and nothing remains
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+        Assert.Empty(fixedFile.RefusedFixes);
+    }
+
+    /// <summary>
+    ///     Validates that the options are used by the fix end to end.
+    /// </summary>
+    [Fact]
+    public void EmptyLinesRule_Fix_Options_AreHonored()
+    {
+        // Arrange: a run of three blank lines at the start, in the middle, and at the end
+        var text = Yaml.Lines(string.Empty, string.Empty, string.Empty, "a: 1", string.Empty, string.Empty, string.Empty, "b: 2", string.Empty, string.Empty, string.Empty);
+
+        // Act: fix with one blank line allowed at the start, three in the middle, and two at the end
+        var fixedFile = FixSupport.FixOnly(text, "empty-lines", RuleFixing.Int("max-start", 1), RuleFixing.Int("max", 3), RuleFixing.Int("max-end", 2));
+
+        // Assert: the start run and the end run are cut, the middle run is within its limit
+        Assert.Equal(Yaml.Lines(string.Empty, "a: 1", string.Empty, string.Empty, string.Empty, "b: 2", string.Empty, string.Empty), fixedFile.FixedText);
+    }
+
+    /// <summary>
+    ///     Validates that blank lines that are part of a scalar are refused by the guard, because deleting them
+    ///     would change the data, and that the problem remains.
+    /// </summary>
+    [Theory]
+    [InlineData("a: |\n  x\n\n\n\n  y\nb: 1\n")]
+    [InlineData("a: >\n  x\n\n\n\n  y\nb: 1\n")]
+    [InlineData("a: \"x\n\n\n\n  y\"\n")]
+    [InlineData("a: 'x\n\n\n\n  y'\n")]
+    [InlineData("a: x\n\n\n\n  y\n")]
+    [InlineData("a: |+\n  x\n\n\n\n")]
+    public void EmptyLinesRule_Fix_BlankLinesInsideScalar_AreRefusedAndStay(string text)
+    {
+        // Arrange: a run of three blank lines that is part of the value of a scalar
+
+        // Act: fix with only this rule enabled (the shared checks verify that the data is unchanged)
+        var fixedFile = FixSupport.FixOnly(text, "empty-lines");
+
+        // Assert: the text stays, one fix was refused, and the problem is still reported
+        Assert.Equal(text, fixedFile.FixedText);
+        var refused = Assert.Single(fixedFile.RefusedFixes);
+        Assert.Equal("empty-lines", refused.RuleId);
+        Assert.Equal("empty-lines", Assert.Single(fixedFile.RemainingProblems).RuleId);
+    }
+
+    /// <summary>
+    ///     Validates that blank lines after a clipped block scalar are not part of its value and so are removed,
+    ///     while the ones of a scalar that keeps them are refused.
+    /// </summary>
+    [Fact]
+    public void EmptyLinesRule_Fix_BlankLinesBetweenBlockScalarAndNextKey_AreRemoved()
+    {
+        // Arrange: a clipped literal scalar followed by blank lines and a key
+        const string text = "a: |\n  x\n\n\n\nb: 1\n";
+
+        // Act: fix
+        var fixedFile = FixSupport.FixOnly(text, "empty-lines");
+
+        // Assert: the clip chomping drops the blank lines from the value, so they can be cut
+        Assert.Equal("a: |\n  x\n\n\nb: 1\n", fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+    }
+
+    /// <summary>
+    ///     Validates that a rule that is disabled by a directive does not touch the blank lines of the region.
+    /// </summary>
+    [Fact]
+    public void EmptyLinesRule_Fix_DisabledByDirective_IsNotFixedInTheDisabledRegion()
+    {
+        // Arrange: long runs before, inside, and after a region where the rule is disabled
+        var text = Yaml.Lines(
+            "a: 1",
+            string.Empty,
+            string.Empty,
+            string.Empty,
+            "# yamllint disable rule:empty-lines",
+            "b: 2",
+            string.Empty,
+            string.Empty,
+            string.Empty,
+            "# yamllint enable rule:empty-lines",
+            "c: 3",
+            string.Empty,
+            string.Empty,
+            string.Empty,
+            "d: 4");
+
+        // Act: fix
+        var fixedFile = FixSupport.FixOnly(text, "empty-lines");
+
+        // Assert: the run in the region stays
+        Assert.Equal(
+            Yaml.Lines("a: 1", string.Empty, string.Empty, "# yamllint disable rule:empty-lines", "b: 2", string.Empty, string.Empty, string.Empty, "# yamllint enable rule:empty-lines", "c: 3", string.Empty, string.Empty, "d: 4"),
+            fixedFile.FixedText);
+    }
+
+    /// <summary>
+    ///     Validates that a document with a syntax error is not changed.
+    /// </summary>
+    [Fact]
+    public void EmptyLinesRule_Fix_SyntaxError_LeavesTheTextUnchanged()
+    {
+        // Arrange: blank lines and an unclosed flow sequence
+        var text = Yaml.Lines("a: [1, 2", string.Empty, string.Empty, string.Empty, "b: 2");
+
+        // Act: fix
+        var fixedFile = FixSupport.FixOnly(text, "empty-lines");
+
+        // Assert: unchanged
+        Assert.Equal(text, fixedFile.FixedText);
+    }
 }

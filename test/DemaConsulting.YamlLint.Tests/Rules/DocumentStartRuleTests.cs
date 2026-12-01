@@ -430,4 +430,277 @@ public class DocumentStartRuleTests
         var exception = Assert.Throws<ArgumentNullException>(() => rule.Check(null!));
         Assert.Equal("document", exception.ParamName);
     }
+
+    /// <summary>
+    ///     Analyzes a text with the rule created with the given value of <c>present</c>.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="present">The value of the option, or <see langword="null"/> for the default.</param>
+    /// <param name="newLine">The line terminator of the fix context.</param>
+    /// <returns>The fixes.</returns>
+    private static List<RuleFix> Analyze(string text, bool? present = null, string newLine = "\n") =>
+        present is null
+            ? RuleFixing.Analyze(DocumentStartRule.Descriptor, text, new FixContext(newLine))
+            : RuleFixing.Analyze(DocumentStartRule.Descriptor, text, new FixContext(newLine), RuleFixing.Bool("present", present.Value));
+
+    /// <summary>
+    ///     Validates that the marker is inserted in front of the line of the first token, also behind leading
+    ///     comments and blank lines.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 1\n", 1, 0)]
+    [InlineData("# c\n# d\na: 1\n", 3, 8)]
+    [InlineData("\n\na: 1\n", 3, 2)]
+    [InlineData("# c\n\n[1, 2]\n", 3, 5)]
+    [InlineData("# c\n[1,\n 2]\n", 2, 4)]
+    [InlineData("hello\n", 1, 0)]
+    [InlineData("  a: 1\n", 1, 0)]
+    [InlineData("- a\n- b\n", 1, 0)]
+    public void DocumentStartRule_Analyze_MarkerMissing_InsertsItBeforeTheLineOfTheFirstToken(string text, int line, int offset)
+    {
+        // Arrange: a document without a marker, with or without comments and blank lines in front of the content
+
+        // Act: analyze with the defaults
+        var fixes = Analyze(text);
+
+        // Assert: one finding on the line of the first token, with an insertion at the start of that line
+        var fix = Assert.Single(fixes);
+        Assert.Equal(new RuleFinding(line, 1, Missing), fix.Finding);
+        Assert.Equal([TextEdit.Insert(offset, "---\n")], fix.Edits);
+    }
+
+    /// <summary>
+    ///     Validates that the marker is written with the terminator of the context.
+    /// </summary>
+    [Theory]
+    [InlineData("\n", "a: 1\n", "---\na: 1\n")]
+    [InlineData("\r\n", "a: 1\r\n", "---\r\na: 1\r\n")]
+    [InlineData("\r\n", "# c\r\na: 1\r\n", "# c\r\n---\r\na: 1\r\n")]
+    public void DocumentStartRule_Analyze_MarkerMissing_UsesTheTerminatorOfTheContext(string newLine, string text, string expected)
+    {
+        // Arrange: a document without a marker, in LF or CRLF form
+
+        // Act: analyze with the context of the document
+        var fixes = Analyze(text, newLine: newLine);
+
+        // Assert: the marker line ends with that terminator
+        Assert.Equal(expected, RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates that each document of a stream that lacks a marker gets one, and that documents that have one,
+    ///     or that start after a directive, do not.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 1\n---\nb: 2\n", "---\na: 1\n---\nb: 2\n")]
+    [InlineData("---\na: 1\n...\nb: 2\n", "---\na: 1\n...\n---\nb: 2\n")]
+    [InlineData("a: 1\n...\nb: 2\n", "---\na: 1\n...\n---\nb: 2\n")]
+    [InlineData("---\na: 1\n---\nb: 2\n", "---\na: 1\n---\nb: 2\n")]
+    [InlineData("%YAML 1.1\n---\na: 1\n", "%YAML 1.1\n---\na: 1\n")]
+    [InlineData("--- a\n", "--- a\n")]
+    [InlineData("--- |\n  x\n", "--- |\n  x\n")]
+    [InlineData("---\n", "---\n")]
+    [InlineData("", "")]
+    [InlineData("# only a comment\n", "# only a comment\n")]
+    [InlineData("\n\n", "\n\n")]
+    public void DocumentStartRule_Analyze_Documents_AreGivenAMarkerOnlyWhenTheyLackOne(string text, string expected)
+    {
+        // Arrange: streams of one or more documents, with and without markers, directives, or content
+
+        // Act: analyze with the defaults
+        var fixes = Analyze(text);
+
+        // Assert: the text after the edits
+        Assert.Equal(expected, RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates that a forbidden marker that is alone on its line is deleted together with the line.
+    /// </summary>
+    [Theory]
+    [InlineData("---\na: 1\n", 1, 0, 4)]
+    [InlineData("---\r\na: 1\r\n", 1, 0, 5)]
+    [InlineData("---   \na: 1\n", 1, 0, 7)]
+    [InlineData("# top\n---\na: 1\n", 2, 6, 10)]
+    public void DocumentStartRule_Analyze_ForbiddenMarkerAlone_DeletesTheLine(string text, int line, int start, int end)
+    {
+        // Arrange: a marker alone on its line, which the rule forbids
+
+        // Act: analyze with present set to false
+        var fix = Assert.Single(Analyze(text, present: false));
+
+        // Assert: the finding names the marker and the edit deletes the line with its terminator
+        Assert.Equal(new RuleFinding(line, 1, Forbidden), fix.Finding);
+        Assert.Equal([TextEdit.Delete(start, end)], fix.Edits);
+    }
+
+    /// <summary>
+    ///     Validates that a forbidden marker with content on its line is deleted together with the blanks behind it,
+    ///     so that the content stays.
+    /// </summary>
+    [Theory]
+    [InlineData("--- # c\na: 1\n", "# c\na: 1\n")]
+    [InlineData("---  # c\na: 1\n", "# c\na: 1\n")]
+    [InlineData("--- |\n  x\n", "|\n  x\n")]
+    [InlineData("--- >\n  x\n", ">\n  x\n")]
+    [InlineData("--- a\n", "a\n")]
+    [InlineData("--- !!str a\n", "!!str a\n")]
+    [InlineData("--- [1, 2]\n", "[1, 2]\n")]
+    public void DocumentStartRule_Analyze_ForbiddenMarkerWithContent_DeletesOnlyTheMarkerAndBlanks(string text, string expected)
+    {
+        // Arrange: a marker followed by a comment, a block scalar header, or a value
+
+        // Act: analyze with present set to false
+        var fixes = Analyze(text, present: false);
+
+        // Assert: the marker is gone and the rest of the line is as it was
+        Assert.Single(fixes);
+        Assert.Equal(expected, RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates that no marker means nothing to fix when markers are forbidden, and that every marker of a
+    ///     stream gets a fix.
+    /// </summary>
+    [Fact]
+    public void DocumentStartRule_Analyze_ForbiddenMarkers_EveryMarkerHasAFix()
+    {
+        // Arrange: a stream of three documents with a marker each, and a document without any marker
+        var three = Yaml.Lines("---", "a: 1", "---", "b: 2", "---", "c: 3");
+        var none = Yaml.Lines("a: 1");
+
+        // Act: analyze both with present set to false
+        var threeFixes = Analyze(three, present: false);
+        var noneFixes = Analyze(none, present: false);
+
+        // Assert: one fix per marker, none for the other document
+        Assert.Equal([1, 3, 5], threeFixes.Select(f => f.Finding.Line));
+        Assert.Empty(noneFixes);
+    }
+
+    /// <summary>
+    ///     Validates the contract of a fixable rule: layout phase, no relaxation, and null arguments rejected.
+    /// </summary>
+    [Fact]
+    public void DocumentStartRule_Analyze_Contract_PhaseRelaxationAndNullArguments()
+    {
+        // Arrange: the rule and a document
+        var rule = RuleFixing.Create(DocumentStartRule.Descriptor);
+        var document = SourceDocument.Create("a: 1\n");
+
+        // Act and assert: phase, relaxation, and the named null arguments
+        Assert.Equal(FixPhase.Layout, rule.Phase);
+        Assert.Equal(DataRelaxation.None, rule.Relaxation);
+        Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!, FixContext.Default)).ParamName);
+        Assert.Equal("context", Assert.Throws<ArgumentNullException>(() => rule.Analyze(document, null!)).ParamName);
+    }
+
+    /// <summary>
+    ///     Validates that the fix inserts the marker end to end, with the terminator of the document.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 1\n", "---\na: 1\n")]
+    [InlineData("a: 1\r\n", "---\r\na: 1\r\n")]
+    [InlineData("# c\n# d\na: 1\n", "# c\n# d\n---\na: 1\n")]
+    [InlineData("a: 1\n---\nb: 2\n", "---\na: 1\n---\nb: 2\n")]
+    [InlineData("[1, 2]\n", "---\n[1, 2]\n")]
+    [InlineData("{a: 1}\n", "---\n{a: 1}\n")]
+    [InlineData("hello\n", "---\nhello\n")]
+    [InlineData("a: |\n  x\n", "---\na: |\n  x\n")]
+    [InlineData("a: 1", "---\na: 1")]
+    [InlineData("", "")]
+    [InlineData("# only a comment\n", "# only a comment\n")]
+    public void DocumentStartRule_Fix_MarkerMissing_IsInserted(string text, string expected)
+    {
+        // Arrange: documents of block, flow, scalar, and multi-document forms
+
+        // Act: fix with only this rule enabled
+        var fixedFile = FixSupport.FixOnly(text, "document-start");
+
+        // Assert: the marker is in front of the content, and nothing remains
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+        Assert.Empty(fixedFile.RefusedFixes);
+    }
+
+    /// <summary>
+    ///     Validates that the marker is removed end to end when it is forbidden and the document is the only one.
+    /// </summary>
+    [Theory]
+    [InlineData("---\na: 1\n", "a: 1\n")]
+    [InlineData("---\r\na: 1\r\n", "a: 1\r\n")]
+    [InlineData("--- # c\na: 1\n", "# c\na: 1\n")]
+    [InlineData("--- |\n  x\n", "|\n  x\n")]
+    [InlineData("--- a\n", "a\n")]
+    [InlineData("# top\n---\na: 1\n", "# top\na: 1\n")]
+    [InlineData("a: 1\n", "a: 1\n")]
+    [InlineData("", "")]
+    public void DocumentStartRule_Fix_ForbiddenMarker_IsRemoved(string text, string expected)
+    {
+        // Arrange: single documents with a marker alone on its line or with content behind it
+
+        // Act: fix with present set to false
+        var fixedFile = FixSupport.FixOnly(text, "document-start", RuleFixing.Bool("present", false));
+
+        // Assert: the marker is gone, and nothing remains
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+        Assert.Empty(fixedFile.RefusedFixes);
+    }
+
+    /// <summary>
+    ///     Validates that the markers that separate documents cannot be removed: the guard refuses the fix, the
+    ///     text stays, and the problem remains.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 1\n---\nb: 2\n", "a: 1\n---\nb: 2\n", 1)]
+    [InlineData("---\na: 1\n---\nb: 2\n", "a: 1\n---\nb: 2\n", 1)]
+    [InlineData("---\na: 1\n---\nb: 2\n---\nc: 3\n", "a: 1\n---\nb: 2\n---\nc: 3\n", 2)]
+    public void DocumentStartRule_Fix_ForbiddenMarkerSeparatingDocuments_IsRefused(string text, string expected, int refused)
+    {
+        // Arrange: a stream of several documents where every marker after the first separates two documents
+
+        // Act: fix with present set to false
+        var fixedFile = FixSupport.FixOnly(text, "document-start", RuleFixing.Bool("present", false));
+
+        // Assert: the first marker may go, the separators stay, their fixes are refused, and the problems remain
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Equal(refused, fixedFile.RefusedFixes.Count);
+        Assert.All(fixedFile.RefusedFixes, r => Assert.Equal("document-start", r.RuleId));
+        Assert.Equal(refused, fixedFile.RemainingProblems.Count);
+    }
+
+    /// <summary>
+    ///     Validates that a marker in front of a directive cannot be removed.
+    /// </summary>
+    [Fact]
+    public void DocumentStartRule_Fix_ForbiddenMarkerAfterDirective_IsRefused()
+    {
+        // Arrange: a directive followed by the marker that it requires
+        var text = Yaml.Lines("%YAML 1.1", "---", "a: 1");
+
+        // Act: fix with present set to false
+        var fixedFile = FixSupport.FixOnly(text, "document-start", RuleFixing.Bool("present", false));
+
+        // Assert: nothing changes
+        Assert.Equal(text, fixedFile.FixedText);
+    }
+
+    /// <summary>
+    ///     Validates that a rule that is disabled by a directive does not change the region, and that a syntax
+    ///     error leaves the text alone.
+    /// </summary>
+    [Theory]
+    [InlineData("# yamllint disable rule:document-start\na: 1\n")]
+    [InlineData("a: [1, 2\n")]
+    public void DocumentStartRule_Fix_DisabledOrSyntaxError_LeavesTheTextUnchanged(string text)
+    {
+        // Arrange: a document in a disabled region, or one with a syntax error
+
+        // Act: fix
+        var fixedFile = FixSupport.FixOnly(text, "document-start");
+
+        // Assert: unchanged
+        Assert.Equal(text, fixedFile.FixedText);
+    }
 }

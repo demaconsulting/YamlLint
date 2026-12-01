@@ -382,4 +382,231 @@ public class DocumentEndRuleTests
         var exception = Assert.Throws<ArgumentNullException>(() => rule.Check(null!));
         Assert.Equal("document", exception.ParamName);
     }
+
+    /// <summary>
+    ///     Analyzes a text with the rule created with the given value of <c>present</c>.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="present">The value of the option, or <see langword="null"/> for the default.</param>
+    /// <param name="newLine">The line terminator of the fix context.</param>
+    /// <returns>The fixes.</returns>
+    private static List<RuleFix> Analyze(string text, bool? present = null, string newLine = "\n") =>
+        present is null
+            ? RuleFixing.Analyze(DocumentEndRule.Descriptor, text, new FixContext(newLine))
+            : RuleFixing.Analyze(DocumentEndRule.Descriptor, text, new FixContext(newLine), RuleFixing.Bool("present", present.Value));
+
+    /// <summary>
+    ///     Validates that the end marker is appended at the end of the text, after a line break when the text lacks
+    ///     one.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 1\n", "\n", 1, "a: 1\n...\n")]
+    [InlineData("a: 1", "\n", 1, "a: 1\n...\n")]
+    [InlineData("a: 1\r\n", "\r\n", 1, "a: 1\r\n...\r\n")]
+    [InlineData("a: 1", "\r\n", 1, "a: 1\r\n...\r\n")]
+    [InlineData("a: 1\nb: 2\n", "\n", 2, "a: 1\nb: 2\n...\n")]
+    [InlineData("a: 1\n# end\n", "\n", 2, "a: 1\n# end\n...\n")]
+    [InlineData("a: 1\n\n\n", "\n", 3, "a: 1\n\n\n...\n")]
+    [InlineData("- a\n- b", "\n", 1, "- a\n- b\n...\n")]
+    [InlineData("[1, 2]\n", "\n", 1, "[1, 2]\n...\n")]
+    public void DocumentEndRule_Analyze_MarkerMissingAtEndOfText_AppendsIt(string text, string newLine, int line, string expected)
+    {
+        // Arrange: a document that ends the text without an end marker, with or without a final terminator
+
+        // Act: analyze with a context that writes the given terminator
+        var fixes = Analyze(text, newLine: newLine);
+
+        // Assert: one finding at the end of the text, one insertion at the end of the text
+        var fix = Assert.Single(fixes);
+        Assert.Equal(new RuleFinding(line, 1, Missing), fix.Finding);
+        Assert.Single(fix.Edits);
+        Assert.Equal(text.Length, fix.Edits[0].Start);
+        Assert.Equal(expected, RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates that the end marker is inserted in front of the next start marker, which ends a document that
+    ///     has no end marker.
+    /// </summary>
+    [Fact]
+    public void DocumentEndRule_Analyze_MarkerMissingBeforeNextDocument_InsertsItInFrontOfTheStartMarker()
+    {
+        // Arrange: two documents, the first without an end marker
+        var text = Yaml.Lines("a: 1", "---", "b: 2", "...");
+
+        // Act: analyze
+        var fix = Assert.Single(Analyze(text));
+
+        // Assert: the finding is on the line of the start marker, and the insertion is at the start of that line
+        Assert.Equal(new RuleFinding(2, 1, Missing), fix.Finding);
+        Assert.Equal([TextEdit.Insert(5, "...\n")], fix.Edits);
+    }
+
+    /// <summary>
+    ///     Validates that every document gets an end marker: the ones in front of start markers and the last one.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 1\n---\nb: 2\n", "a: 1\n...\n---\nb: 2\n...\n")]
+    [InlineData("---\na: 1\n---\nb: 2\n---\nc: 3\n", "---\na: 1\n...\n---\nb: 2\n...\n---\nc: 3\n...\n")]
+    [InlineData("a: 1\r\n---\r\nb: 2\r\n", "a: 1\r\n...\r\n---\r\nb: 2\r\n...\r\n")]
+    [InlineData("a: 1\n...\n---\nb: 2\n", "a: 1\n...\n---\nb: 2\n...\n")]
+    [InlineData("a: 1\n...\n---\nb: 2\n...\n", "a: 1\n...\n---\nb: 2\n...\n")]
+    [InlineData("%YAML 1.1\n---\na: 1\n...\n", "%YAML 1.1\n---\na: 1\n...\n")]
+    [InlineData("---\n", "---\n...\n")]
+    [InlineData("", "")]
+    [InlineData("# only a comment\n", "# only a comment\n")]
+    public void DocumentEndRule_Analyze_Documents_AreGivenAnEndMarkerOnlyWhenTheyLackOne(string text, string expected)
+    {
+        // Arrange: streams of one or more documents, with and without end markers
+
+        // Act: analyze with the context of the document
+        var fixes = Analyze(text, newLine: text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n");
+
+        // Assert: the text after the edits
+        Assert.Equal(expected, RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates that a forbidden end marker alone on its line is deleted with the line, and one with a
+    ///     comment is deleted with the blanks behind it.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 1\n...\n", 2, 5, 9, "a: 1\n")]
+    [InlineData("a: 1\r\n...\r\n", 2, 6, 11, "a: 1\r\n")]
+    [InlineData("a: 1\n...   \n", 2, 5, 12, "a: 1\n")]
+    [InlineData("a: 1\n... # c\n", 2, 5, 9, "a: 1\n# c\n")]
+    [InlineData("a: 1\n...", 2, 5, 8, "a: 1\n")]
+    public void DocumentEndRule_Analyze_ForbiddenMarker_IsDeleted(string text, int line, int start, int end, string expected)
+    {
+        // Arrange: an end marker alone on its line, or followed by a comment
+
+        // Act: analyze with present set to false
+        var fixes = Analyze(text, present: false);
+
+        // Assert: one finding at the marker, the marker (and its line when alone) is deleted
+        var fix = Assert.Single(fixes);
+        Assert.Equal(new RuleFinding(line, 1, Forbidden), fix.Finding);
+        Assert.Equal([TextEdit.Delete(start, end)], fix.Edits);
+        Assert.Equal(expected, RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates that no end markers means nothing to fix when they are forbidden.
+    /// </summary>
+    [Fact]
+    public void DocumentEndRule_Analyze_ForbiddenAndNoMarker_ReturnsNoFixes()
+    {
+        // Arrange: a stream without end markers
+        var text = Yaml.Lines("a: 1", "---", "b: 2");
+
+        // Act: analyze with present set to false
+        var fixes = Analyze(text, present: false);
+
+        // Assert: nothing
+        Assert.Empty(fixes);
+    }
+
+    /// <summary>
+    ///     Validates the contract of a fixable rule: layout phase, no relaxation, and null arguments rejected.
+    /// </summary>
+    [Fact]
+    public void DocumentEndRule_Analyze_Contract_PhaseRelaxationAndNullArguments()
+    {
+        // Arrange: the rule and a document
+        var rule = RuleFixing.Create(DocumentEndRule.Descriptor);
+        var document = SourceDocument.Create("a: 1\n");
+
+        // Act and assert: phase, relaxation, and the named null arguments
+        Assert.Equal(FixPhase.Layout, rule.Phase);
+        Assert.Equal(DataRelaxation.None, rule.Relaxation);
+        Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!, FixContext.Default)).ParamName);
+        Assert.Equal("context", Assert.Throws<ArgumentNullException>(() => rule.Analyze(document, null!)).ParamName);
+    }
+
+    /// <summary>
+    ///     Validates that the fix adds the end markers end to end, with the terminator of the document.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 1\n", "a: 1\n...\n")]
+    [InlineData("a: 1", "a: 1\n...\n")]
+    [InlineData("a: 1\r\n", "a: 1\r\n...\r\n")]
+    [InlineData("a: 1\r\nb: 2", "a: 1\r\nb: 2\r\n...\r\n")]
+    [InlineData("a: 1\n---\nb: 2\n", "a: 1\n...\n---\nb: 2\n...\n")]
+    [InlineData("---\na: 1\n---\nb: 2\n", "---\na: 1\n...\n---\nb: 2\n...\n")]
+    [InlineData("[1, 2]\n", "[1, 2]\n...\n")]
+    [InlineData("a: |\n  x\n", "a: |\n  x\n...\n")]
+    [InlineData("a: 1\n...\n", "a: 1\n...\n")]
+    [InlineData("", "")]
+    public void DocumentEndRule_Fix_MarkerMissing_IsAdded(string text, string expected)
+    {
+        // Arrange: documents of block, flow, scalar, and multi-document forms
+
+        // Act: fix with only this rule enabled
+        var fixedFile = FixSupport.FixOnly(text, "document-end");
+
+        // Assert: the end markers are in place, and nothing remains
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+        Assert.Empty(fixedFile.RefusedFixes);
+    }
+
+    /// <summary>
+    ///     Validates that a forbidden end marker is removed end to end when the data allows it.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 1\n...\n", "a: 1\n")]
+    [InlineData("a: 1\r\n...\r\n", "a: 1\r\n")]
+    [InlineData("a: 1\n...\n---\nb: 2\n...\n", "a: 1\n---\nb: 2\n")]
+    [InlineData("a: 1\n... # c\n", "a: 1\n# c\n")]
+    [InlineData("a: 1\n", "a: 1\n")]
+    [InlineData("", "")]
+    public void DocumentEndRule_Fix_ForbiddenMarker_IsRemoved(string text, string expected)
+    {
+        // Arrange: documents with end markers that a start marker or the end of the text makes redundant
+
+        // Act: fix with present set to false
+        var fixedFile = FixSupport.FixOnly(text, "document-end", RuleFixing.Bool("present", false));
+
+        // Assert: the markers are gone, and nothing remains
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+        Assert.Empty(fixedFile.RefusedFixes);
+    }
+
+    /// <summary>
+    ///     Validates that an end marker that is followed by a document without start marker cannot be removed,
+    ///     because the documents would merge.
+    /// </summary>
+    [Fact]
+    public void DocumentEndRule_Fix_ForbiddenMarkerBeforeBareDocument_IsRefused()
+    {
+        // Arrange: two documents, the second without a start marker, separated by an end marker
+        var text = Yaml.Lines("a: 1", "...", "b: 2");
+
+        // Act: fix with present set to false
+        var fixedFile = FixSupport.FixOnly(text, "document-end", RuleFixing.Bool("present", false));
+
+        // Assert: the marker stays, the fix was refused, and the problem remains
+        Assert.Equal(text, fixedFile.FixedText);
+        Assert.Equal("document-end", Assert.Single(fixedFile.RefusedFixes).RuleId);
+        Assert.Equal("document-end", Assert.Single(fixedFile.RemainingProblems).RuleId);
+    }
+
+    /// <summary>
+    ///     Validates that a rule that is disabled by a directive, and a document with a syntax error, are not
+    ///     changed.
+    /// </summary>
+    [Theory]
+    [InlineData("# yamllint disable rule:document-end\na: 1\n")]
+    [InlineData("a: [1, 2\n")]
+    public void DocumentEndRule_Fix_DisabledOrSyntaxError_LeavesTheTextUnchanged(string text)
+    {
+        // Arrange: a document in a disabled region, or one with a syntax error
+
+        // Act: fix
+        var fixedFile = FixSupport.FixOnly(text, "document-end");
+
+        // Assert: unchanged
+        Assert.Equal(text, fixedFile.FixedText);
+    }
 }
