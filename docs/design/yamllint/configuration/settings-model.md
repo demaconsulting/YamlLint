@@ -72,5 +72,5 @@ yamllint does not define. The model has no I/O and reports no configuration erro
 #### Callers
 
 - **SettingsLoader** — the presets, the overlay, and the model it returns.
-- **YamlLinter** (linting subsystem, added with the engine) — reads the settings of each rule.
+- **YamlLinter** (linting subsystem) — reads the settings of each rule.
 - Applications that embed the library, for settings built in code.

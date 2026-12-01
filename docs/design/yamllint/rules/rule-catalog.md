@@ -68,7 +68,7 @@ list so that a failure can always be explained. Null arguments throw `ArgumentNu
 
 #### Callers
 
-- **SettingsLoader** (configuration subsystem, added with the loader) — validates rule names against `RuleIds` and
+- **SettingsLoader** (configuration subsystem) — validates rule names against `RuleIds` and
   validates options through `Create`.
-- **DocumentLinter** (linting subsystem, added with the engine) — builds the rules to run through `Create`.
+- **DocumentLinter** (linting subsystem) — builds the rules to run through `Create`.
 - Each rule unit — implements `ILintRule` and registers its `RuleDescriptor`.

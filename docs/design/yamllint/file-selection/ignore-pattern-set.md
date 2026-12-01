@@ -68,6 +68,6 @@ a trailing backslash is an ordinary character, and a line without effect is skip
 #### Callers
 
 - **FileSelector** — matches the YAML file patterns and the ignore patterns.
-- **SettingsLoader** (configuration subsystem, added with the loader) — parses the `ignore` and `yaml-files`
+- **SettingsLoader** (configuration subsystem) — parses the `ignore` and `yaml-files`
   settings.
-- **DocumentLinter** (linting subsystem, added with the engine) — applies the per-rule `ignore` setting.
+- **DocumentLinter** (linting subsystem) — applies the per-rule `ignore` setting.

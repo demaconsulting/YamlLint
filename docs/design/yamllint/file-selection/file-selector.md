@@ -63,5 +63,5 @@ list throws `ArgumentNullException`. Cancellation throws `OperationCanceledExcep
 
 #### Callers
 
-- **YamlLinter** (linting subsystem, added with the engine) — selects the files for `LintFilesAsync`.
+- **YamlLinter** (linting subsystem) — selects the files for `LintFilesAsync`.
 - **LintCommand** (tool, added with the tool changes) — selects the files for `--list-files`.

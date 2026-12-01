@@ -39,4 +39,4 @@ is no other failure mode.
 #### Callers
 
 - **RuleCatalog** — lists the descriptor and creates the rule.
-- **DocumentLinter** (linting subsystem, added with the engine) — runs the rule through the catalog.
+- **DocumentLinter** (linting subsystem) — runs the rule through the catalog.

@@ -57,4 +57,4 @@ mode: every string is a valid document.
 
 - **RuleCatalog** — `ILintRule.Check` receives a `SourceDocument`.
 - Each rule unit — reads `Lines`, `Text`, and `Terminator` to find violations.
-- **DocumentLinter** (linting subsystem, added with the engine) — creates the document from the file text.
+- **DocumentLinter** (linting subsystem) — creates the document from the file text.

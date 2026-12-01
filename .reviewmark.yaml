@@ -205,6 +205,95 @@ reviews:
       - "src/**/FileSelection/FileFailure.cs"
       - "test/**/FileSelection/FileSelectorTests.cs"
 
+  # YamlLint - Linting
+  - id: YamlLint-Linting
+    title: Review that YamlLint Linting Satisfies Subsystem Requirements
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+    paths:
+      - "docs/reqstream/yamllint/linting.yaml"
+      - "docs/design/yamllint/linting.md"
+      - "docs/verification/yamllint/linting.md"
+      - "test/**/Linting/LintingSubsystemTests.cs"
+      - "test/**/TestSupport/TempDirectory.cs"
+      - "test/**/TestSupport/Yaml.cs"
+
+  - id: YamlLint-Linting-YamlLinter
+    title: Review that YamlLint Linting YamlLinter Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/linting.md
+      - docs/reqstream/yamllint/linting.yaml
+    paths:
+      - "docs/reqstream/yamllint/linting/yaml-linter.yaml"
+      - "docs/design/yamllint/linting/yaml-linter.md"
+      - "docs/verification/yamllint/linting/yaml-linter.md"
+      - "src/**/Linting/YamlLinter.cs"
+      - "src/**/Linting/LintProblem.cs"
+      - "src/**/Linting/LintResult.cs"
+      - "src/**/Linting/LintFilesRequest.cs"
+      - "test/**/Linting/YamlLinterTests.cs"
+      - "test/**/Linting/YamlLinterFilesTests.cs"
+
+  - id: YamlLint-Linting-DocumentLinter
+    title: Review that YamlLint Linting DocumentLinter Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/linting.md
+      - docs/reqstream/yamllint/linting.yaml
+    paths:
+      - "docs/reqstream/yamllint/linting/document-linter.yaml"
+      - "docs/design/yamllint/linting/document-linter.md"
+      - "docs/verification/yamllint/linting/document-linter.md"
+      - "src/**/Linting/DocumentLinter.cs"
+      - "src/**/Linting/ConfiguredRule.cs"
+      - "test/**/Linting/DocumentLinterTests.cs"
+
+  - id: YamlLint-Linting-SyntaxChecker
+    title: Review that YamlLint Linting SyntaxChecker Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/linting.md
+      - docs/reqstream/yamllint/linting.yaml
+    paths:
+      - "docs/reqstream/yamllint/linting/syntax-checker.yaml"
+      - "docs/design/yamllint/linting/syntax-checker.md"
+      - "docs/verification/yamllint/linting/syntax-checker.md"
+      - "src/**/Linting/SyntaxChecker.cs"
+      - "test/**/Linting/SyntaxCheckerTests.cs"
+
+  - id: YamlLint-Linting-DirectiveMap
+    title: Review that YamlLint Linting DirectiveMap Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/linting.md
+      - docs/reqstream/yamllint/linting.yaml
+    paths:
+      - "docs/reqstream/yamllint/linting/directive-map.yaml"
+      - "docs/design/yamllint/linting/directive-map.md"
+      - "docs/verification/yamllint/linting/directive-map.md"
+      - "src/**/Linting/DirectiveMap.cs"
+      - "test/**/Linting/DirectiveMapTests.cs"
+
+  - id: YamlLint-Linting-SourceReader
+    title: Review that YamlLint Linting SourceReader Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/linting.md
+      - docs/reqstream/yamllint/linting.yaml
+    paths:
+      - "docs/reqstream/yamllint/linting/source-reader.yaml"
+      - "docs/design/yamllint/linting/source-reader.md"
+      - "docs/verification/yamllint/linting/source-reader.md"
+      - "src/**/Linting/SourceReader.cs"
+      - "test/**/Linting/SourceReaderTests.cs"
+
   # YamlLint - Rules
   - id: YamlLint-Rules
     title: Review that YamlLint Rules Satisfies Subsystem Requirements

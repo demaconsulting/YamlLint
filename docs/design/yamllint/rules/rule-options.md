@@ -53,5 +53,5 @@ factories and the constructor, and `ArgumentOutOfRangeException` for a position 
 
 - **RuleCatalog** — `RuleCreation.FromReader` completes the creation of a rule from a reader.
 - Each rule unit — creates an `OptionReader` in its descriptor's factory to read its options.
-- **SettingsLoader** (configuration subsystem, added with the loader) — creates `OptionValue` instances from
+- **SettingsLoader** (configuration subsystem) — creates `OptionValue` instances from
   YAML nodes and records their positions.

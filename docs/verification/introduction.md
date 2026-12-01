@@ -26,6 +26,12 @@ This document covers the verification design for the following software items:
   - **FileSelection** subsystem
     - **IgnorePatternSet** — gitignore-style pattern matcher
     - **FileSelector** — selection of the files to lint
+  - **Linting** subsystem
+    - **YamlLinter** — public entry points for linting a text and files, and the result types
+    - **DocumentLinter** — checking of one document with the configured rules
+    - **SyntaxChecker** — YAML syntax check with positions
+    - **DirectiveMap** — `# yamllint` directive comments
+    - **SourceReader** — decoding of file bytes into text
   - **Rules** subsystem
     - **RuleCatalog** — rule catalog, rule contract, and rule creation
     - **RuleOptions** — typed rule option values and the option reader

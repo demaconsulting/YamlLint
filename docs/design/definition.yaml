@@ -5,6 +5,7 @@ resource-path:
   - docs/design/yamllint
   - docs/design/yamllint/configuration
   - docs/design/yamllint/file-selection
+  - docs/design/yamllint/linting
   - docs/design/yamllint/rules
   - docs/design/yamllint-tool
   - docs/design/yamllint-tool/cli
@@ -27,6 +28,12 @@ input-files:
   - docs/design/yamllint/file-selection.md
   - docs/design/yamllint/file-selection/ignore-pattern-set.md
   - docs/design/yamllint/file-selection/file-selector.md
+  - docs/design/yamllint/linting.md
+  - docs/design/yamllint/linting/yaml-linter.md
+  - docs/design/yamllint/linting/document-linter.md
+  - docs/design/yamllint/linting/syntax-checker.md
+  - docs/design/yamllint/linting/directive-map.md
+  - docs/design/yamllint/linting/source-reader.md
   - docs/design/yamllint/rules.md
   - docs/design/yamllint/rules/rule-catalog.md
   - docs/design/yamllint/rules/rule-options.md

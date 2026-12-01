@@ -191,6 +191,7 @@ tests:
           - query: "//*[local-name()='svg']"
             count: 1
       - pattern: "docs/design/generated/FileSelectionView.svg"
+      - pattern: "docs/design/generated/LintingView.svg"
         count: 1
         min-size: 100
         xml:
