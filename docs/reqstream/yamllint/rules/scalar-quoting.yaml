@@ -1,0 +1,69 @@
+---
+# Software Unit Requirements for the ScalarQuoting Unit
+#
+# The ScalarQuoting unit decides whether a string needs quotes to keep its value, for the quoted-strings rule and for a
+# fixer that adds or removes quotes.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        sections:
+          - title: ScalarQuoting Unit Requirements
+            requirements:
+              - id: YamlLint-ScalarQuoting-OtherTypes
+                title: >-
+                  The ScalarQuoting unit shall report that a text does not resolve to a string, so that it needs quotes,
+                  when it is the empty text or a boolean, null, integer, floating-point number, timestamp, merge key, or
+                  value indicator of YAML 1.1, including the forms 0o7 and 1:30, and that other text resolves to a
+                  string.
+                justification: |
+                  A plain scalar that looks like another type loads as that type, and yamllint uses the rules of
+                  YAML 1.1 to decide.
+                tests:
+                  - ScalarQuoting_ResolvesToString_Text_FollowsYaml11
+                  - ScalarQuoting_RequiresQuotes_TextOfAnotherType_ReturnsTrueInBlockAndFlow
+                  - ScalarQuoting_CanBePlain_TextOfAnotherType_ReturnsTrue
+
+              - id: YamlLint-ScalarQuoting-PlainReadable
+                title: >-
+                  The ScalarQuoting unit shall report that a string needs no quotes when it resolves to a string and the
+                  YAML scanner reads it back as one plain scalar with the same value, in a block and in a flow
+                  collection.
+                justification: |
+                  Quotes that do not change the value are redundant, which the only-when-needed mode reports, and which
+                  a fixer removes.
+                tests:
+                  - ScalarQuoting_RequiresQuotes_PlainReadableString_ReturnsFalseInBlockAndFlow
+                  - ScalarQuoting_CanBePlain_SurrogatePair_ReturnsTrue
+
+              - id: YamlLint-ScalarQuoting-NotPlainReadable
+                title: >-
+                  The ScalarQuoting unit shall report that a string needs quotes when it has white space at either
+                  end, a tab, a line break, a control character or another character that YAML does not allow, a lone
+                  surrogate, or text that the scanner reads as an indicator, a comment, or a mapping.
+                justification: |
+                  Writing such a string as a plain scalar loads another value, or text that is not valid YAML.
+                tests:
+                  - ScalarQuoting_RequiresQuotes_TextThatIsNotPlainReadable_ReturnsTrueInBlockAndFlow
+                  - ScalarQuoting_RequiresQuotes_LoneSurrogate_ReturnsTrue
+                  - ScalarQuoting_CanBePlain_EmptyText_ReturnsFalse
+
+              - id: YamlLint-ScalarQuoting-FlowIndicators
+                title: >-
+                  The ScalarQuoting unit shall report that a string with a comma or a bracket or brace needs quotes
+                  inside a flow collection and not in a block.
+                justification: |
+                  In a flow collection these characters end or structure a plain scalar, which they do not in a
+                  block.
+                tests:
+                  - ScalarQuoting_RequiresQuotes_FlowIndicator_NeedsQuotesInFlowOnly
+
+              - id: YamlLint-ScalarQuoting-Arguments
+                title: >-
+                  The ScalarQuoting unit shall throw an argument null exception, naming the value, when the text
+                  given to it is null.
+                justification: |
+                  A missing text is a programming error of the caller.
+                tests:
+                  - ScalarQuoting_Methods_NullValue_ThrowArgumentNullException

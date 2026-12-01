@@ -418,6 +418,27 @@ sections:
         tests:
           - YamlLint_Lint_ValueRuleViolations_ReportsProblems
           - YamlLint_Lint_ValueRulePresets_FollowTheirDefinition
+      - id: YamlLint-System-KeyAndStringRules
+        title: >-
+          The library shall check the rules of yamllint about anchors and aliases, repeated keys, the order of keys, and
+          the quotes around strings, with the message and position of yamllint, with the first two on and the other two
+          off in the default and relaxed presets.
+        tags: [system]
+        justification: |
+          An alias of an undeclared anchor and a repeated key lose or break data, so they are checked by default, while
+          the order of keys and the style of quotes are a choice of the project. A project that moves from yamllint
+          expects the same findings at the same places.
+        children:
+          - YamlLint-Rules-MappingKeys
+          - YamlLint-Rules-AnchorChecks
+          - YamlLint-Rules-KeyDuplicates
+          - YamlLint-Rules-KeyOrdering
+          - YamlLint-Rules-QuotedStrings
+          - YamlLint-Rules-QuoteDecision
+          - YamlLint-Rules-OptionPatterns
+        tests:
+          - YamlLint_Lint_KeyAndStringRuleViolations_ReportsProblems
+          - YamlLint_Lint_KeyAndStringRulePresets_FollowTheirDefinition
 
       - id: YamlLint-System-TokenRulesOnInvalidYaml
         title: >-

@@ -1,0 +1,246 @@
+---
+# Software Unit Requirements for the QuotedStringsRule Unit
+#
+# The QuotedStringsRule unit implements the quoted-strings rule: it requires, forbids, or limits the quotes around
+# string values and, optionally, keys.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        sections:
+          - title: QuotedStringsRule Unit Requirements
+            requirements:
+              - id: YamlLint-QuotedStringsRule-NotQuoted
+                title: >-
+                  The QuotedStringsRule shall report the message "string value is not quoted with" followed by the
+                  quote type and "quotes" at the first character of each plain string that follows a block or flow
+                  entry, a value indicator, a key, or a tag other than a type tag, when quotes are required.
+                justification: |
+                  A project that quotes its strings keeps its files uniform, and yamllint reports the string that is
+                  not quoted at its first character.
+                tests:
+                  - QuotedStringsRule_Check_PlainString_ReportsAtTheString
+                  - QuotedStringsRule_Check_SeveralStrings_ReportsEachInOrder
+
+              - id: YamlLint-QuotedStringsRule-NotChecked
+                title: >-
+                  The QuotedStringsRule shall report nothing for a quoted string, for a value that is not a string,
+                  for a value that follows an anchor or an explicit type tag, for a block scalar, for a scalar that
+                  stands alone in a document, for an empty value, and for text without a string.
+                justification: |
+                  yamllint checks only the strings that follow the indicators that it lists, so a rule that checks
+                  more would report text that yamllint accepts.
+                tests:
+                  - QuotedStringsRule_Check_QuotedOrUncheckedValue_ReportsNothing
+
+              - id: YamlLint-QuotedStringsRule-QuoteType
+                title: >-
+                  The QuotedStringsRule shall require single quotes, double quotes, or either kind when the option
+                  quote-type is single, double, or any, and name the quote type in the message.
+                justification: |
+                  A project that fixes one kind of quotes keeps its files uniform.
+                tests:
+                  - QuotedStringsRule_Check_QuoteType_RequiresThatKindOfQuotes
+
+              - id: YamlLint-QuotedStringsRule-Consistent
+                title: >-
+                  The QuotedStringsRule shall require, when the option quote-type is consistent, the kind of quotes of
+                  the first quoted string of the text, also in the following documents.
+                justification: |
+                  A project that does not care which quotes it uses still wants the same ones throughout.
+                tests:
+                  - QuotedStringsRule_Check_QuoteTypeConsistent_ReportsAfterTheFirstQuotedString
+                  - QuotedStringsRule_Check_QuoteTypeConsistent_SameQuotes_ReportsNothing
+
+              - id: YamlLint-QuotedStringsRule-QuotedQuotes
+                title: >-
+                  The QuotedStringsRule shall accept, when the option allow-quoted-quotes is true, the other kind of
+                  quotes for a string that holds a quote of the allowed kind, and report it when the option is false.
+                justification: |
+                  A string that holds a single quote is easier to write in double quotes, and the other way round,
+                  which yamllint allows by option.
+                tests:
+                  - QuotedStringsRule_Check_AllowQuotedQuotes_AcceptsTheOtherQuotesForAStringThatHoldsTheAllowedQuote
+                  - QuotedStringsRule_Check_AllowQuotedQuotesOff_ReportsTheOtherQuotes
+                  - QuotedStringsRule_Check_ConsistentWithQuotedQuotes_TheFirstQuotedStringSetsTheType
+
+              - id: YamlLint-QuotedStringsRule-Optional
+                title: >-
+                  The QuotedStringsRule shall make quotes optional when the option required is false, and report a
+                  quoted string whose quotes are not of the allowed kind.
+                justification: |
+                  A project may allow plain strings and still keep the quotes that are used uniform.
+                tests:
+                  - QuotedStringsRule_Check_RequiredFalse_QuotesAreOptional
+                  - QuotedStringsRule_Check_RequiredFalseWithQuoteType_ReportsOtherQuotes
+
+              - id: YamlLint-QuotedStringsRule-ExtraRequired
+                title: >-
+                  The QuotedStringsRule shall report the message "string value is not quoted" at each plain string
+                  that matches anywhere a regular expression of the option extra-required when quotes are optional.
+                justification: |
+                  A project may allow plain strings, except those that look like addresses or other special text.
+                tests:
+                  - QuotedStringsRule_Check_ExtraRequired_ReportsPlainStringsThatMatch
+
+              - id: YamlLint-QuotedStringsRule-Redundant
+                title: >-
+                  The QuotedStringsRule shall report the message "string value is redundantly quoted with" followed by
+                  the quote type and "quotes" at each quoted string that would load as the same string without quotes,
+                  when the option required is only-when-needed.
+                justification: |
+                  Quotes around a string that does not need them are noise, which a project that wants quotes only
+                  where they matter removes.
+                tests:
+                  - QuotedStringsRule_Check_OnlyWhenNeeded_ReportsRedundantQuotes
+
+              - id: YamlLint-QuotedStringsRule-Needed
+                title: >-
+                  The QuotedStringsRule shall report nothing for a plain string, and for a quoted string that needs its
+                  quotes, when the option required is only-when-needed.
+                justification: |
+                  Quotes that keep a value, such as those around a text that looks like a number or a comment, are
+                  needed.
+                tests:
+                  - QuotedStringsRule_Check_OnlyWhenNeeded_NeededQuotesOrPlain_ReportNothing
+
+              - id: YamlLint-QuotedStringsRule-NeededQuoteType
+                title: >-
+                  The QuotedStringsRule shall report, when the option required is only-when-needed, a string that needs
+                  quotes and has quotes of another kind than the allowed one, and name the quote type in the message of
+                  redundant quotes.
+                justification: |
+                  Quotes that are needed must still be of the allowed kind.
+                tests:
+                  - QuotedStringsRule_Check_OnlyWhenNeededWithQuoteType_ReportsRedundantAndWrongQuotes
+                  - QuotedStringsRule_Check_OnlyWhenNeededConsistent_RedundantQuotesDoNotSetTheType
+
+              - id: YamlLint-QuotedStringsRule-ExtraPatterns
+                title: >-
+                  The QuotedStringsRule shall, when the option required is only-when-needed, require quotes for a
+                  string that matches a regular expression of extra-required, and not report as redundant the quotes
+                  of a string that matches a regular expression of extra-required or extra-allowed.
+                justification: |
+                  A project may keep or require quotes for strings that look like addresses or other special text.
+                tests:
+                  - QuotedStringsRule_Check_OnlyWhenNeededWithExtraPatterns_FollowThePatterns
+                  - QuotedStringsRule_Check_OnlyWhenNeededWithExtraAllowed_ReportsOnlyTheOthers
+
+              - id: YamlLint-QuotedStringsRule-Keys
+                title: >-
+                  The QuotedStringsRule shall apply the rule to keys, with the word key in the message, when the option
+                  check-keys is true, check a key that has a tag as a value, and not apply it to keys by default.
+                justification: |
+                  yamllint checks values only by default, and offers to check keys too.
+                tests:
+                  - QuotedStringsRule_Check_CheckKeys_ReportsKeysThatAreStrings
+                  - QuotedStringsRule_Check_CheckKeys_QuotedOrAnchoredKey_ReportsNothing
+                  - QuotedStringsRule_Check_CheckKeysOnlyWhenNeeded_ReportsRedundantlyQuotedKeys
+                  - QuotedStringsRule_Check_CheckKeysOnlyWhenNeeded_NeededQuotesOnKey_ReportNothing
+                  - QuotedStringsRule_Check_CheckKeysWithExtraRequired_ReportsKeysThatMatch
+
+              - id: YamlLint-QuotedStringsRule-Issues
+                title: >-
+                  The QuotedStringsRule shall give each string whose quoting it reports with the token index, whether it
+                  is a key or inside a flow collection, its value and style, what is wrong, and the only quoted style
+                  that the options allow.
+                justification: |
+                  A fixer that adds or removes quotes needs to know which string to rewrite, in which style, and what it
+                  holds, so that the value does not change.
+                tests:
+                  - QuotedStringsRule_FindIssues_PlainAndQuotedStrings_ReturnsDecisions
+                  - QuotedStringsRule_FindIssues_RedundantQuotesOfKeyInFlow_ReturnsKeyAndFlowFlags
+                  - QuotedStringsRule_FindIssues_QuoteType_GivesTheAllowedStyle
+                  - QuotedStringsRule_FindIssues_Consistent_GivesTheStyleOfTheFirstQuotedString
+
+              - id: YamlLint-QuotedStringsRule-IssuesArguments
+                title: >-
+                  The QuotedStringsRule shall throw an argument null exception when the token view given to the finder
+                  of strings to correct is null.
+                justification: |
+                  A missing token view is a programming error of the caller.
+                tests:
+                  - QuotedStringsRule_FindIssues_NullStream_ThrowsArgumentNullException
+
+              - id: YamlLint-QuotedStringsRule-Options
+                title: >-
+                  The QuotedStringsRule shall require quotes of any kind for strings that are values, accept no extra
+                  pattern, and not allow quoted quotes or check keys, when the options are not set.
+                justification: |
+                  The defaults of yamllint make the rule usable without any option.
+                tests:
+                  - QuotedStringsRule_Create_NoOptions_CreatesRuleWithId
+                  - QuotedStringsRule_Check_NoOptions_UsesDefaults
+                  - QuotedStringsRule_Create_EveryChoice_IsAccepted
+
+              - id: YamlLint-QuotedStringsRule-OptionsInvalid
+                title: >-
+                  The QuotedStringsRule shall reject a value of an option that is not of its kind or not one of its
+                  choices, and a pattern that is not a valid regular expression, naming the option.
+                justification: |
+                  A value that the rule cannot use must be reported where it was made, not replaced by a default.
+                tests:
+                  - QuotedStringsRule_Create_OptionOfWrongKindOrChoice_ReportsOptionProblem
+                  - QuotedStringsRule_Create_IntegerOption_ReportsOptionProblem
+                  - QuotedStringsRule_Create_InvalidPattern_ReportsOptionProblem
+
+              - id: YamlLint-QuotedStringsRule-OptionsCombination
+                title: >-
+                  The QuotedStringsRule shall reject the option extra-required when the option required is true, and
+                  the option extra-allowed unless the option required is only-when-needed, naming the option that
+                  cannot be used, and accept the other combinations.
+                justification: |
+                  yamllint refuses patterns that the chosen mode could never use, so that a pattern is not silently
+                  ignored.
+                tests:
+                  - QuotedStringsRule_Create_PatternsThatTheModeCannotUse_ReportsOptionProblem
+                  - QuotedStringsRule_Create_PatternsThatTheModeCanUse_AreAccepted
+
+              - id: YamlLint-QuotedStringsRule-OptionsUnknown
+                title: >-
+                  The QuotedStringsRule shall reject an option that it does not have, and report it together with the
+                  invalid options.
+                justification: |
+                  A misspelled option that is silently ignored makes the rule behave differently from what the user
+                  configured.
+                tests:
+                  - QuotedStringsRule_Create_UnknownAndInvalidOptions_AreReportedTogether
+
+              - id: YamlLint-QuotedStringsRule-LineEndings
+                title: >-
+                  The QuotedStringsRule shall give the same findings for carriage return and line feed line endings as
+                  for line feed line endings.
+                justification: |
+                  The findings must not depend on the line ending of the file.
+                tests:
+                  - QuotedStringsRule_Check_CrlfAndLf_GiveSameFindings
+
+              - id: YamlLint-QuotedStringsRule-Position
+                title: >-
+                  The QuotedStringsRule shall report columns that are not shifted by a character outside the Basic
+                  Multilingual Plane in the text.
+                justification: |
+                  yamllint counts positions in characters, so such a character must not move a finding.
+                tests:
+                  - QuotedStringsRule_Check_AstralCharacterBeforeString_ReportsCodePointColumn
+
+              - id: YamlLint-QuotedStringsRule-SyntaxError
+                title: >-
+                  The QuotedStringsRule shall check the tokens that were read before a syntax error and report nothing
+                  for a text whose scanner failed before its first tokens were settled, without throwing.
+                justification: |
+                  A file with a syntax error is still checked up to the error, and the error must not stop the linter.
+                tests:
+                  - QuotedStringsRule_Check_TextWithSyntaxError_ChecksTokensBeforeTheError
+                  - QuotedStringsRule_Check_FailureBeforeContent_ReportsNothing
+
+              - id: YamlLint-QuotedStringsRule-NullDocument
+                title: >-
+                  The QuotedStringsRule shall throw an argument null exception when the document given to it is null,
+                  when it is called.
+                justification: |
+                  A missing document is a programming error of the caller, and it must show at the call and not when
+                  the findings are read.
+                tests:
+                  - QuotedStringsRule_Check_NullDocument_ThrowsArgumentNullException

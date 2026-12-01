@@ -76,6 +76,7 @@ namespace DemaConsulting.YamlLint.Configuration;
 ///     </para>
 ///     <list type="table">
 ///         <listheader><term>Rule id</term><description><c>default</c> / <c>relaxed</c> (options that <c>relaxed</c> sets)</description></listheader>
+///         <item><term><c>anchors</c></term><description>error / error</description></item>
 ///         <item><term><c>braces</c></term><description>error / warning (<c>max-spaces-inside</c> 1)</description></item>
 ///         <item><term><c>brackets</c></term><description>error / warning (<c>max-spaces-inside</c> 1)</description></item>
 ///         <item><term><c>colons</c></term><description>error / warning</description></item>

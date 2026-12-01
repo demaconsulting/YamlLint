@@ -289,7 +289,7 @@ public class RulesSubsystemTests
     /// </summary>
     /// <param name="ruleId">The rule name.</param>
     /// <param name="option">The option name.</param>
-    /// <param name="spec">The valid value as <c>kind:value</c>, where the kind is <c>boolean</c>, <c>integer</c>, or <c>text</c>.</param>
+    /// <param name="spec">The valid value as <c>kind:value</c>, where the kind is <c>boolean</c>, <c>integer</c>, <c>text</c>, or <c>list</c> (the items separated by commas).</param>
     [Theory]
     [InlineData("line-length", "max", "integer:120")]
     [InlineData("line-length", "allow-non-breakable-words", "boolean:false")]
@@ -1153,6 +1153,112 @@ public class RulesSubsystemTests
             [new RuleFinding(1, 8, "too few spaces before comment: expected 2"), new RuleFinding(1, 9, "missing starting space in comment")],
             findings["comments"]);
         Assert.Empty(findings["document-end"]);
+    }
+
+    /// <summary>
+    ///     Validates that the rules for anchors, keys, and quoted strings report the expected findings on one document
+    ///     that violates each of them.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_KeyAndStringRules_OneDocument_EachRuleReportsItsFindings()
+    {
+        // Arrange: a plain string, an alias that no anchor declares, and a key that repeats after a key that sorts later
+        var text = Yaml.Lines("---", "b: v", "a: *y", "a: 'w'", "...");
+
+        // Act: check with every implemented rule created from the catalog
+        var findings = CheckWithImplementedRules(text);
+
+        // Assert: each rule reports its own findings, with its own words
+        Assert.Equal([new RuleFinding(2, 4, "string value is not quoted with any quotes")], findings["quoted-strings"]);
+        Assert.Equal([new RuleFinding(3, 4, "found undeclared alias \"y\"")], findings["anchors"]);
+        Assert.Equal([new RuleFinding(4, 1, "duplication of key \"a\" in mapping")], findings["key-duplicates"]);
+        Assert.Equal(
+            [
+                new RuleFinding(3, 1, "wrong ordering of key \"a\" in mapping"),
+                new RuleFinding(4, 1, "wrong ordering of key \"a\" in mapping")
+            ],
+            findings["key-ordering"]);
+    }
+
+    /// <summary>
+    ///     Validates that the rules for anchors, keys, and quoted strings, created through the catalog with their options,
+    ///     report what the options ask for.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_KeyAndStringRules_WithOptions_ReportWhatTheOptionsAskFor()
+    {
+        // Arrange: repeated and unused anchors, a repeated merge key, keys of which one is ignored, and a plain key
+        var document = SourceDocument.Create(Yaml.Lines("---", "name: &x v", "c: &x w", "<<: *x", "<<: *x", "b: 1"));
+        RuleCreation Create(string id, params (string Name, OptionValue Value)[] options) =>
+            RuleCatalog.Create(id, options.ToDictionary(o => o.Name, o => o.Value));
+
+        // Act: check with each rule and options that are not the defaults
+        var anchors = Create("anchors", ("forbid-duplicated-anchors", OptionValue.Boolean(true)), ("forbid-unused-anchors", OptionValue.Boolean(true)));
+        var keys = Create("key-duplicates", ("forbid-duplicated-merge-keys", OptionValue.Boolean(true)));
+        var ordering = Create("key-ordering", ("ignored-keys", OptionValue.List(["^name$", "^<<$"])));
+        var strings = Create("quoted-strings", ("check-keys", OptionValue.Boolean(true)), ("required", OptionValue.Text("only-when-needed")));
+
+        // Assert: the repeated anchor is reported once and the used one is not unused, the merge key repeats, the
+        // ignored keys do not count, and nothing is redundantly quoted
+        Assert.Equal([new RuleFinding(3, 4, "found duplicated anchor \"x\"")], anchors.Rule!.Check(document));
+        Assert.Equal([new RuleFinding(5, 1, "duplication of key \"<<\" in mapping")], keys.Rule!.Check(document));
+        Assert.Equal([new RuleFinding(6, 1, "wrong ordering of key \"b\" in mapping")], ordering.Rule!.Check(document));
+        Assert.Empty(strings.Rule!.Check(document));
+    }
+
+    /// <summary>
+    ///     Validates that, with quotes only where they are needed, the rule created through the catalog reports the quotes
+    ///     of strings that keep their value without quotes and keeps the quotes of those that do not.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_QuotedStrings_OnlyWhenNeeded_ReportsOnlyRedundantQuotes()
+    {
+        // Arrange: strings that do not need their quotes, strings that look like a number or a boolean, an empty string,
+        // a string with a leading space, and a string with a comma in a flow sequence
+        var document = SourceDocument.Create(Yaml.Lines(
+            "---", "a: 'x'", "b: '1'", "c: 'yes'", "d: 'x y'", "e: ''", "f: [ 'p', 'a,b' ]", "g: ' lead'"));
+        var options = new Dictionary<string, OptionValue> { ["required"] = OptionValue.Text("only-when-needed") };
+
+        // Act: check with the rule created from the catalog
+        var findings = RuleCatalog.Create("quoted-strings", options).Rule!.Check(document).ToList();
+
+        // Assert: only the three strings that load the same without quotes are reported
+        Assert.Equal(
+            [
+                new RuleFinding(2, 4, "string value is redundantly quoted with any quotes"),
+                new RuleFinding(5, 4, "string value is redundantly quoted with any quotes"),
+                new RuleFinding(7, 6, "string value is redundantly quoted with any quotes")
+            ],
+            findings);
+    }
+
+    /// <summary>
+    ///     Validates that the rules for anchors, keys, and quoted strings reject through the catalog the combinations of
+    ///     options that cannot be used together, and a pattern that is not a regular expression.
+    /// </summary>
+    [Theory]
+    [InlineData("quoted-strings", "required", "true", "extra-required")]
+    [InlineData("quoted-strings", "required", "true", "extra-allowed")]
+    [InlineData("quoted-strings", "required", "false", "extra-allowed")]
+    public void RulesSubsystem_KeyAndStringRules_UnusableOptionCombination_IsReportedWithOptionName(
+        string ruleId,
+        string modeOption,
+        string mode,
+        string patternOption)
+    {
+        // Arrange: a mode of the option required and a pattern option that the mode cannot use
+        var options = new Dictionary<string, OptionValue>
+        {
+            [modeOption] = OptionValue.Boolean(bool.Parse(mode)),
+            [patternOption] = OptionValue.List(["x"])
+        };
+
+        // Act: create the rule through the catalog
+        var creation = RuleCatalog.Create(ruleId, options);
+
+        // Assert: no rule, and the single problem names the pattern option
+        Assert.Null(creation.Rule);
+        Assert.Equal(patternOption, Assert.Single(creation.Problems).OptionName);
     }
 
     /// <summary>

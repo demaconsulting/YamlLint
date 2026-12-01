@@ -29,6 +29,12 @@ package YamlLint_RulesSubsystem {
     public import YamlLint_OctalValuesRule::*;
     public import YamlLint_FloatValuesRule::*;
     public import YamlLint_EmptyValuesRule::*;
+    public import YamlLint_MappingKeyReader::*;
+    public import YamlLint_ScalarQuoting::*;
+    public import YamlLint_AnchorsRule::*;
+    public import YamlLint_KeyDuplicatesRule::*;
+    public import YamlLint_KeyOrderingRule::*;
+    public import YamlLint_QuotedStringsRule::*;
     private import SoftwareItemMetadata::*;
 
     part def RulesSubsystem {
@@ -71,5 +77,11 @@ package YamlLint_RulesSubsystem {
         part octalValuesRule : OctalValuesRule;
         part floatValuesRule : FloatValuesRule;
         part emptyValuesRule : EmptyValuesRule;
+        part mappingKeyReader : MappingKeyReader;
+        part scalarQuoting : ScalarQuoting;
+        part anchorsRule : AnchorsRule;
+        part keyDuplicatesRule : KeyDuplicatesRule;
+        part keyOrderingRule : KeyOrderingRule;
+        part quotedStringsRule : QuotedStringsRule;
     }
 }

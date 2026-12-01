@@ -23,8 +23,10 @@ All types are internal, immutable, and safe for concurrent use.
 - `TokenScalarStyle` (enumeration): `None` (not a scalar), `Plain`, `SingleQuoted`, `DoubleQuoted`, `Literal`, and
   `Folded`.
 - `SourceToken` (sealed class): `Kind`, `Start`, `End` (the extent is half open: `End` is just after the last
-  character), `ScalarStyle`, and the helpers `IsExplicitKey` (a `Key` of one character, the question mark) and
-  `IsBlockScalar`. The constructor rejects an end before the start.
+  character), `ScalarStyle`, `Value`, and the helpers `IsExplicitKey` (a `Key` of one character, the question mark) and
+  `IsBlockScalar`. `Value` is the decoded text of a scalar (escapes resolved, line breaks folded), the name of an anchor
+  or alias without its `&` or `*`, the handle and suffix of a tag, and the empty string for any other token. The
+  constructor rejects an end before the start and a `null` value.
 - `SourceComment` (sealed class): `Start` (the number sign), `End`, `Text` (from the number sign to the end of the
   line, trailing spaces included, terminator excluded), `IsInline`, `TokenBefore`, `TokenAfter`, `PreviousInGap`,
   and `FollowsBlockScalar`.
@@ -58,7 +60,9 @@ Algorithm:
    brace ends one character after its start, a document end marker three characters after, and a directive at the end
    of its text, before a trailing comment and the white space that precedes it. Indicators, scalars, anchors, aliases,
    tags, and simple and explicit keys keep the extent of the scanner (a simple key is empty, the question mark of an
-   explicit key is one character).
+   explicit key is one character). The scalar, anchor, alias, and tag tokens also take the value of the scanner token,
+   which the rules that compare keys and names use, and which a fixer needs to rewrite a token without changing what it
+   holds.
 3. Place each comment between the tokens. The start offsets of the tokens never decrease, so a binary search finds the
    last token that starts at or before the comment (`TokenBefore`); the next token is `TokenAfter`. A comment whose
    token before is a scalar and that starts inside the extent of that scalar is a comment in the header of a block
@@ -76,7 +80,8 @@ Algorithm:
 #### Error Handling
 
 A `null` document throws `ArgumentNullException`. A `SourceToken` whose end is before its start throws
-`ArgumentException`; a comment without text and a failure without message throw `ArgumentNullException`. No error
+`ArgumentException`; a token without value, a comment without text, and a failure without message throw
+`ArgumentNullException`. No error
 of the scanner escapes: `YamlException`, `InvalidOperationException`, and error tokens become the `Failure`.
 
 The known differences from the checks of yamllint that come from the YAML library are listed in the design of the

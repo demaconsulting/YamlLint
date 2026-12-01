@@ -45,4 +45,8 @@ package YamlLint_RuleCatalog {
     dependency RuleCatalog to YamlLint_OctalValuesRule::OctalValuesRule;
     dependency RuleCatalog to YamlLint_FloatValuesRule::FloatValuesRule;
     dependency RuleCatalog to YamlLint_EmptyValuesRule::EmptyValuesRule;
+    dependency RuleCatalog to YamlLint_AnchorsRule::AnchorsRule;
+    dependency RuleCatalog to YamlLint_KeyDuplicatesRule::KeyDuplicatesRule;
+    dependency RuleCatalog to YamlLint_KeyOrderingRule::KeyOrderingRule;
+    dependency RuleCatalog to YamlLint_QuotedStringsRule::QuotedStringsRule;
 }

@@ -51,5 +51,9 @@ makes the parser fail without a position or reason is reported on line 1 with a 
 collection starting at line 1, column 4 is not closed. This scenario is tested by
 `SyntaxChecker_Check_FailureWithoutPosition_FallsBackToLastEventAndNamesOpenFlowCollection`.
 
+**SyntaxChecker_Check_TagRejectedByScanner_ReportsSyntaxProblem**: A tag with a handle that is not a valid URI, which
+the YAML library rejects with an argument exception, is reported as a syntax problem on line 1 and does not stop the
+checker. This scenario is tested by `SyntaxChecker_Check_TagRejectedByScanner_ReportsSyntaxProblem`.
+
 **SyntaxChecker_Check_NullText_ThrowsArgumentNullException**: A `null` text is rejected. This scenario is tested by
 `SyntaxChecker_Check_NullText_ThrowsArgumentNullException`.

@@ -177,7 +177,8 @@ public class YamlLinterTests
 
     /// <summary>
     ///     Validates that each token-based rule reports through the engine with its level, message, and position,
-    ///     under the default settings with the rule for the document end turned on.
+    ///     under the default settings with the rules for the document end and the order of keys turned on, and the rule
+    ///     for quoted strings turned on for strings that match QUOTE only.
     /// </summary>
     /// <param name="ruleId">The rule that the text violates.</param>
     /// <param name="text">A text that violates only that rule.</param>

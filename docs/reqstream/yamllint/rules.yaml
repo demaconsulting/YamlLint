@@ -84,8 +84,16 @@ sections:
               - YamlLint-OctalValuesRule-OptionsInvalid
               - YamlLint-FloatValuesRule-OptionsInvalid
               - YamlLint-EmptyValuesRule-OptionsInvalid
+              - YamlLint-RuleOptions-FlagOrKeywordInvalid
+              - YamlLint-RuleOptions-PatternsInvalid
+              - YamlLint-AnchorsRule-OptionsInvalid
+              - YamlLint-KeyDuplicatesRule-OptionsInvalid
+              - YamlLint-KeyOrderingRule-OptionsInvalid
+              - YamlLint-QuotedStringsRule-OptionsInvalid
+              - YamlLint-QuotedStringsRule-OptionsCombination
             tests:
               - RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName
+              - RulesSubsystem_KeyAndStringRules_UnusableOptionCombination_IsReportedWithOptionName
               - RulesSubsystem_CatalogToRules_InvalidOptions_ReportedBeforeChecking
 
           - id: YamlLint-Rules-UnknownOption
@@ -112,6 +120,10 @@ sections:
               - YamlLint-OctalValuesRule-OptionsUnknown
               - YamlLint-FloatValuesRule-OptionsUnknown
               - YamlLint-EmptyValuesRule-OptionsUnknown
+              - YamlLint-AnchorsRule-OptionsUnknown
+              - YamlLint-KeyDuplicatesRule-OptionsUnknown
+              - YamlLint-KeyOrderingRule-OptionsUnknown
+              - YamlLint-QuotedStringsRule-OptionsUnknown
             tests:
               - RulesSubsystem_ImplementedRules_CreateFromCatalog_AcceptDefaultsAndRejectUnknownOption
               - RulesSubsystem_ImplementedRulesWithoutOptions_AnyOption_IsReported
@@ -194,6 +206,10 @@ sections:
               - YamlLint-OctalValuesRule-Position
               - YamlLint-FloatValuesRule-Position
               - YamlLint-EmptyValuesRule-Position
+              - YamlLint-AnchorsRule-Position
+              - YamlLint-KeyDuplicatesRule-Position
+              - YamlLint-KeyOrderingRule-Position
+              - YamlLint-QuotedStringsRule-Position
             tests:
               - RulesSubsystem_CatalogToRules_OptionsAndDocument_ProduceFindings
               - RulesSubsystem_ValueRules_AstralCharacters_ReportCodePointColumns
@@ -231,6 +247,8 @@ sections:
               - YamlLint-SourceDocument-PositionsEndWithoutBreak
               - YamlLint-SourceDocument-PositionsEmpty
               - YamlLint-SourceDocument-PositionsArguments
+              - YamlLint-TokenStream-TokenValues
+              - YamlLint-TokenStream-TokenValueArguments
             tests:
               - RulesSubsystem_TokenView_Document_ReportsTokensWithPositionsOfTheLineView
 
@@ -285,6 +303,10 @@ sections:
               - YamlLint-OctalValuesRule-SyntaxError
               - YamlLint-FloatValuesRule-SyntaxError
               - YamlLint-EmptyValuesRule-SyntaxError
+              - YamlLint-AnchorsRule-SyntaxError
+              - YamlLint-KeyDuplicatesRule-SyntaxError
+              - YamlLint-KeyOrderingRule-SyntaxError
+              - YamlLint-QuotedStringsRule-SyntaxError
             tests:
               - RulesSubsystem_TokenView_TextWithSyntaxError_KeepsTokensBeforeFailure
               - RulesSubsystem_TokenRules_OnTextWithSyntaxError_DoNotThrowAndStopAtFailure
@@ -651,6 +673,161 @@ sections:
               - YamlLint-IndentationRule-ExpectedNullDocument
             tests:
               - RulesSubsystem_IndentationRule_ExpectedIndentation_ListsEveryLine
+          - id: YamlLint-Rules-MappingKeys
+            title: >-
+              The Rules subsystem shall give the rules that compare keys the mappings of a document, in block and flow
+              style, with the keys of their entries and the extent of each entry.
+            justification: |
+              The rules for repeated and unordered keys compare the keys of one mapping, and a later fix moves or
+              removes exactly one entry with its value, so the extent of each entry must be exact.
+            children:
+              - YamlLint-MappingKeyReader-Mappings
+              - YamlLint-MappingKeyReader-EntrySpan
+              - YamlLint-MappingKeyReader-ScalarKeys
+              - YamlLint-MappingKeyReader-OtherKeys
+              - YamlLint-MappingKeyReader-FlowSequencePairs
+              - YamlLint-MappingKeyReader-NoMapping
+              - YamlLint-MappingKeyReader-Failure
+              - YamlLint-MappingKeyReader-LineEndings
+              - YamlLint-MappingKeyReader-NullStream
+            tests:
+              - RulesSubsystem_KeyAndStringRules_OneDocument_EachRuleReportsItsFindings
+
+          - id: YamlLint-Rules-AnchorChecks
+            title: >-
+              The Rules subsystem shall report aliases of anchors that are not declared, and, when the options ask for
+              it, anchors that are declared again and anchors that no alias uses, each with the message and position of
+              yamllint.
+            justification: |
+              An alias of an anchor that does not exist makes a document invalid, and repeated or unused anchors make it
+              hard to read. A project that moves from yamllint expects the same findings at the same places.
+            children:
+              - YamlLint-AnchorsRule-Undeclared
+              - YamlLint-AnchorsRule-Declared
+              - YamlLint-AnchorsRule-Duplicated
+              - YamlLint-AnchorsRule-Unused
+              - YamlLint-AnchorsRule-UnusedIncomplete
+              - YamlLint-AnchorsRule-Independent
+              - YamlLint-AnchorsRule-AnchorMap
+              - YamlLint-AnchorsRule-AnchorMapArguments
+              - YamlLint-AnchorsRule-LineEndings
+              - YamlLint-AnchorsRule-NullDocument
+            tests:
+              - RulesSubsystem_KeyAndStringRules_OneDocument_EachRuleReportsItsFindings
+              - RulesSubsystem_KeyAndStringRules_WithOptions_ReportWhatTheOptionsAskFor
+              - RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings
+
+          - id: YamlLint-Rules-KeyDuplicates
+            title: >-
+              The Rules subsystem shall report a key that a mapping has more than once, and, when the option asks for
+              it, a merge key that it has more than once, with the message and position of yamllint.
+            justification: |
+              Most loaders keep only the last value of a repeated key, so the earlier value is lost without a warning.
+              A project that moves from yamllint expects the same findings at the same places.
+            children:
+              - YamlLint-KeyDuplicatesRule-Repeated
+              - YamlLint-KeyDuplicatesRule-NotCompared
+              - YamlLint-KeyDuplicatesRule-MergeKeys
+              - YamlLint-KeyDuplicatesRule-MergeKeysForbidden
+              - YamlLint-KeyDuplicatesRule-Duplicates
+              - YamlLint-KeyDuplicatesRule-DuplicatesArguments
+              - YamlLint-KeyDuplicatesRule-LineEndings
+              - YamlLint-KeyDuplicatesRule-Documents
+              - YamlLint-KeyDuplicatesRule-NullDocument
+            tests:
+              - RulesSubsystem_KeyAndStringRules_OneDocument_EachRuleReportsItsFindings
+              - RulesSubsystem_KeyAndStringRules_WithOptions_ReportWhatTheOptionsAskFor
+              - RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings
+
+          - id: YamlLint-Rules-KeyOrdering
+            title: >-
+              The Rules subsystem shall report the keys of a mapping that are not in alphabetical order by Unicode code
+              point, leaving out the keys that a pattern of the option ignored-keys matches, with the message and
+              position of yamllint.
+            justification: |
+              Keys in alphabetical order let a reader or a diff find a key quickly. A project that moves from yamllint
+              expects the same findings at the same places.
+            children:
+              - YamlLint-KeyOrderingRule-OutOfOrder
+              - YamlLint-KeyOrderingRule-LastInOrder
+              - YamlLint-KeyOrderingRule-Nested
+              - YamlLint-KeyOrderingRule-NotChecked
+              - YamlLint-KeyOrderingRule-CodePointOrder
+              - YamlLint-KeyOrderingRule-CompareArguments
+              - YamlLint-KeyOrderingRule-IgnoredKeys
+              - YamlLint-KeyOrderingRule-IgnoredKeysDefault
+              - YamlLint-KeyOrderingRule-Violations
+              - YamlLint-KeyOrderingRule-ViolationsArguments
+              - YamlLint-KeyOrderingRule-LineEndings
+              - YamlLint-KeyOrderingRule-Documents
+              - YamlLint-KeyOrderingRule-NullDocument
+            tests:
+              - RulesSubsystem_KeyAndStringRules_OneDocument_EachRuleReportsItsFindings
+              - RulesSubsystem_KeyAndStringRules_WithOptions_ReportWhatTheOptionsAskFor
+              - RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings
+
+          - id: YamlLint-Rules-QuotedStrings
+            title: >-
+              The Rules subsystem shall require, forbid, or limit the quotes around string values and, when the option
+              asks for it, keys, as the options quote-type, required, extra-required, extra-allowed, and
+              allow-quoted-quotes say, with the message and position of yamllint.
+            justification: |
+              A project keeps its strings uniform by quoting them, or by quoting only where quotes matter. A project
+              that moves from yamllint expects the same findings at the same places.
+            children:
+              - YamlLint-QuotedStringsRule-NotQuoted
+              - YamlLint-QuotedStringsRule-NotChecked
+              - YamlLint-QuotedStringsRule-QuoteType
+              - YamlLint-QuotedStringsRule-Consistent
+              - YamlLint-QuotedStringsRule-QuotedQuotes
+              - YamlLint-QuotedStringsRule-Optional
+              - YamlLint-QuotedStringsRule-ExtraRequired
+              - YamlLint-QuotedStringsRule-Redundant
+              - YamlLint-QuotedStringsRule-Needed
+              - YamlLint-QuotedStringsRule-NeededQuoteType
+              - YamlLint-QuotedStringsRule-ExtraPatterns
+              - YamlLint-QuotedStringsRule-Keys
+              - YamlLint-QuotedStringsRule-Issues
+              - YamlLint-QuotedStringsRule-IssuesArguments
+              - YamlLint-QuotedStringsRule-LineEndings
+              - YamlLint-QuotedStringsRule-NullDocument
+            tests:
+              - RulesSubsystem_KeyAndStringRules_OneDocument_EachRuleReportsItsFindings
+              - RulesSubsystem_KeyAndStringRules_WithOptions_ReportWhatTheOptionsAskFor
+              - RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings
+
+          - id: YamlLint-Rules-QuoteDecision
+            title: >-
+              The Rules subsystem shall decide whether a string needs quotes to keep its value when it is written as a
+              plain scalar, in a block and in a flow collection, as yamllint does.
+            justification: |
+              Quotes that do not change the value are redundant, quotes that do are needed, and a later fix that adds or
+              removes quotes must not change the value of a string.
+            children:
+              - YamlLint-ScalarQuoting-OtherTypes
+              - YamlLint-ScalarQuoting-PlainReadable
+              - YamlLint-ScalarQuoting-NotPlainReadable
+              - YamlLint-ScalarQuoting-FlowIndicators
+              - YamlLint-ScalarQuoting-Arguments
+            tests:
+              - RulesSubsystem_QuotedStrings_OnlyWhenNeeded_ReportsOnlyRedundantQuotes
+
+          - id: YamlLint-Rules-OptionPatterns
+            title: >-
+              The Rules subsystem shall accept lists of regular expressions as rule options, report an entry that is
+              not a valid regular expression, match the expressions anywhere in a text, and treat an expression that
+              cannot finish in time as not matching.
+            justification: |
+              The options ignored-keys, extra-required, and extra-allowed select keys and strings by pattern, a pattern
+              that cannot be compiled must be reported, and a pattern from a configuration file must not stop the
+              linter.
+            children:
+              - YamlLint-RuleOptions-Patterns
+              - YamlLint-RuleOptions-PatternTimeout
+              - YamlLint-RuleOptions-RuleProblems
+              - YamlLint-RuleOptions-PatternArguments
+            tests:
+              - RulesSubsystem_KeyAndStringRules_WithOptions_ReportWhatTheOptionsAskFor
 
           - id: YamlLint-Rules-ImplementedRules
             title: >-
@@ -907,6 +1084,10 @@ sections:
               - YamlLint-OctalValuesRule-Options
               - YamlLint-FloatValuesRule-Options
               - YamlLint-EmptyValuesRule-Options
+              - YamlLint-AnchorsRule-Options
+              - YamlLint-KeyDuplicatesRule-Options
+              - YamlLint-KeyOrderingRule-Options
+              - YamlLint-QuotedStringsRule-Options
             tests:
               - RulesSubsystem_ImplementedRules_CreateFromCatalog_AcceptDefaultsAndRejectUnknownOption
               - RulesSubsystem_FloatValuesRule_NoOptions_ReportsNothing
@@ -927,6 +1108,7 @@ sections:
               - YamlLint-DocumentStartRule-PresentOption
               - YamlLint-DocumentEndRule-PresentOption
               - YamlLint-FlowCollectionRule-ForbidValues
+              - YamlLint-RuleOptions-FlagOrKeyword
             tests:
               - RulesSubsystem_ImplementedRules_ValidOptionValue_IsAcceptedThroughCatalog
 

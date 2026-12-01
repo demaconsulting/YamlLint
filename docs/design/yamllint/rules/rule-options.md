@@ -21,6 +21,9 @@ every rule validate its options in the same way and report all problems at once.
 - `RuleOptionProblem` (internal record): the option name (empty for a problem with the rule as a whole) and the
   message.
 - `OptionReader` (internal sealed class): the explicitly set options, and the list of problems found so far.
+- `PatternSet` (internal sealed class): the compiled regular expressions of a list option and whether any of them
+  matches anywhere in a text. `Empty` is the set without a pattern, `Count` the number of patterns, and `MatchTimeout`
+  (two seconds) the time limit of one search.
 
 #### Key Methods
 
@@ -67,11 +70,11 @@ the option is not set. A value that is not a list, or a list with an item that i
 
 Bad option values are reported as `RuleOptionProblem` entries, never thrown, so that a configuration with several
 mistakes is reported completely. Programming errors throw: `ArgumentNullException` for `null` arguments of the
-factories and the constructor, and `ArgumentOutOfRangeException` for a position below 1.
+factories, the constructor, `AddProblem`, and `PatternSet`, and `ArgumentOutOfRangeException` for a position below 1.
 
 #### Dependencies
 
-- **.NET BCL** — `HashCode`, `StringComparer`, `CultureInfo`, and LINQ. The unit depends on no other unit.
+- **.NET BCL** — `HashCode`, `StringComparer`, `CultureInfo`, `Regex`, and LINQ. The unit depends on no other unit.
 
 #### Callers
 

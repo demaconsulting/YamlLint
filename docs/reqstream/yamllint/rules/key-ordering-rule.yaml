@@ -1,0 +1,192 @@
+---
+# Software Unit Requirements for the KeyOrderingRule Unit
+#
+# The KeyOrderingRule unit implements the key-ordering rule: it requires the keys of every mapping to be in
+# alphabetical order.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        sections:
+          - title: KeyOrderingRule Unit Requirements
+            requirements:
+              - id: YamlLint-KeyOrderingRule-OutOfOrder
+                title: >-
+                  The KeyOrderingRule shall report the message "wrong ordering of key" followed by the key in quotes
+                  and "in mapping" at the first character of each key of a block or flow mapping that sorts before the
+                  last key of the mapping that was in order.
+                justification: |
+                  Keys in alphabetical order let a reader or a diff find a key quickly, and yamllint reports the key
+                  that breaks the order at its first character.
+                tests:
+                  - KeyOrderingRule_Check_KeyOutOfOrder_ReportsAtTheKey
+
+              - id: YamlLint-KeyOrderingRule-LastInOrder
+                title: >-
+                  The KeyOrderingRule shall compare each key with the last key that was in order, so that a key that is
+                  out of order is reported and does not become the key that later keys are compared with.
+                justification: |
+                  yamllint reports every key that sorts before the last key in order, so that moving the one key that
+                  is too early or too late is enough to see which keys follow the order.
+                tests:
+                  - KeyOrderingRule_Check_KeyOutOfOrder_LaterKeysAreComparedWithTheLastKeyInOrder
+
+              - id: YamlLint-KeyOrderingRule-Nested
+                title: >-
+                  The KeyOrderingRule shall check the keys of every mapping on their own, in sequences and nested in
+                  other mappings.
+                justification: |
+                  The order of the keys of one mapping is independent of the order in another.
+                tests:
+                  - KeyOrderingRule_Check_NestedMappings_ChecksEachMappingOnItsOwn
+
+              - id: YamlLint-KeyOrderingRule-NotChecked
+                title: >-
+                  The KeyOrderingRule shall report nothing for keys in order, for equal keys, for a key that has an
+                  anchor or a tag, an alias, or a collection, for the pairs of a flow sequence, for keys of different
+                  documents, and for text without a mapping.
+                justification: |
+                  yamllint compares only the keys that are scalars in the same mapping, so a rule that compares more
+                  would report text that yamllint accepts.
+                tests:
+                  - KeyOrderingRule_Check_KeysInOrderOrNotCompared_ReportsNothing
+
+              - id: YamlLint-KeyOrderingRule-CodePointOrder
+                title: >-
+                  The KeyOrderingRule shall order keys by Unicode code point, so that upper case sorts before lower case
+                  and a character outside the Basic Multilingual Plane sorts after the characters of the plane.
+                justification: |
+                  yamllint documents the order as the Unicode code point order, which does not depend on the locale or
+                  on the encoding of the characters in memory.
+                tests:
+                  - KeyOrderingRule_Check_Order_IsByCodePoint
+                  - KeyOrderingRule_Check_AstralCharacter_SortsAfterBasicMultilingualPlane
+                  - KeyOrderingRule_Compare_TwoKeys_OrdersByCodePoint
+
+              - id: YamlLint-KeyOrderingRule-CompareArguments
+                title: >-
+                  The KeyOrderingRule shall throw an argument null exception when a key given to the comparison is
+                  null.
+                justification: |
+                  A missing key is a programming error of the caller.
+                tests:
+                  - KeyOrderingRule_Compare_NullKey_ThrowsArgumentNullException
+
+              - id: YamlLint-KeyOrderingRule-IgnoredKeys
+                title: >-
+                  The KeyOrderingRule shall leave out of the check, so that it is never reported and never changes the
+                  order of the others, a key that matches anywhere a regular expression of the option ignored-keys.
+                justification: |
+                  Some keys, such as a name that stays first, do not follow the alphabetical order, and yamllint lets
+                  a project list them by pattern.
+                tests:
+                  - KeyOrderingRule_Check_IgnoredKeys_AreLeftOutOfTheCheck
+                  - KeyOrderingRule_Check_IgnoredKeyOutOfOrder_IsNotReported
+                  - KeyOrderingRule_IsIgnored_Pattern_MatchesAnywhereInTheKey
+                  - KeyOrderingRule_IsIgnored_NullKey_ThrowsArgumentNullException
+
+              - id: YamlLint-KeyOrderingRule-IgnoredKeysDefault
+                title: >-
+                  The KeyOrderingRule shall ignore no key when the option ignored-keys is not set or is an empty list.
+                justification: |
+                  The defaults of yamllint make the rule usable without any option.
+                tests:
+                  - KeyOrderingRule_IsIgnored_NoPatterns_IsFalseForEveryKey
+                  - KeyOrderingRule_Create_EmptyList_IgnoresNothing
+
+              - id: YamlLint-KeyOrderingRule-Violations
+                title: >-
+                  The KeyOrderingRule shall give each key that is out of order with its mapping, which holds all of the
+                  entries with the token indexes of their keys and ends, and the last key before it that was in order.
+                justification: |
+                  A fixer that sorts a mapping needs the entries of the mapping and their extents to move each entry
+                  with its value and its comments.
+                tests:
+                  - KeyOrderingRule_FindViolations_KeyOutOfOrder_ReturnsMappingEntryAndPrevious
+
+              - id: YamlLint-KeyOrderingRule-ViolationsArguments
+                title: >-
+                  The KeyOrderingRule shall throw an argument null exception when the token view given to the finder of
+                  keys out of order is null.
+                justification: |
+                  A missing token view is a programming error of the caller.
+                tests:
+                  - KeyOrderingRule_FindViolations_NullStream_ThrowsArgumentNullException
+
+              - id: YamlLint-KeyOrderingRule-Options
+                title: >-
+                  The KeyOrderingRule shall ignore no key when the options are not set.
+                justification: |
+                  The defaults of yamllint make the rule usable without any option.
+                tests:
+                  - KeyOrderingRule_Create_NoOptions_CreatesRuleWithId
+
+              - id: YamlLint-KeyOrderingRule-OptionsInvalid
+                title: >-
+                  The KeyOrderingRule shall reject a value of the option ignored-keys that is not a list of text and a
+                  pattern that is not a valid regular expression, naming the option.
+                justification: |
+                  A value that the rule cannot use must be reported where it was made, not replaced by a default, and
+                  a pattern that cannot be compiled would silently ignore nothing.
+                tests:
+                  - KeyOrderingRule_Create_IgnoredKeysOfWrongKind_ReportsOptionProblem
+                  - KeyOrderingRule_Create_InvalidPattern_ReportsOptionProblem
+
+              - id: YamlLint-KeyOrderingRule-OptionsUnknown
+                title: >-
+                  The KeyOrderingRule shall reject an option that it does not have, and report it together with the
+                  invalid options.
+                justification: |
+                  A misspelled option that is silently ignored makes the rule behave differently from what the user
+                  configured.
+                tests:
+                  - KeyOrderingRule_Create_UnknownAndInvalidOptions_AreReportedTogether
+
+              - id: YamlLint-KeyOrderingRule-LineEndings
+                title: >-
+                  The KeyOrderingRule shall give the same findings for carriage return and line feed line endings as for
+                  line feed line endings, and for text without a final line break.
+                justification: |
+                  The findings must not depend on the line ending of the file.
+                tests:
+                  - KeyOrderingRule_Check_CrlfAndLf_GiveSameFindings
+                  - KeyOrderingRule_Check_NoFinalLineBreak_ReportsLikeWithOne
+
+              - id: YamlLint-KeyOrderingRule-Position
+                title: >-
+                  The KeyOrderingRule shall report columns that are not shifted by a character outside the Basic
+                  Multilingual Plane in the text.
+                justification: |
+                  yamllint counts positions in characters, so such a character must not move a finding.
+                tests:
+                  - KeyOrderingRule_Check_AstralCharacterBeforeKey_ReportsCodePointColumn
+
+              - id: YamlLint-KeyOrderingRule-Documents
+                title: >-
+                  The KeyOrderingRule shall check every document of a text that has several documents, each on its own.
+                justification: |
+                  A file with several documents is checked as a whole, and the keys of one document are not ordered
+                  against the keys of another.
+                tests:
+                  - KeyOrderingRule_Check_SeveralDocuments_ChecksEachOne
+
+              - id: YamlLint-KeyOrderingRule-SyntaxError
+                title: >-
+                  The KeyOrderingRule shall check the tokens that were read before a syntax error and report nothing for
+                  a text whose scanner failed before its first tokens were settled, without throwing.
+                justification: |
+                  A file with a syntax error is still checked up to the error, and the error must not stop the linter.
+                tests:
+                  - KeyOrderingRule_Check_TextWithSyntaxError_ChecksTokensBeforeTheError
+                  - KeyOrderingRule_Check_FailureBeforeContent_ReportsNothing
+
+              - id: YamlLint-KeyOrderingRule-NullDocument
+                title: >-
+                  The KeyOrderingRule shall throw an argument null exception when the document given to it is null,
+                  when it is called.
+                justification: |
+                  A missing document is a programming error of the caller, and it must show at the call and not when
+                  the findings are read.
+                tests:
+                  - KeyOrderingRule_Check_NullDocument_ThrowsArgumentNullException

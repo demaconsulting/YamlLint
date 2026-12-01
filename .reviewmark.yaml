@@ -363,6 +363,7 @@ reviews:
       - "src/**/Rules/OptionReader.cs"
       - "src/**/Rules/RuleOptionProblem.cs"
       - "src/**/Rules/ForbidMode.cs"
+      - "src/**/Rules/PatternSet.cs"
       - "test/**/Rules/RuleOptionsTests.cs"
 
   - id: YamlLint-Rules-SourceDocument
@@ -557,6 +558,8 @@ reviews:
 
   - id: YamlLint-Rules-IndentationRule
     title: Review that YamlLint Rules IndentationRule Implementation is Correct
+  - id: YamlLint-Rules-MappingKeyReader
+    title: Review that YamlLint Rules MappingKeyReader Implementation is Correct
     context:
       - docs/design/yamllint.md
       - docs/reqstream/yamllint.yaml
@@ -568,6 +571,90 @@ reviews:
       - "docs/verification/yamllint/rules/indentation-rule.md"
       - "src/**/Rules/IndentationRule.cs"
       - "test/**/Rules/IndentationRuleTests.cs"
+      - "docs/reqstream/yamllint/rules/mapping-key-reader.yaml"
+      - "docs/design/yamllint/rules/mapping-key-reader.md"
+      - "docs/verification/yamllint/rules/mapping-key-reader.md"
+      - "src/**/Rules/MappingKeyReader.cs"
+      - "src/**/Rules/MappingKeys.cs"
+      - "src/**/Rules/MappingKeyEntry.cs"
+      - "test/**/Rules/MappingKeyReaderTests.cs"
+
+  - id: YamlLint-Rules-ScalarQuoting
+    title: Review that YamlLint Rules ScalarQuoting Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/scalar-quoting.yaml"
+      - "docs/design/yamllint/rules/scalar-quoting.md"
+      - "docs/verification/yamllint/rules/scalar-quoting.md"
+      - "src/**/Rules/ScalarQuoting.cs"
+      - "test/**/Rules/ScalarQuotingTests.cs"
+
+  - id: YamlLint-Rules-AnchorsRule
+    title: Review that YamlLint Rules AnchorsRule Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/anchors-rule.yaml"
+      - "docs/design/yamllint/rules/anchors-rule.md"
+      - "docs/verification/yamllint/rules/anchors-rule.md"
+      - "src/**/Rules/AnchorsRule.cs"
+      - "src/**/Rules/AnchorMap.cs"
+      - "src/**/Rules/AnchorDeclaration.cs"
+      - "src/**/Rules/AliasReference.cs"
+      - "test/**/Rules/AnchorsRuleTests.cs"
+
+  - id: YamlLint-Rules-KeyDuplicatesRule
+    title: Review that YamlLint Rules KeyDuplicatesRule Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/key-duplicates-rule.yaml"
+      - "docs/design/yamllint/rules/key-duplicates-rule.md"
+      - "docs/verification/yamllint/rules/key-duplicates-rule.md"
+      - "src/**/Rules/KeyDuplicatesRule.cs"
+      - "src/**/Rules/KeyDuplicate.cs"
+      - "test/**/Rules/KeyDuplicatesRuleTests.cs"
+
+  - id: YamlLint-Rules-KeyOrderingRule
+    title: Review that YamlLint Rules KeyOrderingRule Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/key-ordering-rule.yaml"
+      - "docs/design/yamllint/rules/key-ordering-rule.md"
+      - "docs/verification/yamllint/rules/key-ordering-rule.md"
+      - "src/**/Rules/KeyOrderingRule.cs"
+      - "src/**/Rules/KeyOrderViolation.cs"
+      - "test/**/Rules/KeyOrderingRuleTests.cs"
+
+  - id: YamlLint-Rules-QuotedStringsRule
+    title: Review that YamlLint Rules QuotedStringsRule Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/quoted-strings-rule.yaml"
+      - "docs/design/yamllint/rules/quoted-strings-rule.md"
+      - "docs/verification/yamllint/rules/quoted-strings-rule.md"
+      - "src/**/Rules/QuotedStringsRule.cs"
+      - "src/**/Rules/QuotingDecision.cs"
+      - "src/**/Rules/QuotingIssue.cs"
+      - "test/**/Rules/QuotedStringsRuleTests.cs"
 
   - id: YamlLint-Rules-FlowCollectionRule
     title: Review that YamlLint Rules FlowCollectionRule Implementation is Correct

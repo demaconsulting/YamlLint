@@ -41,9 +41,11 @@ working directory explicitly, so the tests do not depend on the current director
 
 ### Test Scenarios
 
-**LintingSubsystem_ImplementedRules_EachReportsThroughEngine**: A violating sample for each implemented rule is
-linted with the default settings; each reports exactly its own rule, and the set of samples equals the set of
-implemented rules. This scenario is tested by `LintingSubsystem_ImplementedRules_EachReportsThroughEngine`.
+**LintingSubsystem_ImplementedRules_EachReportsThroughEngine**: A violating sample for each implemented rule is linted
+with the default settings and the rules that the default settings leave off turned on (the document end, the key order,
+and the quoted strings, the last for strings that match `QUOTE` only); each reports exactly its own rule, and the set of
+samples equals the set of implemented rules. This scenario is tested by
+`LintingSubsystem_ImplementedRules_EachReportsThroughEngine`.
 
 **LintingSubsystem_InvalidYaml_ReportsSyntaxProblemAndLineRulesStillRun**: A text with a bad indentation, a
 trailing space, and no final line feed gives the trailing-spaces problem, the syntax problem, and the

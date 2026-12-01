@@ -299,6 +299,24 @@ sections:
                 tests:
                   - SourceToken_Constructor_EndBeforeStart_ThrowsArgumentException
 
+              - id: YamlLint-TokenStream-TokenValues
+                title: >-
+                  The TokenStream shall give each scalar token its decoded value and each anchor, alias, and tag token
+                  its name.
+                justification: |
+                  The rules that compare keys, names of anchors, and the text of strings need the content of a token
+                  and not only where it is, and a fixer that renames or rewrites a token must know what it holds.
+                tests:
+                  - TokenStream_Read_ScalarAnchorAliasAndTag_CarryTheirValue
+
+              - id: YamlLint-TokenStream-TokenValueArguments
+                title: >-
+                  The TokenStream shall throw an argument null exception when the value of a token is null.
+                justification: |
+                  A missing value is a programming error of the caller and would hide the content of the token.
+                tests:
+                  - SourceToken_Constructor_NullValue_ThrowsArgumentNullException
+
               - id: YamlLint-TokenStream-CommentArguments
                 title: >-
                   The TokenStream shall throw an argument null exception when the text of a comment is null.

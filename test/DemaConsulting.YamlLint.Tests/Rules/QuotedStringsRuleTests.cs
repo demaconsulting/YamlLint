@@ -595,6 +595,22 @@ public class QuotedStringsRuleTests
     }
 
     /// <summary>
+    ///     Validates that the column counts code points, so that an astral character does not shift a finding.
+    /// </summary>
+    [Fact]
+    public void QuotedStringsRule_Check_AstralCharacterBeforeString_ReportsCodePointColumn()
+    {
+        // Arrange: a flow mapping whose key holds an astral character, followed by a plain string
+        const string text = "{\U0001F600: 1, k: v}\n";
+
+        // Act: check with the defaults
+        var findings = Check(text);
+
+        // Assert: the column of the string counts the astral character as one
+        Assert.Equal([At(1, 11, NotQuotedAny)], findings);
+    }
+
+    /// <summary>
     ///     Validates that a text with a syntax error is checked up to the error.
     /// </summary>
     [Theory]

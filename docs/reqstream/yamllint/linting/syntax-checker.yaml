@@ -45,4 +45,5 @@ sections:
                   - SyntaxChecker_Check_UnclosedFlowSequence_ReportsPosition
                   - SyntaxChecker_Check_TabIndentation_ReportsErrorOnTheLine
                   - SyntaxChecker_Check_FailureWithoutPosition_FallsBackToLastEventAndNamesOpenFlowCollection
+                  - SyntaxChecker_Check_TagRejectedByScanner_ReportsSyntaxProblem
                   - SyntaxChecker_Check_NullText_ThrowsArgumentNullException

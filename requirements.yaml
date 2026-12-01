@@ -36,6 +36,12 @@ includes:
   - docs/reqstream/yamllint/rules/commas-rule.yaml
   - docs/reqstream/yamllint/rules/hyphens-rule.yaml
   - docs/reqstream/yamllint/rules/indentation-rule.yaml
+  - docs/reqstream/yamllint/rules/mapping-key-reader.yaml
+  - docs/reqstream/yamllint/rules/scalar-quoting.yaml
+  - docs/reqstream/yamllint/rules/anchors-rule.yaml
+  - docs/reqstream/yamllint/rules/key-duplicates-rule.yaml
+  - docs/reqstream/yamllint/rules/key-ordering-rule.yaml
+  - docs/reqstream/yamllint/rules/quoted-strings-rule.yaml
   - docs/reqstream/yamllint/rules/flow-collection-rule.yaml
   - docs/reqstream/yamllint/rules/braces-rule.yaml
   - docs/reqstream/yamllint/rules/brackets-rule.yaml

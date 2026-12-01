@@ -28,7 +28,8 @@ failure), the finding is at the start mark of the exception, with the message `s
 reason of the exception: without the position prefix that YamlDotNet puts in front of it, without line breaks, without
 a final period, and with the first letter in lower case, as yamllint words its reasons (for example `syntax error:
 while parsing a block mapping, did not find expected key`). On an `InvalidOperationException` (the failure of some
-scanner states, which has neither a position nor a reason), the finding is at the end of the last event that was
+scanner states, which has neither a position nor a reason) or an `ArgumentException` (the rejection of a tag whose
+handle is not a valid URI, such as `!!str]`), the finding is at the end of the last event that was
 read, or at line 1, column 1, and the message names the innermost flow collection that was still open (`syntax
 error: could not find the end of the flow collection that starts at line L, column C (a ']', '}' or ',' may be
 missing)`) or, when none was open, is `syntax error: the text is not valid YAML`. Marks are 1-based. The position of

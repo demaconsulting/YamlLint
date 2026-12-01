@@ -187,13 +187,13 @@ public class KeyOrderingRuleTests
     [Fact]
     public void KeyOrderingRule_Check_AstralCharacter_SortsAfterBasicMultilingualPlane()
     {
-        // Arrange: an astral character followed by a fullwidth letter, whose code point is smaller
+        // Arrange: an astral character followed by a wide letter, whose code point is smaller
         var text = Yaml.Lines("\U0001F600: 1", "\uFF21: 2");
 
         // Act: check with the defaults
         var findings = Check(text);
 
-        // Assert: the fullwidth letter is out of order, and the column counts code points
+        // Assert: the wide letter is out of order, and the column counts code points
         Assert.Equal([Wrong(2, 1, "\uFF21")], findings);
     }
 
@@ -353,6 +353,22 @@ public class KeyOrderingRuleTests
 
         // Assert: the key out of order is reported
         Assert.Equal([Wrong(2, 1, "a")], findings);
+    }
+
+    /// <summary>
+    ///     Validates that the column counts code points, so that an astral character does not shift a finding.
+    /// </summary>
+    [Fact]
+    public void KeyOrderingRule_Check_AstralCharacterBeforeKey_ReportsCodePointColumn()
+    {
+        // Arrange: a flow mapping whose first key holds an astral character, followed by a key that sorts before it
+        const string text = "{b\U0001F600: 1, a: 2}\n";
+
+        // Act: check
+        var findings = Check(text);
+
+        // Assert: the column of the second key counts the astral character as one
+        Assert.Equal([Wrong(1, 9, "a")], findings);
     }
 
     /// <summary>

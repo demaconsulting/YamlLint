@@ -10,7 +10,8 @@ package YamlLint_RuleOptions {
                 "src/DemaConsulting.YamlLint/Rules/OptionValue.cs",
                 "src/DemaConsulting.YamlLint/Rules/OptionReader.cs",
                 "src/DemaConsulting.YamlLint/Rules/RuleOptionProblem.cs",
-                "src/DemaConsulting.YamlLint/Rules/ForbidMode.cs"
+                "src/DemaConsulting.YamlLint/Rules/ForbidMode.cs",
+                "src/DemaConsulting.YamlLint/Rules/PatternSet.cs"
             );
             testFiles = ("test/DemaConsulting.YamlLint.Tests/Rules/RuleOptionsTests.cs");
             designFiles = ("docs/design/yamllint/rules/rule-options.md");

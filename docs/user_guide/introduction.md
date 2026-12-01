@@ -263,6 +263,7 @@ eight rules that are not checked yet are accepted and listed by `yamllint help r
 
 | Rule | `default` | `relaxed` |
 | :--- | :--- | :--- |
+| `anchors` | error | error |
 | `braces` | error | warning (`max-spaces-inside: 1`) |
 | `brackets` | error | warning (`max-spaces-inside: 1`) |
 | `colons` | error | warning |
@@ -395,7 +396,6 @@ version checks them; until then they have no fix either:
 
 | Rule | Level in `default` |
 | --- | --- |
-| `anchors` | error |
 | `empty-values` | disabled |
 | `float-values` | disabled |
 | `key-duplicates` | error |
