@@ -99,6 +99,17 @@ sections:
           - YamlLint-FileSelection-SelectFiles
           - YamlLint-FileSelection-IgnorePatterns
           - YamlLint-FileSelection-Order
+          - YamlLint-FileSelection-DefaultDirectory
+          - YamlLint-FileSelection-ExplicitFiles
+          - YamlLint-FileSelection-DisplayPath
+          - YamlLint-FileSelection-IgnoreSyntax
+          - YamlLint-FileSelection-IgnoreEscapes
+          - YamlLint-FileSelection-IgnoreNegation
+          - YamlLint-FileSelection-IgnoreAnchoring
+          - YamlLint-FileSelection-IgnoreWildcards
+          - YamlLint-FileSelection-Deduplication
+          - YamlLint-FileSelection-Immutable
+          - YamlLint-FileSelection-NullArguments
         tests:
           - YamlLint_Lint_Directory_SelectsYamlFilesAndHonorsIgnore
 
@@ -113,6 +124,9 @@ sections:
           everything cannot be mistaken for a clean one.
         children:
           - YamlLint-FileSelection-MissingPaths
+          - YamlLint-FileSelection-InvalidPaths
+          - YamlLint-FileSelection-UnreadableDirectories
+          - YamlLint-FileSelection-FailuresContinue
           - YamlLint-Linting-LintFiles
         tests:
           - YamlLint_LintFiles_MissingAndInvalidFiles_ReportFailures

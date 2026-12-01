@@ -23,7 +23,10 @@ N/A - standard test environment with a writable temporary folder.
 - A missing or invalid path is a failure and the other paths are still processed.
 - The order is argument order, then ordinal order of the relative path; duplicates are selected once.
 - The display path is relative with `/` inside the working directory and absolute with `/` outside.
-- A canceled token throws `OperationCanceledException`.
+- A canceled token throws `OperationCanceledException`, also when it is canceled while the files of a walk are added.
+- A directory that cannot be listed is a failure, and the other paths are still selected.
+- A negation re-includes only the files that it matches below an ignored directory.
+- Requests and results copy their lists and expose them read-only, and null values are rejected.
 
 #### Test Scenarios
 
@@ -87,13 +90,45 @@ is used. This scenario is tested by `FileSelector_Select_NoWorkingDirectory_Uses
 and a named file is still selected. This scenario is tested by
 `FileSelector_Select_NoYamlFilePatterns_WalkSelectsNothing`.
 
+**FileSelector_Request_AssignedLists_AreCopiedAndReadOnly**: Lists that are assigned to a request are copied, so
+changing the caller's lists does not change the request, and the lists of the request refuse changes even when cast.
+This scenario is tested by `FileSelector_Request_AssignedLists_AreCopiedAndReadOnly`.
+
+**FileSelector_Request_NullValues_AreRejectedOnAssignment**: A null list, a null element, and a null ignore set are
+rejected where they are assigned. This scenario is tested by `FileSelector_Request_NullValues_AreRejectedOnAssignment`.
+
+**FileSelector_Result_Lists_AreCopiedAndReadOnly**: A result copies the lists that it is created with, its lists
+are read-only, and so are those of a result that a selection returns. This scenario is tested by
+`FileSelector_Result_Lists_AreCopiedAndReadOnly`.
+
+**FileSelector_Result_NullValues_Throw**: A result rejects null lists and null elements. This scenario is tested by
+`FileSelector_Result_NullValues_Throw`.
+
+**FileSelector_AddFound_CanceledToken_ThrowsOperationCanceledException**: Adding the files that a walk collected
+checks the token, so a cancellation after the walk is not missed. The step is internal and the test calls it
+directly, because the moment between the end of a walk and the end of the selection cannot be hit reliably through
+the public method. This scenario is tested by `FileSelector_AddFound_CanceledToken_ThrowsOperationCanceledException`.
+
+**FileSelector_Select_NegationElsewhere_DoesNotReIncludeIgnoredDirectoryFiles**: A negation for a name that is not
+in an ignored directory leaves the files of the directory ignored. This scenario is tested by
+`FileSelector_Select_NegationElsewhere_DoesNotReIncludeIgnoredDirectoryFiles`.
+
+**FileSelector_Select_NegatedDirectory_IsWalkedAgain**: A directory that is ignored and then negated as a whole is
+walked and its files are selected. This scenario is tested by `FileSelector_Select_NegatedDirectory_IsWalkedAgain`.
+
+**FileSelector_Select_UnreadableDirectory_ReportsFailureAndContinues**: A directory that cannot be listed is a
+failure that names it, and the other directory is still selected from; skipped where a directory cannot be made
+unreadable (the test restricts the access with an access control entry on Windows and with the file mode elsewhere,
+and skips when listing still works, for example for a privileged user). This scenario is tested by
+`FileSelector_Select_UnreadableDirectory_ReportsFailureAndContinues`.
+
 **FileSelector_Select_CanceledToken_ThrowsOperationCanceledException**: A canceled token stops the selection. This
 scenario is tested by `FileSelector_Select_CanceledToken_ThrowsOperationCanceledException`.
 
 **FileSelector_Select_SymbolicLinkToDirectory_IsNotFollowed**: A link to a directory is not followed (skipped where
 links cannot be created). This scenario is tested by `FileSelector_Select_SymbolicLinkToDirectory_IsNotFollowed`.
 
-**FileSelector_Select_NullRequest_ThrowsArgumentNullException**: A `null` request or list is rejected. This
+**FileSelector_Select_NullRequest_ThrowsArgumentNullException**: A `null` request is rejected. This
 scenario is tested by `FileSelector_Select_NullRequest_ThrowsArgumentNullException`.
 
 **FileSelector_Records_SameValues_AreEqual**: The records compare by value. This scenario is tested by
