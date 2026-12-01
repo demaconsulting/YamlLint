@@ -19,46 +19,64 @@ sections:
   - title: YamlLint Requirements
     requirements:
       - id: YamlLint-Platform-Windows
-        title: The library shall build and run on Windows platforms.
+        title: >-
+          The library shall build on Windows, and the built library shall load and shall lint YAML texts and
+          files there with the results that the system tests define.
         tags: [system]
         justification: |
           DEMA Consulting libraries must support Windows as a major development platform.
         tests:
           # Tests link to "windows" to ensure results come from Windows platform
           - "windows@YamlLint_Assembly_Loaded_HasPackageName"
+          - "windows@YamlLint_Lint_LineRuleViolations_ReportsProblems"
+          - "windows@YamlLint_Lint_Directory_SelectsYamlFilesAndHonorsIgnore"
 
       - id: YamlLint-Platform-Linux
-        title: The library shall build and run on Linux platforms.
+        title: >-
+          The library shall build on Linux, and the built library shall load and shall lint YAML texts and
+          files there with the results that the system tests define.
         tags: [system]
         justification: |
           DEMA Consulting libraries must support Linux for CI/CD and containerized environments.
         tests:
           # Tests link to "ubuntu" to ensure results come from Linux platform
           - "ubuntu@YamlLint_Assembly_Loaded_HasPackageName"
+          - "ubuntu@YamlLint_Lint_LineRuleViolations_ReportsProblems"
+          - "ubuntu@YamlLint_Lint_Directory_SelectsYamlFilesAndHonorsIgnore"
 
       - id: YamlLint-Platform-MacOS
-        title: The library shall build and run on macOS platforms.
+        title: >-
+          The library shall build on macOS, and the built library shall load and shall lint YAML texts and
+          files there with the results that the system tests define.
         tags: [system]
         justification: |
           DEMA Consulting libraries must support macOS for developers using Apple platforms.
         tests:
           # Tests link to "macos" to ensure results come from macOS platform
           - "macos@YamlLint_Assembly_Loaded_HasPackageName"
+          - "macos@YamlLint_Lint_LineRuleViolations_ReportsProblems"
+          - "macos@YamlLint_Lint_Directory_SelectsYamlFilesAndHonorsIgnore"
 
       - id: YamlLint-Platform-Net10
-        title: The library shall support .NET 10 runtime.
+        title: >-
+          The library shall target net10.0, and a .NET 10 runtime shall load it and lint a YAML text with
+          the results that the system tests define.
         tags: [system]
         justification: |
           .NET 10 is the current Long-Term Support (LTS) release. Supporting this runtime provides
           a stable, long-term supported target for consumers of the library.
         tests:
           - "net10.0@YamlLint_Assembly_Loaded_TargetsRunningRuntime"
+          - "net10.0@YamlLint_Lint_LineRuleViolations_ReportsProblems"
 
       - id: YamlLint-Platform-Net11
-        title: The library shall support .NET 11 runtime.
+        title: >-
+          The library shall target net11.0, and a .NET 11 runtime shall load it and lint a YAML text with
+          the results that the system tests define.
         tags: [system]
         justification: |
           .NET 11 is the latest release in the .NET platform roadmap. Supporting this runtime
           ensures the library works for consumers as they adopt the newest .NET version.
         tests:
           - "net11.0@YamlLint_Assembly_Loaded_TargetsRunningRuntime"
+          - "net11.0@YamlLint_Lint_LineRuleViolations_ReportsProblems"
