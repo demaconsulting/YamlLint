@@ -277,6 +277,329 @@ public class ConfigurationSubsystemTests
     }
 
     /// <summary>
+    ///     Reads the <c>max</c> option of the <c>line-length</c> rule, which the resolution tests use to tell
+    ///     which configuration was applied.
+    /// </summary>
+    /// <param name="settings">The settings.</param>
+    /// <returns>The value of the option.</returns>
+    private static int LineLengthMax(YamlLintSettings settings)
+    {
+        Assert.True(settings.GetRule("line-length").Options["max"].TryGetInteger(out var max));
+        return max;
+    }
+
+    /// <summary>
+    ///     Validates that a configuration file named <c>.yamllint.yml</c> is discovered from a nested folder.
+    /// </summary>
+    [Fact]
+    public async Task ConfigurationSubsystem_DiscoveredYmlConfiguration_LoadsSettings()
+    {
+        // Arrange: only the .yml spelling exists, above the start folder
+        using var directory = new TempDirectory();
+        var expected = directory.WriteFile(".yamllint.yml", "rules:\n  line-length:\n    max: 333\n");
+        var start = directory.CreateDirectory("a/b");
+
+        // Act: discover and load
+        var path = SettingsLocator.Find(start);
+        var settings = (await SettingsLoader.LoadFileAsync(path!, TestContext.Current.CancellationToken)).Settings!;
+
+        // Assert: the .yml file was found and its settings were loaded
+        Assert.Equal(expected, path);
+        Assert.Equal(333, LineLengthMax(settings));
+    }
+
+    /// <summary>
+    ///     Validates that configuration text is loaded into settings without a file.
+    /// </summary>
+    [Fact]
+    public void ConfigurationSubsystem_ParseText_LoadsSettings()
+    {
+        // Arrange and act: parse configuration text with a source name
+        var result = SettingsLoader.Parse("extends: default\nrules:\n  line-length:\n    max: 444\n", "text.yaml");
+
+        // Assert: the settings carry the text's option on top of the preset
+        Assert.True(result.Succeeded);
+        Assert.Equal(444, LineLengthMax(result.Settings!));
+        Assert.Equal(RuleLevel.Error, result.Settings!.GetRule("line-length").Level);
+    }
+
+    /// <summary>
+    ///     Validates that inline configuration data is loaded into settings, as a preset name and as YAML.
+    /// </summary>
+    [Fact]
+    public void ConfigurationSubsystem_ParseConfigData_PresetNameAndYaml_LoadSettings()
+    {
+        // Arrange and act: a preset name, and inline YAML
+        var preset = SettingsLoader.ParseConfigData("relaxed");
+        var inline = SettingsLoader.ParseConfigData("{extends: default, rules: {line-length: {max: 555}}}");
+
+        // Assert: the preset is the relaxed one; the YAML overrides the default
+        Assert.True(preset.Succeeded);
+        Assert.Equal(RuleLevel.Warning, preset.Settings!.GetRule("line-length").Level);
+        Assert.True(inline.Succeeded);
+        Assert.Equal(555, LineLengthMax(inline.Settings!));
+    }
+
+    /// <summary>
+    ///     Validates that an unknown rule name and an invalid option of an implemented rule are both reported,
+    ///     so that a mistyped configuration never loads partially.
+    /// </summary>
+    [Fact]
+    public void ConfigurationSubsystem_UnknownRuleAndInvalidOption_AreReportedWithoutSettings()
+    {
+        // Arrange and act: parse a configuration with an unknown rule and an invalid option
+        var result = SettingsLoader.Parse(
+            "rules:\n  no-such-rule: enable\n  line-length:\n    max: wide\n",
+            "bad.yaml");
+
+        // Assert: no settings, and one diagnostic per problem at its line
+        Assert.False(result.Succeeded);
+        Assert.Null(result.Settings);
+        Assert.Equal([2, 4], result.Diagnostics.Select(d => d.Line));
+    }
+
+    /// <summary>
+    ///     Validates that resolution prefers an explicit file over inline data and over a discoverable file.
+    /// </summary>
+    [Fact]
+    public async Task ConfigurationSubsystem_Resolution_ExplicitFile_WinsOverDataAndDiscovery()
+    {
+        // Arrange: a discoverable file, an explicit file, and inline data, each with its own limit
+        using var directory = new TempDirectory();
+        directory.WriteFile(".yamllint.yaml", "rules:\n  line-length:\n    max: 333\n");
+        var explicitFile = directory.WriteFile("conf/explicit.yaml", "rules:\n  line-length:\n    max: 111\n");
+
+        // Act: resolve with all three
+        var result = await SettingsResolver.ResolveAsync(
+            directory.Path,
+            explicitFile,
+            "{rules: {line-length: {max: 222}}}",
+            TestContext.Current.CancellationToken);
+
+        // Assert: the explicit file applied
+        Assert.True(result.Succeeded);
+        Assert.Equal(111, LineLengthMax(result.Settings!));
+        Assert.Equal(explicitFile, result.ConfigFile);
+    }
+
+    /// <summary>
+    ///     Validates that resolution prefers inline data over a discoverable file.
+    /// </summary>
+    [Fact]
+    public async Task ConfigurationSubsystem_Resolution_InlineData_WinsOverDiscovery()
+    {
+        // Arrange: a discoverable file and inline data
+        using var directory = new TempDirectory();
+        directory.WriteFile(".yamllint.yaml", "rules:\n  line-length:\n    max: 333\n");
+
+        // Act: resolve with the data
+        var result = await SettingsResolver.ResolveAsync(
+            directory.Path,
+            configData: "{rules: {line-length: {max: 222}}}",
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        // Assert: the data applied and no file was used
+        Assert.True(result.Succeeded);
+        Assert.Equal(222, LineLengthMax(result.Settings!));
+        Assert.Null(result.ConfigFile);
+    }
+
+    /// <summary>
+    ///     Validates that resolution uses the discovered file when nothing is given explicitly.
+    /// </summary>
+    [Fact]
+    public async Task ConfigurationSubsystem_Resolution_DiscoveredFile_AppliesWhenNothingExplicit()
+    {
+        // Arrange: a discoverable file above the working directory
+        using var directory = new TempDirectory();
+        var discovered = directory.WriteFile(".yamllint.yaml", "rules:\n  line-length:\n    max: 333\n");
+        var working = directory.CreateDirectory("sub");
+
+        // Act: resolve with nothing explicit
+        var result = await SettingsResolver.ResolveAsync(working, cancellationToken: TestContext.Current.CancellationToken);
+
+        // Assert: the discovered file applied and its folder is the root
+        Assert.True(result.Succeeded);
+        Assert.Equal(333, LineLengthMax(result.Settings!));
+        Assert.Equal(discovered, result.ConfigFile);
+        Assert.Equal(directory.Path, result.SettingsRoot);
+    }
+
+    /// <summary>
+    ///     Validates that resolution falls back to the default settings when no configuration exists.
+    /// </summary>
+    [Fact]
+    public async Task ConfigurationSubsystem_Resolution_NothingFound_UsesDefaultSettings()
+    {
+        // Arrange: an empty folder on a machine where no parent holds a configuration
+        using var directory = new TempDirectory();
+        var parent = Path.GetDirectoryName(directory.Path);
+        while (parent is not null)
+        {
+            Assert.SkipWhen(
+                SettingsLocator.FileNames.Any(name => File.Exists(Path.Combine(parent, name))),
+                "A parent of the temporary folder holds a yamllint configuration.");
+            parent = Path.GetDirectoryName(parent);
+        }
+
+        // Act: resolve with nothing explicit
+        var result = await SettingsResolver.ResolveAsync(directory.Path, cancellationToken: TestContext.Current.CancellationToken);
+
+        // Assert: the default settings, no file, and the working directory as the root
+        Assert.True(result.Succeeded);
+        Assert.Same(YamlLintSettings.Default, result.Settings);
+        Assert.Null(result.ConfigFile);
+        Assert.Equal(directory.Path, result.SettingsRoot);
+    }
+
+    /// <summary>
+    ///     Validates that a configuration that cannot be loaded is returned as diagnostics, not as settings,
+    ///     and does not fall back to another source.
+    /// </summary>
+    [Fact]
+    public async Task ConfigurationSubsystem_Resolution_UnreadableExplicitFile_ReturnsDiagnosticsOnly()
+    {
+        // Arrange: a discoverable file, and an explicit file that does not exist
+        using var directory = new TempDirectory();
+        directory.WriteFile(".yamllint.yaml", "rules:\n  line-length:\n    max: 333\n");
+        var missing = directory.Combine("missing.yaml");
+
+        // Act: resolve with the missing file
+        var result = await SettingsResolver.ResolveAsync(directory.Path, missing, cancellationToken: TestContext.Current.CancellationToken);
+
+        // Assert: no settings, a diagnostic, and no fallback to the discoverable file
+        Assert.False(result.Succeeded);
+        Assert.Null(result.Settings);
+        Assert.NotEmpty(result.Diagnostics);
+    }
+
+    /// <summary>
+    ///     Validates that the locale of a configuration text is loaded into the settings.
+    /// </summary>
+    [Fact]
+    public void ConfigurationSubsystem_ParseText_LoadsLocale()
+    {
+        // Arrange and act: parse configuration text with a locale
+        var result = SettingsLoader.Parse("locale: en_US.UTF-8\n", "locale.yaml");
+
+        // Assert: the locale is kept in the settings
+        Assert.True(result.Succeeded);
+        Assert.Equal("en_US.UTF-8", result.Settings!.Locale);
+    }
+
+    /// <summary>
+    ///     Validates that an extended file that is missing is reported as an error, not dropped.
+    /// </summary>
+    [Fact]
+    public async Task ConfigurationSubsystem_ExtendsMissingFile_IsReported()
+    {
+        // Arrange: a configuration that extends a file that does not exist
+        using var directory = new TempDirectory();
+        var child = directory.WriteFile("child.yaml", "extends: missing-base.yaml\n");
+
+        // Act: load it
+        var result = await SettingsLoader.LoadFileAsync(child, TestContext.Current.CancellationToken);
+
+        // Assert: no settings, and the error is at the extends value of the child
+        Assert.False(result.Succeeded);
+        Assert.Null(result.Settings);
+        var diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal((1, 10), (diagnostic.Line, diagnostic.Column));
+    }
+
+    /// <summary>
+    ///     Validates that every one of the 23 rule names of yamllint is accepted in a configuration.
+    /// </summary>
+    [Fact]
+    public void ConfigurationSubsystem_AllRuleNames_AreAccepted()
+    {
+        // Arrange: a configuration that enables every rule that yamllint defines
+        var yaml = "rules:\n" + string.Concat(RuleCatalog.RuleIds.Select(id => $"  {id}: enable\n"));
+
+        // Act: load it
+        var result = SettingsLoader.Parse(yaml, "all.yaml");
+
+        // Assert: it loads, and every rule is enabled
+        Assert.True(result.Succeeded, string.Join(Environment.NewLine, result.Diagnostics));
+        Assert.All(RuleCatalog.RuleIds, id => Assert.True(result.Settings!.GetRule(id).Enabled, id));
+    }
+
+    /// <summary>
+    ///     Validates that options of a rule that is not implemented are accepted without being checked.
+    /// </summary>
+    [Fact]
+    public void ConfigurationSubsystem_UnimplementedRuleOptions_AreAcceptedUnchecked()
+    {
+        // Arrange and act: options with values that no real rule would accept, on rules that are not implemented
+        var unimplemented = RuleCatalog.RuleIds.First(id => !RuleCatalog.IsImplemented(id));
+        var result = SettingsLoader.Parse($"rules:\n  {unimplemented}:\n    anything: [1, 2]\n    other: -5\n", "u.yaml");
+
+        // Assert: the options are kept as written
+        Assert.True(result.Succeeded, string.Join(Environment.NewLine, result.Diagnostics));
+        Assert.Equal(OptionValue.Integer(-5), result.Settings!.GetRule(unimplemented).Options["other"]);
+    }
+
+    /// <summary>
+    ///     Validates that values of the wrong shape or type are all reported together, each at its position.
+    /// </summary>
+    [Fact]
+    public void ConfigurationSubsystem_InvalidValues_AreReportedTogether()
+    {
+        // Arrange and act: a bad rule value, a bad level, an unknown key, both ignore forms, a number for the
+        // locale, and a typed file pattern
+        var result = SettingsLoader.Parse(
+            "unknown-key: 1\nlocale: 5\nyaml-files: [true]\nignore: a\nignore-from-file: b\nrules:\n  braces: maybe\n  colons:\n    level: fatal\n",
+            "bad.yaml");
+
+        // Assert: no settings, and one error per problem, in the order of their lines
+        Assert.False(result.Succeeded);
+        Assert.Null(result.Settings);
+        Assert.Equal([1, 2, 3, 5, 7, 9], result.Diagnostics.Select(d => d.Line));
+    }
+
+    /// <summary>
+    ///     Validates that malformed YAML in a configuration is reported with a position, and that no settings
+    ///     are produced.
+    /// </summary>
+    [Fact]
+    public void ConfigurationSubsystem_MalformedYaml_IsReportedWithPosition()
+    {
+        // Arrange and act: a configuration with an unclosed flow sequence, and one with a duplicate key
+        var malformed = SettingsLoader.Parse("rules: [braces\n", "m.yaml");
+        var duplicate = SettingsLoader.Parse("rules: {}\nrules: {}\n", "d.yaml");
+
+        // Assert: both are errors with a line, and neither gives settings
+        Assert.False(malformed.Succeeded);
+        Assert.Null(malformed.Settings);
+        Assert.All(malformed.Diagnostics, d => Assert.NotNull(d.Line));
+        Assert.False(duplicate.Succeeded);
+        Assert.Equal(2, Assert.Single(duplicate.Diagnostics).Line);
+    }
+
+    /// <summary>
+    ///     Validates that settings are immutable and complete: the collections they return cannot be changed by
+    ///     casting, and every rule always has settings.
+    /// </summary>
+    [Fact]
+    public void ConfigurationSubsystem_InCodeSettings_AreImmutableAndComplete()
+    {
+        // Arrange: a new instance and the default preset
+        var fresh = new YamlLintSettings();
+        var preset = YamlLintSettings.Default;
+
+        // Act: try to change the returned collections through their mutable interfaces
+        var files = Assert.IsAssignableFrom<IList<string>>(preset.YamlFiles);
+        var rules = Assert.IsAssignableFrom<IDictionary<string, RuleSettings>>(preset.Rules);
+
+        // Assert: they are read-only, every rule has settings, and a new instance enables nothing
+        Assert.True(files.IsReadOnly);
+        Assert.True(rules.IsReadOnly);
+        Assert.Equal(RuleCatalog.RuleIds, preset.Rules.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(RuleCatalog.RuleIds, fresh.Rules.Keys.Order(StringComparer.Ordinal));
+        Assert.All(fresh.Rules.Values, rule => Assert.False(rule.Enabled));
+    }
+
+    /// <summary>
     ///     Validates that a configuration found in a parent folder applies to a file selection started in a
     ///     child folder, with the root of the patterns at the configuration.
     /// </summary>

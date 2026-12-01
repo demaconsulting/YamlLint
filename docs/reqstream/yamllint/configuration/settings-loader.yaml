@@ -3,7 +3,8 @@
 #
 # The SettingsLoader unit reads yamllint-format configuration with the YamlDotNet node model, maps it to
 # settings, and reports every error with its file, line, and column. YamlDotNet is a runtime OTS item, so its
-# requirements are children of the unit requirements that rely on them.
+# requirements are children of the unit requirements that rely on them. Each requirement states one
+# observable behavior, so that every one is verified by tests of its own.
 
 sections:
   - title: YamlLint Requirements
@@ -14,163 +15,424 @@ sections:
             requirements:
               - id: YamlLint-SettingsLoader-ParseRules
                 title: >-
-                  The SettingsLoader shall read the rules of a configuration, each as `enable`, `disable`, or a
-                  mapping with a level and options, shall start a configuration that extends nothing with no rule
-                  enabled, shall treat an empty configuration as one that enables nothing, and shall report any
-                  other key, value, or level as an error.
+                  The SettingsLoader shall read each rule of a configuration written as `enable`, `disable`, or
+                  a mapping with a level and options.
                 justification: |
-                  These are the forms that yamllint accepts for a rule. Starting from no enabled rule matches
-                  yamllint, and rejecting everything else catches typos instead of ignoring them.
+                  These are the forms that yamllint accepts for a rule.
                 children:
                   - YamlLint-OTS-YamlDotNet-NodeModel
                 tests:
                   - SettingsLoader_Parse_RuleValueForms_EnableDisableAndMapping
+
+              - id: YamlLint-SettingsLoader-NoExtendsBase
+                title: >-
+                  The SettingsLoader shall start a configuration that extends nothing with no rule enabled.
+                justification: |
+                  This matches yamllint, where only the rules that a configuration names are active.
+                tests:
                   - SettingsLoader_Parse_NoExtends_EnablesOnlyNamedRules
+
+              - id: YamlLint-SettingsLoader-EmptyConfiguration
+                title: >-
+                  The SettingsLoader shall treat an empty configuration, and an empty `rules` mapping, as one
+                  that enables nothing and has no error.
+                justification: |
+                  yamllint accepts an empty configuration, so existing empty files must still load.
+                tests:
                   - SettingsLoader_Parse_EmptyConfiguration_EnablesNothing
-                  - SettingsLoader_Parse_LeadingByteOrderMark_IsIgnored
-                  - SettingsLoader_Parse_Level_ErrorWarningAndInvalid
-                  - SettingsLoader_Parse_InvalidRuleValue_ReportsPosition
-                  - SettingsLoader_Parse_UnknownTopLevelKey_ReportsKeyPosition
-                  - SettingsLoader_Parse_WrongShapes_AreErrors
                   - SettingsLoader_Parse_EmptyRules_IsAccepted
+
+              - id: YamlLint-SettingsLoader-ByteOrderMark
+                title: >-
+                  The SettingsLoader shall ignore a byte order mark at the start of configuration text.
+                justification: |
+                  Editors on some platforms add a byte order mark, which is not part of the configuration.
+                tests:
+                  - SettingsLoader_Parse_LeadingByteOrderMark_IsIgnored
+
+              - id: YamlLint-SettingsLoader-InvalidRuleValue
+                title: >-
+                  The SettingsLoader shall report as an error a rule value that is not `enable`, `disable`, or a
+                  mapping, at the position of the value.
+                justification: |
+                  Rejecting everything else catches typos instead of ignoring them.
+                tests:
+                  - SettingsLoader_Parse_InvalidRuleValue_ReportsPosition
+                  - SettingsLoader_Parse_WrongShapes_AreErrors
+
+              - id: YamlLint-SettingsLoader-Level
+                title: >-
+                  The SettingsLoader shall accept only the levels `error` and `warning` for a rule and shall
+                  report any other level as an error.
+                justification: |
+                  A level that is not known cannot be applied, and ignoring it would change which problems fail
+                  a run.
+                tests:
+                  - SettingsLoader_Parse_Level_ErrorWarningAndInvalid
+
+              - id: YamlLint-SettingsLoader-UnknownTopLevelKey
+                title: >-
+                  The SettingsLoader shall report a top-level key that yamllint does not define as an error at
+                  the key.
+                justification: |
+                  A misspelled key such as `rule` would otherwise silently drop the whole rule section.
+                tests:
+                  - SettingsLoader_Parse_UnknownTopLevelKey_ReportsKeyPosition
+
+              - id: YamlLint-SettingsLoader-InvalidArguments
+                title: >-
+                  The SettingsLoader shall throw an argument null exception when the configuration text or the
+                  configuration data given to it is null.
+                justification: |
+                  A missing argument is a programming error of the caller, not a configuration error.
+                tests:
                   - SettingsLoader_Parse_NullArguments_ThrowArgumentNullException
+
+              - id: YamlLint-SettingsLoader-ConcurrentUse
+                title: >-
+                  The SettingsLoader shall give equal results when it is called from several threads at once.
+                justification: |
+                  The loader keeps no shared state, so applications may load configurations concurrently.
+                tests:
                   - SettingsLoader_Parse_ConcurrentCalls_GiveEqualResults
 
               - id: YamlLint-SettingsLoader-ParseIgnore
                 title: >-
-                  The SettingsLoader shall read the ignored paths of a configuration and of each rule as a block
-                  string or a list of patterns, or from files named by `ignore-from-file` relative to the
-                  configuration, and shall report both forms together, a value of another shape, and an
-                  unreadable file as errors.
+                  The SettingsLoader shall read the ignored paths of a configuration and of each rule, given by
+                  `ignore`, as a block string or a list of patterns.
                 justification: |
-                  yamllint accepts these forms for the top level and for each rule. The paths of a file are
-                  relative to the configuration so that the same configuration works from any directory.
+                  yamllint accepts these forms for the top level and for each rule.
                 tests:
                   - SettingsLoader_Parse_IgnoreBlockString_IsReadAsPatterns
                   - SettingsLoader_Parse_IgnoreList_IsReadAsPatterns
-                  - SettingsLoader_Parse_IgnoreWrongForms_AreErrors
                   - SettingsLoader_Parse_RuleIgnore_BlockAndList
-                  - SettingsLoader_Parse_RuleIgnoreAndIgnoreFromFile_IsError
+
+              - id: YamlLint-SettingsLoader-IgnoreFromFile
+                title: >-
+                  The SettingsLoader shall read the ignored paths of a configuration and of each rule from the
+                  files named by `ignore-from-file`, relative to the directory of the configuration.
+                justification: |
+                  The paths of a file are relative to the configuration so that the same configuration works
+                  from any directory.
+                tests:
                   - SettingsLoader_Parse_IgnoreFromFile_ReadsFilesRelativeToBaseDirectory
                   - SettingsLoader_Parse_RuleIgnoreFromFile_ReadsFile
+
+              - id: YamlLint-SettingsLoader-IgnoreBothForms
+                title: >-
+                  The SettingsLoader shall report as an error a mapping that gives both `ignore` and
+                  `ignore-from-file`, at the key that comes second.
+                justification: |
+                  yamllint treats the two forms as alternatives, and the second key is the one in the way.
+                tests:
+                  - SettingsLoader_Parse_RuleIgnoreAndIgnoreFromFile_IsError
+                  - SettingsLoader_Parse_IgnoreFromFileBeforeIgnore_ReportsIgnoreKey
+
+              - id: YamlLint-SettingsLoader-IgnoreShape
+                title: >-
+                  The SettingsLoader shall report an `ignore` value that is neither a string nor a list of
+                  strings as an error at the offending node.
+                justification: |
+                  A value of another shape cannot be read as patterns, and ignoring it would lint files that the
+                  user meant to skip.
+                tests:
+                  - SettingsLoader_Parse_IgnoreWrongForms_AreErrors
+
+              - id: YamlLint-SettingsLoader-IgnoreFileUnreadable
+                title: >-
+                  The SettingsLoader shall report an ignore file that cannot be read as an error at its path in
+                  the configuration.
+                justification: |
+                  An unreadable file would otherwise silently ignore nothing.
+                tests:
                   - SettingsLoader_Parse_IgnoreFromFileMissing_ReportsPositionedError
 
               - id: YamlLint-SettingsLoader-ParseYamlFiles
                 title: >-
-                  The SettingsLoader shall read the YAML file patterns as a list of patterns and the locale as
-                  text, and shall report a value of another shape as an error.
+                  The SettingsLoader shall read the YAML file patterns of a configuration from `yaml-files` as a
+                  list of patterns, which may be empty.
                 justification: |
-                  The file patterns decide which files a directory run lints, and the locale is part of the
-                  yamllint format that existing configurations contain.
+                  The file patterns decide which files a directory run lints.
                 tests:
                   - SettingsLoader_Parse_YamlFiles_ListIsReadAndWrongShapesAreErrors
                   - SettingsLoader_Parse_EmptyYamlFiles_IsAccepted
+
+              - id: YamlLint-SettingsLoader-YamlFilesShape
+                title: >-
+                  The SettingsLoader shall report a `yaml-files` value that is not a list of patterns as an error
+                  at the offending node.
+                justification: |
+                  A single string or a list that holds a mapping would otherwise change which files are linted
+                  without notice.
+                tests:
+                  - SettingsLoader_Parse_YamlFiles_ListIsReadAndWrongShapesAreErrors
+
+              - id: YamlLint-SettingsLoader-Locale
+                title: >-
+                  The SettingsLoader shall read the locale of a configuration from `locale` as text, including
+                  quoted text that looks like a boolean or a number and an empty quoted string.
+                justification: |
+                  The locale is part of the yamllint format that existing configurations contain.
+                tests:
+                  - SettingsLoader_Parse_Locale_IsAcceptedAndValidated
+                  - SettingsLoader_Parse_QuotedOrTextLikeScalars_AreAcceptedAsText
+
+              - id: YamlLint-SettingsLoader-TextValuesOnly
+                title: >-
+                  The SettingsLoader shall report an unquoted boolean, number, null, or list as an error where a
+                  setting needs text: an ignore pattern, an ignore file path, a YAML file pattern, or the locale.
+                justification: |
+                  YAML reads such values as typed values, and treating them as text would turn a mistake such as
+                  `locale: true` into a path or a name that the user never wrote.
+                tests:
+                  - SettingsLoader_Parse_TypedScalarWhereTextRequired_IsErrorAtValue
                   - SettingsLoader_Parse_Locale_IsAcceptedAndValidated
 
               - id: YamlLint-SettingsLoader-ReadFile
                 title: >-
-                  The SettingsLoader shall load a configuration file asynchronously, honoring byte order marks,
-                  report a file that cannot be read as an error that names the file, and stop with an operation
-                  canceled exception when its token is canceled.
+                  The SettingsLoader shall load a configuration file asynchronously into settings.
                 justification: |
-                  Configuration files are the normal input. A missing file is a user error to report, not a
-                  crash, and cancellation lets a caller abandon a load.
+                  Configuration files are the normal input.
                 tests:
                   - SettingsLoader_LoadFileAsync_ValidFile_LoadsSettings
-                  - SettingsLoader_LoadFileAsync_MissingFile_ReturnsDiagnosticWithoutPosition
+
+              - id: YamlLint-SettingsLoader-FileByteOrderMark
+                title: >-
+                  The SettingsLoader shall load a configuration file that starts with a UTF-8 or UTF-16 byte
+                  order mark.
+                justification: |
+                  Editors on some platforms write a byte order mark, and the file must still load.
+                tests:
                   - SettingsLoader_LoadFileAsync_ByteOrderMarkFiles_Load
+
+              - id: YamlLint-SettingsLoader-FileUnreadable
+                title: >-
+                  The SettingsLoader shall report a configuration file that cannot be read as an error that
+                  names the file.
+                justification: |
+                  A missing file is a user error to report, not a crash.
+                tests:
+                  - SettingsLoader_LoadFileAsync_MissingFile_ReturnsDiagnosticWithoutPosition
+
+              - id: YamlLint-SettingsLoader-FileCancellation
+                title: >-
+                  The SettingsLoader shall stop loading a file with an operation canceled exception when its
+                  token is canceled.
+                justification: |
+                  Cancellation lets a caller abandon a load.
+                tests:
                   - SettingsLoader_LoadFileAsync_CanceledToken_ThrowsOperationCanceledException
+
+              - id: YamlLint-SettingsLoader-FileArguments
+                title: >-
+                  The SettingsLoader shall throw an argument exception when the path of the file to load is null
+                  or empty.
+                justification: |
+                  A missing path is a programming error of the caller, not a configuration error.
+                tests:
                   - SettingsLoader_LoadFileAsync_NullOrEmptyPath_Throws
 
               - id: YamlLint-SettingsLoader-ConfigData
                 title: >-
-                  The SettingsLoader shall load configuration data given as text, which is either the name of the
-                  default or relaxed configuration or inline YAML, and shall name the data as the source of its errors.
+                  The SettingsLoader shall load configuration data that is the name of the default or relaxed
+                  configuration as that configuration.
                 justification: |
                   yamllint accepts such data on its command line, and it makes hermetic examples and tests
                   possible without a file.
                 tests:
                   - SettingsLoader_ParseConfigData_PresetName_GivesPreset
+
+              - id: YamlLint-SettingsLoader-ConfigDataInline
+                title: >-
+                  The SettingsLoader shall load configuration data that is inline YAML text, including a flow
+                  mapping, as a configuration.
+                justification: |
+                  yamllint accepts inline YAML on its command line, as in `-d "{extends: default}"`.
+                tests:
                   - SettingsLoader_ParseConfigData_InlineFlowMapping_ExtendsAndOverrides
+
+              - id: YamlLint-SettingsLoader-ConfigDataErrors
+                title: >-
+                  The SettingsLoader shall name the configuration data as the source of the errors that it
+                  reports in that data.
+                justification: |
+                  Data has no file, so the source name tells the user where the error is.
+                tests:
                   - SettingsLoader_ParseConfigData_Invalid_NamesTheDataAsSource
 
               - id: YamlLint-SettingsLoader-Extends
                 title: >-
-                  The SettingsLoader shall resolve `extends` to the default or relaxed configuration or to a file
-                  relative to the extending file, apply the extending configuration on top of it, and report a
-                  missing file, an invalid value, and a cycle of files that extend each other as errors.
+                  The SettingsLoader shall resolve `extends` to the default or relaxed configuration, with the
+                  name of a preset winning over a file of the same name.
                 justification: |
-                  Extending is how configurations are shared, and a cycle would otherwise never finish loading.
+                  Almost every configuration starts from `extends: default`.
                 tests:
                   - SettingsLoader_Parse_ExtendsDefault_GivesPresetWithChanges
                   - SettingsLoader_Parse_ExtendsRelaxed_MergesOptionsWithPresetOptions
                   - SettingsLoader_Parse_ExtendsPresetName_WinsOverFileOfSameName
+
+              - id: YamlLint-SettingsLoader-ExtendsFile
+                title: >-
+                  The SettingsLoader shall resolve `extends` to a configuration file relative to the file that
+                  extends it, also through a chain of files.
+                justification: |
+                  Teams share a base configuration, and the same files must work from any directory.
+                tests:
+                  - SettingsLoader_LoadFileAsync_ExtendsRelativeFile_OverlaysChildOnBase
+                  - SettingsLoader_LoadFileAsync_ExtendsChain_ResolvesEachRelativeToItsFile
+
+              - id: YamlLint-SettingsLoader-ExtendsOverlay
+                title: >-
+                  The SettingsLoader shall apply the extending configuration on top of the one that it extends,
+                  with the ignored paths and file patterns that it states replacing the inherited ones.
+                justification: |
+                  The result must be predictable so that a user can adjust one setting of a base configuration
+                  without restating the rest.
+                tests:
                   - SettingsLoader_LoadFileAsync_ExtendsRelativeFile_OverlaysChildOnBase
                   - SettingsLoader_LoadFileAsync_ChildIgnoreAndYamlFiles_ReplaceBase
-                  - SettingsLoader_LoadFileAsync_ExtendsChain_ResolvesEachRelativeToItsFile
+
+              - id: YamlLint-SettingsLoader-ExtendsMissingFile
+                title: >-
+                  The SettingsLoader shall report an extended file that does not exist as an error at the
+                  `extends` value.
+                justification: |
+                  A missing base would otherwise silently drop all the rules that it defines.
+                tests:
+                  - SettingsLoader_Parse_ExtendsMissingFile_ReportsErrorAtValue
+
+              - id: YamlLint-SettingsLoader-ExtendsInvalidValue
+                title: >-
+                  The SettingsLoader shall report an `extends` value that is not a preset name or a file path as
+                  an error at the value.
+                justification: |
+                  A value of another shape cannot name a base configuration.
+                tests:
+                  - SettingsLoader_Parse_ExtendsInvalidValue_IsError
+
+              - id: YamlLint-SettingsLoader-ExtendsCycle
+                title: >-
+                  The SettingsLoader shall report a cycle of files that extend each other, including a file that
+                  extends itself, as an error at the `extends` value that closes the cycle.
+                justification: |
+                  A cycle would otherwise never finish loading.
+                tests:
                   - SettingsLoader_LoadFileAsync_ExtendsCycle_ReportsErrorAtExtendsValue
                   - SettingsLoader_LoadFileAsync_ExtendsItself_IsCycle
-                  - SettingsLoader_Parse_ExtendsMissingFile_ReportsErrorAtValue
-                  - SettingsLoader_Parse_ExtendsInvalidValue_IsError
 
               - id: YamlLint-SettingsLoader-RuleNames
                 title: >-
-                  The SettingsLoader shall accept each of the 23 rule names that yamllint defines and shall report
-                  any other rule name as an error at the name, suggesting a close rule name when there is one.
+                  The SettingsLoader shall accept each of the 23 rule names that yamllint defines.
                 justification: |
-                  Configurations that name rules this version does not check must still load, while a misspelled
-                  name must not silently disable a rule.
+                  Configurations that name rules this version does not check must still load.
                 tests:
                   - SettingsLoader_Parse_AllRuleNames_AreAccepted
+
+              - id: YamlLint-SettingsLoader-UnknownRuleName
+                title: >-
+                  The SettingsLoader shall report a rule name that yamllint does not define as an error at the
+                  name.
+                justification: |
+                  A misspelled name must not silently disable a rule.
+                tests:
+                  - SettingsLoader_Parse_UnknownRule_ReportsPositionAndSuggestion
+                  - SettingsLoader_Parse_UnknownRuleAndInvalidOptions_AreReportedTogether
+
+              - id: YamlLint-SettingsLoader-RuleNameSuggestion
+                title: >-
+                  The SettingsLoader shall suggest the closest rule name in the error for an unknown rule name
+                  when one is close, and none when no rule name is close.
+                justification: |
+                  A suggestion lets the user fix a typo without looking up the rule names.
+                tests:
                   - SettingsLoader_Parse_UnknownRule_ReportsPositionAndSuggestion
 
               - id: YamlLint-SettingsLoader-RuleOptions
                 title: >-
-                  The SettingsLoader shall read the options of a rule as booleans, whole numbers, text, or lists of
-                  text, shall validate them through the rule catalog for the rules that are implemented and report
-                  each problem at the option, and shall accept the options of the other rules without checking them.
+                  The SettingsLoader shall read the options of a rule as booleans, whole numbers, text, or lists
+                  of text, with the position where each was written.
                 justification: |
-                  Validating where the rule defines its options keeps the loader free of rule knowledge, and
-                  accepting the options of rules that are not implemented yet lets existing configurations load.
+                  Options come in these kinds, and the position lets a problem be reported where the option was
+                  written.
                 tests:
                   - SettingsLoader_Parse_ImplementedRuleOptions_AreReadWithKindsAndPositions
+                  - SettingsLoader_Parse_OptionScalarKinds_FollowQuotingAndSpelling
+
+              - id: YamlLint-SettingsLoader-OptionValidation
+                title: >-
+                  The SettingsLoader shall validate the options of an implemented rule through the rule catalog
+                  and report each problem at the option.
+                justification: |
+                  Validating where the rule defines its options keeps the loader free of rule knowledge.
+                tests:
                   - SettingsLoader_Parse_InvalidOptionValue_ReportsPositionAtValue
                   - SettingsLoader_Parse_UnknownOptionOfImplementedRule_IsError
+                  - SettingsLoader_Parse_UnknownRuleAndInvalidOptions_AreReportedTogether
+
+              - id: YamlLint-SettingsLoader-UnimplementedRuleOptions
+                title: >-
+                  The SettingsLoader shall accept the options of a rule that is not implemented without
+                  checking them.
+                justification: |
+                  Accepting the options of rules that are not implemented yet lets existing configurations
+                  load.
+                tests:
                   - SettingsLoader_Parse_OptionsOfUnimplementedRule_AreAcceptedUnchecked
-                  - SettingsLoader_Parse_OptionScalarKinds_FollowQuotingAndSpelling
+                  - SettingsLoader_Parse_UnimplementedRuleWithAnyOptionKinds_IsAccepted
+
+              - id: YamlLint-SettingsLoader-OptionValueShape
+                title: >-
+                  The SettingsLoader shall report an option value that is null or a mapping as an error at the
+                  value.
+                justification: |
+                  Such a value is neither a single value nor a list of values.
+                tests:
                   - SettingsLoader_Parse_OptionValueNullOrMapping_IsError
 
               - id: YamlLint-SettingsLoader-PositionedErrors
                 title: >-
-                  The SettingsLoader shall report each error with the name of the file, and the 1-based line and
-                  column of the key or value that is wrong when the error has a position, in the form
-                  `file(line,column): error: message`.
+                  The SettingsLoader shall report each error with the name of the file and the 1-based line and
+                  column of the key or value that is wrong when the error has a position, also for an error in
+                  a file that is extended.
                 justification: |
                   A position that an editor or a CI log parser understands turns an error into a link to the
-                  place that needs fixing, including errors in a file that is extended.
+                  place that needs fixing.
                 children:
                   - YamlLint-OTS-YamlDotNet-Positions
                 tests:
-                  - SettingsLoader_Parse_DuplicateKey_ReportsSecondKey
-                  - SettingsDiagnostic_ToString_FormatsKnownLocationParts
                   - SettingsLoader_LoadFileAsync_ErrorInExtendedFile_IsReportedWithItsFile
+
+              - id: YamlLint-SettingsLoader-DiagnosticFormat
+                title: >-
+                  The SettingsLoader shall format an error as `file(line,column): error: message`, leaving out
+                  the parts that it does not know.
+                justification: |
+                  This is the notation that editors and CI log parsers link to a place in a file.
+                tests:
+                  - SettingsDiagnostic_ToString_FormatsKnownLocationParts
 
               - id: YamlLint-SettingsLoader-AllErrors
                 title: >-
                   The SettingsLoader shall collect all errors of a configuration and return them ordered by
-                  position, followed by the errors of the files that it extends, and shall return no settings when
-                  there is any error.
+                  position, followed by the errors of the files that it extends.
                 justification: |
-                  Fixing a configuration should take one pass, and settings that were built from a configuration
-                  with errors would run a different lint than the user wrote.
+                  Fixing a configuration should take one pass.
                 tests:
                   - SettingsLoader_Parse_SeveralErrors_AreCollectedAndSortedByPosition
+
+              - id: YamlLint-SettingsLoader-NoSettingsOnError
+                title: >-
+                  The SettingsLoader shall return no settings when a configuration has any error.
+                justification: |
+                  Settings that were built from a configuration with errors would run a different lint than the
+                  user wrote.
+                tests:
                   - SettingsLoadResult_Outcome_SettingsOrDiagnosticsNeverBoth
 
               - id: YamlLint-SettingsLoader-SyntaxErrors
                 title: >-
-                  The SettingsLoader shall report malformed YAML, a duplicate key, and a configuration with more
-                  than one document as errors with a position, also when the parser itself gives none.
+                  The SettingsLoader shall report malformed YAML as an error with a position, also when the
+                  parser itself gives none.
                 justification: |
                   A configuration that cannot be parsed has no meaning, and the user must be told where the text
                   stopped making sense even when the YAML library cannot say.
@@ -179,4 +441,19 @@ sections:
                 tests:
                   - SettingsLoader_Parse_BadIndentation_ReportsSyntaxErrorPosition
                   - SettingsLoader_Parse_UnclosedFlowSequence_ReportsSomePosition
+
+              - id: YamlLint-SettingsLoader-DuplicateKey
+                title: >-
+                  The SettingsLoader shall report a duplicate key as an error at the second key.
+                justification: |
+                  YAML takes only one of the values, so a duplicate key hides a setting that the user wrote.
+                tests:
+                  - SettingsLoader_Parse_DuplicateKey_ReportsSecondKey
+
+              - id: YamlLint-SettingsLoader-MultipleDocuments
+                title: >-
+                  The SettingsLoader shall report a configuration with more than one YAML document as an error.
+                justification: |
+                  A configuration is one document, and a second one would be ignored without notice.
+                tests:
                   - SettingsLoader_Parse_MultipleDocuments_IsError

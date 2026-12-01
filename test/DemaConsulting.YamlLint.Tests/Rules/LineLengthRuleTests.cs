@@ -287,6 +287,26 @@ public class LineLengthRuleTests
     }
 
     /// <summary>
+    ///     Validates that a double-quoted value with an escape sequence that YAML does not define is not treated
+    ///     as a non-breakable inline mapping, so that the long line is still reported.
+    /// </summary>
+    [Fact]
+    public void LineLengthRule_Check_InvalidEscapeInQuotedValue_StillReportsLongLine()
+    {
+        // Arrange: a long line whose double-quoted value has an invalid escape, and a valid one for comparison
+        var invalid = Yaml.Lines("key: \"\\q" + new string('x', 80) + "\"");
+        var valid = Yaml.Lines("key: \"\\n" + new string('x', 80) + "\"");
+
+        // Act: check both with a limit of 60 and inline mappings allowed
+        var invalidFindings = Check(invalid, Max(60), Flag("allow-non-breakable-inline-mappings", true));
+        var validFindings = Check(valid, Max(60), Flag("allow-non-breakable-inline-mappings", true));
+
+        // Assert: the invalid escape does not hide the finding; the valid escape is accepted as before
+        Assert.Single(invalidFindings);
+        Assert.Empty(validFindings);
+    }
+
+    /// <summary>
     ///     Validates the recognition of a block mapping entry with a value that has no space, directly.
     /// </summary>
     [Theory]
@@ -301,6 +321,14 @@ public class LineLengthRuleTests
     [InlineData("key: 'quoted'", true)]
     [InlineData("key: 'it''s'", true)]
     [InlineData("key: \"a\\\"b\"", true)]
+    [InlineData("key: \"a\\nb\\t\\x41\\u00e9\\U0001F600\\\\\"", true)]
+    [InlineData("key: \"\\q\"", false)]
+    [InlineData("key: \"a\\qb\"", false)]
+    [InlineData("key: \"\\x4\"", false)]
+    [InlineData("key: \"\\xZZ\"", false)]
+    [InlineData("key: \"\\u12\"", false)]
+    [InlineData("key: \"\\\"", false)]
+    [InlineData("key: 'a\\qb'", true)]
     [InlineData("key: 'quoted value'", false)]
     [InlineData("key: 'unterminated", false)]
     [InlineData("key: \"unterminated", false)]

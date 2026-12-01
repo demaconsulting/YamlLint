@@ -64,6 +64,11 @@ that are reported. This scenario is tested by `LineLengthRule_Check_InlineMappin
 indicators, unclosed quotes, and empty text. This scenario is tested by
 `LineLengthRule_InlineMappingScanner_Forms_AreRecognized`.
 
+**LineLengthRule_Check_InvalidEscapeInQuotedValue_StillReportsLongLine**: A long line whose double-quoted value holds
+the invalid escape `\q` is reported even when non-breakable inline mappings are allowed, while the same line with a
+valid escape is accepted; the scanner also rejects cut-short hexadecimal escapes. This scenario is tested by
+`LineLengthRule_Check_InvalidEscapeInQuotedValue_StillReportsLongLine`.
+
 **LineLengthRule_Check_AstralCharacters_CountOnceEach**: Surrogate pairs count once. This scenario is tested by
 `LineLengthRule_Check_AstralCharacters_CountOnceEach`.
 

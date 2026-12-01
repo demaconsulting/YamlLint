@@ -44,6 +44,10 @@ codes; different content, list order, text case, or kind is not equal. This scen
 **OptionValue_List_SourceChangedLater_ValueUnchanged**: Changing the source list after creation does not change
 the value. This scenario is tested by `OptionValue_List_SourceChangedLater_ValueUnchanged`.
 
+**OptionValue_TryGetList_CastToMutableCollection_CannotChangeValue**: The list that `TryGetList` returns is not an
+array, is read-only when cast to `IList<string>`, rejects writes, and leaves the value unchanged. This scenario is
+tested by `OptionValue_TryGetList_CastToMutableCollection_CannotChangeValue`.
+
 **OptionValue_Factories_NullArguments_ThrowsArgumentNullException**: A `null` text, list, or list item is
 rejected. This scenario is tested by `OptionValue_Factories_NullArguments_ThrowsArgumentNullException`.
 

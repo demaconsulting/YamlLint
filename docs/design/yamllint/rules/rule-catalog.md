@@ -14,9 +14,10 @@ rule.
 
 `RuleCatalog` is a `public static` class with no mutable state:
 
-- the 23 rule names that yamllint defines, as a fixed array in ordinal order;
+- the 23 rule names that yamllint defines, as a fixed array in ordinal order, exposed through a read-only
+  wrapper (`Array.AsReadOnly`) so that a caller cannot cast the list back to an array and change the catalog;
 - the descriptors of the implemented rules, as a fixed array (one entry per rule unit), and the
-  ordinal-ordered list of their identifiers;
+  ordinal-ordered list of their identifiers, exposed the same way;
 - `RuleDescriptor` (internal record): the rule identifier and a factory
   `Func<IReadOnlyDictionary<string, OptionValue>, RuleCreation>`;
 - `RuleCreation` (internal immutable class): the created `ILintRule` (or `null`) and the list of option problems;
@@ -30,7 +31,8 @@ never holds both a rule and problems.
 
 #### Key Methods
 
-**RuleIds / ImplementedRuleIds**: Return the fixed lists, in ordinal order.
+**RuleIds / ImplementedRuleIds**: Return the fixed lists, in ordinal order, as read-only views: casting the result
+to `string[]` or `IList<string>` cannot change the catalog (the list reports `IsReadOnly` and rejects writes).
 
 **IsKnown / IsImplemented**: Return whether a name is in the respective list, by binary search with ordinal
 comparison, so names are case-sensitive; `null` is not found.

@@ -28,6 +28,7 @@ sections:
                   - OptionValue_WithPosition_BelowOne_ThrowsArgumentOutOfRangeException
                   - OptionValue_Equals_SameAndDifferentValues_ComparesKindAndContent
                   - OptionValue_List_SourceChangedLater_ValueUnchanged
+                  - OptionValue_TryGetList_CastToMutableCollection_CannotChangeValue
                   - OptionValue_Factories_NullArguments_ThrowsArgumentNullException
                   - OptionValue_ToString_EachKind_IsReadable
 

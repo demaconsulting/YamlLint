@@ -43,8 +43,9 @@ run rules, it only checks that a configuration is valid by asking the rule catal
   with a `with` expression, `WithRule`, or `WithRules`, which return new settings. `GetRule(id)` and `Rules`
   give the `RuleSettings` of every rule. `RuleSettings.Enable(level, options)` and `Disable()` create rule
   settings.
-- *Constraints*: Immutable: assigned collections are copied. Safe for concurrent use. Methods that take a rule
-  name throw `ArgumentException` for a name that yamllint does not define.
+- *Constraints*: Immutable: assigned collections are copied, and the collections that are returned (including the
+  file patterns of the shared presets) are read-only wrappers that cannot be changed by casting. Safe for concurrent
+  use. Methods that take a rule name throw `ArgumentException` for a name that yamllint does not define.
 
 **SettingsLocator.Find, FileNames**: The public search for a configuration file.
 
@@ -52,8 +53,11 @@ run rules, it only checks that a configuration is valid by asking the rule catal
 - *Role*: Provider.
 - *Contract*: `Find(startDirectory)` returns the full path of the nearest configuration file, trying `.yamllint`,
   `.yamllint.yaml`, and `.yamllint.yml` in each directory from the start directory up to the file system root, or
-  `null`.
-- *Constraints*: Stateless and safe for concurrent use. Synchronous; only checks that files exist.
+  `null`. A relative start directory is resolved against the current directory. A `null` argument throws
+  `ArgumentNullException` and an empty one `ArgumentException`; a path that is not valid, a directory that does not
+  exist, and a search that finds nothing all return `null`.
+- *Constraints*: Stateless and safe for concurrent use. Synchronous; only checks that files exist. `FileNames` is a
+  read-only list that cannot be changed by casting.
 
 **SettingsResolver.ResolveAsync**: The public choice of the configuration that applies to a run.
 

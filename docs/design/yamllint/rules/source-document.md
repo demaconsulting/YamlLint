@@ -11,7 +11,9 @@ and the rules that use it stay unchanged.
 
 #### Data Model
 
-- `SourceDocument` (internal sealed immutable class): the `Text` it was created from and the ordered `Lines`.
+- `SourceDocument` (internal sealed immutable class): the `Text` it was created from and the ordered `Lines`,
+  exposed as a read-only wrapper over the list that `Create` builds, so that a rule cannot change the document
+  that the other rules see by casting `Lines` back to a list.
 - `SourceLine` (internal sealed immutable class): the 1-based `Number`; the `Text` without terminator; the
   `Terminator` (`"\n"`, `"\r\n"`, or the empty string for a last line that has none); and the `Length` of the text
   in Unicode code points.

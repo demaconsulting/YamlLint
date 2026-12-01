@@ -110,6 +110,56 @@ public class RuleCatalogTests
     }
 
     /// <summary>
+    ///     Validates that the lists of the catalog cannot be changed by casting them to a mutable collection.
+    /// </summary>
+    /// <param name="implementedOnly">Whether to test the implemented list rather than the full list.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RuleCatalog_Lists_CastToMutableCollection_CannotChangeCatalog(bool implementedOnly)
+    {
+        // Arrange: the list and a copy of its content
+        var list = implementedOnly ? RuleCatalog.ImplementedRuleIds : RuleCatalog.RuleIds;
+        var before = list.ToArray();
+
+        // Act: try to change the list through every mutable interface it offers
+        Assert.IsNotType<string[]>(list);
+        var asList = Assert.IsAssignableFrom<IList<string>>(list);
+        Assert.True(asList.IsReadOnly);
+        Assert.Throws<NotSupportedException>(() => asList[0] = "changed");
+        Assert.Throws<NotSupportedException>(() => asList.Add("extra"));
+
+        // Assert: the catalog is unchanged
+        Assert.Equal(before, implementedOnly ? RuleCatalog.ImplementedRuleIds : RuleCatalog.RuleIds);
+        Assert.False(RuleCatalog.IsKnown("changed"));
+        Assert.False(RuleCatalog.IsKnown("extra"));
+    }
+
+    /// <summary>
+    ///     Validates that concurrent readers of the catalog all see the same lists.
+    /// </summary>
+    [Fact]
+    public void RuleCatalog_Lists_ConcurrentReaders_SeeSameContent()
+    {
+        // Arrange: the expected content
+        var expected = RuleCatalog.RuleIds.ToArray();
+        var expectedImplemented = RuleCatalog.ImplementedRuleIds.ToArray();
+
+        // Act: read from many threads at once
+        var results = Enumerable.Range(0, 32)
+            .AsParallel()
+            .Select(_ => (RuleCatalog.RuleIds.ToArray(), RuleCatalog.ImplementedRuleIds.ToArray()))
+            .ToList();
+
+        // Assert: every reader saw the expected content
+        Assert.All(results, r =>
+        {
+            Assert.Equal(expected, r.Item1);
+            Assert.Equal(expectedImplemented, r.Item2);
+        });
+    }
+
+    /// <summary>
     ///     Validates that each known name is known and an unknown, differently cased, or null name is not.
     /// </summary>
     [Theory]

@@ -2,7 +2,8 @@
 # Software Unit Requirements for the SettingsLocator Unit
 #
 # The SettingsLocator unit finds the configuration file that applies to a directory by searching the directory and
-# its parents for the file names that yamllint uses.
+# its parents for the file names that yamllint uses. A path that is not valid, a directory that does not exist,
+# and a search that finds nothing all give no result; only a null or empty argument is an error of the caller.
 
 sections:
   - title: YamlLint Requirements
@@ -13,29 +14,92 @@ sections:
             requirements:
               - id: YamlLint-SettingsLocator-FindFile
                 title: >-
-                  The SettingsLocator shall return the full path of the configuration file in the start directory
-                  or, when there is none, in the nearest parent directory that has one, and shall return nothing
-                  when no directory up to the root has one, when the start directory does not exist, or when the
-                  path is not valid.
+                  The SettingsLocator shall return the full path of the configuration file in the start
+                  directory or, when there is none, in the nearest parent directory that has one.
                 justification: |
-                  A project's configuration applies to every folder below it, so the search must climb, and a
-                  missing configuration must be distinguishable from a found one so that the defaults apply.
+                  A project's configuration applies to every folder below it, so the search must climb.
                 tests:
                   - SettingsLocator_Find_FileInStartDirectory_ReturnsFullPath
                   - SettingsLocator_Find_FileInParent_ReturnsParentFile
                   - SettingsLocator_Find_DirectoryWithConfigurationName_IsNotAFile
+
+              - id: YamlLint-SettingsLocator-NearestWins
+                title: >-
+                  The SettingsLocator shall return the file of the nearest directory that has a configuration
+                  file, even when a directory farther up has a file with a name of higher precedence.
+                justification: |
+                  A nested project's own configuration must win over that of the folder that contains it.
+                tests:
+                  - SettingsLocator_Find_NestedConfigurations_NearestWins
+
+              - id: YamlLint-SettingsLocator-RelativePath
+                title: >-
+                  The SettingsLocator shall resolve a relative start directory against the current directory
+                  and return the full path of the file that it finds.
+                justification: |
+                  Callers pass the directories that users type, and the result must not depend on how the
+                  directory was written.
+                tests:
+                  - SettingsLocator_Find_RelativeStartDirectory_ResolvesAgainstCurrentDirectory
+
+              - id: YamlLint-SettingsLocator-NothingFound
+                title: >-
+                  The SettingsLocator shall return nothing when no directory from the start directory up to the
+                  root has a configuration file.
+                justification: |
+                  A missing configuration must be distinguishable from a found one so that the defaults apply.
+                tests:
                   - SettingsLocator_Find_NoConfiguration_ReturnsNull
+
+              - id: YamlLint-SettingsLocator-MissingStart
+                title: >-
+                  The SettingsLocator shall return nothing when the start directory does not exist, without
+                  searching its existing parents.
+                justification: |
+                  A directory that does not exist has no configuration of its own, and searching above it would
+                  apply a configuration to a place that is not there.
+                tests:
                   - SettingsLocator_Find_MissingStartDirectory_ReturnsNull
-                  - SettingsLocator_Find_InvalidArguments_ThrowsOrReturnsNull
+
+              - id: YamlLint-SettingsLocator-InvalidPath
+                title: >-
+                  The SettingsLocator shall return nothing, and shall not throw, when the start directory is not
+                  a valid path, such as a path that holds a null character or that is too long.
+                justification: |
+                  A path that cannot name a directory cannot hold a configuration, so it is a search that finds
+                  nothing, not an error that callers must catch.
+                tests:
+                  - SettingsLocator_Find_InvalidPath_ReturnsNull
+
+              - id: YamlLint-SettingsLocator-InvalidArguments
+                title: >-
+                  The SettingsLocator shall throw an argument null exception when the start directory is null
+                  and an argument exception when it is empty.
+                justification: |
+                  A missing start directory is a programming error of the caller, which a search that finds
+                  nothing would hide.
+                tests:
+                  - SettingsLocator_Find_NullStartDirectory_ThrowsArgumentNullException
+                  - SettingsLocator_Find_EmptyStartDirectory_ThrowsArgumentException
 
               - id: YamlLint-SettingsLocator-Precedence
                 title: >-
-                  The SettingsLocator shall try the names `.yamllint`, `.yamllint.yaml`, and `.yamllint.yml` in that
-                  order within one directory and prefer the nearest directory that has any of them.
+                  The SettingsLocator shall try the names `.yamllint`, `.yamllint.yaml`, and `.yamllint.yml` in
+                  that order within one directory.
                 justification: |
-                  Precedence must be fixed so that a project with more than one file, or with files at several
-                  levels, always gets the same configuration.
+                  Precedence must be fixed so that a project with more than one file always gets the same
+                  configuration.
                 tests:
                   - SettingsLocator_FileNames_AreTheThreeYamllintNamesInOrder
                   - SettingsLocator_Find_SeveralNamesInOneDirectory_PrefersDocumentedOrder
-                  - SettingsLocator_Find_NestedConfigurations_NearestWins
+                  - SettingsLocator_Find_FileInStartDirectory_ReturnsFullPath
+
+              - id: YamlLint-SettingsLocator-FileNamesReadOnly
+                title: >-
+                  The SettingsLocator shall expose the file names that it tries as a list that callers cannot
+                  change, so that no caller can alter the search order.
+                justification: |
+                  The list is shared by every search in the process, and a change by one caller would change the
+                  result for all others.
+                tests:
+                  - SettingsLocator_FileNames_CastToMutableCollection_CannotChangeSearch

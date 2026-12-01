@@ -86,22 +86,23 @@ public static class RuleCatalog
     ///     Gets the names of all rules that yamllint defines, in ordinal order.
     /// </summary>
     /// <remarks>
-    ///     These are the names that configuration files may use. The list is fixed for a release.
+    ///     These are the names that configuration files may use. The list is fixed for a release and is a
+    ///     read-only wrapper: casting it to an array or list to change the catalog is not possible.
     /// </remarks>
-    public static IReadOnlyList<string> RuleIds => KnownRuleIds;
+    public static IReadOnlyList<string> RuleIds { get; } = Array.AsReadOnly(KnownRuleIds);
 
     /// <summary>
     ///     Gets the names of the rules that this version checks, in ordinal order.
     /// </summary>
     /// <remarks>
-    ///     Always a subset of <see cref="RuleIds"/>.
+    ///     Always a subset of <see cref="RuleIds"/>. The list is a read-only wrapper, like <see cref="RuleIds"/>.
     /// </remarks>
-    public static IReadOnlyList<string> ImplementedRuleIds => ImplementedIds;
+    public static IReadOnlyList<string> ImplementedRuleIds { get; } = Array.AsReadOnly(ImplementedIds);
 
     /// <summary>
     ///     Gets the descriptors of the implemented rules, for the linting engine and for tests.
     /// </summary>
-    internal static IReadOnlyList<RuleDescriptor> Descriptors => ImplementedDescriptors;
+    internal static IReadOnlyList<RuleDescriptor> Descriptors { get; } = Array.AsReadOnly(ImplementedDescriptors);
 
     /// <summary>
     ///     Determines whether a name is a rule that yamllint defines.

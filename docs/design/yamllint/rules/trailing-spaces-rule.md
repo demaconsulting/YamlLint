@@ -28,8 +28,16 @@ yamllint does. When that moved at least one character and the character where th
 the line is reported at the column of that character, with the message `trailing spaces`. A line that consists only
 of spaces and tabs is therefore reported at column 1. The carriage return of a carriage return and line feed
 terminator is not part of the line text, so it is never reported; a lone carriage return inside the text is
-whitespace for the purpose of finding the start of the run, as in yamllint. The column is computed with
-`SourceLine.ColumnOf`, so a character outside the Basic Multilingual Plane counts once.
+whitespace for the purpose of finding the start of the run, as in yamllint.
+
+*Form feed exception*: because the whole run is found first, a run that begins with a form feed or a vertical tab
+(for example a form feed followed by spaces) does not begin with a space or a tab and is not reported, while a run
+that begins with a space or a tab and contains a form feed is reported at its first character. This is intentional
+and matches yamllint, so that the same files pass in both linters; requirement
+`YamlLint-TrailingSpacesRule-FormFeed` states it and `TrailingSpacesRule_Check_FormFeedInRun_FollowsYamllintRule`
+verifies it.
+
+The column is computed with `SourceLine.ColumnOf`, so a character outside the Basic Multilingual Plane counts once.
 
 #### Error Handling
 

@@ -25,6 +25,9 @@ N/A - standard test environment.
 - Rules created from one catalog with different options do not influence each other.
 - Every implemented rule is created through the catalog with its defaults and rejects an option that it does not
   have.
+- A value of the wrong kind or out of range for an option of an implemented rule is reported with the option name,
+  and the options of a rule that is not implemented are accepted without being checked.
+- The lists of the catalog cannot be changed by callers.
 - On a document that violates several implemented rules, each rule reports its own findings at the right
   positions, and a document that violates one rule produces findings of that rule only.
 
@@ -61,3 +64,20 @@ and column. This scenario is tested by `RulesSubsystem_ImplementedRules_OneDocum
 **RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports**: Five documents, each with exactly one kind of
 violation, are checked with every implemented rule; only the rule that the document violates reports. This scenario is
 tested by `RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports`.
+
+**RulesSubsystem_Catalog_Lists_CannotBeChangedByCallers**: The lists of known and implemented rules are read-only when
+cast to `IList<string>`, and a rule is still created from an implemented name. This scenario is tested by
+`RulesSubsystem_Catalog_Lists_CannotBeChangedByCallers`.
+
+**RulesSubsystem_UnimplementedRules_OptionsOfEveryKind_AreAcceptedWithoutRule**: Every rule that is known but not
+implemented accepts options of every kind, including a negative number, without a problem and without creating a
+rule. This scenario is tested by `RulesSubsystem_UnimplementedRules_OptionsOfEveryKind_AreAcceptedWithoutRule`.
+
+**RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName**: For each option of
+`line-length`, `empty-lines`, and `new-lines`, a value of the wrong kind or out of range gives no rule and one
+problem that names the option. This scenario is tested by
+`RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName`.
+
+**RulesSubsystem_ImplementedRulesWithoutOptions_AnyOption_IsReported**: `trailing-spaces` and
+`new-line-at-end-of-file` report any option as unknown and create no rule. This scenario is tested by
+`RulesSubsystem_ImplementedRulesWithoutOptions_AnyOption_IsReported`.

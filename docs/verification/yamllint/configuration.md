@@ -31,6 +31,12 @@ explicitly, so the tests do not depend on the current directory.
   that are named relative to that folder.
 - The options of loaded settings are accepted by the rules that the catalog creates, and settings built in code
   describe the same rules as the same settings loaded from text.
+- A configuration can be loaded from a file, from text, and from inline data; every rule name is accepted; an
+  unknown rule name, an invalid option, and values of the wrong shape or type are reported together; and the options
+  of a rule that is not implemented are accepted unchecked.
+- A configuration is resolved from an explicit file, else explicit data, else the nearest file (including one named
+  `.yamllint.yml`), else the defaults, and an unreadable explicit file gives diagnostics without a fallback.
+- Settings cannot be changed through the collections that they return, and every rule always has settings.
 
 ### Test Scenarios
 
@@ -67,3 +73,66 @@ next to it and both files take effect. This scenario is tested by
 of a tree from a nested working directory; the file selector, given the files by paths relative to the working
 directory and the settings root of the result, ignores the folder that the configuration lists. This scenario is
 tested by `ConfigurationSubsystem_ResolvedConfiguration_ProvidesRootForIgnorePatterns`.
+
+**ConfigurationSubsystem_DiscoveredYmlConfiguration_LoadsSettings**: A configuration that exists only as
+`.yamllint.yml` above the start folder is found and loaded. This scenario is tested by
+`ConfigurationSubsystem_DiscoveredYmlConfiguration_LoadsSettings`.
+
+**ConfigurationSubsystem_ParseText_LoadsSettings**: Configuration text with a preset and an option is loaded into
+settings without a file. This scenario is tested by `ConfigurationSubsystem_ParseText_LoadsSettings`.
+
+**ConfigurationSubsystem_ParseText_LoadsLocale**: The locale of configuration text is kept in the settings. This
+scenario is tested by `ConfigurationSubsystem_ParseText_LoadsLocale`.
+
+**ConfigurationSubsystem_ParseConfigData_PresetNameAndYaml_LoadSettings**: Inline data that is a preset name, and
+inline data that is YAML text, are loaded into settings. This scenario is tested by
+`ConfigurationSubsystem_ParseConfigData_PresetNameAndYaml_LoadSettings`.
+
+**ConfigurationSubsystem_ExtendsMissingFile_IsReported**: A configuration that extends a file that does not exist
+gives one error at the `extends` value and no settings. This scenario is tested by
+`ConfigurationSubsystem_ExtendsMissingFile_IsReported`.
+
+**ConfigurationSubsystem_AllRuleNames_AreAccepted**: A configuration that enables each of the 23 rule names loads
+with every rule enabled. This scenario is tested by `ConfigurationSubsystem_AllRuleNames_AreAccepted`.
+
+**ConfigurationSubsystem_UnknownRuleAndInvalidOption_AreReportedWithoutSettings**: A configuration with an unknown
+rule name and an invalid option of an implemented rule gives one error per problem, at its line, and no settings.
+This scenario is tested by `ConfigurationSubsystem_UnknownRuleAndInvalidOption_AreReportedWithoutSettings`.
+
+**ConfigurationSubsystem_UnimplementedRuleOptions_AreAcceptedUnchecked**: Options of a rule that is not implemented
+are accepted with values that no real rule would accept. This scenario is tested by
+`ConfigurationSubsystem_UnimplementedRuleOptions_AreAcceptedUnchecked`.
+
+**ConfigurationSubsystem_InvalidValues_AreReportedTogether**: A configuration with an unknown key, a number for the
+locale, a boolean file pattern, both ignore forms, a bad rule value, and a bad level reports all six together, in
+line order, and gives no settings. This scenario is tested by
+`ConfigurationSubsystem_InvalidValues_AreReportedTogether`.
+
+**ConfigurationSubsystem_MalformedYaml_IsReportedWithPosition**: An unclosed flow sequence and a duplicate key are
+reported as errors with a line and give no settings. This scenario is tested by
+`ConfigurationSubsystem_MalformedYaml_IsReportedWithPosition`.
+
+**ConfigurationSubsystem_Resolution_ExplicitFile_WinsOverDataAndDiscovery**: With an explicit file, inline data, and a
+discoverable file that each set a different line length, the explicit file applies. This scenario is tested by
+`ConfigurationSubsystem_Resolution_ExplicitFile_WinsOverDataAndDiscovery`.
+
+**ConfigurationSubsystem_Resolution_InlineData_WinsOverDiscovery**: With inline data and a discoverable file, the
+data applies and no file is reported. This scenario is tested by
+`ConfigurationSubsystem_Resolution_InlineData_WinsOverDiscovery`.
+
+**ConfigurationSubsystem_Resolution_DiscoveredFile_AppliesWhenNothingExplicit**: With nothing explicit, the
+discovered file applies and its folder is the settings root. This scenario is tested by
+`ConfigurationSubsystem_Resolution_DiscoveredFile_AppliesWhenNothingExplicit`.
+
+**ConfigurationSubsystem_Resolution_NothingFound_UsesDefaultSettings**: With nothing explicit and no configuration
+found, the default settings apply with the working directory as the root. The test is skipped on a machine where a
+parent of the temporary folder holds a configuration. This scenario is tested by
+`ConfigurationSubsystem_Resolution_NothingFound_UsesDefaultSettings`.
+
+**ConfigurationSubsystem_Resolution_UnreadableExplicitFile_ReturnsDiagnosticsOnly**: A missing explicit file gives
+diagnostics and no settings, and the discoverable file is not used instead. This scenario is tested by
+`ConfigurationSubsystem_Resolution_UnreadableExplicitFile_ReturnsDiagnosticsOnly`.
+
+**ConfigurationSubsystem_InCodeSettings_AreImmutableAndComplete**: The collections that settings return are
+read-only when cast to their mutable interfaces, every rule always has settings, and a new instance enables no
+rule. This scenario is tested by `ConfigurationSubsystem_InCodeSettings_AreImmutableAndComplete`.

@@ -15,22 +15,37 @@ sections:
                 title: >-
                   The NewLinesRule shall report the message "wrong new line character: expected" followed by
                   the expected terminator written with backslashes, once per document, on the first line whose
-                  terminator differs from the expected one, in the column just after its last character, and
-                  shall not treat a last line without a terminator or a document without terminators as a
-                  mismatch.
+                  terminator differs from the expected one.
                 justification: |
                   A repository that mixes line endings produces unreadable differences. One finding at the
-                  first offending line is enough to find the problem, and a missing final terminator belongs
-                  to the new-line-at-end-of-file rule.
+                  first offending line is enough to find the problem.
                 tests:
                   - NewLinesRule_Check_UnixWithLineFeeds_ReportsNothing
                   - NewLinesRule_Check_UnixWithCrlf_ReportsFirstMismatch
                   - NewLinesRule_Check_DosWithCrlf_ReportsNothing
                   - NewLinesRule_Check_DosWithLineFeed_ReportsMismatch
                   - NewLinesRule_Check_MixedTerminators_ReportsOnlyFirstMismatch
+
+              - id: YamlLint-NewLinesRule-Position
+                title: >-
+                  The NewLinesRule shall report a mismatch in the column just after the last character of the
+                  line, counting columns in Unicode code points.
+                justification: |
+                  The reported position points at the terminator that is wrong, as in yamllint.
+                tests:
+                  - NewLinesRule_Check_UnixWithCrlf_ReportsFirstMismatch
+                  - NewLinesRule_Check_AstralCharacter_ColumnCountsCodePoints
+
+              - id: YamlLint-NewLinesRule-NoTerminator
+                title: >-
+                  The NewLinesRule shall not treat a last line without a terminator, or a document without any
+                  terminator, as a mismatch.
+                justification: |
+                  A missing final terminator belongs to the new-line-at-end-of-file rule, and a document with
+                  no terminator has no line ending style to violate.
+                tests:
                   - NewLinesRule_Check_NoTerminatorAtAll_ReportsNothing
                   - NewLinesRule_Check_UnterminatedLastLine_IsNotMismatch
-                  - NewLinesRule_Check_AstralCharacter_ColumnCountsCodePoints
 
               - id: YamlLint-NewLinesRule-Platform
                 title: >-
@@ -45,12 +60,31 @@ sections:
               - id: YamlLint-NewLinesRule-Options
                 title: >-
                   The NewLinesRule shall accept the option type with the values unix (the default), dos, and
-                  platform, shall report an unknown value, a value of the wrong kind, and any other option, all
-                  together, and shall match the values case-sensitively.
+                  platform.
+                justification: |
+                  These are the line ending styles that yamllint offers, and a default makes the rule usable
+                  without options.
+                tests:
+                  - NewLinesRule_Check_UnixWithLineFeeds_ReportsNothing
+                  - NewLinesRule_Check_DosWithCrlf_ReportsNothing
+                  - NewLinesRule_Check_Platform_ExpectsEnvironmentNewLine
+
+              - id: YamlLint-NewLinesRule-OptionsInvalid
+                title: >-
+                  The NewLinesRule shall report an unknown value of the option type, a value of the wrong kind,
+                  and any other option, all together, naming each option.
                 justification: |
                   A misspelled style must be reported when the configuration is loaded, with the allowed
                   values, instead of silently using another style.
                 tests:
-                  - NewLinesRule_Check_UnixWithLineFeeds_ReportsNothing
                   - NewLinesRule_Create_InvalidOptions_ReportsEveryProblem
+
+              - id: YamlLint-NewLinesRule-OptionsCase
+                title: >-
+                  The NewLinesRule shall match the values of the option type and the name of the option
+                  case-sensitively.
+                justification: |
+                  yamllint treats option values as case-sensitive, so a differently cased value is an error,
+                  not another spelling of the same style.
+                tests:
                   - NewLinesRule_Create_IdentifierCaseAndNullDocument_AreChecked

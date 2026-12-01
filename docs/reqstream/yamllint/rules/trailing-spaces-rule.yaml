@@ -2,6 +2,8 @@
 # Software Unit Requirements for the TrailingSpacesRule Unit
 #
 # The TrailingSpacesRule unit implements the trailing-spaces rule: a line must not end with spaces or tabs.
+# The one exception, a run of trailing whitespace that begins with a form feed or a vertical tab, follows
+# yamllint and is stated by its own requirement.
 
 sections:
   - title: YamlLint Requirements
@@ -13,24 +15,56 @@ sections:
               - id: YamlLint-TrailingSpacesRule-Detect
                 title: >-
                   The TrailingSpacesRule shall report the message "trailing spaces" for every line that ends
-                  with spaces or tabs, including a line that consists only of them and a last line without a
-                  terminator, and shall not report the carriage return of a carriage return and line feed
-                  terminator.
+                  with spaces or tabs, except as YamlLint-TrailingSpacesRule-FormFeed states.
                 justification: |
                   Trailing whitespace is invisible, produces noisy differences, and is the most common
-                  formatting defect in YAML files. The rule must find all of it, including on files that
-                  use Windows line endings, without flagging the line ending itself.
+                  formatting defect in YAML files. The rule must find all of it.
                 tests:
                   - TrailingSpacesRule_Check_NoTrailingSpaces_ReportsNothing
                   - TrailingSpacesRule_Check_TrailingSpace_ReportsColumnOfFirstTrailingCharacter
                   - TrailingSpacesRule_Check_TrailingTab_IsReported
-                  - TrailingSpacesRule_Check_WhitespaceOnlyLine_ReportsColumnOne
-                  - TrailingSpacesRule_Check_LastLineWithoutTerminator_IsChecked
-                  - TrailingSpacesRule_Check_CrlfLines_CarriageReturnIsNotTrailing
                   - TrailingSpacesRule_Check_SeveralLines_ReportsEachInOrder
-                  - TrailingSpacesRule_Check_FormFeedInRun_FollowsYamllintRule
                   - TrailingSpacesRule_Check_EmptyText_ReportsNothing
                   - TrailingSpacesRule_Check_NullDocument_ThrowsArgumentNullException
+
+              - id: YamlLint-TrailingSpacesRule-WhitespaceOnly
+                title: >-
+                  The TrailingSpacesRule shall report a line that consists only of spaces and tabs, at
+                  column 1.
+                justification: |
+                  A line of only whitespace is the most visible form of trailing whitespace, and yamllint
+                  reports it from its first character.
+                tests:
+                  - TrailingSpacesRule_Check_WhitespaceOnlyLine_ReportsColumnOne
+
+              - id: YamlLint-TrailingSpacesRule-LastLine
+                title: >-
+                  The TrailingSpacesRule shall report trailing spaces on a last line that has no terminator.
+                justification: |
+                  A file that does not end with a line ending can still end with whitespace.
+                tests:
+                  - TrailingSpacesRule_Check_LastLineWithoutTerminator_IsChecked
+
+              - id: YamlLint-TrailingSpacesRule-CarriageReturn
+                title: >-
+                  The TrailingSpacesRule shall not report the carriage return of a carriage return and line
+                  feed terminator.
+                justification: |
+                  Files that use Windows line endings must not be flagged for the line ending itself.
+                tests:
+                  - TrailingSpacesRule_Check_CrlfLines_CarriageReturnIsNotTrailing
+
+              - id: YamlLint-TrailingSpacesRule-FormFeed
+                title: >-
+                  The TrailingSpacesRule shall not report a line whose run of trailing whitespace begins with a
+                  form feed or a vertical tab, but shall report a run that begins with a space or a tab and
+                  contains one.
+                justification: |
+                  yamllint finds the whole run of whitespace that ends a line first, including form feeds and
+                  vertical tabs, and reports it only when the run begins with a space or a tab. Following that
+                  rule gives the same findings as yamllint, so that the same files pass.
+                tests:
+                  - TrailingSpacesRule_Check_FormFeedInRun_FollowsYamllintRule
 
               - id: YamlLint-TrailingSpacesRule-Position
                 title: >-

@@ -14,45 +14,103 @@ sections:
             requirements:
               - id: YamlLint-RuleCatalog-KnownIds
                 title: >-
-                  The RuleCatalog shall list all 23 rule names that yamllint defines, in a fixed order, and
-                  shall tell whether a name is one of them.
+                  The RuleCatalog shall list all 23 rule names that yamllint defines, in a fixed order.
                 justification: |
-                  Configuration files may name any yamllint rule, and a name that yamllint does not define is
-                  a configuration error that must be told apart from a rule that exists but is not checked.
-                  A fixed order keeps listings and messages the same on every run.
+                  Configuration files may name any yamllint rule. A fixed order keeps listings and messages
+                  the same on every run.
                 tests:
                   - RuleCatalog_RuleIds_AllYamllintRules_ListsAll23InOrdinalOrder
+
+              - id: YamlLint-RuleCatalog-IsKnown
+                title: >-
+                  The RuleCatalog shall tell whether a name is one of the rule names that yamllint defines,
+                  comparing case-sensitively and answering no for a null name.
+                justification: |
+                  A name that yamllint does not define is a configuration error that must be told apart from a
+                  rule that exists but is not checked.
+                tests:
                   - RuleCatalog_IsKnown_Names_RecognizesOnlyYamllintRules
                   - RuleCatalog_IsKnown_NullName_ReturnsFalse
 
               - id: YamlLint-RuleCatalog-Implemented
                 title: >-
-                  The RuleCatalog shall list the rules that this version checks, as a subset of the rule
-                  names that yamllint defines, and shall tell whether a name is one of them.
+                  The RuleCatalog shall list the rules that this version checks, in a fixed order, as a subset
+                  of the rule names that yamllint defines.
                 justification: |
                   Users and tools need to know which of the rules that yamllint defines are actually checked
                   by this version, so that a rule that is accepted in configuration but not yet checked is
                   not mistaken for a rule that passes.
                 tests:
                   - RuleCatalog_ImplementedRuleIds_AreSubsetOfKnown
+
+              - id: YamlLint-RuleCatalog-IsImplemented
+                title: >-
+                  The RuleCatalog shall tell whether a name is one of the rules that this version checks,
+                  answering no for a name that yamllint does not define.
+                justification: |
+                  Callers decide whether to expect findings from a rule by asking the catalog.
+                tests:
                   - RuleCatalog_IsImplemented_UnknownName_ReturnsFalse
-                  - RuleCatalog_IsKnown_NullName_ReturnsFalse
+
+              - id: YamlLint-RuleCatalog-ReadOnlyLists
+                title: >-
+                  The RuleCatalog shall expose its lists of rule names as read-only views that callers cannot
+                  change by casting them to an array or list, and that concurrent readers see unchanged.
+                justification: |
+                  The catalog is shared by the whole process, so a change through a returned list would change
+                  the rules that every other caller sees.
+                tests:
+                  - RuleCatalog_Lists_CastToMutableCollection_CannotChangeCatalog
+                  - RuleCatalog_Lists_ConcurrentReaders_SeeSameContent
 
               - id: YamlLint-RuleCatalog-ValidateOptions
                 title: >-
-                  The RuleCatalog shall create a rule from its name and options, report every invalid option
-                  together instead of creating the rule, accept the options of a rule that is not checked yet
-                  without validation, and reject a name that yamllint does not define.
+                  The RuleCatalog shall create an implemented rule from its name and options, applying the
+                  rule's defaults to the options that are not set.
                 justification: |
                   Configuration is validated when it is loaded so that a bad option is reported with the rule
-                  and option that are wrong, before any file is checked. Options of rules that are not checked
-                  yet cannot be validated, but they must not make an existing yamllint configuration fail.
+                  and option that are wrong, before any file is checked.
                 tests:
                   - RuleCatalog_Create_ValidOptions_ReturnsRuleWithId
-                  - RuleCatalog_Create_InvalidOption_ReportsProblem
-                  - RuleCatalog_Create_KnownButNotImplemented_AcceptsOptionsWithoutRule
-                  - RuleCatalog_Create_UnknownName_ThrowsArgumentException
-                  - RuleCatalog_Create_NullArguments_ThrowsArgumentNullException
                   - RuleCreation_FromReader_NoProblems_BuildsRule
+
+              - id: YamlLint-RuleCatalog-ReportProblems
+                title: >-
+                  The RuleCatalog shall report every invalid option of a rule together instead of creating the
+                  rule.
+                justification: |
+                  A user can correct a configuration in one pass when all of its mistakes are listed at once.
+                tests:
+                  - RuleCatalog_Create_InvalidOption_ReportsProblem
                   - RuleCreation_FromReader_Problems_FailsWithoutBuildingRule
+
+              - id: YamlLint-RuleCatalog-NotImplementedOptions
+                title: >-
+                  The RuleCatalog shall accept the options of a rule that yamllint defines but that is not
+                  implemented without validating them, and create no rule.
+                justification: |
+                  Options of rules that are not checked yet cannot be validated, but they must not make an
+                  existing yamllint configuration fail.
+                tests:
+                  - RuleCatalog_Create_KnownButNotImplemented_AcceptsOptionsWithoutRule
+
+              - id: YamlLint-RuleCatalog-UnknownName
+                title: >-
+                  The RuleCatalog shall throw an argument exception when asked to create a rule whose name
+                  yamllint does not define.
+                justification: |
+                  Configuration validates names before creating rules, so an unknown name here is a
+                  programming error that must not be mistaken for a rule that is not implemented.
+                tests:
+                  - RuleCatalog_Create_UnknownName_ThrowsArgumentException
+
+              - id: YamlLint-RuleCatalog-Arguments
+                title: >-
+                  The RuleCatalog shall throw an argument null exception when a required argument of its
+                  creation functions is null, and an argument exception for a failure without problems.
+                justification: |
+                  A missing argument is a programming error of the caller, and a failure without a problem
+                  could not be told apart from a rule that is not implemented.
+                tests:
+                  - RuleCatalog_Create_NullArguments_ThrowsArgumentNullException
                   - RuleCreation_Factories_InvalidArguments_Throw

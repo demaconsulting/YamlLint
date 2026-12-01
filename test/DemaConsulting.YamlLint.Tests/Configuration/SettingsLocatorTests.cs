@@ -182,15 +182,76 @@ public class SettingsLocatorTests
     }
 
     /// <summary>
-    ///     Validates that a null or empty start directory is a programming error and that an invalid path is
-    ///     simply not found.
+    ///     Validates that a null start directory is a programming error.
     /// </summary>
     [Fact]
-    public void SettingsLocator_Find_InvalidArguments_ThrowsOrReturnsNull()
+    public void SettingsLocator_Find_NullStartDirectory_ThrowsArgumentNullException()
     {
-        // Arrange, act, and assert: null and empty throw; a path with a null character gives null
+        // Arrange, act, and assert: null is rejected
         Assert.Throws<ArgumentNullException>(() => SettingsLocator.Find(null!));
-        Assert.Throws<ArgumentException>(() => SettingsLocator.Find(string.Empty));
+    }
+
+    /// <summary>
+    ///     Validates that an empty start directory is a programming error.
+    /// </summary>
+    [Fact]
+    public void SettingsLocator_Find_EmptyStartDirectory_ThrowsArgumentException()
+    {
+        // Arrange, act, and assert: the empty string is rejected with the argument exception itself
+        var exception = Assert.ThrowsAny<ArgumentException>(() => SettingsLocator.Find(string.Empty));
+        Assert.IsNotType<ArgumentNullException>(exception);
+    }
+
+    /// <summary>
+    ///     Validates that a path that is not valid is simply not found, rather than being an error.
+    /// </summary>
+    [Fact]
+    public void SettingsLocator_Find_InvalidPath_ReturnsNull()
+    {
+        // Arrange, act, and assert: a path with a null character cannot name a directory, so nothing is found
         Assert.Null(SettingsLocator.Find("bad\0path"));
+    }
+
+    /// <summary>
+    ///     Validates that a relative start directory is resolved against the current directory and that the
+    ///     full path of the file is returned.
+    /// </summary>
+    [Fact]
+    public void SettingsLocator_Find_RelativeStartDirectory_ResolvesAgainstCurrentDirectory()
+    {
+        // Arrange: a configuration in a nested directory of the temporary folder, and a relative path to it
+        using var directory = new TempDirectory();
+        var expected = directory.WriteFile("sub/.yamllint.yaml");
+        var relative = Path.GetRelativePath(Directory.GetCurrentDirectory(), directory.Combine("sub"));
+        Assert.SkipWhen(Path.IsPathRooted(relative), "The temporary folder is on another drive than the current directory.");
+
+        // Act: search from the relative path
+        var found = SettingsLocator.Find(relative);
+
+        // Assert: the full path of the file is returned
+        Assert.Equal(expected, found);
+        Assert.True(Path.IsPathRooted(found));
+    }
+
+    /// <summary>
+    ///     Validates that the list of recognized names cannot be used to change the search order.
+    /// </summary>
+    [Fact]
+    public void SettingsLocator_FileNames_CastToMutableCollection_CannotChangeSearch()
+    {
+        // Arrange: a directory with two configurations
+        using var directory = new TempDirectory();
+        var bare = directory.WriteFile(".yamllint");
+        directory.WriteFile(".yamllint.yaml");
+
+        // Act: try to change the list through every mutable interface it offers
+        Assert.IsNotType<string[]>(SettingsLocator.FileNames);
+        var asList = Assert.IsAssignableFrom<IList<string>>(SettingsLocator.FileNames);
+        Assert.True(asList.IsReadOnly);
+        Assert.Throws<NotSupportedException>(() => asList[0] = ".yamllint.yaml");
+
+        // Assert: the search order is unchanged
+        Assert.Equal(bare, SettingsLocator.Find(directory.Path));
+        Assert.Equal(".yamllint", SettingsLocator.FileNames[0]);
     }
 }

@@ -209,6 +209,114 @@ public class RulesSubsystemTests
     }
 
     /// <summary>
+    ///     Validates that the lists of the catalog that the Rules subsystem exposes cannot be changed by callers.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_Catalog_Lists_CannotBeChangedByCallers()
+    {
+        // Arrange: the lists of known and implemented rules
+        var known = Assert.IsAssignableFrom<IList<string>>(RuleCatalog.RuleIds);
+        var implemented = Assert.IsAssignableFrom<IList<string>>(RuleCatalog.ImplementedRuleIds);
+
+        // Act and assert: both are read-only, and a rule is created from an implemented name as before
+        Assert.True(known.IsReadOnly);
+        Assert.True(implemented.IsReadOnly);
+        Assert.Throws<NotSupportedException>(() => known.Add("extra"));
+        Assert.NotNull(RuleCatalog.Create(implemented[0], new Dictionary<string, OptionValue>()).Rule);
+    }
+
+    /// <summary>
+    ///     Validates that a rule that is known but not implemented accepts options of every kind without
+    ///     validating them and creates no rule.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_UnimplementedRules_OptionsOfEveryKind_AreAcceptedWithoutRule()
+    {
+        // Arrange: options of every kind, with values that no real rule would accept
+        var options = new Dictionary<string, OptionValue>
+        {
+            ["flag"] = OptionValue.Boolean(true),
+            ["count"] = OptionValue.Integer(-5),
+            ["mode"] = OptionValue.Text("anything"),
+            ["items"] = OptionValue.List(["a", "b"])
+        };
+        var unimplemented = RuleCatalog.RuleIds.Where(id => !RuleCatalog.IsImplemented(id)).ToList();
+
+        // Act: create each rule that is not implemented
+        var creations = unimplemented.Select(id => RuleCatalog.Create(id, options)).ToList();
+
+        // Assert: there are such rules, and none gives a rule or a problem
+        Assert.NotEmpty(unimplemented);
+        Assert.All(creations, c => Assert.Null(c.Rule));
+        Assert.All(creations, c => Assert.Empty(c.Problems));
+    }
+
+    /// <summary>
+    ///     Validates that an option of an implemented rule with a value of the wrong kind or out of range is
+    ///     reported through the catalog, naming the option.
+    /// </summary>
+    /// <param name="ruleId">The rule name.</param>
+    /// <param name="option">The option name.</param>
+    /// <param name="kind">The kind of the invalid value: <c>text</c>, <c>integer</c>, <c>negative</c>, <c>boolean</c>, or <c>list</c>.</param>
+    [Theory]
+    [InlineData("line-length", "max", "text")]
+    [InlineData("line-length", "max", "negative")]
+    [InlineData("line-length", "max", "boolean")]
+    [InlineData("line-length", "allow-non-breakable-words", "integer")]
+    [InlineData("line-length", "allow-non-breakable-words", "text")]
+    [InlineData("line-length", "allow-non-breakable-inline-mappings", "integer")]
+    [InlineData("line-length", "allow-non-breakable-inline-mappings", "list")]
+    [InlineData("empty-lines", "max", "negative")]
+    [InlineData("empty-lines", "max", "text")]
+    [InlineData("empty-lines", "max-start", "negative")]
+    [InlineData("empty-lines", "max-start", "boolean")]
+    [InlineData("empty-lines", "max-end", "negative")]
+    [InlineData("empty-lines", "max-end", "list")]
+    [InlineData("new-lines", "type", "integer")]
+    [InlineData("new-lines", "type", "text")]
+    [InlineData("new-lines", "type", "list")]
+    public void RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName(string ruleId, string option, string kind)
+    {
+        // Arrange: one option with a value that the rule cannot accept
+        OptionValue value = kind switch
+        {
+            "text" => OptionValue.Text("mac"),
+            "integer" => OptionValue.Integer(7),
+            "negative" => OptionValue.Integer(-1),
+            "boolean" => OptionValue.Boolean(true),
+            _ => OptionValue.List(["a"])
+        };
+        var options = new Dictionary<string, OptionValue> { [option] = value };
+
+        // Act: create the rule through the catalog
+        var creation = RuleCatalog.Create(ruleId, options);
+
+        // Assert: no rule, and the single problem names the option
+        Assert.Null(creation.Rule);
+        Assert.Equal(option, Assert.Single(creation.Problems).OptionName);
+    }
+
+    /// <summary>
+    ///     Validates that the implemented rules that have no options reject any option.
+    /// </summary>
+    /// <param name="ruleId">The rule name.</param>
+    [Theory]
+    [InlineData("trailing-spaces")]
+    [InlineData("new-line-at-end-of-file")]
+    public void RulesSubsystem_ImplementedRulesWithoutOptions_AnyOption_IsReported(string ruleId)
+    {
+        // Arrange: an option that the rule does not have
+        var options = new Dictionary<string, OptionValue> { ["max"] = OptionValue.Integer(1) };
+
+        // Act: create the rule through the catalog
+        var creation = RuleCatalog.Create(ruleId, options);
+
+        // Assert: no rule, and the option is reported
+        Assert.Null(creation.Rule);
+        Assert.Equal("max", Assert.Single(creation.Problems).OptionName);
+    }
+
+    /// <summary>
     ///     Validates that the implemented rules report the expected findings on one document that violates
     ///     several of them.
     /// </summary>

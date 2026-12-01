@@ -39,6 +39,8 @@ namespace DemaConsulting.YamlLint.Configuration;
 ///         23 rules are always present (a rule that was not given is disabled). A new instance has no rule
 ///         enabled, which is what a yamllint configuration that does not extend another one means; start from
 ///         <see cref="Default"/> to get yamllint's usual rules. Equality compares collections by reference.
+///         The collections that the properties return are read-only wrappers, so they cannot be changed by
+///         casting.
 ///         Instances are safe for concurrent use.
 ///     </para>
 /// </remarks>
@@ -47,7 +49,7 @@ public sealed record YamlLintSettings
     /// <summary>
     ///     The file patterns of a configuration that does not state any: the ones that yamllint uses.
     /// </summary>
-    private static readonly string[] DefaultYamlFiles = ["*.yaml", "*.yml", ".yamllint"];
+    private static readonly ReadOnlyCollection<string> DefaultYamlFiles = Array.AsReadOnly(["*.yaml", "*.yml", ".yamllint"]);
 
     /// <summary>
     ///     The rule settings of a new instance: every rule disabled.
@@ -84,7 +86,9 @@ public sealed record YamlLintSettings
     ///     <see cref="IgnorePatternSet"/>; <c>*.yaml</c>, <c>*.yml</c>, and <c>.yamllint</c> by default.
     /// </summary>
     /// <remarks>
-    ///     Assigning a list copies it. A file that is named explicitly is linted whether or not it matches.
+    ///     Assigning a list copies it, and the returned list is a read-only wrapper, so a caller cannot change
+    ///     the settings (or the shared presets) by casting it to an array. A file that is named explicitly is
+    ///     linted whether or not it matches.
     /// </remarks>
     /// <exception cref="ArgumentNullException">Thrown when a <see langword="null"/> list or element is assigned.</exception>
     public IReadOnlyList<string> YamlFiles
@@ -99,7 +103,7 @@ public sealed record YamlLintSettings
                 throw new ArgumentNullException(nameof(value), "A file pattern must not be null.");
             }
 
-            _yamlFiles = copy;
+            _yamlFiles = Array.AsReadOnly(copy);
         }
     }
 

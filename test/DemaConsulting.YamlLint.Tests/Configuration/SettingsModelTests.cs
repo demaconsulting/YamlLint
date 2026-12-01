@@ -300,6 +300,32 @@ public class SettingsModelTests
     }
 
     /// <summary>
+    ///     Validates that the file patterns of the settings, including those of the shared presets, cannot be
+    ///     changed by casting the returned list to a mutable collection.
+    /// </summary>
+    [Fact]
+    public void YamlLintSettings_YamlFiles_CastToMutableCollection_CannotChangeSettings()
+    {
+        // Arrange: the settings of a new instance, an assigned list, and the shared presets
+        var assigned = new YamlLintSettings { YamlFiles = ["*.yaml"] };
+        var all = new[] { new YamlLintSettings(), assigned, YamlLintSettings.Default, YamlLintSettings.Relaxed };
+
+        foreach (var settings in all)
+        {
+            // Act: try to change the list through every mutable interface it offers
+            Assert.IsNotType<string[]>(settings.YamlFiles);
+            var asList = Assert.IsAssignableFrom<IList<string>>(settings.YamlFiles);
+            Assert.True(asList.IsReadOnly);
+            Assert.Throws<NotSupportedException>(() => asList[0] = "changed");
+        }
+
+        // Assert: neither the instances nor the shared defaults changed
+        Assert.Equal(["*.yaml"], assigned.YamlFiles);
+        Assert.Equal(["*.yaml", "*.yml", ".yamllint"], new YamlLintSettings().YamlFiles);
+        Assert.Equal(["*.yaml", "*.yml", ".yamllint"], YamlLintSettings.Default.YamlFiles);
+    }
+
+    /// <summary>
     ///     Validates the factories of the rule settings and their handling of missing options.
     /// </summary>
     [Fact]

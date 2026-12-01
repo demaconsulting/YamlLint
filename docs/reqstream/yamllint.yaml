@@ -65,6 +65,26 @@ sections:
           - YamlLint-Configuration-ReportErrors
           - YamlLint-Configuration-Discovery
           - YamlLint-Configuration-Resolution
+          - YamlLint-Configuration-LoadText
+          - YamlLint-Configuration-LoadConfigData
+          - YamlLint-Configuration-LoadRules
+          - YamlLint-Configuration-LoadIgnore
+          - YamlLint-Configuration-LoadYamlFiles
+          - YamlLint-Configuration-LoadLocale
+          - YamlLint-Configuration-ExtendsFile
+          - YamlLint-Configuration-ExtendsOverlay
+          - YamlLint-Configuration-ExtendsErrors
+          - YamlLint-Configuration-UnknownRule
+          - YamlLint-Configuration-InvalidOption
+          - YamlLint-Configuration-UnimplementedOptions
+          - YamlLint-Configuration-InvalidValues
+          - YamlLint-Configuration-ErrorPositions
+          - YamlLint-Configuration-NoSettingsOnError
+          - YamlLint-Configuration-SyntaxErrors
+          - YamlLint-Configuration-DiscoveryNames
+          - YamlLint-Configuration-DiscoveryNone
+          - YamlLint-Configuration-ResolutionRoot
+          - YamlLint-Configuration-ResolutionErrors
         tests:
           - YamlLint_Configuration_YamllintFile_LoadsSettings
           - YamlLint_Configuration_InvalidFile_ReportsPositionedErrors
@@ -81,6 +101,8 @@ sections:
           concurrent use.
         children:
           - YamlLint-Configuration-InCodeSettings
+          - YamlLint-Configuration-Immutable
+          - YamlLint-Configuration-AllRules
           - YamlLint-Linting-LintText
         tests:
           - YamlLint_Settings_BuiltInCode_ControlLinting
@@ -131,6 +153,10 @@ sections:
           - YamlLint-Rules-ImplementedRules
           - YamlLint-Rules-LineModel
           - YamlLint-Rules-RuleOptions
+          - YamlLint-Rules-LineTerminators
+          - YamlLint-Rules-LineMeasure
+          - YamlLint-Rules-FindingPosition
+          - YamlLint-Rules-IndependentRules
         tests:
           - YamlLint_Lint_LineRuleViolations_ReportsProblems
 
