@@ -114,12 +114,14 @@ public class YamlDotNetTests
         // Act: read the scalars
         var scalars = ReadScalars(yaml);
 
-        // Assert: key and value starts are 1-based and the end follows the last character
+        // Assert: key and value starts are 1-based and each end follows the last character of its scalar
         Assert.Equal(["line-length", "100", "wrap", "fill"], scalars.Select(s => s.Value));
         Assert.Equal(
             [(1, 1), (1, 14), (2, 1), (2, 7)],
             scalars.Select(s => ((int)s.Start.Line, (int)s.Start.Column)));
-        Assert.Equal((1, 12), ((int)scalars[0].End.Line, (int)scalars[0].End.Column));
+        Assert.Equal(
+            [(1, 12), (1, 17), (2, 5), (2, 11)],
+            scalars.Select(s => ((int)s.End.Line, (int)s.End.Column)));
     }
 
     /// <summary>
@@ -142,7 +144,9 @@ public class YamlDotNetTests
         Assert.Equal(
             [(1, 1), (1, 14), (2, 1), (2, 7)],
             scalars.Select(s => ((int)s.Start.Line, (int)s.Start.Column)));
-        Assert.Equal((1, 12), ((int)scalars[0].End.Line, (int)scalars[0].End.Column));
+        Assert.Equal(
+            [(1, 12), (1, 17), (2, 5), (2, 11)],
+            scalars.Select(s => ((int)s.End.Line, (int)s.End.Column)));
         Assert.Equal([(1, 12), (2, 5)], values.Select(v => ((int)v.Start.Line, (int)v.Start.Column)));
     }
 
@@ -159,12 +163,14 @@ public class YamlDotNetTests
         var root = LoadRootMapping(yaml);
         var scalars = root.Children.SelectMany(pair => new[] { pair.Key, pair.Value }).Cast<YamlScalarNode>().ToList();
 
-        // Assert: the starts are 1-based and the end of the first key follows its last character
+        // Assert: the starts are 1-based and each end follows the last character of its scalar
         Assert.Equal(["line-length", "100", "wrap", "fill"], scalars.Select(s => s.Value));
         Assert.Equal(
             [(1, 1), (1, 14), (2, 1), (2, 7)],
             scalars.Select(s => ((int)s.Start.Line, (int)s.Start.Column)));
-        Assert.Equal((1, 12), ((int)scalars[0].End.Line, (int)scalars[0].End.Column));
+        Assert.Equal(
+            [(1, 12), (1, 17), (2, 5), (2, 11)],
+            scalars.Select(s => ((int)s.End.Line, (int)s.End.Column)));
     }
 
     /// <summary>
@@ -201,6 +207,7 @@ public class YamlDotNetTests
         // Assert: the mapping is flow style and the scalars are positioned within the line
         Assert.Equal(MappingStyle.Flow, events.OfType<MappingStart>().Single().Style);
         Assert.Equal([2, 5, 8, 11], scalars.Select(s => (int)s.Start.Column));
+        Assert.Equal([3, 6, 9, 12], scalars.Select(s => (int)s.End.Column));
         Assert.All(scalars, s => Assert.Equal(1, (int)s.Start.Line));
     }
 
@@ -391,6 +398,7 @@ public class YamlDotNetTests
         Assert.Equal(2, flowSequence.Children.Count);
         var key = rules.Children.Keys.Cast<YamlScalarNode>().Single(k => k.Value == "c");
         Assert.Equal((3, 3), ((int)key.Start.Line, (int)key.Start.Column));
+        Assert.Equal((2, 6), ((int)flowMapping.Start.Line, (int)flowMapping.Start.Column));
         Assert.Equal((3, 6), ((int)flowSequence.Start.Line, (int)flowSequence.Start.Column));
     }
 
@@ -534,12 +542,13 @@ public class YamlDotNetTests
             IsBackground = true
         };
 
-        // Act: run to completion; the test asserts no wall-clock budget, protection against a parser that
-        // never finishes is the timeout of the CI job
+        // Act: run to completion, with a generous bound so that a parser that never finishes fails this test
+        // with a message instead of hanging the test run
         thread.Start();
-        thread.Join();
+        var finished = thread.Join(TimeSpan.FromSeconds(60));
 
-        // Assert: the whole nesting was parsed
+        // Assert: the thread finished, and the whole nesting was parsed
+        Assert.True(finished, "The parser did not finish the nested input within 60 seconds.");
         Assert.Null(failure);
         Assert.Equal(depth, maximumDepth);
     }

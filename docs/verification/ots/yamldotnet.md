@@ -29,27 +29,29 @@ event parser, a leading byte order mark, deep nesting, parallel use) and are acc
 **Scenario**: A two-entry block mapping is read event by event.
 
 **Expected**: The scalars are the keys and values in order, their start positions are 1-based (line 1 column 1,
-line 1 column 14, line 2 column 1, line 2 column 7), and the end position follows the last character.
+line 1 column 14, line 2 column 1, line 2 column 7), and their end positions follow the last character of each
+scalar (1:12, 1:17, 2:5, 2:11).
 
 #### Flow mapping entries carry positions
 
 **Scenario**: A flow mapping on one line is read.
 
-**Expected**: The mapping is reported as flow style, and the scalars start in columns 2, 5, 8, and 11 of line 1.
+**Expected**: The mapping is reported as flow style, and the scalars start in columns 2, 5, 8, and 11 of line 1 and
+end in columns 3, 6, 9, and 12.
 
 #### Scanner tokens carry 1-based positions
 
 **Scenario**: A two-entry block mapping is read token by token with the scanner.
 
-**Expected**: The scalar tokens start at line 1 column 1, line 1 column 14, line 2 column 1, and line 2 column 7, the
-first key ends at line 1 column 12, and the value indicators start at 1:12 and 2:5.
+**Expected**: The scalar tokens start at line 1 column 1, line 1 column 14, line 2 column 1, and line 2 column 7 and
+end at 1:12, 1:17, 2:5, and 2:11, and the value indicators start at 1:12 and 2:5.
 
 #### Scalar nodes of the node model carry positions
 
 **Scenario**: A two-entry block mapping is loaded into the node model.
 
-**Expected**: The key and value scalar nodes start at the same 1-based positions as the parser scalars, and the first
-key ends at line 1 column 12.
+**Expected**: The key and value scalar nodes start at the same 1-based positions as the parser scalars and end at the
+same end positions.
 
 #### CRLF input is numbered like LF input
 
@@ -119,8 +121,8 @@ token appears, so a caller must stop at the first error token.
 
 **Scenario**: A block mapping that holds a flow mapping and a flow sequence is loaded.
 
-**Expected**: The structure is mapped, the flow styles are reported, and the key and the sequence start at 3:3 and
-3:6.
+**Expected**: The structure is mapped, the flow styles are reported, and the key and the flow mapping and sequence
+nodes start at 3:3, 2:6, and 3:6.
 
 #### The node model distinguishes scalar styles
 
@@ -163,9 +165,9 @@ token appears, so a caller must stop at the first error token.
 **Scenario**: A flow sequence nested 1,000 levels deep is read on a thread with a 256 KiB stack, so that any
 recursion in the parser would fail.
 
-**Expected**: Reading finishes without an exception, and the deepest level seen is 1,000. No elapsed-time limit is
-asserted; protection against a parser that never finishes belongs to the timeout of the CI job, outside the test, and
-the parsing thread is a background thread, so it cannot keep the test host alive.
+**Expected**: Reading finishes without an exception, and the deepest level seen is 1,000. The wait for the parsing
+thread is bounded at 60 seconds and fails the test with an explicit message when it expires, so a parser that never
+finishes cannot hang the test run; the parsing thread is a background thread, so it cannot keep the test host alive.
 
 #### Independent parsers give identical results on many threads (pinned, no requirement)
 

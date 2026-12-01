@@ -12,8 +12,8 @@ sections:
         requirements:
           - id: YamlLint-OTS-YamlDotNet-Positions
             title: >-
-              YamlDotNet shall report the 1-based line and column of each event that its parser reads, for
-              block and flow collections.
+              YamlDotNet shall report the 1-based line and column where each scalar event that its parser reads
+              starts and ends, in block and flow mappings.
             justification: |
               YamlLint reports every syntax problem at its exact position, and the position must match what
               the user's editor shows. The tests pin the position convention of the parser events so that a
@@ -25,7 +25,8 @@ sections:
 
           - id: YamlLint-OTS-YamlDotNet-Positions-Tokens
             title: >-
-              YamlDotNet shall report the 1-based line and column of each token that its scanner reads.
+              YamlDotNet shall report the 1-based line and column where each scalar token and each value
+              indicator token that its scanner reads starts, and where each scalar token ends.
             justification: |
               YamlLint locates `# yamllint` directive comments and the lines around them through the tokens of
               the scanner, so the token positions must use the same 1-based convention as the parser events.
@@ -35,8 +36,8 @@ sections:
 
           - id: YamlLint-OTS-YamlDotNet-Positions-Nodes
             title: >-
-              YamlDotNet shall report the 1-based line and column where each node of its node model starts,
-              and where each scalar node ends.
+              YamlDotNet shall report the 1-based line and column where each scalar node of its node model starts
+              and ends, and where a flow mapping node and a flow sequence node start.
             justification: |
               YamlLint reports every configuration problem at the position of the offending key or value, which
               it takes from the nodes of the node model.
