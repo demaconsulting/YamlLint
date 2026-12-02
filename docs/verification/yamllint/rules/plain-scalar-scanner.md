@@ -19,7 +19,7 @@ N/A - standard test environment.
 - Plain scalars are returned in document order with their text as written and their exact extent, a scalar of
   several lines has a line break in its text, and the colon before a closing brace or bracket is not part of a key.
 - Quoted and block scalars are not returned.
-- A tag directly before a scalar is told, and an anchor is not a tag.
+- A tag before a scalar is told, whether it stands before or after an anchor; an anchor alone is not a tag.
 - A key indicator directly before a scalar is told.
 - A version directive for YAML 1.2 marks the scalars of the stream until a document end marker, and not past a document
   start marker; other versions and other directives do not mark.
@@ -47,7 +47,7 @@ scalar that merely contains a colon is not changed. This scenario is tested by
 scalars are not returned. This scenario is tested by `PlainScalarScanner_Scan_QuotedAndBlockScalars_AreNotReturned`.
 
 **PlainScalarScanner_Scan_TagBeforeScalar_SetsFollowsTag**: A scalar after a tag or the non-specific tag is marked, and
-one after an anchor is not, while one after an anchor and a tag is. This scenario is tested by
+one after an anchor alone is not, while one after an anchor and a tag, in either order, is. This scenario is tested by
 `PlainScalarScanner_Scan_TagBeforeScalar_SetsFollowsTag`.
 
 **PlainScalarScanner_Scan_KeyIndicator_SetsIsKey**: Simple keys of block and flow mappings and explicit keys are marked,

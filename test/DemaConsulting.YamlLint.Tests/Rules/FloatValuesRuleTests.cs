@@ -355,7 +355,7 @@ public class FloatValuesRuleTests
     public void FloatValuesRule_Check_ScalarAfterTag_ReportsNothingButAfterAnchorIsChecked()
     {
         // Arrange: tagged numbers, with the explicit types of YAML, and an anchored number
-        var text = Yaml.Lines("- !!str .5", "- !!float 1e3", "- !!float .inf", "- &a .nan");
+        var text = Yaml.Lines("- !!str .5", "- !!float 1e3", "- !!float .inf", "- &a .nan", "- !!str &b .5", "- &c !!str .5", "- !!float &d .nan");
 
         // Act: check with every option on
         var findings = Check(text, OptionNames);

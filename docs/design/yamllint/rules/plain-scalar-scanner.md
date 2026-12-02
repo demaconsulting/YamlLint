@@ -4,12 +4,12 @@
 
 #### Purpose
 
-`PlainScalarScanner` finds the plain scalars of a document, with the context that the rules for truthy, octal, and
-float values share: whether a tag stands directly before the scalar, whether the scalar is a mapping key, and whether
-the document is declared as YAML 1.2. Only plain scalars are returned, because a quoted or block scalar is text,
-whatever its characters say. The unit also defines the types that the value rules use to expose a fix: `ValueEdit`
-(the half-open span of the text to replace and the replacement) and `ValueFinding` (a `RuleFinding` with an optional
-`ValueEdit`).
+`PlainScalarScanner` finds the plain scalars of a document, with the context that the rules for truthy, octal, and float
+values share: whether a tag stands before the scalar (with or without an anchor, in either order), whether the scalar is
+a mapping key, and whether the document is declared as YAML 1.2. Only plain scalars are returned, because a quoted or
+block scalar is text, whatever its characters say. The unit also defines the types that the value rules use to expose a
+fix: `ValueEdit` (the half-open span of the text to replace and the replacement) and `ValueFinding` (a `RuleFinding`
+with an optional `ValueEdit`).
 
 #### Data Model
 
@@ -32,8 +32,9 @@ order, keeping one flag.
 - A document end token (`...`) clears the flag. A document start token does not, as in yamllint: the declaration holds
   for the rest of the stream until the end marker.
 - A scalar token with the plain style is returned with its text (the text between its start and end offsets),
-  `FollowsTag` when the token before it is a tag (an anchor or an alias does not count), `IsKey` when the token before
-  it is the key indicator, and the flag as `IsYaml12`.
+  `FollowsTag` when the node properties before it include a tag (the tokens before it are scanned back over tags and
+  anchors, in any order; an anchor alone or an alias does not count), `IsKey` when the token before it is the key
+  indicator, and the flag as `IsYaml12`.
 - When the text of such a scalar ends with a colon after at least one other character and the next token is the
   closing brace or bracket of a flow collection, the colon is taken off the text and the extent: the YAML scanner reads
   the colon of `{key:}` and `[key:]` as part of the key, where yamllint reads the value indicator.

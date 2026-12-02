@@ -207,13 +207,34 @@ public class TruthyRuleTests
     public void TruthyRule_Check_ScalarAfterTag_ReportsNothingButAfterAnchorIsChecked()
     {
         // Arrange: tagged words, with the explicit types of YAML, and an anchored word
-        var text = Yaml.Lines("- !!str yes", "- !!bool on", "- !!bool \"false\"", "- ! no", "- &a yes", "- &b !!str no");
+        var text = Yaml.Lines("- !!str yes", "- !!bool on", "- !!bool \"false\"", "- ! no", "- &a yes", "- &b !!str no",
+            "- !!str &c yes", "- !!bool &d yes");
 
         // Act: check with the defaults
         var findings = Check(text);
 
         // Assert: only the anchored word that has no tag is reported
         Assert.Equal([new RuleFinding(5, 6, DefaultMessage)], findings);
+    }
+
+    /// <summary>
+    ///     Validates that the fix leaves a word with a tag and an anchor, in either order, as it is.
+    /// </summary>
+    [Theory]
+    [InlineData("a: !!str &x yes\n")]
+    [InlineData("a: &x !!str yes\n")]
+    [InlineData("a: !!bool &x yes\n")]
+    [InlineData("a: &x !!bool yes\n")]
+    public void TruthyRule_Fix_TagAndAnchor_ChangesNothing(string text)
+    {
+        // Arrange: a word that has a tag and an anchor
+
+        // Act: fix with only this rule enabled
+        var fixedFile = FixSupport.FixOnly(text, "truthy");
+
+        // Assert: no finding means no fix, and nothing was refused
+        Assert.Equal(text, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RefusedFixes);
     }
 
     /// <summary>

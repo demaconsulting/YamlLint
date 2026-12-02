@@ -199,7 +199,7 @@ public class OctalValuesRuleTests
     public void OctalValuesRule_Check_ScalarAfterTag_ReportsNothingButAfterAnchorIsChecked()
     {
         // Arrange: tagged numbers, with the explicit types of YAML, and an anchored number
-        var text = Yaml.Lines("- !!str 010", "- !!int 0o10", "- !!int 010", "- &a 010");
+        var text = Yaml.Lines("- !!str 010", "- !!int 0o10", "- !!int 010", "- &a 010", "- !!str &b 010", "- &c !!str 010", "- !!int &d 010");
 
         // Act: check with the defaults
         var findings = Check(text);

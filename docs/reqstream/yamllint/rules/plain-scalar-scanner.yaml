@@ -35,8 +35,9 @@ sections:
 
               - id: YamlLint-PlainScalarScanner-Tag
                 title: >-
-                  The PlainScalarScanner shall tell, for each scalar, whether a tag directly precedes it, and shall
-                  not count an anchor as a tag.
+                  The PlainScalarScanner shall tell, for each scalar, whether a tag precedes it, before or after an
+                  anchor, and shall
+                  not count an anchor alone as a tag.
                 justification: |
                   A tag gives the scalar an explicit type that overrides its text, and an anchor does not.
                 tests:

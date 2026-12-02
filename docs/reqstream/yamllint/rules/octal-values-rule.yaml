@@ -52,7 +52,8 @@ sections:
 
               - id: YamlLint-OctalValuesRule-Tag
                 title: >-
-                  The OctalValuesRule shall report nothing for a plain scalar that directly follows a tag, and shall
+                  The OctalValuesRule shall report nothing for a plain scalar that has a tag, before or after an anchor,
+                  and shall
                   still check a plain scalar that directly follows an anchor.
                 justification: |
                   A tag such as !!str or !!int gives the scalar an explicit type, while an anchor does not.

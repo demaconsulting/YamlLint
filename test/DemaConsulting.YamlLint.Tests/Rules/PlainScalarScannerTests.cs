@@ -80,15 +80,15 @@ public class PlainScalarScannerTests
     public void PlainScalarScanner_Scan_TagBeforeScalar_SetsFollowsTag()
     {
         // Arrange: a plain scalar, one after a tag, one after a non-specific tag, one after an anchor, and one after
-        // an anchor and a tag
-        var text = Yaml.Lines("- a", "- !!str b", "- ! c", "- &x d", "- &y !!str e");
+        // an anchor and a tag, and one after a tag and an anchor
+        var text = Yaml.Lines("- a", "- !!str b", "- ! c", "- &x d", "- &y !!str e", "- !!str &z f", "- !!bool &w g");
 
         // Act: scan
         var scalars = Scan(text);
 
-        // Assert: the scalars after a tag directly before them are marked
+        // Assert: the scalars after a tag, with or without an anchor in either order, are marked
         Assert.Equal(
-            [("a", false), ("b", true), ("c", true), ("d", false), ("e", true)],
+            [("a", false), ("b", true), ("c", true), ("d", false), ("e", true), ("f", true), ("g", true)],
             scalars.Select(s => (s.Text, s.FollowsTag)));
     }
 

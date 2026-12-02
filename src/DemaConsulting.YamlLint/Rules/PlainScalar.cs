@@ -30,7 +30,7 @@ namespace DemaConsulting.YamlLint.Rules;
 /// </remarks>
 /// <param name="Token">The scalar token, with its exact extent in the document.</param>
 /// <param name="Text">The text of the scalar as written in the document.</param>
-/// <param name="FollowsTag">Whether the token before the scalar is a tag, such as <c>!!str</c>.</param>
+/// <param name="FollowsTag">Whether a tag, such as <c>!!str</c>, stands before the scalar, with or without an anchor in either order.</param>
 /// <param name="IsKey">Whether the token before the scalar is the key indicator of a mapping key.</param>
 /// <param name="IsYaml12">Whether the document is declared as YAML 1.2 by a <c>%YAML 1.2</c> directive.</param>
 internal readonly record struct PlainScalar(SourceToken Token, string Text, bool FollowsTag, bool IsKey, bool IsYaml12);

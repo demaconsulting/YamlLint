@@ -51,12 +51,14 @@ sections:
 
               - id: YamlLint-TruthyRule-Tag
                 title: >-
-                  The TruthyRule shall report nothing for a plain scalar that directly follows a tag, and shall still
+                  The TruthyRule shall report nothing for a plain scalar that has a tag, before or after an anchor, and
+                  shall still
                   check a plain scalar that directly follows an anchor.
                 justification: |
                   A tag such as !!str or !!bool gives the scalar an explicit type, while an anchor does not.
                 tests:
                   - TruthyRule_Check_ScalarAfterTag_ReportsNothingButAfterAnchorIsChecked
+                  - TruthyRule_Fix_TagAndAnchor_ChangesNothing
 
               - id: YamlLint-TruthyRule-KeysAndValues
                 title: >-

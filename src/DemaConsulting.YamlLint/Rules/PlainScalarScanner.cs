@@ -27,9 +27,10 @@ namespace DemaConsulting.YamlLint.Rules;
 /// <remarks>
 ///     <para>
 ///         Only plain scalars are returned: a quoted or block scalar is a string whatever its text says, so
-///         the value rules never check it. For each scalar the scanner tells whether a tag stands before it
-///         (an explicit type such as <c>!!str</c> or <c>!!bool</c> overrides the plain text), whether it is a
-///         mapping key, and whether the document declares YAML 1.2. The declared version is the one of the
+///         the value rules never check it. For each scalar the scanner tells whether a tag stands before it,
+///         before or after an anchor (an explicit type such as <c>!!str</c> or <c>!!bool</c> overrides the plain
+///         text), whether it is a mapping key, and whether the document declares YAML 1.2. The declared version
+///         is the one of the
 ///         last <c>%YAML</c> directive and ends at a document end marker (<c>...</c>), as in yamllint; a
 ///         document without a directive is read as YAML 1.1.
 ///     </para>
@@ -100,7 +101,7 @@ internal static class PlainScalarScanner
                     result.Add(new PlainScalar(
                         scalarToken,
                         text,
-                        previous?.Kind == TokenKind.Tag,
+                        HasTag(stream, i),
                         previous?.Kind == TokenKind.Key,
                         yaml12));
                     break;
@@ -108,6 +109,33 @@ internal static class PlainScalarScanner
         }
 
         return result.AsReadOnly();
+    }
+
+    /// <summary>
+    ///     Determines whether a scalar carries an explicit tag among its node properties.
+    /// </summary>
+    /// <param name="stream">The token view.</param>
+    /// <param name="index">The index of the scalar token.</param>
+    /// <returns>
+    ///     <see langword="true"/> when a tag stands before the scalar, with or without an anchor, in either order
+    ///     (<c>!!str &amp;x yes</c> or <c>&amp;x !!str yes</c>).
+    /// </returns>
+    private static bool HasTag(TokenStream stream, int index)
+    {
+        for (var i = index - 1; i >= 0; i--)
+        {
+            switch (stream.Tokens[i].Kind)
+            {
+                case TokenKind.Tag:
+                    return true;
+                case TokenKind.Anchor:
+                    continue;
+                default:
+                    return false;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>

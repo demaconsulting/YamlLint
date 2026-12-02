@@ -27,7 +27,7 @@ edits.
 
 **FindValues(document)**: Validates the argument and, for each plain scalar of `PlainScalarScanner`, in order:
 
-- skips it when a tag directly precedes it, or when `check-keys` is false and it is a key;
+- skips it when a tag precedes it (before or after an anchor), or when `check-keys` is false and it is a key;
 - takes the 18 words, or only the six spellings of `true` and `false` when the scalar is in a YAML 1.2 document;
 - reports it when its text is one of those words and is not in `allowed-values`, at the first character, with the
   message `truthy value should be one of [` and the allowed words in ordinal order and `]`.
