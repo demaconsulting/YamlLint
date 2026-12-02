@@ -11,7 +11,8 @@ without rewriting its configuration. This chapter lists what stays the same, wha
 - **Configuration files.** `.yamllint`, `.yamllint.yaml`, and `.yamllint.yml` are found the same way, in the current
   directory and then each parent, and use the same keys: `extends` (`default` or `relaxed`, or another file), `rules`,
   `ignore`, `ignore-from-file`, and `yaml-files`.
-- **Rules.** All 23 rules have the names, options, defaults, levels, messages, and positions of yamllint 1.38.
+- **Rules.** All 23 rules have the names, options, defaults, and levels of yamllint 1.38, and report the same
+  messages and positions except for the cases listed under *Known Differences*.
 - **Directives.** `# yamllint disable`, `enable`, `disable-line`, and `disable-file`, with `rule:<id>` words, work in
   the same way.
 - **Formats and exit codes.** The `standard`, `parsable`, and `github` formats, `-c`, `-d`, `-s`, `--no-warnings`, and

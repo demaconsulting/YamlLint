@@ -1,20 +1,21 @@
 # Installation
 
 The command-line tool is the NuGet package **`DemaConsulting.YamlLint.Tool`** (the command is `yamllint`). Install it
-in a local tool manifest, which is the recommended way for a repository, and run it with `dotnet yamllint`:
+in a local tool manifest, which is the recommended way for a repository:
 
 ```bash
 dotnet new tool-manifest
 dotnet tool install DemaConsulting.YamlLint.Tool
-dotnet yamllint --version
 ```
 
-For CI or for one machine, install it globally and run it as `yamllint`:
+For CI or for one machine, install it globally:
 
 ```bash
 dotnet tool install --global DemaConsulting.YamlLint.Tool
-yamllint --version
 ```
+
+The examples in this guide use the global command, `yamllint`. With a local tool manifest, prefix every command with
+`dotnet`, for example `dotnet yamllint --version` instead of `yamllint --version`.
 
 > **Do not install the wrong package.** `DemaConsulting.YamlLint` (without `.Tool`) is the library, which cannot be
 > installed as a tool, and `pip install yamllint` installs Python's yamllint, a different program with the same command

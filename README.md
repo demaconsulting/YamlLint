@@ -46,21 +46,22 @@ YamlLint provides:
 
 ## Installation
 
-Install the tool in a local tool manifest, the recommended way for a repository, and run it as `dotnet yamllint`:
+Install the tool in a local tool manifest, the recommended way for a repository:
 
 ```bash
 dotnet new tool-manifest
 dotnet tool install DemaConsulting.YamlLint.Tool
 ```
 
-Or install it globally, for CI or one machine, and run it as `yamllint`:
+Or install it globally, for CI or one machine:
 
 ```bash
 dotnet tool install --global DemaConsulting.YamlLint.Tool
 ```
 
-Python's yamllint uses the same command name, so prefer the local manifest if both are installed. To embed YamlLint in
-an application, add the library instead:
+The examples in this README and the User Guide use the global command `yamllint`; with a local tool manifest, prefix it
+with `dotnet`, as in `dotnet yamllint --version`. Python's yamllint uses the same command name, so prefer the local
+manifest if both are installed. To embed YamlLint in an application, add the library instead:
 
 ```bash
 dotnet add package DemaConsulting.YamlLint
@@ -134,7 +135,7 @@ foreach (var problem in result.Problems)
 
 // Fix a string without changing what the YAML loads to
 Console.Write(YamlFixer.FixText("key:   value   \n", "app.yaml", resolved.Settings!).FixedText);
-return result.ErrorCount > 0 ? 1 : 0;
+return result.ErrorCount > 0 || result.Failures.Count > 0 ? 1 : 0;
 ```
 
 The API reference ships inside the package as Markdown, one small page at a time. Start at `api/api.md`.
