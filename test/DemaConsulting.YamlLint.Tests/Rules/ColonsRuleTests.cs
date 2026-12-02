@@ -728,7 +728,6 @@ public class ColonsRuleTests
     [InlineData("a : 1\n", Before, 1, 2, "")]
     [InlineData("a   : 1\n", Before, 1, 4, "")]
     [InlineData("a:   1\n", After, 2, 5, " ")]
-    [InlineData("a:\t\t1\n", After, 2, 4, " ")]
     [InlineData("{a : 1}\n", Before, 2, 3, "")]
     [InlineData("{a:  1}\n", After, 3, 5, " ")]
     public void ColonsRule_Analyze_TooManySpaces_ReplacesTheGapByTheAllowedSpaces(string text, string message, int start, int end, string replacement)
@@ -907,7 +906,6 @@ public class ColonsRuleTests
     [InlineData("a : 1\n", "a: 1\n")]
     [InlineData("a:    1\n", "a: 1\n")]
     [InlineData("a   :    1\n", "a: 1\n")]
-    [InlineData("a:\t\t1\n", "a: 1\n")]
     [InlineData("a :  1\r\nb :  2\r\n", "a: 1\r\nb: 2\r\n")]
     [InlineData("a :  1\n---\nb :  2\n", "a: 1\n---\nb: 2\n")]
     [InlineData("{a : 1,  b :  2}\n", "{a: 1,  b: 2}\n")]

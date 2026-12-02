@@ -210,6 +210,19 @@ sections:
                   - TokenStream_Read_UnterminatedQuote_ReportsFailureAndKeepsEarlierTokens
                   - TokenStream_Read_TabIndentation_ReportsFailure
 
+              - id: YamlLint-TokenStream-PyYamlFailure
+                title: >-
+                  The TokenStream shall stop at the first failure of the scanner of PyYAML that the scanner of the
+                  library does not have, such as a tab between tokens, in the way of a failure of the scanner: it shall
+                  give the position and the reason, keep only the tokens that start before it and the comments before
+                  the tokens that may be checked, and not check the last two tokens.
+                justification: |
+                  yamllint checks only the tokens that the scanner of PyYAML read before it failed, so the rules must
+                  report on the same tokens, or findings after the error would not match those of yamllint.
+                tests:
+                  - TokenStream_Read_TabBetweenTokens_StopsLikeAScannerFailureOfPyYaml
+                  - TokenStream_Read_TabInsideTokens_HasNoFailure
+
               - id: YamlLint-TokenStream-FailurePosition
                 title: >-
                   The TokenStream shall tell the position and the reason of a failure of the scanner.

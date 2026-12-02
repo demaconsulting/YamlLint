@@ -34,6 +34,9 @@ N/A - standard test environment.
 - A failure keeps the earlier tokens, is reported with a position and a reason without throwing, limits the checked
   tokens and the comments to those followed by two more tokens, and ends at the first error token; text without a
   failure is checked completely.
+- A tab between tokens, which the scanner reads but the scanner of PyYAML does not, is a failure at the tab: the
+  tokens that start at or after it are left out and the limits of a failure apply; a tab inside a quoted scalar, a block
+  scalar, or a comment is no failure.
 - The lists are read-only, the stream is the same when read from many threads, and invalid arguments are rejected.
 
 #### Test Scenarios
@@ -125,6 +128,14 @@ scenario is tested by `TokenFailure_IsParserFailure_ExceptionType_DecidesWhether
 
 **TokenStream_Read_RepeatedErrorToken_StopsAtTheFirst**: A text for which the scanner reports error tokens forever is
 read to its first error token. This scenario is tested by `TokenStream_Read_RepeatedErrorToken_StopsAtTheFirst`.
+
+**TokenStream_Read_TabBetweenTokens_StopsLikeAScannerFailureOfPyYaml**: A mapping with comments, and a tab after the
+colon of its second entry, has the failure at the tab, tokens that all start before it, a checked count that leaves out
+the last two tokens, and only the comment before the tab. This scenario is tested by
+`TokenStream_Read_TabBetweenTokens_StopsLikeAScannerFailureOfPyYaml`.
+
+**TokenStream_Read_TabInsideTokens_HasNoFailure**: A tab inside a quoted scalar, a block scalar, and a comment gives no
+failure and every token is checked. This scenario is tested by `TokenStream_Read_TabInsideTokens_HasNoFailure`.
 
 **TokenStream_Read_TabIndentation_ReportsFailure**: Tab indentation gives a failure and not an exception. This
 scenario is tested by `TokenStream_Read_TabIndentation_ReportsFailure`.

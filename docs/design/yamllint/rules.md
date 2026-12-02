@@ -13,22 +13,23 @@ and the rule identifier.
 
 The subsystem contains the units `RuleCatalog` (the catalog, the rule contract, and the creation of rules from options),
 `RuleOptions` (the option values and the option reader), `SourceDocument` (the line view of a text, and the conversion
-of an offset into a position), `TokenStream` (the token view of a text), `TokenSpacing` (the measurement of the space
-between two tokens that several rules share, with the edit that fixes it), `FlowCollectionRule` (the algorithm and the
-options that the rules for braces and brackets share), `FixableRule` (the contract that lets a rule fix its findings:
-the fix, the edit, the context, the phase, the data relaxation, and the fixability), `FixEdits` (the edits that several
-fixes share and the lines of block scalar content), `ScalarResolver` (the YAML 1.1 value of a plain scalar),
-`LineWrapper` (the wrapping policy of the fix of long lines), `PlainScalarScanner` (the plain scalars of a document,
-with the context that the rules for truthy, octal, and float values share), `MappingKeyReader` (the mappings of a
-document and the keys of their entries, which the rules for repeated and unordered keys share), `MappingEntryLayout`
-(the text that each entry of a mapping occupies, and the edits that remove or reorder entries), `ScalarQuoting` (the
-decision whether a string needs quotes to keep its value), and one unit for each implemented rule: `TrailingSpacesRule`,
-`NewLineAtEndOfFileRule`, `NewLinesRule`, `LineLengthRule`, `EmptyLinesRule`, `DocumentStartRule`, `DocumentEndRule`,
-`ColonsRule`, `CommasRule`, `HyphensRule`, `IndentationRule`, `BracesRule`, `BracketsRule`, `CommentsRule`,
-`CommentsIndentationRule`, `TruthyRule`, `OctalValuesRule`, `FloatValuesRule`, `EmptyValuesRule`, `AnchorsRule`,
-`KeyDuplicatesRule`, `KeyOrderingRule`, and `QuotedStringsRule`. Each rule is a class that implements the rule contract
-plus one entry in the catalog, so adding a rule is a local change. The first five rules read lines, and the last
-eighteen read the tokens and comments of the document.
+of an offset into a position), `TokenStream` (the token view of a text), `PyYamlStrictness` (the text that PyYAML
+rejects and the YAML reader accepts, with the position and the reason of PyYAML), `TokenSpacing` (the measurement of the
+space between two tokens that several rules share, with the edit that fixes it), `FlowCollectionRule` (the algorithm and
+the options that the rules for braces and brackets share), `FixableRule` (the contract that lets a rule fix its
+findings: the fix, the edit, the context, the phase, the data relaxation, and the fixability), `FixEdits` (the edits
+that several fixes share and the lines of block scalar content), `ScalarResolver` (the YAML 1.1 value of a plain
+scalar), `LineWrapper` (the wrapping policy of the fix of long lines), `PlainScalarScanner` (the plain scalars of a
+document, with the context that the rules for truthy, octal, and float values share), `MappingKeyReader` (the mappings
+of a document and the keys of their entries, which the rules for repeated and unordered keys share),
+`MappingEntryLayout` (the text that each entry of a mapping occupies, and the edits that remove or reorder entries),
+`ScalarQuoting` (the decision whether a string needs quotes to keep its value), and one unit for each implemented rule:
+`TrailingSpacesRule`, `NewLineAtEndOfFileRule`, `NewLinesRule`, `LineLengthRule`, `EmptyLinesRule`, `DocumentStartRule`,
+`DocumentEndRule`, `ColonsRule`, `CommasRule`, `HyphensRule`, `IndentationRule`, `BracesRule`, `BracketsRule`,
+`CommentsRule`, `CommentsIndentationRule`, `TruthyRule`, `OctalValuesRule`, `FloatValuesRule`, `EmptyValuesRule`,
+`AnchorsRule`, `KeyDuplicatesRule`, `KeyOrderingRule`, and `QuotedStringsRule`. Each rule is a class that implements the
+rule contract plus one entry in the catalog, so adding a rule is a local change. The first five rules read lines, and
+the last eighteen read the tokens and comments of the document.
 
 ### Interfaces
 
@@ -127,6 +128,9 @@ flowchart TD
     SourceDocument --> TokenStream
     TokenStream --> SourceDocument
     TokenStream --> YamlDotNet
+    TokenStream --> PyYamlStrictness
+    PyYamlStrictness --> SourceDocument
+    PyYamlStrictness --> TokenStream
     TrailingSpacesRule --> RuleOptions
     TrailingSpacesRule --> SourceDocument
     NewLineAtEndOfFileRule --> RuleOptions
@@ -231,30 +235,32 @@ flowchart TD
 result carries option problems, and rules are created from option values), on `SourceDocument` (the rule contract takes
 a document), and on the descriptor of each implemented rule. `RuleOptions` does not depend on any other unit of the
 subsystem. `SourceDocument` and `TokenStream` depend on each other: the document owns its token view and creates it on
-first use, and the token view uses the text and the position conversion of the document. Each rule unit implements the
-contract of `RuleCatalog`, reads its options through `RuleOptions`, and checks a `SourceDocument`; the rules for colons,
-commas, and hyphens, and `FlowCollectionRule`, measure the space between tokens with `TokenSpacing`, which depends on
-`TokenStream` for the tokens. `IndentationRule` reads the tokens and the text of the document, and also gives the
-indentation that it expects for every line to the library, for a fix. `BracesRule` and `BracketsRule` derive from
-`FlowCollectionRule`, which holds their algorithm and options. The comment rules read the comment view of `TokenStream`
-and the tokens around each comment; `CommentsIndentationRule` also reads the lines of `SourceDocument`. `TruthyRule`,
-`OctalValuesRule`, and `FloatValuesRule` read the plain scalars through `PlainScalarScanner`, which reads the text and
-the tokens, and `EmptyValuesRule` reads the kinds of neighboring tokens from `TokenStream`. The four value rules also
-give, through an internal `FindValues` method, the exact span of the text of each finding and the canonical replacement
-text that a fix writes there (`ValueEdit`, `ValueFinding`), and their fix is that replacement: `TruthyRule` writes
-`true` or `false` (or the first allowed word of the same meaning, or the tagged boolean), `OctalValuesRule` writes the
-value that YAML 1.1 loads and has no fix for a number in a `%YAML 1.2` document, `FloatValuesRule` writes the decimal
-with a zero or without an exponent only when `ScalarResolver` says that YAML 1.1 loads the same value, and
-`EmptyValuesRule` inserts ` null` except for the key of `{key:}`, which the scanner reads with its colon.
-`KeyDuplicatesRule` and `KeyOrderingRule` read the mappings and keys of the token view through `MappingKeyReader`, and
-build their edits with `MappingEntryLayout`: the first removes the entry before a repeated key (and declares the
-relaxation of duplicate keys; it compares what a loader reads as the key with `ScalarResolver`, and leaves repeated
-merge keys), the second sorts the entries of a mapping with their comments (and declares the relaxation of the key
-order, in the layout phase). `AnchorsRule` reads the anchors and aliases itself and renames a duplicated anchor with its
-aliases or removes an unused one, and `QuotedStringsRule` decides with `ScalarQuoting` whether a string needs quotes and
-writes the new spelling with the one-line writers of `LineWrapper`; `ScalarQuoting` scans a candidate text with the YAML
-scanner, so it uses YamlDotNet too. `IndentationRule` re-indents lines with `IndentationLineMover` and
-`IndentationShifts`, leaving the lines of block scalars to `BlockScalarLines`. Every rule states `Full` when every
+first use, and the token view uses the text and the position conversion of the document. `TokenStream` asks
+`PyYamlStrictness` for the place where the scanner of PyYAML would stop on text that the scanner of the library reads,
+and `PyYamlStrictness` reads the tokens and the text through the types of `TokenStream` and `SourceDocument`. Each rule
+unit implements the contract of `RuleCatalog`, reads its options through `RuleOptions`, and checks a `SourceDocument`;
+the rules for colons, commas, and hyphens, and `FlowCollectionRule`, measure the space between tokens with
+`TokenSpacing`, which depends on `TokenStream` for the tokens. `IndentationRule` reads the tokens and the text of the
+document, and also gives the indentation that it expects for every line to the library, for a fix. `BracesRule` and
+`BracketsRule` derive from `FlowCollectionRule`, which holds their algorithm and options. The comment rules read the
+comment view of `TokenStream` and the tokens around each comment; `CommentsIndentationRule` also reads the lines of
+`SourceDocument`. `TruthyRule`, `OctalValuesRule`, and `FloatValuesRule` read the plain scalars through
+`PlainScalarScanner`, which reads the text and the tokens, and `EmptyValuesRule` reads the kinds of neighboring tokens
+from `TokenStream`. The four value rules also give, through an internal `FindValues` method, the exact span of the text
+of each finding and the canonical replacement text that a fix writes there (`ValueEdit`, `ValueFinding`), and their fix
+is that replacement: `TruthyRule` writes `true` or `false` (or the first allowed word of the same meaning, or the tagged
+boolean), `OctalValuesRule` writes the value that YAML 1.1 loads and has no fix for a number in a `%YAML 1.2` document,
+`FloatValuesRule` writes the decimal with a zero or without an exponent only when `ScalarResolver` says that YAML 1.1
+loads the same value, and `EmptyValuesRule` inserts ` null` except for the key of `{key:}`, which the scanner reads with
+its colon. `KeyDuplicatesRule` and `KeyOrderingRule` read the mappings and keys of the token view through
+`MappingKeyReader`, and build their edits with `MappingEntryLayout`: the first removes the entry before a repeated key
+(and declares the relaxation of duplicate keys; it compares what a loader reads as the key with `ScalarResolver`, and
+leaves repeated merge keys), the second sorts the entries of a mapping with their comments (and declares the relaxation
+of the key order, in the layout phase). `AnchorsRule` reads the anchors and aliases itself and renames a duplicated
+anchor with its aliases or removes an unused one, and `QuotedStringsRule` decides with `ScalarQuoting` whether a string
+needs quotes and writes the new spelling with the one-line writers of `LineWrapper`; `ScalarQuoting` scans a candidate
+text with the YAML scanner, so it uses YamlDotNet too. `IndentationRule` re-indents lines with `IndentationLineMover`
+and `IndentationShifts`, leaving the lines of block scalars to `BlockScalarLines`. Every rule states `Full` when every
 finding has a fix and `Partial` when some kinds of finding stay without one.
 
 A rule becomes fixable by implementing `IFixableRule`, which extends `ILintRule`: its one analysis yields every finding
@@ -287,10 +293,14 @@ differences that are known, and accepted, are these, each with its cause.
   places (for example a comment that follows a plain scalar and is followed by more text, a comment glued to a
   closing bracket, or the lines of a flow collection that start at the column of the block collection around it), so
   it stops earlier.
-- **Text that YamlDotNet accepts.** The YAML parser accepts a bare document after the marker `...`, a tab after a value
-  (`a:<tab>1`, `a: 1<tab># c`), and a line that starts with `: value`, where yamllint reports a syntax error. YamlDotNet
-  follows YAML 1.2 where PyYAML follows YAML 1.1. The rules check such files and no `syntax` problem is reported, so a
-  finding that yamllint drops because it is at the position of the syntax problem is kept.
+- **Text that YamlDotNet accepts.** YamlDotNet follows YAML 1.2 where PyYAML follows YAML 1.1, so it accepts a bare
+  document after the marker `...`, a tab after a value (`a:<tab>1`, `a: 1<tab># c`), and a line that starts with
+  `: value`, where yamllint reports a syntax error. `PyYamlStrictness` reports these (and the other places that it
+  matches, listed in its design) as the `syntax` problem with the position and the reason of PyYAML, and `TokenStream`
+  stops the tokens at a failure of the PyYAML scanner (a tab, for example), as yamllint does, so the rules check the
+  text up to the failure. A parser failure (a bare document, a colon without a key) does not stop the tokens, because
+  the rules of yamllint read the scanner tokens only. The few texts that PyYAML rejects and that stay accepted are
+  listed in the design of `PyYamlStrictness`.
 - **A single line without a final line break.** `document-end` reports line 1, where yamllint reports line 0, which is
   not a position.
 - **A comment on the last line of a text without a final line break.** `comments` checks it, where yamllint can miss

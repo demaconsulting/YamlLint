@@ -465,7 +465,6 @@ public class HyphensRuleTests
     [Theory]
     [InlineData("-   a\n", null, 1, 4, " ")]
     [InlineData("-  a\n", null, 1, 3, " ")]
-    [InlineData("-\t\ta\n", null, 1, 3, " ")]
     [InlineData("-   a\n", 2, 1, 4, "  ")]
     [InlineData("-    a\n", 3, 1, 5, "   ")]
     [InlineData("-   [a, b]\n", null, 1, 4, " ")]

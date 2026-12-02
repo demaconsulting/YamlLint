@@ -62,8 +62,14 @@ The rules report the message and position of Python's yamllint 1.38. The differe
 - A file that does not parse is checked up to the error, and a few findings near the error can differ: yamllint holds
   back the last tokens before an error, and the YAML parser of this tool is stricter in some places (for example a
   comment that follows a plain scalar and is followed by more text) and reports its error earlier.
-- The YAML parser accepts a bare document after `...` and a tab after a value (`a:<tab>1`), where yamllint reports a
-  syntax error; the rules check such files.
+- The YAML parser follows YAML 1.2 where PyYAML follows YAML 1.1, so the library adds PyYAML's rules for the places
+  where the two differ most: a tab where a token can start (`a:<tab>1`, `[ots]<tab>`), a bare document after `...`, a
+  colon without a key, a `?` or a colon where PyYAML does not expect one in a flow collection, an anchor name with a
+  character other than a letter, a digit, a hyphen, or an underscore, and a malformed `%YAML` directive are reported
+  as `syntax` problems at the position and with the reason of yamllint, and the file is not fixed. A few rare texts
+  that PyYAML rejects are still accepted: a tag with a character that PyYAML cannot read (`!]!str`), an anchor name
+  that PyYAML ends at a colon in other places than before a second key (`key: &a: x`), and a directive in the
+  content of a top-level block scalar.
 - A single line without a final line break gets line 1 from `document-end`, where yamllint reports line 0.
 - A comment on the last line of a file that has no final line break is checked, where yamllint can miss it.
 - A carriage return that is not followed by a line feed, at the end of a file, is not a line break for the line rules,

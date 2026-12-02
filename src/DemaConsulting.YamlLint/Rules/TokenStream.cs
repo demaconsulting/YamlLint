@@ -41,7 +41,10 @@ namespace DemaConsulting.YamlLint.Rules;
 ///     </para>
 ///     <para>
 ///         The reader never throws for text that is not well-formed YAML. It stops at the first exception or
-///         error token of the scanner and keeps what was read, with the reason in <see cref="Failure"/>.
+///         error token of the scanner and keeps what was read, with the reason in <see cref="Failure"/>. It also
+///         stops, in the same way, at the first place where the scanner of PyYAML (and so Python yamllint) would
+///         stop although the scanner of this library reads on, such as a tab between tokens; see
+///         <see cref="PyYamlStrictness"/>.
 ///         Because the scanner can still hold back tokens that depend on later text, the rules check only the
 ///         tokens that were followed by at least two more tokens: <see cref="CheckedCount"/> is the number of
 ///         tokens that may be checked, and comments after those tokens are left out. A stream without failure is
@@ -92,7 +95,8 @@ internal sealed class TokenStream
     public IReadOnlyList<SourceComment> Comments { get; }
 
     /// <summary>
-    ///     Gets the failure that stopped the scanner, or <see langword="null"/> when the whole text was read.
+    ///     Gets the failure that stopped the scanner (or that would have stopped the scanner of PyYAML), or
+    ///     <see langword="null"/> when the whole text was read.
     /// </summary>
     public TokenFailure? Failure { get; }
 
@@ -135,6 +139,21 @@ internal sealed class TokenStream
             : new TokenFailure(document.GetPosition(Math.Clamp(failureIndex, 0, text.Length)), failureMessage);
 
         EnforceOrder(document, tokens);
+
+        // The scanner of this library reads some text that the scanner of PyYAML, and so yamllint, stops at; the
+        // tokens end there too, so that the rules check the same tokens as yamllint does
+        if (failure is null)
+        {
+            var extents = comments
+                .Select(c => (Math.Clamp((int)c.Start.Index, 0, text.Length), Math.Clamp((int)c.End.Index, 0, text.Length)))
+                .ToList();
+            failure = PyYamlStrictness.FindScannerFailure(document, tokens, extents);
+            if (failure is not null)
+            {
+                tokens.RemoveAll(token => token.Start.Index >= failure.Position.Index);
+            }
+        }
+
         var checkedCount = CountChecked(tokens.Count, failure is not null);
         var readComments = ReadComments(document, tokens, comments, checkedCount);
         return new TokenStream(tokens.AsReadOnly(), readComments.AsReadOnly(), failure);

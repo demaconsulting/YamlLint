@@ -944,7 +944,6 @@ public abstract class FlowCollectionRuleTests
     [InlineData("{ a: 1 }\n", 0, -1, "{ a: 1 }\n")]
     [InlineData("{a: 1}\n", 1, -1, "{ a: 1 }\n")]
     [InlineData("{  a: 1  }\n", -1, 0, "{a: 1}\n")]
-    [InlineData("{\ta: 1\t}\n", 0, 0, "{a: 1}\n")]
     [InlineData("{a: [1,2]}\n", 1, 1, "{ a: [1,2] }\n")]
     [InlineData("a: {  b: 1  }\n", 1, 1, "a: { b: 1 }\n")]
     public void FlowCollectionRule_Analyze_Options_SetTheTargetSpaces(string text, int minInside, int maxInside, string expected)
@@ -1084,7 +1083,6 @@ public abstract class FlowCollectionRuleTests
     [InlineData("a: { }\n", "a: {}\n")]
     [InlineData("- { a: 1 }\n- { b: 2 }\n", "- {a: 1}\n- {b: 2}\n")]
     [InlineData("a: { \U0001F600: 1 }\n", "a: {\U0001F600: 1}\n")]
-    [InlineData("a: {\tb: 1\t}\n", "a: {b: 1}\n")]
     [InlineData("a: { b: 1 } # c\n", "a: {b: 1} # c\n")]
     [InlineData("a: \"{ b }\"\n", "a: \"{ b }\"\n")]
     [InlineData("a: |\n  { b }\n", "a: |\n  { b }\n")]

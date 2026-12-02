@@ -120,6 +120,7 @@ sections:
                   Invalid YAML is never acceptable and is not a rule that can be configured.
                 tests:
                   - DocumentLinter_Lint_SyntaxError_ReportedAlwaysAtErrorLevel
+                  - DocumentLinter_Lint_TextThatYamllintRejects_ReportsTheSyntaxProblem
 
               - id: YamlLint-DocumentLinter-SyntaxNotSuppressed
                 title: >-

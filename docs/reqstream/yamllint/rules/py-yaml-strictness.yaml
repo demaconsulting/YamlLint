@@ -1,0 +1,193 @@
+---
+# Software Unit Requirements for the PyYamlStrictness Unit
+#
+# The PyYamlStrictness unit finds the text that the YAML reader of the library accepts (YAML 1.2) and that PyYAML, and
+# so Python yamllint (YAML 1.1), reports as a syntax error, with the position and the reason that PyYAML gives. A
+# failure of the scanner of PyYAML stops the token view, and a failure of its parser is reported by the syntax check.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        sections:
+          - title: PyYamlStrictness Unit Requirements
+            requirements:
+              - id: YamlLint-PyYamlStrictness-TabOutsideTokens
+                title: >-
+                  The PyYamlStrictness shall report as a scanner failure, at the tab, a tab that is outside every
+                  quoted scalar, comment, and block scalar content, with the reason `found character '\t' that cannot
+                  start any token`.
+                justification: |
+                  PyYAML skips only spaces between tokens and ends a plain scalar at a tab, so a tab after a value, a
+                  flow sequence, or a colon is a syntax error for yamllint, although YAML 1.2 allows it as separation
+                  white space.
+                tests:
+                  - PyYamlStrictness_FindScannerFailure_TabOutsideTokens_ReportsTheTab
+                  - PyYamlStrictness_FindScannerFailure_AfterSupplementaryCharacter_CountsCodePoints
+
+              - id: YamlLint-PyYamlStrictness-TabInsideTokens
+                title: >-
+                  The PyYamlStrictness shall report no failure for a tab inside a quoted scalar, the content of a block
+                  scalar, a comment, or a directive that PyYAML skips.
+                justification: |
+                  PyYAML reads these as a whole, so a valid file must not be reported as broken.
+                tests:
+                  - PyYamlStrictness_FindScannerFailure_TabInsideTokens_ReportsNothing
+
+              - id: YamlLint-PyYamlStrictness-BlockScalarTab
+                title: >-
+                  The PyYamlStrictness shall report a tab in the header of a block scalar, and a tab that starts the
+                  content of a block scalar at the top level of a document, as a scanner failure at the tab, with the
+                  reason that PyYAML gives.
+                justification: |
+                  PyYAML expects a space, a comment, or a line break after the indicators of a block scalar, and
+                  requires one space of indentation for the content of a top-level block scalar.
+                tests:
+                  - PyYamlStrictness_FindScannerFailure_TabInBlockScalar_ReportsTheReasonOfPyYaml
+
+              - id: YamlLint-PyYamlStrictness-AnchorName
+                title: >-
+                  The PyYamlStrictness shall report as a scanner failure, at the character that ends the name, an
+                  anchor or alias name that has a character other than an ASCII letter, a digit, a hyphen, or an
+                  underscore, or that is empty, and shall accept a name that is followed by a flow indicator.
+                justification: |
+                  YAML 1.2 allows nearly any character in an anchor name, and PyYAML does not, so such a name is a
+                  syntax error for yamllint.
+                tests:
+                  - PyYamlStrictness_FindScannerFailure_AnchorName_ReportsTheCharacter
+                  - PyYamlStrictness_FindParserFailure_FlowCollectionsAccepted_ReportsNothing
+
+              - id: YamlLint-PyYamlStrictness-Directive
+                title: >-
+                  The PyYamlStrictness shall report as a scanner failure, at the character where PyYAML stops, a
+                  `%YAML` directive that is not the word, spaces, a number, a period, a number, and an optional
+                  comment, and a directive name that is followed by a character other than a space or the end of the
+                  line.
+                justification: |
+                  PyYAML reads directives more strictly than YAML 1.2 does, so such a directive is a syntax error for
+                  yamllint.
+                tests:
+                  - PyYamlStrictness_FindScannerFailure_Directive_ReportsTheReasonOfPyYaml
+                  - PyYamlStrictness_FindParserFailure_DocumentMarkersAccepted_ReportsNothing
+
+              - id: YamlLint-PyYamlStrictness-ReservedStart
+                title: >-
+                  The PyYamlStrictness shall report as a scanner failure, at the character, a plain scalar of a flow
+                  collection that starts with a percent sign or an at sign, and shall accept one of these characters
+                  inside a plain scalar.
+                justification: |
+                  These characters are indicators that cannot start a plain scalar in PyYAML.
+                tests:
+                  - PyYamlStrictness_FindScannerFailure_ReservedCharacterStartsScalar_ReportsTheCharacter
+                  - PyYamlStrictness_FindScannerFailure_ReservedCharacterInside_ReportsNothing
+
+              - id: YamlLint-PyYamlStrictness-TopLevelBlockScalar
+                title: >-
+                  The PyYamlStrictness shall report as a failure, at the first line that PyYAML does not take into the
+                  scalar, a block scalar that is the whole document and whose content starts in column 1, shall report
+                  a directive name that is not valid in that line as a scanner failure, and shall accept a scalar
+                  that is indented, has an indentation indicator, or is followed by a document marker.
+                justification: |
+                  YAML 1.2 allows the content of a top-level block scalar in column 1, and PyYAML ends the scalar
+                  before it and reads the line as the next token.
+                tests:
+                  - PyYamlStrictness_FindParserFailure_TopLevelBlockScalarNotIndented_ReportsTheFirstLine
+                  - PyYamlStrictness_FindScannerFailure_TopLevelBlockScalarLooksLikeDirective_ReportsTheName
+                  - PyYamlStrictness_FindParserFailure_TopLevelBlockScalarAccepted_ReportsNothing
+
+              - id: YamlLint-PyYamlStrictness-DocumentMarkers
+                title: >-
+                  The PyYamlStrictness shall report as a parser failure content after a document end marker or a
+                  directive without a document start marker, and a document end marker at the start of the stream,
+                  with the reason that PyYAML gives, at the content or the end of the stream, and shall accept
+                  documents with their markers.
+                justification: |
+                  YAML 1.2 lets a document follow a document end marker without a start marker, and PyYAML requires
+                  the marker, so a bare document after `...` is a syntax error for yamllint.
+                tests:
+                  - PyYamlStrictness_FindParserFailure_DocumentMarkerOutOfPlace_ReportsTheMarkerOrContent
+                  - PyYamlStrictness_FindParserFailure_DocumentMarkersAccepted_ReportsNothing
+
+              - id: YamlLint-PyYamlStrictness-BlockColonWithoutKey
+                title: >-
+                  The PyYamlStrictness shall report as a parser failure, at the colon, a colon in a block mapping that
+                  has no key before it, including a second colon for one key, and shall accept explicit keys, empty
+                  explicit keys, and keys without a value.
+                justification: |
+                  YAML 1.2 allows an empty implicit key, and PyYAML does not.
+                tests:
+                  - PyYamlStrictness_FindParserFailure_BlockColonWithoutKey_ReportsTheColon
+                  - PyYamlStrictness_FindParserFailure_BlockKeysAccepted_ReportsNothing
+
+              - id: YamlLint-PyYamlStrictness-FlowColon
+                title: >-
+                  The PyYamlStrictness shall report as a parser failure, at the colon, a colon in a flow collection
+                  that has no key on its line, that starts an entry, or that follows a colon, and shall report a plain
+                  scalar that starts with a colon as a colon.
+                justification: |
+                  A colon always ends a key in a flow collection in PyYAML, and a key must be on the line of its
+                  colon, which YAML 1.2 allows to differ for some keys.
+                tests:
+                  - PyYamlStrictness_FindParserFailure_FlowColonWithoutKey_ReportsTheColon
+
+              - id: YamlLint-PyYamlStrictness-FlowQuestionMark
+                title: >-
+                  The PyYamlStrictness shall report as a parser failure, at the question mark, a question mark inside
+                  a plain scalar of a flow collection, and one that follows a colon, and shall accept one that
+                  starts an entry as an explicit key.
+                justification: |
+                  A question mark in a flow collection is always the key indicator in PyYAML.
+                tests:
+                  - PyYamlStrictness_FindParserFailure_FlowQuestionMark_ReportsTheQuestionMark
+                  - PyYamlStrictness_FindParserFailure_FlowCollectionsAccepted_ReportsNothing
+
+              - id: YamlLint-PyYamlStrictness-FlowEntryNodes
+                title: >-
+                  The PyYamlStrictness shall report as a parser failure, at the second node, an entry of a flow
+                  collection that has two nodes, and shall treat the comma that ends a tag as a part of the tag, so
+                  that the entry goes on after it.
+                justification: |
+                  PyYAML reads a comma as a part of a tag, which changes where an entry ends, and expects a comma or
+                  the closing character after a node.
+                tests:
+                  - PyYamlStrictness_FindParserFailure_FlowEntryNodes_ReportsTheSecondNode
+
+              - id: YamlLint-PyYamlStrictness-AnchorColon
+                title: >-
+                  The PyYamlStrictness shall report as a parser failure, at its colon, a second key on the line of an
+                  anchor whose name ends with a colon.
+                justification: |
+                  PyYAML ends the name before the colon, so the colon is the value indicator of the first key, and a
+                  second key on the line is a mapping value where none is allowed.
+                tests:
+                  - PyYamlStrictness_FindParserFailure_AnchorEndsWithColon_ReportsTheSecondKey
+
+              - id: YamlLint-PyYamlStrictness-AcceptsWhatPyYamlAccepts
+                title: >-
+                  The PyYamlStrictness shall report no failure for flow collections, explicit keys, anchors, and
+                  documents that PyYAML reads without error.
+                justification: |
+                  A file that yamllint accepts must never be reported as broken because of this unit.
+                tests:
+                  - PyYamlStrictness_FindParserFailure_FlowCollectionsAccepted_ReportsNothing
+                  - PyYamlStrictness_FindParserFailure_BlockKeysAccepted_ReportsNothing
+                  - PyYamlStrictness_FindParserFailure_DocumentMarkersAccepted_ReportsNothing
+
+              - id: YamlLint-PyYamlStrictness-StopsTokens
+                title: >-
+                  The PyYamlStrictness shall give a failure of the scanner with the position of the failure, so that
+                  the token view keeps only the tokens that start before it.
+                justification: |
+                  yamllint checks the tokens that the scanner of PyYAML read before it failed, so the rules must not
+                  see the tokens after it.
+                tests:
+                  - PyYamlStrictness_FindScannerFailure_Failure_StopsTheTokenStream
+
+              - id: YamlLint-PyYamlStrictness-NullArguments
+                title: >-
+                  The PyYamlStrictness shall throw an argument null exception when a document, a list of tokens, or a
+                  list of comments given to it is null.
+                justification: |
+                  A missing value is a programming error of the caller.
+                tests:
+                  - PyYamlStrictness_FindFailure_NullArguments_ThrowArgumentNullException

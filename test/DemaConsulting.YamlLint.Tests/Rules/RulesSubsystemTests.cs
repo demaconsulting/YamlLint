@@ -1387,6 +1387,34 @@ public class RulesSubsystemTests
     }
 
     /// <summary>
+    ///     Validates that text which PyYAML rejects and the YAML reader accepts is handled as yamllint does: a tab after
+    ///     a value stops the token view like a scanner failure, and a bare document after a document end marker is a
+    ///     parser failure that leaves the tokens whole.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_PyYamlStrictness_TabAfterValue_StopsTokensAndBareDocumentKeepsThem()
+    {
+        // Arrange: a mapping with a tab after a value, and two documents without a start marker for the second
+        var tabbed = SourceDocument.Create(Yaml.Lines("# top", "a: 1", "b: 2\t", "c: 3"));
+        var bare = SourceDocument.Create(Yaml.Lines("a: 1", "...", "b: 2"));
+
+        // Act: read the token views and ask for the failures of the parser
+        var tabStream = tabbed.Tokens;
+        var bareFailure = PyYamlStrictness.FindParserFailure(bare);
+
+        // Assert: the tab is a scanner failure and the tokens end before it; the bare document is a parser failure
+        // at its first token, and the token view of that text has no failure
+        Assert.NotNull(tabStream.Failure);
+        Assert.NotNull(bareFailure);
+        Assert.Multiple(
+            () => Assert.Equal((3, 5), (tabStream.Failure.Position.Line, tabStream.Failure.Position.Column)),
+            () => Assert.All(tabStream.Tokens, token => Assert.True(token.Start.Index < tabStream.Failure.Position.Index)),
+            () => Assert.Equal(["# top"], tabStream.Comments.Select(c => c.Text)),
+            () => Assert.Equal((3, 1), (bareFailure.Position.Line, bareFailure.Position.Column)),
+            () => Assert.Null(bare.Tokens.Failure));
+    }
+
+    /// <summary>
     ///     Validates that a document with a syntax error still has the tokens before the error, with the failure
     ///     and the limit of the tokens that may be checked.
     /// </summary>

@@ -34,6 +34,9 @@ N/A - standard test environment.
   positions, and a document that violates one rule produces findings of that rule only.
 - The token view of a document agrees with its line view: every token starts at the position that the document gives
   for its offset, and the text between two tokens is what the offsets address.
+- Text that PyYAML rejects and the YAML reader accepts is handled as yamllint does: a tab after a value stops the token
+  view at the tab like a failure of the scanner, and a bare document after `...` is a failure of the parser at its first
+  token that leaves the token view whole.
 - The comments of a document come with their text, position, and surrounding tokens, without a number sign that is
   inside a scalar or in a block scalar header.
 - A document with a syntax error keeps its tokens before the error, with the failure and the limit of the tokens that
@@ -253,6 +256,11 @@ and the next token are found by the offsets. This scenario is tested by
 comment, number signs in a quoted scalar and a block scalar, a block scalar header comment, and a comment after the
 block scalar lists three comments with their text, inline flags, and block scalar flags, each between its tokens.
 This scenario is tested by `RulesSubsystem_TokenView_Comments_ReportTextAndSurroundingTokens`.
+
+**RulesSubsystem_PyYamlStrictness_TabAfterValue_StopsTokensAndBareDocumentKeepsThem**: A mapping with a tab after a
+value has the failure of the scanner at the tab, tokens that all start before it, and only the comment before it; a bare
+document after `...` is a failure of the parser at its first token, and the token view of that text has no failure. This
+scenario is tested by `RulesSubsystem_PyYamlStrictness_TabAfterValue_StopsTokensAndBareDocumentKeepsThem`.
 
 **RulesSubsystem_TokenView_TextWithSyntaxError_KeepsTokensBeforeFailure**: A document whose last line has an unclosed
 quote has the failure at the quote, the tokens before it, a checked count that leaves out the last two tokens, and the

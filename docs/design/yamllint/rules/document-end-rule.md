@@ -44,9 +44,10 @@ only the markers before the error are reported.
 at the start of the line of the next start marker; for a missing marker at the end of the text it inserts the marker and
 a terminator at the end of the text, after a terminator of the context first when the text has none. For a forbidden
 marker the edit is `FixEdits.RemoveMarker`. A marker that ends a document in front of a document without a start marker
-is needed; removing it would change the data, so the fixing engine refuses that fix and the problem stays. The fixes are
-in the layout phase, need no data relaxation, and the descriptor states the fixability partial. A `null` document or
-context throws `ArgumentNullException` when the method is called.
+is needed; removing it would change the data, so the fixing engine would refuse that fix and the problem would stay.
+Such a text is a syntax error for yamllint, and the library reports it as one (see `PyYamlStrictness`), so the fixing
+engine does not change the text at all. The fixes are in the layout phase, need no data relaxation, and the descriptor
+states the fixability partial. A `null` document or context throws `ArgumentNullException` when the method is called.
 
 #### Error Handling
 

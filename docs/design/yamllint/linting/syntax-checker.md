@@ -37,11 +37,15 @@ innermost flow collection that was still open
 or, when none was open, is `syntax error: the text is not valid YAML`. Marks are 1-based. The position of an error
 caused by tab indentation is coarse: it is the start of the enclosing collection.
 
-When the parser reaches the end of the stream, one more check reads the tokens of the document: a tab that separates a
-block indicator (a hyphen, a question mark, or a colon) from a block sequence or block mapping that starts on the same
-line is a syntax error at the tab, with the message `syntax error: found a tab character where an indentation space is
-expected`, because a block collection is indented by spaces. The parser accepts such a tab (YAML 1.2 allows a tab
-before a scalar, a flow collection, or a comment, which this check leaves alone), and yamllint rejects it.
+When the parser reaches the end of the stream, one more check asks `PyYamlStrictness` whether PyYAML, and so yamllint,
+would reject the text that the reader accepted: `FindParserFailure` for the tokens (a bare document after `...`, a colon
+without a key, and the other places listed in its design), and the failure that the token view of the document stopped
+at (`SourceDocument.Tokens.Failure`: a tab between tokens, an anchor name that PyYAML does not read, a `%YAML` directive
+that it does not read). Of the two, the one that comes first in the text is reported, as `syntax error: ` followed by
+the reason that PyYAML gives (for example `syntax error: found character '\t' that cannot start any token` for the tab
+in `[ots]<tab>`, and `syntax error: expected '<document start>', but found '<block mapping start>'` for the bare
+document in `---`, `scalar`, `...`, `key: value`), at its position. A tab inside a quoted scalar, a block scalar, or a
+comment is not a failure. The text that the reader itself rejects keeps the reason of the reader.
 
 #### Error Handling
 
@@ -51,9 +55,10 @@ A `null` text throws `ArgumentNullException`. Every YAML failure is returned as 
 
 - **YamlDotNet** (OTS) — the `Parser`, `Mark`, and `YamlException`; see *ots/yamldotnet.md*.
 - **RuleFinding** (rules subsystem) — the result type.
-- **SourceDocument** (rules subsystem) — the document and its token view, for the tab check.
+- **SourceDocument** (rules subsystem) — the document and its token view (with the failure of the scanner of PyYAML).
 - **TokenStream** (rules subsystem) — `TokenFailure.IsParserFailure`, the decision that an exception is a failure of the
   text.
+- **PyYamlStrictness** (rules subsystem) — the failure of the parser of PyYAML for text that the reader accepts.
 
 #### Callers
 

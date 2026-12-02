@@ -58,6 +58,10 @@ and the position of the error with no rule enabled. This scenario is tested by
 **DocumentLinter_Lint_SyntaxError_LineRulesStillRun**: A trailing space and a syntax error in one document are both
 reported. This scenario is tested by `DocumentLinter_Lint_SyntaxError_LineRulesStillRun`.
 
+**DocumentLinter_Lint_TextThatYamllintRejects_ReportsTheSyntaxProblem**: A tab after a flow sequence and a bare document
+after a document end marker are reported as `syntax` at error level, at the position that yamllint reports, with no rule
+enabled. This scenario is tested by `DocumentLinter_Lint_TextThatYamllintRejects_ReportsTheSyntaxProblem`.
+
 **DocumentLinter_Lint_SyntaxError_TokenRulesStillRun**: A document without a start marker whose last line has an
 unclosed quote reports the missing marker and the syntax error. This scenario is tested by
 `DocumentLinter_Lint_SyntaxError_TokenRulesStillRun`.

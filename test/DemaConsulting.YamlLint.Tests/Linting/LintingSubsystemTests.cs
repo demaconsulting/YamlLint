@@ -117,6 +117,28 @@ public class LintingSubsystemTests
     }
 
     /// <summary>
+    ///     Validates that YAML which yamllint rejects and the YAML reader accepts (a tab after a flow sequence, a bare
+    ///     document after a document end marker) is reported with the syntax problem, together with the line rules.
+    /// </summary>
+    [Fact]
+    public void LintingSubsystem_TextThatYamllintRejects_ReportsSyntaxProblem()
+    {
+        // Arrange: the two texts of the bug report, the first with a trailing space as well
+        var tab = "[ots]\t\n";
+        var bare = "---\nscalar\n...\nkey: value\n";
+
+        // Act: lint each with the line rules
+        var tabProblems = YamlLinter.LintText(tab, "a.yaml", TestSettings.LineRules).Problems;
+        var bareProblems = YamlLinter.LintText(bare, "a.yaml", TestSettings.LineRules).Problems;
+
+        // Assert: the syntax problem is at the position that yamllint reports; the trailing-spaces finding at the same
+        // position gives way to it, as it does in yamllint
+        Assert.Multiple(
+            () => Assert.Equal([(1, 6, "syntax")], tabProblems.Select(p => (p.Line, p.Column, p.RuleId))),
+            () => Assert.Equal([(4, 1, "syntax")], bareProblems.Select(p => (p.Line, p.Column, p.RuleId))));
+    }
+
+    /// <summary>
     ///     Validates that no text, however malformed, makes the linter throw, and that every problem lies inside the
     ///     text and has a rule.
     /// </summary>

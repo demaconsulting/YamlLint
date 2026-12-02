@@ -291,6 +291,29 @@ public class DocumentLinterTests
     }
 
     /// <summary>
+    ///     Validates that the two texts of the bug report, which the YAML reader accepts and yamllint rejects (a tab
+    ///     after a flow sequence, and a bare document after a document end marker), are reported as the syntax problem.
+    /// </summary>
+    [Theory]
+    [InlineData("[ots]\t\n", 1, 6)]
+    [InlineData("---\nscalar\n...\nkey: value\n", 4, 1)]
+    public void DocumentLinter_Lint_TextThatYamllintRejects_ReportsTheSyntaxProblem(string text, int line, int column)
+    {
+        // Arrange: invalid YAML according to yamllint and settings with no rule enabled
+
+        // Act: lint
+        var problems = Lint(text, new YamlLintSettings());
+
+        // Assert: one problem for the pseudo-rule at the position that yamllint reports
+        var problem = Assert.Single(problems);
+        Assert.Multiple(
+            () => Assert.Equal("syntax", problem.RuleId),
+            () => Assert.Equal(RuleLevel.Error, problem.Level),
+            () => Assert.Equal((line, column), (problem.Line, problem.Column)),
+            () => Assert.StartsWith("syntax error: ", problem.Message));
+    }
+
+    /// <summary>
     ///     Validates that the line-based rules still run on a document that has a syntax error.
     /// </summary>
     [Fact]

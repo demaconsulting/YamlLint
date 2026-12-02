@@ -274,6 +274,36 @@ sections:
             tests:
               - RulesSubsystem_TokenView_Comments_ReportTextAndSurroundingTokens
 
+          - id: YamlLint-Rules-PyYamlStrictness
+            title: >-
+              The Rules subsystem shall stop the tokens that it presents to the rules where the scanner of PyYAML would
+              fail on text that the YAML reader accepts, and shall find the text that the parser of PyYAML rejects, with
+              the position and the reason that PyYAML gives, and shall accept every text that PyYAML accepts.
+            justification: |
+              Python yamllint reads YAML 1.1 through PyYAML, and a file that it reports as a syntax error must be
+              reported here too, with the rules checking the same tokens before the error as yamllint does. A file
+              that yamllint accepts must not be reported.
+            children:
+              - YamlLint-PyYamlStrictness-TabOutsideTokens
+              - YamlLint-PyYamlStrictness-TabInsideTokens
+              - YamlLint-PyYamlStrictness-BlockScalarTab
+              - YamlLint-PyYamlStrictness-AnchorName
+              - YamlLint-PyYamlStrictness-Directive
+              - YamlLint-PyYamlStrictness-ReservedStart
+              - YamlLint-PyYamlStrictness-TopLevelBlockScalar
+              - YamlLint-PyYamlStrictness-DocumentMarkers
+              - YamlLint-PyYamlStrictness-BlockColonWithoutKey
+              - YamlLint-PyYamlStrictness-FlowColon
+              - YamlLint-PyYamlStrictness-FlowQuestionMark
+              - YamlLint-PyYamlStrictness-FlowEntryNodes
+              - YamlLint-PyYamlStrictness-AnchorColon
+              - YamlLint-PyYamlStrictness-AcceptsWhatPyYamlAccepts
+              - YamlLint-PyYamlStrictness-StopsTokens
+              - YamlLint-PyYamlStrictness-NullArguments
+              - YamlLint-TokenStream-PyYamlFailure
+            tests:
+              - RulesSubsystem_PyYamlStrictness_TabAfterValue_StopsTokensAndBareDocumentKeepsThem
+
           - id: YamlLint-Rules-TokenFailure
             title: >-
               The Rules subsystem shall present the tokens that were read before a YAML syntax error to

@@ -268,6 +268,26 @@ public class YamlLintTests
     }
 
     /// <summary>
+    ///     Test that YAML which yamllint rejects but a YAML 1.2 reader accepts is reported as a syntax problem.
+    /// </summary>
+    [Theory]
+    [InlineData("[ots]\t\n", 1, 6)]
+    [InlineData("---\nscalar\n...\nkey: value\n", 4, 1)]
+    public void YamlLint_Lint_TextThatYamllintRejects_ReportsSyntaxProblem(string text, int line, int column)
+    {
+        // Arrange: the two texts of the bug report
+
+        // Act: lint with the default settings
+        var problems = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Default).Problems;
+
+        // Assert: one of the problems is the syntax error at the position that yamllint reports
+        var problem = Assert.Single(problems, p => p.RuleId == "syntax");
+        Assert.Multiple(
+            () => Assert.Equal(RuleLevel.Error, problem.Level),
+            () => Assert.Equal((line, column), (problem.Line, problem.Column)));
+    }
+
+    /// <summary>
     ///     Test that directive comments suppress problems.
     /// </summary>
     [Fact]
@@ -1120,6 +1140,32 @@ public class YamlLintTests
         // Arrange: a file with an unclosed flow sequence and a trailing space
         using var temp = new TempDirectory();
         var content = "a: [1" + Yaml.Spaces(1) + "\nb: 2\n";
+        var path = temp.WriteFile("a.yaml", content);
+
+        // Act: fix the folder
+        var result = await YamlFixer.FixFilesAsync(
+            new FixFilesRequest { Settings = YamlLintSettings.Default, WorkingDirectory = temp.Path },
+            TestContext.Current.CancellationToken);
+
+        // Assert: the file is as it was and the syntax problem is reported
+        var file = Assert.Single(result.Files);
+        Assert.Multiple(
+            () => Assert.Equal(content, File.ReadAllText(path)),
+            () => Assert.False(file.WasWritten),
+            () => Assert.Contains(file.RemainingProblems, problem => problem.RuleId == "syntax"));
+    }
+
+    /// <summary>
+    ///     Test that a file that yamllint reports as a syntax error but that the YAML reader accepts (a tab after a
+    ///     value, a bare document after a document end marker) is not modified and reports its syntax problem.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 1\t\nb: 2  \n")]
+    [InlineData("a: 1  \n...\nb: 2\n")]
+    public async Task YamlLint_Fix_FileThatYamllintRejects_IsNotModifiedAndReported(string content)
+    {
+        // Arrange: a file with a trailing space and a syntax error that only yamllint reports
+        using var temp = new TempDirectory();
         var path = temp.WriteFile("a.yaml", content);
 
         // Act: fix the folder

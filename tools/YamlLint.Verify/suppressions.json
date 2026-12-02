@@ -22,10 +22,10 @@
   //     - 4 argo-workflows examples with a quoted scalar that is not indented behind its key (invalid per the
   //       specification, accepted by PyYAML, rejected by YamlDotNet; not worked around)
   //     - 2 files with a blank first line in a literal block scalar (a defect of YamlDotNet 18.1.0; not worked around)
-  //   yamllint rejects, the library accepts (66 files at the time of writing)
-  //     - YAML 1.2 constructs that PyYAML (YAML 1.1) rejects: tabs as white space, empty implicit keys and values
-  //       that follow a quoted key directly, document markers, anchor names, flow entries, directives
-  //     - 2 known gaps where the text is invalid per the specification as well
+  //   yamllint rejects, the library accepts (none at the time of writing)
+  //     - the library reports the YAML 1.2 constructs that PyYAML (YAML 1.1) rejects as syntax errors, as yamllint does:
+  //       tabs as white space, empty implicit keys, colons in flow collections, document markers, anchor names,
+  //       directives, and flow entries (see PyYamlStrictness); a new case here is a gap in that unit
   //
   // Nothing else is suppressed: every other difference is a defect to fix.
   "suppressions": [
@@ -52,42 +52,6 @@
 
     // Literal block scalar whose first line is blank spaces (real-world file)
     { "kind": "syntax-mismatch", "path": "**/realworld/istio/files/samples/addons/loki.yaml", "contains": "only the library calls it invalid", "reason": "Known defect of YamlDotNet 18.1.0: a whitespace-only first line of a literal block scalar with two or more spaces is rejected as extra spaces in the first line, even when the content is indented at least as far (valid per YAML 1.2, accepted by PyYAML). Not worked around: any repair of the text would change the value of the scalar in a way that the fix guard cannot see." },
-
-    // Tab as separation white space (17 yaml-test-suite case(s))
-    { "kind": "syntax-mismatch", "path": "**/yaml-test-suite/files/{6BCT,6CA3,6HB6,A2M4,DC7X,DK95/00,DK95/03,DK95/05,DK95/07,HS5T,J3BT,K54U,NB6Z,Q5MG,UV7Q,Y79Y/002,Y79Y/010}/in.yaml", "contains": "only yamllint calls it invalid", "reason": "YAML 1.2 allows a tab as separation white space after an indicator and between tokens; PyYAML (YAML 1.1) rejects every tab where a token should start. YamlDotNet follows YAML 1.2 and the library accepts the text. Tabs that separate an indicator from a block collection, or that indent one, are rejected by the library as well." },
-
-    // Tab as separation white space (5 YAML 1.2 specification example(s))
-    { "kind": "syntax-mismatch", "path": "**/yaml-spec-examples/**/{example-5.12,example-6.1,example-6.2,example-6.3,example-7.12}.yaml", "contains": "only yamllint calls it invalid", "reason": "YAML 1.2 allows a tab as separation white space after an indicator and between tokens; PyYAML (YAML 1.1) rejects every tab where a token should start. YamlDotNet follows YAML 1.2 and the library accepts the text. Tabs that separate an indicator from a block collection, or that indent one, are rejected by the library as well." },
-
-    // Colon constructs of YAML 1.2 (21 yaml-test-suite case(s))
-    { "kind": "syntax-mismatch", "path": "**/yaml-test-suite/files/{2JQS,2SXE,4MUZ/00,4MUZ/01,58MP,5MUD,5T43,6M2F,9SA2,CFD4,DBG4,FRK4,HM87/00,K3WX,M2N8/00,NHX8,NJ66,NKF9,S3PD,SM9W/01,UT92}/in.yaml", "contains": "only yamllint calls it invalid", "reason": "YAML 1.2 allows an empty implicit key (a value indicator at the start of an entry), a value indicator directly after a quoted or JSON-like key in a flow mapping, and a colon in anchors and plain scalars in places where PyYAML expects a key. YamlDotNet follows YAML 1.2 and the library accepts the text; PyYAML rejects it." },
-
-    // Colon constructs of YAML 1.2 (6 YAML 1.2 specification example(s))
-    { "kind": "syntax-mismatch", "path": "**/yaml-spec-examples/**/{example-7.10,example-7.17,example-7.21,example-7.3,example-8.18,example-9.4}.yaml", "contains": "only yamllint calls it invalid", "reason": "YAML 1.2 allows an empty implicit key (a value indicator at the start of an entry), a value indicator directly after a quoted or JSON-like key in a flow mapping, and a colon in anchors and plain scalars in places where PyYAML expects a key. YamlDotNet follows YAML 1.2 and the library accepts the text; PyYAML rejects it." },
-
-    // Document markers of YAML 1.2 (6 yaml-test-suite case(s))
-    { "kind": "syntax-mismatch", "path": "**/yaml-test-suite/files/{7Z25,DK3J,FP8R,HWV9,M7A3,QT73}/in.yaml", "contains": "only yamllint calls it invalid", "reason": "YAML 1.2 allows content after a document end marker without a new document start marker, and a document end marker without content. PyYAML requires a document start marker. YamlDotNet follows YAML 1.2 and the library accepts the text." },
-
-    // Document markers of YAML 1.2 (1 YAML 1.2 specification example(s))
-    { "kind": "syntax-mismatch", "path": "**/yaml-spec-examples/**/example-9.3.yaml", "contains": "only yamllint calls it invalid", "reason": "YAML 1.2 allows content after a document end marker without a new document start marker, and a document end marker without content. PyYAML requires a document start marker. YamlDotNet follows YAML 1.2 and the library accepts the text." },
-
-    // Document markers of YAML 1.2 (real-world file)
-    { "kind": "syntax-mismatch", "path": "**/realworld/kubernetes-website/files/content/en/examples/validatingadmissionpolicy/failure-policy-ignore.yaml", "contains": "only yamllint calls it invalid", "reason": "YAML 1.2 allows content after a document end marker without a new document start marker, and a document end marker without content. PyYAML requires a document start marker. YamlDotNet follows YAML 1.2 and the library accepts the text." },
-
-    // Anchor and alias names of YAML 1.2 (3 yaml-test-suite case(s))
-    { "kind": "syntax-mismatch", "path": "**/yaml-test-suite/files/{8XYN,W4TN,W5VH}/in.yaml", "contains": "only yamllint calls it invalid", "reason": "YAML 1.2 allows nearly any non-space character in an anchor or alias name; PyYAML accepts only letters, digits, hyphens, and underscores. YamlDotNet follows YAML 1.2 and the library accepts the text." },
-
-    // Directive spacing (1 yaml-test-suite case(s))
-    { "kind": "syntax-mismatch", "path": "**/yaml-test-suite/files/MUS6/03/in.yaml", "contains": "only yamllint calls it invalid", "reason": "PyYAML expects exactly one space inside a YAML directive; YAML 1.2 allows several white space characters. YamlDotNet follows YAML 1.2 and the library accepts the text." },
-
-    // Flow collection constructs of YAML 1.2 (2 yaml-test-suite case(s))
-    { "kind": "syntax-mismatch", "path": "**/yaml-test-suite/files/{JR7V,WZ62}/in.yaml", "contains": "only yamllint calls it invalid", "reason": "YAML 1.2 allows a question mark inside a plain scalar of a flow collection and a tag without content as a flow entry. PyYAML reads them as syntax errors. YamlDotNet follows YAML 1.2 and the library accepts the text." },
-
-    // Flow collection constructs of YAML 1.2 (1 YAML 1.2 specification example(s))
-    { "kind": "syntax-mismatch", "path": "**/yaml-spec-examples/**/example-7.2.yaml", "contains": "only yamllint calls it invalid", "reason": "YAML 1.2 allows a question mark inside a plain scalar of a flow collection and a tag without content as a flow entry. PyYAML reads them as syntax errors. YamlDotNet follows YAML 1.2 and the library accepts the text." },
-
-    // Known gap: invalid text that the library accepts (2 yaml-test-suite case(s))
-    { "kind": "syntax-mismatch", "path": "**/yaml-test-suite/files/{MUS6/00,Y79Y/003}/in.yaml", "contains": "only yamllint calls it invalid", "reason": "Known gap, not worked around: the YAML specification and yamllint reject this text (a directive with trailing characters, or a tab where the indentation of a flow collection must be spaces), but YamlDotNet accepts it and the library has no check for it. The text is rare and the check would not change what the fixer does." },
 
     // yamllint does not check a comment on the last line of a file without a final line break
     { "kind": "ours-only", "rule": "comments", "path": "**/realworld/istio/files/samples/ambient-argo/istio/tags.yaml", "line": 33, "reason": "yamllint does not report a comment that stands on the last line when the file has no final line break (it finds the comments between tokens, and there is no token after the last line). The library checks every comment, so it reports the missing space before the comment." },

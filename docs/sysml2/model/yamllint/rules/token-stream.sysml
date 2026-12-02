@@ -25,4 +25,6 @@ package YamlLint_TokenStream {
     dependency TokenStream to OtsDependencies::YamlDotNet;
     // The text, the line table, and the conversion of an offset into a position come from the document
     dependency TokenStream to YamlLint_SourceDocument::SourceDocument;
+    // The tokens stop where the scanner of PyYAML would fail, which the strictness unit finds
+    dependency TokenStream to YamlLint_PyYamlStrictness::PyYamlStrictness;
 }
