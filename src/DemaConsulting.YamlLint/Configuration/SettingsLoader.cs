@@ -256,7 +256,8 @@ public static partial class SettingsLoader
         // Drop a byte order mark that survived decoding
         var text = yaml.Length > 0 && yaml[0] == ByteOrderMark ? yaml[1..] : yaml;
         var stream = new YamlStream();
-        var parser = new PositionTrackingParser(new Parser(new StringReader(text)));
+        using var reader = new StringReader(text);
+        var parser = new PositionTrackingParser(new Parser(reader));
         try
         {
             stream.Load(parser);

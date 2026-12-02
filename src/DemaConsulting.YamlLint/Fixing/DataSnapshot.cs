@@ -72,7 +72,8 @@ internal sealed class DataSnapshot
         var builder = new SnapshotBuilder();
         try
         {
-            var parser = new Parser(new StringReader(text));
+            using var reader = new StringReader(text);
+            var parser = new Parser(reader);
             while (parser.MoveNext())
             {
                 builder.Add(parser.Current!);

@@ -96,7 +96,8 @@ internal static partial class SyntaxChecker
         ArgumentNullException.ThrowIfNull(document);
 
         var text = document.Text;
-        var parser = new Parser(new StringReader(text));
+        using var reader = new StringReader(text);
+        var parser = new Parser(reader);
         Mark lastEnd = new(0, 1, 1);
 
         // The collections that are open, each with whether it is a flow collection and where it started

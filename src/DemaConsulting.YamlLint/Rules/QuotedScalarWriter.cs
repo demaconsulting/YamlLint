@@ -146,10 +146,10 @@ internal static class QuotedScalarWriter
 
             // The printable characters of the YAML character set, without the tab and the line breaks
             var code = rune.Value;
-            var printable = (code >= 0x20 && code <= 0x7E)
-                || (code >= 0xA0 && code <= 0xD7FF)
-                || (code >= 0xE000 && code <= 0xFFFD && code != 0xFEFF)
-                || (code >= 0x10000 && code <= 0x10FFFF);
+            var printable = code is (>= 0x20 and <= 0x7E)
+                or (>= 0xA0 and <= 0xD7FF)
+                or (>= 0xE000 and <= 0xFFFD and not 0xFEFF)
+                or (>= 0x10000 and <= 0x10FFFF);
             if (!printable || code is 0x2028 or 0x2029)
             {
                 return null;
