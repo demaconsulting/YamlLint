@@ -10,12 +10,13 @@ hard to see, and one style for the whole project keeps files uniform.
 
 #### Data Model
 
-`IndentationRule` is an internal sealed class that implements `ILintRule`. Its state is the option `spaces` (a whole
-number of at least 1, or no number for `consistent`, the default), the option `indent-sequences` (`true`, the default,
-`false`, `whatever`, or `consistent`, held as the private enumeration `SequenceIndent`), and the option
-`check-multi-line-strings` (default `false`), so the instance is immutable and safe for concurrent use. It exposes a
-static `RuleDescriptor` with the identifier `indentation` that the catalog lists. The rule reads the token view of the
-document (`SourceDocument.Tokens`) and the text, for the scalars that span lines.
+`IndentationRule` is an internal sealed class that implements `IFixableRule` (which extends `ILintRule`). Its state is
+the option `spaces` (a whole number of at least 1, or no number for `consistent`, the default), the option
+`indent-sequences` (`true`, the default, `false`, `whatever`, or `consistent`, held as the private enumeration
+`SequenceIndent`), and the option `check-multi-line-strings` (default `false`), so the instance is immutable and safe
+for concurrent use. It exposes a static `RuleDescriptor` with the identifier `indentation` that the catalog lists. The
+rule reads the token view of the document (`SourceDocument.Tokens`) and the text, for the scalars that span lines. Its
+fixes are in the layout phase, need no data relaxation, and the descriptor states the fixability partial.
 
 The state of one check is kept in a private `Walker` that is created for each document, so nothing that a document shows
 (the number of spaces that `consistent` found, the style that `indent-sequences: consistent` found) reaches the next
@@ -27,6 +28,12 @@ mark, and a block sequence has a flag for a sequence that has no token of its ow
 `IndentedLine` (an internal nested record) is the expected indentation of one line: the line number, the number of
 spaces that the line has, the number that it should have (negative when no number can be right), and whether the line
 continues a scalar. Its `Message` is the text of the finding for a line whose numbers differ.
+
+The fix uses three small internal types of the unit. `IndentationShifts` is what the second walk of the fix records: for
+each line the number of characters that it moves by (negative to the left), the line whose finding causes the move, the
+block scalars (`BlockScalarLines`: the first and last line of the content and the number of spaces of its first line),
+and the lines that start with content with the indentation that they have. `IndentationLineMover` is a static class
+that turns these into edits of the spaces that start the lines, and decides how far the comments move.
 
 #### Key Methods
 
@@ -41,6 +48,34 @@ returning an `IndentedLine` for every line that starts with content, in the orde
 `check-multi-line-strings` is true, for every continuation line of a scalar that has content. This list is the input for
 a fix that re-indents a document: it says, for each line, what the line has and what it should have, so a fixer does not
 have to repeat the computation of the rule. It is internal to the library; the rule itself is the public behavior.
+
+**Analyze(document, context)**: Yields one fix for each finding that `Check` reports, in line order, which returns the
+findings of this analysis so that the report and the fix cannot disagree. The analysis walks the document once as the
+check does. When there is no finding it ends. Otherwise it walks the document a second time with the number of spaces
+and the way of indenting sequences that the first walk settled (2 spaces when the document shows no nested level), and
+with the columns that the tokens will have: the walker keeps, for each line, the number of characters that it moves by,
+and the column of every later token is its column plus the move of its line, so a node that opens on a moved line
+expects its children where the moved line puts them. A decision that depends on the document as it is, such as whether a
+sequence under a key starts at the column of the key, uses the original columns, which the nodes keep next to the moved
+ones. The second walk therefore gives each line the indentation that a check of the fixed text expects, and a second
+pass of the engine finds nothing to do. The lines of a scalar that continues on further lines move as follows. A plain
+or quoted scalar, and a flow collection, moves by the number of characters that its first line moves, or, with
+`check-multi-line-strings`, each continuation line of a plain or quoted scalar is moved to where the check expects it. A
+block scalar moves as a whole by the same number of characters for all its lines, so its relative indentation is kept:
+by the move of its header line, or, with `check-multi-line-strings` and no indentation indicator, by the number of
+characters that puts its first line where the check expects it. A line that consists of spaces only moves when it
+belongs to a block scalar and has more spaces than the content indentation of the scalar, because the spaces beyond that
+are content. A line of a block scalar that is indented differently from the first line of the scalar is reported by the
+check and keeps its place, so its finding has no edit.
+
+A comment on a line of its own moves like the content line that it is indented like (compared with the indentation that
+the lines have in the document as it is): the line after it, or, when that does not match, the line before it, or, when
+neither matches, the line after it; a comment that follows another comment of its own line in the same place moves like
+that comment. A comment that is accepted by `comments-indentation` before the fix, being indented like one of its
+neighbors, is therefore accepted after it, and the two fixes do not undo each other. The edits of the lines that a
+finding moves are all in the fix of that finding, so a block is never moved in parts: the edits of a line belong to the
+last finding at or before the line that causes the move, which is the line whose indentation is wrong. A line that is
+indented with a tab is not moved.
 
 **Check(document)**: Validates the argument when it is called and returns the findings lazily: the lines whose found and
 expected indentation differ, as `wrong indentation: expected N but found M` at the column after the spaces, or `wrong
@@ -84,16 +119,18 @@ is indented or not sets the style of the others.
 
 #### Error Handling
 
-An invalid option is data returned by `Create`. A `null` document throws `ArgumentNullException` when `Check` or
-`GetExpectedIndentation` is called, not when the result is read. Text with a syntax error never throws: the rule checks
-the tokens that the scanner delivered before it stopped. A colon that does not follow a key (the scanner can read one so
-in text that is not valid YAML) opens no value, so the rule does not throw for it; yamllint reports `cannot infer
-indentation: unexpected token` for such a colon, which YamlDotNet never gives, because it makes an empty key for it.
+An invalid option is data returned by `Create`. A `null` document or context throws `ArgumentNullException` when
+`Check`, `Analyze`, or `GetExpectedIndentation` is called, not when the result is read. Text with a syntax error never
+throws: the rule checks the tokens that the scanner delivered before it stopped. A colon that does not follow a key (the
+scanner can read one so in text that is not valid YAML) opens no value, so the rule does not throw for it; yamllint
+reports `cannot infer indentation: unexpected token` for such a colon, which YamlDotNet never gives, because it makes an
+empty key for it.
 
 #### Dependencies
 
 - **RuleOptions** — `OptionReader` to read the options and reject unknown ones, and `RuleCreation` for the result.
-- **SourceDocument** — the document, its text, and its token view.
+- **SourceDocument** — the document, its text, its lines, and its token view, with the comments.
+- **FixableRule** — the fixable rule contract, `RuleFix`, `TextEdit`, `FixPhase`, and `DataRelaxation`.
 - **TokenStream** — the kinds, extents, and positions of the tokens and the limit of the tokens that may be checked.
 - **RuleCatalog** — the `ILintRule`, `RuleFinding`, and `RuleDescriptor` contract.
 
@@ -101,7 +138,8 @@ indentation: unexpected token` for such a colon, which YamlDotNet never gives, b
 
 - **RuleCatalog** — lists the descriptor and creates the rule.
 - **DocumentLinter** (linting subsystem) — runs the rule through the catalog.
-- A fix of the library that re-indents a document calls `GetExpectedIndentation`.
+- The fixing engine (`Fixing` subsystem) calls `Analyze` through the fixable contract.
+- `GetExpectedIndentation` gives tests, and any tool that needs it, the expected indentation of every line.
 
 #### Differences from yamllint
 

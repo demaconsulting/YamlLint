@@ -9,7 +9,14 @@ assert on the findings, written as `line:column message`. The expected findings 
 same texts, which was compared with the tool on those texts, on the YAML files of the repository, and on thousands of
 generated variants of them with changed indentation, with the default options and with several other combinations of the
 three options. Directive comments are applied by the linting engine and are verified in its tests. The expected
-indentation that a fix needs is verified through `GetExpectedIndentation`.
+indentation that a fix needs is verified through `GetExpectedIndentation`. The fix is verified in two ways: the tests of
+the rule analyze a text and apply the edits, and fix it end to end through the public entry point with only this rule
+enabled (`FixSupport`), which also checks that the data that the text loads to is unchanged and that fixing the result
+again changes nothing; the subsystem test of the fixable rules covers the rule through the catalog. The fix was also run
+on a corpus of 4,572 YAML files (real-world files and the YAML test suites) with the default options, with 4 spaces, and
+with the other values of `indent-sequences`, with and without `check-multi-line-strings`, together with
+`comments-indentation`, comparing the data before and after with two YAML loaders; this tool run is a verification
+activity of the repository, not a test of the suite.
 
 #### Test Environment
 
@@ -40,6 +47,12 @@ N/A - standard test environment.
 - A syntax error does not stop the rule from checking the text before it, and a `null` document is rejected.
 - The expected indentation is available for every line, with its marks for continuation lines, and a line for which
   no indentation is right has a negative expected indentation.
+- The fix moves a line to the expected indentation together with the lines nested under it, sets sequences under keys as
+  `indent-sequences` says (2 spaces when the document shows no level), moves comments with the lines they are indented
+  like, moves the lines of multi-line scalars and flow collections with their parent, keeps the relative indentation of
+  the lines of a block scalar, gives no fix for a block scalar line that differs from the first line, fixes every
+  document, keeps the line endings, and leaves clean, disabled, and broken text alone; the data is unchanged.
+- The rule states the fixability partial, the layout phase, and no data relaxation, and rejects null arguments.
 
 #### Test Scenarios
 
@@ -180,3 +193,55 @@ has a negative expected indentation, and its message asks for at least one space
 **IndentationRule_GetExpectedIndentation_NullDocument_ThrowsArgumentNullException**: A null document is rejected by the
 method that gives the expected indentation. This scenario is tested by
 `IndentationRule_GetExpectedIndentation_NullDocument_ThrowsArgumentNullException`.
+
+**IndentationRule_Fix_Mappings_ReindentsBlocksConsistently**: Block mappings that are indented by another number of
+spaces than the option or the first nested level gives are moved level by level, with the children of a moved line.
+This scenario is tested by `IndentationRule_Fix_Mappings_ReindentsBlocksConsistently`.
+
+**IndentationRule_Analyze_Findings_AreFixedByTheEditsOfTheirBlock**: The edits of the lines that belong to a moved line
+are in the fix of the finding of that line. This scenario is tested by
+`IndentationRule_Analyze_Findings_AreFixedByTheEditsOfTheirBlock`.
+
+**IndentationRule_Analyze_CleanText_ReturnsNoFixes**: A text that is indented as required has no fix. This scenario is
+tested by `IndentationRule_Analyze_CleanText_ReturnsNoFixes`.
+
+**IndentationRule_Fix_Sequences_FollowsTheIndentSequencesOption**: Sequences under keys are indented, moved back to the
+key, or left as they are for every value of `indent-sequences`, with their nested content. This scenario is tested by
+`IndentationRule_Fix_Sequences_FollowsTheIndentSequencesOption`.
+
+**IndentationRule_Fix_NoNestedLevelYet_UsesTwoSpaces**: A sequence that has to be indented gets 2 spaces when the
+document shows no other nested level. This scenario is tested by `IndentationRule_Fix_NoNestedLevelYet_UsesTwoSpaces`.
+
+**IndentationRule_Fix_Comments_MoveWithTheContentTheyAreIndentedLike**: Comments before, between, and after the lines
+move with the line that they are indented like, inline comments stay on their line, and consecutive comments move
+together. This scenario is tested by `IndentationRule_Fix_Comments_MoveWithTheContentTheyAreIndentedLike`.
+
+**IndentationRule_Fix_WithCommentsIndentation_ReachesAStableText**: With the rule `comments-indentation` enabled too,
+the fix reaches a text that both rules accept, and a second run changes nothing. This scenario is tested by
+`IndentationRule_Fix_WithCommentsIndentation_ReachesAStableText`.
+
+**IndentationRule_Fix_MultiLineScalarsAndFlows_MoveWithTheirParent**: Block scalars (literal, folded, kept, and with an
+indentation indicator), plain and quoted scalars that span lines, and flow sequences and mappings that span lines move
+with their key and keep their relative indentation. This scenario is tested by
+`IndentationRule_Fix_MultiLineScalarsAndFlows_MoveWithTheirParent`.
+
+**IndentationRule_Fix_CheckMultiLineStrings_AlignsScalarsAndKeepsBlockScalarContent**: With `check-multi-line-strings`,
+a block scalar moves as a whole to the expected indentation of its first line, and the continuation lines of plain and
+quoted scalars are aligned. This scenario is tested by
+`IndentationRule_Fix_CheckMultiLineStrings_AlignsScalarsAndKeepsBlockScalarContent`.
+
+**IndentationRule_Analyze_BlockScalarLineOfOtherIndentation_HasNoFix**: A line of a block scalar that is indented
+differently from its first line is reported and has no edit. This scenario is tested by
+`IndentationRule_Analyze_BlockScalarLineOfOtherIndentation_HasNoFix`.
+
+**IndentationRule_Fix_CrlfAndSeveralDocuments_KeepsEndingsAndFixesEachDocument**: Every document of a stream is fixed
+and carriage return line feed endings stay. This scenario is tested by
+`IndentationRule_Fix_CrlfAndSeveralDocuments_KeepsEndingsAndFixesEachDocument`.
+
+**IndentationRule_Fix_CleanDisabledOrBrokenText_IsNotChanged**: Empty text, text that is indented as required, a region
+in which the rule is disabled by a directive, and text with a syntax error are not changed. This scenario is tested by
+`IndentationRule_Fix_CleanDisabledOrBrokenText_IsNotChanged`.
+
+**IndentationRule_Analyze_Contract_PhaseRelaxationAndNullArguments**: The fixes are in the layout phase without a data
+relaxation, the descriptor states the fixability partial, and a null document or context is rejected by the call. This
+scenario is tested by `IndentationRule_Analyze_Contract_PhaseRelaxationAndNullArguments`.

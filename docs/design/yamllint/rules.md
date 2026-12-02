@@ -240,8 +240,8 @@ unchanged. `KeyDuplicatesRule` and `KeyOrderingRule` read the mappings and keys 
 `ScalarQuoting` whether a string needs quotes; `ScalarQuoting` scans a candidate text with the YAML scanner, so it uses
 YamlDotNet too. These rules, and `MappingKeyReader` and the anchor map, also give a later fix the data that it needs:
 the entries of a mapping with the token indexes of their keys, values, and ends, the declarations of anchors and the
-aliases that refer to them, and the strings whose quoting is wrong, with the quotes that are allowed. None of the nine
-rules `indentation`, `truthy`, `octal-values`, `float-values`, `empty-values`, `anchors`, `key-duplicates`,
+aliases that refer to them, and the strings whose quoting is wrong, with the quotes that are allowed. None of the eight
+rules `truthy`, `octal-values`, `float-values`, `empty-values`, `anchors`, `key-duplicates`,
 `key-ordering`, and `quoted-strings` implements `IFixableRule` yet, so the descriptors of these rules state no
 fixability and `--fix` leaves their problems.
 

@@ -18,6 +18,8 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using DemaConsulting.YamlLint.Configuration;
+using DemaConsulting.YamlLint.Fixing;
 using DemaConsulting.YamlLint.Rules;
 using DemaConsulting.YamlLint.Tests.TestSupport;
 
@@ -845,6 +847,329 @@ public class IndentationRuleTests
         // Act and assert: the call throws
         var exception = Assert.Throws<ArgumentNullException>(() => rule.GetExpectedIndentation(null!));
         Assert.Equal("document", exception.ParamName);
+    }
+
+    /// <summary>
+    ///     Fixes a text with only the indentation rule enabled, with the given options, and checks that the data is
+    ///     unchanged and that fixing again changes nothing.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="spaces">The value of <c>spaces</c>: a whole number or <c>consistent</c>.</param>
+    /// <param name="sequences">The value of <c>indent-sequences</c>.</param>
+    /// <param name="strings">The value of <c>check-multi-line-strings</c>.</param>
+    /// <returns>The fixed file.</returns>
+    private static FixedFile FixIndentation(
+        string text,
+        string spaces = "consistent",
+        string sequences = "true",
+        bool strings = false) =>
+        FixSupport.FixOnly(
+            text,
+            "indentation",
+            ("spaces", int.TryParse(spaces, out var number) ? OptionValue.Integer(number) : OptionValue.Text(spaces)),
+            ("indent-sequences", sequences switch
+            {
+                "true" => OptionValue.Boolean(true),
+                "false" => OptionValue.Boolean(false),
+                _ => OptionValue.Text(sequences)
+            }),
+            ("check-multi-line-strings", OptionValue.Boolean(strings)));
+
+    /// <summary>
+    ///     Validates that the fix moves a block with the line that moves: the children keep their place relative
+    ///     to the parent, and every level gets the number of spaces of the option.
+    /// </summary>
+    [Theory]
+    [InlineData("a:\n  b:\n    c: 1\n    d: 2\n  e: 3\n", "4", "true", "a:\n    b:\n        c: 1\n        d: 2\n    e: 3\n")]
+    [InlineData("a:\n    b: 1\nc:\n  d: 2\n", "consistent", "true", "a:\n    b: 1\nc:\n    d: 2\n")]
+    [InlineData("a:\n  b: 1\nc:\n    d:\n      e: 2\n", "consistent", "true", "a:\n  b: 1\nc:\n  d:\n    e: 2\n")]
+    [InlineData("  a: 1\n  b: 2\n", "consistent", "true", "a: 1\nb: 2\n")]
+    [InlineData("a:\n b: 1\n", "2", "true", "a:\n  b: 1\n")]
+    [InlineData("a: &x\n    b: 1\n", "2", "true", "a: &x\n  b: 1\n")]
+    [InlineData("? a\n:\n    b: 1\n", "2", "true", "? a\n:\n  b: 1\n")]
+    public void IndentationRule_Fix_Mappings_ReindentsBlocksConsistently(string text, string spaces, string sequences, string expected)
+    {
+        // Arrange: block mappings whose levels are indented by another number of spaces than the rule requires
+
+        // Act: fix with only this rule enabled
+        var fixedFile = FixIndentation(text, spaces, sequences);
+
+        // Assert: every level has the required indentation, the children moved with their parents, nothing remains
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+    }
+
+    /// <summary>
+    ///     Validates that the fix indents, un-indents, or accepts the sequences under mapping keys as the option
+    ///     <c>indent-sequences</c> says, and moves what is nested in the entries with them.
+    /// </summary>
+    [Theory]
+    [InlineData("a:\n- b\n- c\n", "consistent", "true", "a:\n  - b\n  - c\n")]
+    [InlineData("a:\n- b: 1\n  c: 2\nd: 3\n", "4", "true", "a:\n    - b: 1\n      c: 2\nd: 3\n")]
+    [InlineData("a:\n  - b\n  - c\nd: 1\n", "2", "false", "a:\n- b\n- c\nd: 1\n")]
+    [InlineData("a:\n    - b: 1\n      c: 2\n", "2", "false", "a:\n- b: 1\n  c: 2\n")]
+    [InlineData("a:\n  - b\nc:\n- d\n", "consistent", "consistent", "a:\n  - b\nc:\n  - d\n")]
+    [InlineData("a:\n- b\nc:\n  - d\n", "consistent", "consistent", "a:\n- b\nc:\n- d\n")]
+    [InlineData("a:\n  - b\nc:\n      - d\n", "consistent", "whatever", "a:\n  - b\nc:\n  - d\n")]
+    [InlineData("a:\n  - b\nc:\n- d\n", "2", "whatever", "a:\n  - b\nc:\n- d\n")]
+    public void IndentationRule_Fix_Sequences_FollowsTheIndentSequencesOption(string text, string spaces, string sequences, string expected)
+    {
+        // Arrange: sequences under keys in the styles that the option accepts and rejects
+
+        // Act: fix with only this rule enabled
+        var fixedFile = FixIndentation(text, spaces, sequences);
+
+        // Assert: the sequences have the style that the option requires, and nothing remains
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+        Assert.All(fixedFile.AppliedFixes, applied => Assert.Equal("indentation", applied.RuleId));
+    }
+
+    /// <summary>
+    ///     Validates that a sequence that has to be indented gets 2 spaces when the document shows no nested level
+    ///     that the number of spaces could be taken from.
+    /// </summary>
+    [Fact]
+    public void IndentationRule_Fix_NoNestedLevelYet_UsesTwoSpaces()
+    {
+        // Arrange: a document whose only nested level is a sequence that is not indented
+        var text = Yaml.Lines("a:", "- b: 1", "  c: 2", "- d");
+
+        // Act: fix with the defaults of the rule, which take the spaces from the document
+        var fixedFile = FixIndentation(text);
+
+        // Assert: the sequence is indented by 2 spaces, with what is nested in its entries
+        Assert.Equal(Yaml.Lines("a:", "  - b: 1", "    c: 2", "  - d"), fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+    }
+    /// <summary>
+    ///     Validates that comments on lines of their own move with the content line that they are indented like,
+    ///     so that the fixed point is stable with the rule <c>comments-indentation</c>.
+    /// </summary>
+    [Theory]
+    [InlineData("a:\n    # about b\n    b: 1\n", "a:\n  # about b\n  b: 1\n")]
+    [InlineData("a:\n    b: 1\n    # end of a\nc: 2\n", "a:\n  b: 1\n  # end of a\nc: 2\n")]
+    [InlineData("a:\n    b: 1\n# about c\nc:\n    d: 2\n", "a:\n  b: 1\n# about c\nc:\n  d: 2\n")]
+    [InlineData("a:\n    # first\n    # second\n    b:\n        c: 1\n", "a:\n  # first\n  # second\n  b:\n    c: 1\n")]
+    [InlineData("a:\n    b: 1 # inline\n", "a:\n  b: 1 # inline\n")]
+    [InlineData("# top\na:\n    b: 1\n", "# top\na:\n  b: 1\n")]
+    [InlineData("a:\n    b: 1\n    # last\n", "a:\n  b: 1\n  # last\n")]
+    public void IndentationRule_Fix_Comments_MoveWithTheContentTheyAreIndentedLike(string text, string expected)
+    {
+        // Arrange: comments before, between, and after nested content
+
+        // Act: fix with only this rule enabled
+        var fixedFile = FixIndentation(text, "2");
+
+        // Assert: the comments moved with their lines and nothing remains
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+    }
+
+    /// <summary>
+    ///     Validates that fixing with both comment and indentation rules enabled reaches a text that both accept,
+    ///     and that the comments of a misindented text are not moved against each other.
+    /// </summary>
+    [Fact]
+    public void IndentationRule_Fix_WithCommentsIndentation_ReachesAStableText()
+    {
+        // Arrange: a text with misindented content and misindented comments in several places
+        var text = Yaml.Lines(
+            "a:",
+            "      # before b",
+            "    b: 1",
+            "       # between",
+            "    c:",
+            "        - d",
+            "     # after d",
+            "        - e",
+            "# end");
+        var settings = FixSupport.Only("indentation", ("spaces", OptionValue.Integer(2)))
+            .WithRule("comments-indentation", RuleSettings.Enable(RuleLevel.Error));
+
+        // Act: fix with both rules enabled
+        var fixedFile = FixSupport.FixChecked(text, settings);
+
+        // Assert: both rules accept the result, which keeps the comments with the content they are close to
+        Assert.Empty(fixedFile.RemainingProblems);
+        Assert.Equal(
+            Yaml.Lines(
+                "a:",
+                "  # before b",
+                "  b: 1",
+                "  # between",
+                "  c:",
+                "    - d",
+                "    # after d",
+                "    - e",
+                "# end"),
+            fixedFile.FixedText);
+    }
+
+    /// <summary>
+    ///     Validates that the lines of a scalar that continues on further lines, and a block scalar, move with
+    ///     their parent and keep their relative indentation.
+    /// </summary>
+    [Theory]
+    [InlineData("a:\n    b: |\n        x\n          y\n    c: 1\n", "a:\n  b: |\n      x\n        y\n  c: 1\n")]
+    [InlineData("a:\n    b: >\n        x\n\n        y\n    c: 1\n", "a:\n  b: >\n      x\n\n      y\n  c: 1\n")]
+    [InlineData("a:\n    b: |+\n        x\n          \n    c: 1\n", "a:\n  b: |+\n      x\n        \n  c: 1\n")]
+    [InlineData("a:\n    b: |2\n          x\n    c: 1\n", "a:\n  b: |2\n        x\n  c: 1\n")]
+    [InlineData("a:\n    b: one\n       two\n    c: 1\n", "a:\n  b: one\n     two\n  c: 1\n")]
+    [InlineData("a:\n    b: \"one\n       two\"\n    c: 1\n", "a:\n  b: \"one\n     two\"\n  c: 1\n")]
+    [InlineData("a:\n    b: [1,\n       2]\n    c: 1\n", "a:\n  b: [1,\n      2]\n  c: 1\n")]
+    [InlineData("a:\n    b: {x: 1,\n         y: 2\n    }\n", "a:\n  b: {x: 1,\n      y: 2\n  }\n")]
+    public void IndentationRule_Fix_MultiLineScalarsAndFlows_MoveWithTheirParent(string text, string expected)
+    {
+        // Arrange: block scalars, multi-line scalars, and flow collections that span lines under a misindented key
+
+        // Act: fix with only this rule enabled
+        var fixedFile = FixIndentation(text, "2");
+
+        // Assert: the lines moved by the same number of characters as the key, so the data is unchanged
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+        Assert.NotEmpty(fixedFile.AppliedFixes);
+    }
+
+    /// <summary>
+    ///     Validates that, with <c>check-multi-line-strings</c>, a block scalar moves as a whole to where the check
+    ///     expects its first line, that the continuation lines of other scalars are aligned, and that a line of a
+    ///     block scalar that is indented differently from the first one stays reported.
+    /// </summary>
+    [Fact]
+    public void IndentationRule_Fix_CheckMultiLineStrings_AlignsScalarsAndKeepsBlockScalarContent()
+    {
+        // Arrange: a block scalar, a plain scalar, and a quoted scalar that are not indented as the check expects
+        var text = Yaml.Lines("a:", "  b: |", "        x", "          y", "  c: one", "   two", "  d: \"q", "    r\"");
+
+        // Act: fix with the check of multi-line strings
+        var fixedFile = FixIndentation(text, "2", strings: true);
+
+        // Assert: the block scalar moved as a whole, so the more indented line stays reported, the others are aligned
+        Assert.Empty(fixedFile.RefusedFixes);
+        Assert.Equal(Yaml.Lines("a:", "  b: |", "    x", "      y", "  c: one", "     two", "  d: \"q", "      r\""), fixedFile.FixedText);
+        var problem = Assert.Single(fixedFile.RemainingProblems);
+        Assert.Equal(4, problem.Line);
+        Assert.False(problem.Fixable);
+    }
+
+    /// <summary>
+    ///     Validates that the fix gives the same result for carriage return line feed endings, keeps them, and
+    ///     fixes every document of a stream.
+    /// </summary>
+    [Fact]
+    public void IndentationRule_Fix_CrlfAndSeveralDocuments_KeepsEndingsAndFixesEachDocument()
+    {
+        // Arrange: three documents, the first of which is indented with four spaces, with carriage returns
+        var text = Yaml.LinesCrlf("a:", "    b: 1", "---", "c:", "  d:", "      - e", "...", "---", "f: 1");
+
+        // Act: fix with the spaces that the first document shows
+        var fixedFile = FixIndentation(text);
+
+        // Assert: every document uses the number of spaces of the first one, and the endings are untouched
+        Assert.Equal(Yaml.LinesCrlf("a:", "    b: 1", "---", "c:", "    d:", "        - e", "...", "---", "f: 1"), fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+    }
+
+    /// <summary>
+    ///     Validates that text that is already indented as required, empty text, text that the rule is disabled
+    ///     for by a directive, and text with a syntax error are not changed.
+    /// </summary>
+    [Theory]
+    [InlineData("")]
+    [InlineData("a:\n  b: 1\n  c:\n    - d\n")]
+    [InlineData("# only a comment\n")]
+    [InlineData("# yamllint disable rule:indentation\na:\n    b: 1\nc:\n  d: 1\n")]
+    [InlineData("a:\n    b: 1\nc: [1\n")]
+    [InlineData("a:\n    b: 1\n  c: 2\n")]
+    public void IndentationRule_Fix_CleanDisabledOrBrokenText_IsNotChanged(string text)
+    {
+        // Arrange: text that has nothing to fix or must not be fixed
+
+        // Act: fix with only this rule enabled
+        var fixedFile = FixIndentation(text);
+
+        // Assert: the text is the same
+        Assert.Equal(text, fixedFile.FixedText);
+        Assert.Empty(fixedFile.AppliedFixes);
+    }
+
+    /// <summary>
+    ///     Validates the contract of a fixable rule: layout phase, no relaxation, the fixability partial, and null
+    ///     arguments rejected.
+    /// </summary>
+    [Fact]
+    public void IndentationRule_Analyze_Contract_PhaseRelaxationAndNullArguments()
+    {
+        // Arrange: the rule and a document
+        var rule = RuleFixing.Create(IndentationRule.Descriptor);
+        var document = SourceDocument.Create("a: 1\n");
+
+        // Act and assert: phase, relaxation, fixability, and the named null arguments
+        Assert.Equal(FixPhase.Layout, rule.Phase);
+        Assert.Equal(DataRelaxation.None, rule.Relaxation);
+        Assert.Equal(RuleFixability.Partial, IndentationRule.Descriptor.Fixability);
+        Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!, FixContext.Default)).ParamName);
+        Assert.Equal("context", Assert.Throws<ArgumentNullException>(() => rule.Analyze(document, null!)).ParamName);
+    }
+
+    /// <summary>
+    ///     Validates that the fixes are the findings of the check, one for each, that the edits of a block belong
+    ///     to the finding that moves it, and that a finding that cannot be fixed has no edits.
+    /// </summary>
+    [Fact]
+    public void IndentationRule_Analyze_Findings_AreFixedByTheEditsOfTheirBlock()
+    {
+        // Arrange: a misindented block whose child is not reported itself
+        var text = Yaml.Lines("a:", "    b:", "      c: 1", "      d: 2", "e: 3");
+
+        // Act: analyze with the number of spaces 2 (the helper also compares with Check)
+        var fixes = RuleFixing.Analyze(IndentationRule.Descriptor, text, RuleFixing.Int("spaces", 2));
+
+        // Assert: one fix for the finding, whose edits move the three lines of the block
+        var fix = Assert.Single(fixes);
+        Assert.Equal(2, fix.Finding.Line);
+        Assert.Equal(3, fix.Edits.Count);
+        Assert.Equal(Yaml.Lines("a:", "  b:", "    c: 1", "    d: 2", "e: 3"), RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates that a line of a block scalar that is indented differently from the first line of the scalar
+    ///     is reported with the check of multi-line strings and has no fix.
+    /// </summary>
+    [Fact]
+    public void IndentationRule_Analyze_BlockScalarLineOfOtherIndentation_HasNoFix()
+    {
+        // Arrange: a block scalar whose second line is indented deeper than its first
+        var text = Yaml.Lines("a:", "  b: |", "    x", "      y");
+
+        // Act: analyze with the check of multi-line strings
+        var fixes = RuleFixing.Analyze(
+            IndentationRule.Descriptor,
+            text,
+            RuleFixing.Int("spaces", 2),
+            RuleFixing.Bool("check-multi-line-strings", true));
+
+        // Assert: the line is reported and cannot be fixed, because its relative indentation is data
+        var fix = Assert.Single(fixes);
+        Assert.Equal(4, fix.Finding.Line);
+        Assert.False(fix.IsFixable);
+    }
+
+    /// <summary>
+    ///     Validates that a text that has no finding has no fix.
+    /// </summary>
+    [Fact]
+    public void IndentationRule_Analyze_CleanText_ReturnsNoFixes()
+    {
+        // Arrange: a text that is indented as required
+
+        // Act: analyze
+        var fixes = RuleFixing.Analyze(IndentationRule.Descriptor, Yaml.Lines("a:", "  - b", "  - c"));
+
+        // Assert: nothing to fix
+        Assert.Empty(fixes);
     }
 }
 

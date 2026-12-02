@@ -43,6 +43,7 @@ table in [[rules]].
 | `brackets` | partial | A sequence that `forbid` rejects. |
 | `comments` | yes | |
 | `comments-indentation` | yes | |
+| `indentation` | partial | A line of a block scalar that is indented differently from the first line. |
 | `syntax` | no | Everything: a syntax error is never fixed. |
 
 **Refused fixes.** A fix that would change what the file loads to is not
@@ -54,7 +55,7 @@ is such a case; the command from
 [[#refused]]
 removes the first marker and refuses the second.
 
-**Not yet fixable.** The 9 rules `indentation`, `truthy`, `octal-values`,
+**Not yet fixable.** The 8 rules `truthy`, `octal-values`,
 `float-values`, `empty-values`, `key-duplicates`, `key-ordering`,
 `quoted-strings`, and `anchors` are checked (see [[rules]]) but not yet fixed:
 `yamllint --fix` leaves their problems in the file and reports them, and

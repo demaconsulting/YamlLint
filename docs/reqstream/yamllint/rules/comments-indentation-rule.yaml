@@ -187,6 +187,28 @@ sections:
                   - CommentsIndentationRule_Analyze_ConsecutiveComments_FollowTheFirstOne
                   - CommentsIndentationRule_Analyze_SecondCommentAfterBlockScalar_IsChecked
 
+              - id: YamlLint-CommentsIndentationRule-FixRun
+                title: >-
+                  The CommentsIndentationRule shall include in the fix of a comment that it moves the edits that move
+                  the following comments that are accepted only because they are indented like it, so that a run of
+                  comments is fixed in one pass.
+                justification: |
+                  A comment has to be indented like the comment before it, so a run of comments that moves in parts
+                  needs one pass for each comment.
+                tests:
+                  - CommentsIndentationRule_Analyze_CommentsThatFollowAMovedComment_MoveWithIt
+
+              - id: YamlLint-CommentsIndentationRule-FixEndOfText
+                title: >-
+                  The CommentsIndentationRule shall add the line break at the end of a text that does not end with one
+                  in the fix of a comment at the end of that text, and indent the comment as it would be indented with
+                  the line break.
+                justification: |
+                  The content after such a comment is the end of the text, which moves with the comment, so no
+                  indentation of the comment would ever be accepted without the line break.
+                tests:
+                  - CommentsIndentationRule_Analyze_CommentAtEndWithoutFinalLineBreak_AddsTheLineBreak
+
               - id: YamlLint-CommentsIndentationRule-FixFixability
                 title: >-
                   The CommentsIndentationRule shall state its fixability as full.

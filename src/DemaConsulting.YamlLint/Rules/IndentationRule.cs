@@ -50,8 +50,19 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         re-indent a document. The rule instance is immutable and safe for concurrent use; it is synchronous and
 ///         cannot be canceled.
 ///     </para>
+///     <para>
+///         The fix walks the document a second time with the number of spaces and the way of indenting sequences
+///         that the first walk settled, and with the columns of the tokens as they will be after the fix: a line
+///         moves to the indentation that its enclosing nodes now expect, and everything that belongs to the line
+///         moves with it. These are the lines of a scalar that continues on further lines (a block scalar keeps its
+///         relative indentation), and the comments on lines of their own, which move with the content line that
+///         they are indented like (the one after them, or else the one before them). The findings that are
+///         moved together are one fix, so a block is never half moved. A line of a block scalar that is indented
+///         differently from the first line of the scalar is reported with <c>check-multi-line-strings</c> but has
+///         no fix, because the relative indentation of the lines of a block scalar is data.
+///     </para>
 /// </remarks>
-internal sealed class IndentationRule : ILintRule
+internal sealed class IndentationRule : IFixableRule
 {
     /// <summary>
     ///     The name of the word for the number of spaces taken from the document.
@@ -64,6 +75,11 @@ internal sealed class IndentationRule : ILintRule
     ///     indentation of the sequence wrong, and the finding says "expected at least" instead of a number.
     /// </summary>
     private const int UnknownIndent = -1;
+
+    /// <summary>
+    ///     The number of spaces that the fix uses when the document does not show any nested level.
+    /// </summary>
+    private const int DefaultSpaces = 2;
 
     /// <summary>
     ///     The number of spaces of each level, or <see langword="null"/> to take it from the document.
@@ -158,10 +174,16 @@ internal sealed class IndentationRule : ILintRule
         };
         var checkStrings = reader.ReadBoolean("check-multi-line-strings", false);
         return RuleCreation.FromReader(reader, () => new IndentationRule(spaces, sequences, checkStrings));
-    });
+    }, RuleFixability.Partial);
 
     /// <inheritdoc/>
     public string Id => "indentation";
+
+    /// <inheritdoc/>
+    public FixPhase Phase => FixPhase.Layout;
+
+    /// <inheritdoc/>
+    public DataRelaxation Relaxation => DataRelaxation.None;
 
     /// <inheritdoc/>
     public IEnumerable<RuleFinding> Check(SourceDocument document)
@@ -171,6 +193,14 @@ internal sealed class IndentationRule : ILintRule
         return GetExpectedIndentation(document)
             .Where(line => line.Found != line.Expected)
             .Select(line => new RuleFinding(line.Line, line.Found + 1, line.Message));
+    }
+
+    /// <inheritdoc/>
+    public IEnumerable<RuleFix> Analyze(SourceDocument document, FixContext context)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(context);
+        return AnalyzeLines(document);
     }
 
     /// <summary>
@@ -186,8 +216,46 @@ internal sealed class IndentationRule : ILintRule
     internal IReadOnlyList<IndentedLine> GetExpectedIndentation(SourceDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
-        var walker = new Walker(document, _spaces, _indentSequences, _checkMultiLineStrings);
+        var walker = new Walker(document, _spaces, _indentSequences, _checkMultiLineStrings, false);
         return walker.Run();
+    }
+
+    /// <summary>
+    ///     Finds the lines with a wrong indentation and the edits that re-indent them.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <returns>The fixes in line order, one for each finding.</returns>
+    private IEnumerable<RuleFix> AnalyzeLines(SourceDocument document)
+    {
+        var walker = new Walker(document, _spaces, _indentSequences, _checkMultiLineStrings, false);
+        var findings = walker.Run()
+            .Where(line => line.Found != line.Expected)
+            .OrderBy(line => line.Line)
+            .ToList();
+        if (findings.Count == 0)
+        {
+            return [];
+        }
+
+        // The second walk uses what the first one settled, and the columns that the tokens will have
+        var fixWalker = new Walker(document, walker.Spaces ?? DefaultSpaces, walker.Sequences, _checkMultiLineStrings, true);
+        fixWalker.Run();
+        var planned = IndentationLineMover.Plan(document, fixWalker.GetShifts());
+
+        // The edits of a line belong to the last finding at or before the line that causes them, so that the
+        // lines of a block move with the finding that moves the block
+        var groups = new List<TextEdit>[findings.Count];
+        foreach (var (owner, edit) in planned)
+        {
+            var index = findings.FindLastIndex(finding => finding.Line <= owner);
+            (groups[Math.Max(index, 0)] ??= []).Add(edit);
+        }
+
+        return findings.Select((finding, index) =>
+        {
+            var result = new RuleFinding(finding.Line, finding.Found + 1, finding.Message);
+            return groups[index] is { Count: > 0 } edits ? new RuleFix(result, edits) : RuleFix.Unfixable(result);
+        });
     }
 
 
@@ -223,6 +291,7 @@ internal sealed class IndentationRule : ILintRule
         {
             Kind = kind;
             Indent = indent;
+            RawIndent = indent;
             LineIndent = lineIndent;
         }
 
@@ -235,6 +304,12 @@ internal sealed class IndentationRule : ILintRule
         ///     Gets the indentation that the lines of the node have.
         /// </summary>
         public int Indent { get; }
+
+        /// <summary>
+        ///     Gets the indentation that the lines of the node have in the document as it is, which differs from
+        ///     <see cref="Indent"/> only while the fix walks the document with the columns that it will have.
+        /// </summary>
+        public int RawIndent { get; init; }
 
         /// <summary>
         ///     Gets the indentation of the line that opened a flow collection.
@@ -305,20 +380,69 @@ internal sealed class IndentationRule : ILintRule
         private int _currentLineIndent;
 
         /// <summary>
+        ///     Whether the walk is the one of the fix: it uses the columns that the tokens will have after the
+        ///     lines before them are moved, and records how far each line moves.
+        /// </summary>
+        private readonly bool _fixing;
+
+        /// <summary>
+        ///     The number of characters that each line moves by, for the lines whose content the fix moves.
+        /// </summary>
+        private readonly Dictionary<int, int> _deltas = [];
+
+        /// <summary>
+        ///     For each line that moves, the line whose finding causes the move.
+        /// </summary>
+        private readonly Dictionary<int, int> _owners = [];
+
+        /// <summary>
+        ///     The lines of the block scalars, which hold content that is spaces.
+        /// </summary>
+        private readonly List<BlockScalarLines> _blocks = [];
+
+        /// <summary>
         ///     Initializes a new instance of the <see cref="Walker"/> class.
         /// </summary>
         /// <param name="document">The document to walk.</param>
         /// <param name="spaces">The number of spaces of each level, or <see langword="null"/> to take it from the document.</param>
         /// <param name="indentSequences">How a block sequence that is the value of a mapping key is indented.</param>
         /// <param name="checkMultiLineStrings">Whether the continuation lines of multi-line scalars are checked.</param>
-        public Walker(SourceDocument document, int? spaces, SequenceIndent indentSequences, bool checkMultiLineStrings)
+        /// <param name="fixing">Whether the walk plans the fix.</param>
+        public Walker(
+            SourceDocument document,
+            int? spaces,
+            SequenceIndent indentSequences,
+            bool checkMultiLineStrings,
+            bool fixing)
         {
             _document = document;
             _stream = document.Tokens;
             _spaces = spaces;
             _indentSequences = indentSequences;
             _checkMultiLineStrings = checkMultiLineStrings;
+            _fixing = fixing;
         }
+
+        /// <summary>
+        ///     Gets the number of spaces of each level as the walk settled it, or <see langword="null"/> when the
+        ///     document shows no nested level.
+        /// </summary>
+        public int? Spaces => _spaces;
+
+        /// <summary>
+        ///     Gets the way of indenting sequences as the walk settled it.
+        /// </summary>
+        public SequenceIndent Sequences => _indentSequences;
+
+        /// <summary>
+        ///     Gets the line moves that the walk recorded.
+        /// </summary>
+        /// <returns>The moves; only meaningful for the walk of the fix.</returns>
+        public IndentationShifts GetShifts() => new(
+            _deltas,
+            _owners,
+            _blocks,
+            _lines.Where(line => !line.IsContinuation).OrderBy(line => line.Line).ToList());
 
         /// <summary>
         ///     Gets the innermost open node.
@@ -360,9 +484,16 @@ internal sealed class IndentationRule : ILintRule
                 CheckFirstInLine(token, found);
             }
 
-            if (token.Kind == TokenKind.Scalar && _checkMultiLineStrings)
+            if (token.Kind == TokenKind.Scalar)
             {
-                CheckScalar(token);
+                if (_fixing)
+                {
+                    PlanScalar(token);
+                }
+                else if (_checkMultiLineStrings)
+                {
+                    CheckScalar(token);
+                }
             }
 
             if (visible)
@@ -370,13 +501,22 @@ internal sealed class IndentationRule : ILintRule
                 _currentLine = RealEndLine(token);
                 if (firstInLine)
                 {
-                    _currentLineIndent = found;
+                    _currentLineIndent = found + _deltas.GetValueOrDefault(token.Start.Line);
                 }
             }
 
             Open(token, previous, next, afterNext);
             Close(token, next);
         }
+
+        /// <summary>
+        ///     Gets the column of a token, counted from 0, as it is in the document, or, in the walk of the fix,
+        ///     as it will be after the line of the token moves.
+        /// </summary>
+        /// <param name="token">The token.</param>
+        /// <returns>The column.</returns>
+        private int Col(SourceToken token) =>
+            token.Start.Column - 1 + (_fixing ? _deltas.GetValueOrDefault(token.Start.Line) : 0);
 
         /// <summary>
         ///     Records the indentation of the line that a token starts.
@@ -396,6 +536,11 @@ internal sealed class IndentationRule : ILintRule
             }
 
             _lines.Add(new IndentedLine(token.Start.Line, found, expected, false));
+            if (_fixing)
+            {
+                _deltas[token.Start.Line] = expected < 0 ? 0 : expected - found;
+                _owners[token.Start.Line] = token.Start.Line;
+            }
         }
 
         /// <summary>
@@ -484,13 +629,98 @@ internal sealed class IndentationRule : ILintRule
         /// <param name="token">The scalar token.</param>
         private void CheckScalar(SourceToken token)
         {
+            int? expected = null;
+            foreach (var (line, indent) in ContinuationLines(token))
+            {
+                expected ??= ExpectedScalarIndent(token, indent);
+                _lines.Add(new IndentedLine(line, indent, expected.Value, true));
+            }
+        }
+
+        /// <summary>
+        ///     Plans how far the lines that follow the first line of a scalar move: a block scalar keeps the
+        ///     relative indentation of its lines, and the lines of the other scalars follow the line of the scalar
+        ///     or, when the continuation lines are checked, are indented as the check expects.
+        /// </summary>
+        /// <param name="token">The scalar token.</param>
+        private void PlanScalar(SourceToken token)
+        {
             if (token.Start.Line == token.End.Line)
             {
                 return;
             }
 
-            var text = _document.Text;
+            var lines = ContinuationLines(token).ToList();
+            var isBlock = token.ScalarStyle is TokenScalarStyle.Literal or TokenScalarStyle.Folded;
+
+            // The spaces on the last lines of a block scalar can be content (when the line breaks are kept)
+            var lastLine = RealEndLine(token);
+            if (isBlock)
+            {
+                var endLine = token.End.Column == 1 ? token.End.Line - 1 : token.End.Line;
+                lastLine = Math.Max(token.Start.Line, endLine);
+            }
+            var startDelta = _deltas.GetValueOrDefault(token.Start.Line);
+            var blockDelta = startDelta;
+            var blockOwner = token.Start.Line;
+            if (isBlock)
+            {
+                // The checked block scalar moves as a whole until its first line is where the check expects it;
+                // an indentation indicator is relative to the parent, so the scalar then moves with the parent
+                if (_checkMultiLineStrings && lines.Count > 0 && !HasIndentationIndicator(token))
+                {
+                    var expectedFirst = ExpectedScalarIndent(token, lines[0].Indent);
+                    blockDelta = expectedFirst < 0 ? startDelta : expectedFirst - lines[0].Indent;
+                    blockOwner = lines[0].Line;
+                }
+
+                _blocks.Add(new BlockScalarLines(token.Start.Line + 1, lastLine, lines.Count > 0 ? lines[0].Indent : int.MaxValue));
+            }
+
             int? expected = null;
+            var indents = lines.ToDictionary(entry => entry.Line, entry => entry.Indent);
+            for (var line = token.Start.Line + 1; line <= lastLine; line++)
+            {
+                var delta = blockDelta;
+                var owner = blockOwner;
+                if (!isBlock && _checkMultiLineStrings && indents.TryGetValue(line, out var indent))
+                {
+                    expected ??= ExpectedScalarIndent(token, indent);
+                    delta = expected.Value - indent;
+                    owner = line;
+                }
+
+                _deltas[line] = delta;
+                _owners[line] = owner;
+            }
+        }
+
+        /// <summary>
+        ///     Determines whether a block scalar has an indentation indicator in its header.
+        /// </summary>
+        /// <param name="token">The block scalar token.</param>
+        /// <returns><see langword="true"/> when a digit follows the style indicator.</returns>
+        private bool HasIndentationIndicator(SourceToken token)
+        {
+            var text = _document.Text.AsSpan(token.Start.Index, token.End.Index - token.Start.Index);
+            var firstBreak = text.IndexOfAny('\r', '\n');
+            var header = firstBreak < 0 ? text : text[..firstBreak];
+            return header.IndexOfAnyInRange('1', '9') >= 0;
+        }
+
+        /// <summary>
+        ///     Finds the lines of a scalar that follow its first line and have content.
+        /// </summary>
+        /// <param name="token">The scalar token.</param>
+        /// <returns>The line number and the number of leading spaces of each such line.</returns>
+        private IEnumerable<(int Line, int Indent)> ContinuationLines(SourceToken token)
+        {
+            if (token.Start.Line == token.End.Line)
+            {
+                yield break;
+            }
+
+            var text = _document.Text;
             var lineNumber = token.Start.Line;
             var lineStart = token.Start.Index;
             while (true)
@@ -519,8 +749,7 @@ internal sealed class IndentationRule : ILintRule
                     continue;
                 }
 
-                expected ??= ExpectedScalarIndent(token, indent);
-                _lines.Add(new IndentedLine(lineNumber, indent, expected.Value, true));
+                yield return (lineNumber, indent);
             }
         }
 
@@ -542,10 +771,10 @@ internal sealed class IndentationRule : ILintRule
             switch (token.ScalarStyle)
             {
                 case TokenScalarStyle.Plain:
-                    return token.Start.Column - 1;
+                    return Col(token);
                 case TokenScalarStyle.SingleQuoted:
                 case TokenScalarStyle.DoubleQuoted:
-                    return token.Start.Column;
+                    return Col(token) + 1;
             }
 
             var top = Top;
@@ -553,13 +782,13 @@ internal sealed class IndentationRule : ILintRule
             {
                 case NodeKind.Key:
                     // Only the key of a question mark holds a block scalar, and its text follows the scalar indicator
-                    return Settle(token.Start.Column - 1);
+                    return Settle(Col(token));
                 case NodeKind.Value when token.Start.Line > _currentLine:
                     // The block scalar starts on a line of its own
                     return Settle(top.Indent);
                 case NodeKind.Value:
                     // The block scalar follows its key on the same line
-                    return _stack[^2].ExplicitKey ? Settle(token.Start.Column - 1) : Settle(_stack[^2].Indent);
+                    return _stack[^2].ExplicitKey ? Settle(Col(token)) : Settle(_stack[^2].Indent);
                 default:
                     return Settle(top.Indent);
             }
@@ -577,10 +806,10 @@ internal sealed class IndentationRule : ILintRule
             switch (token.Kind)
             {
                 case TokenKind.BlockMappingStart:
-                    _stack.Add(new Node(NodeKind.BlockMapping, token.Start.Column - 1));
+                    _stack.Add(new Node(NodeKind.BlockMapping, Col(token)) { RawIndent = token.Start.Column - 1 });
                     break;
                 case TokenKind.BlockSequenceStart:
-                    _stack.Add(new Node(NodeKind.BlockSequence, token.Start.Column - 1));
+                    _stack.Add(new Node(NodeKind.BlockSequence, Col(token)) { RawIndent = token.Start.Column - 1 });
                     break;
                 case TokenKind.FlowMappingStart:
                     OpenFlow(token, next, NodeKind.FlowMapping);
@@ -592,7 +821,7 @@ internal sealed class IndentationRule : ILintRule
                     OpenBlockEntry(token, next);
                     break;
                 case TokenKind.Key:
-                    _stack.Add(new Node(NodeKind.Key, Top.Indent) { ExplicitKey = token.IsExplicitKey });
+                    _stack.Add(new Node(NodeKind.Key, Top.Indent) { ExplicitKey = token.IsExplicitKey, RawIndent = Top.RawIndent });
                     break;
                 case TokenKind.Value:
                     OpenValue(previous, next, afterNext);
@@ -609,7 +838,7 @@ internal sealed class IndentationRule : ILintRule
         private void OpenFlow(SourceToken token, SourceToken? next, NodeKind kind)
         {
             // The content of an empty collection is its closing bracket, which counts as the next token
-            var nextColumn = next is null ? token.Start.Column - 1 : next.Start.Column - 1;
+            var nextColumn = next is null ? Col(token) : Col(next);
             var indent = next is not null && next.Start.Line == token.Start.Line
                 ? nextColumn
                 : Detect(_currentLineIndent, nextColumn);
@@ -632,14 +861,24 @@ internal sealed class IndentationRule : ILintRule
             // A sequence that is not indented has no start token; it is made up here
             if (Top.Kind != NodeKind.BlockSequence)
             {
-                _stack.Add(new Node(NodeKind.BlockSequence, token.Start.Column - 1) { ImplicitSequence = true });
+                _stack.Add(new Node(NodeKind.BlockSequence, Col(token)) { ImplicitSequence = true, RawIndent = token.Start.Column - 1 });
             }
 
             // Content on the line of the hyphen, or below it at the same column, sets its own indentation
-            var sameLine = next.Start.Line == token.End.Line || next.Start.Column == token.Start.Column;
-            var indent = sameLine
-                ? next.Start.Column - 1
-                : Detect(token.Start.Column - 1, next.Start.Column - 1);
+            var sameLine = next.Start.Line == token.End.Line;
+            int indent;
+            if (sameLine)
+            {
+                indent = Col(next);
+            }
+            else if (next.Start.Column == token.Start.Column)
+            {
+                indent = Col(token);
+            }
+            else
+            {
+                indent = Detect(Col(token), next.Start.Column - 1);
+            }
 
             _stack.Add(new Node(NodeKind.BlockEntry, indent));
         }
@@ -682,11 +921,11 @@ internal sealed class IndentationRule : ILintRule
             }
             else if (next.Start.Line == previous.Start.Line)
             {
-                indent = next.Start.Column - 1;
+                indent = Col(next);
             }
             else if (next.Kind is TokenKind.BlockSequenceStart or TokenKind.BlockEntry)
             {
-                indent = SequenceValueIndent(key.Indent, next.Start.Column - 1);
+                indent = SequenceValueIndent(key.Indent, key.RawIndent, next.Start.Column - 1);
             }
             else
             {
@@ -700,9 +939,10 @@ internal sealed class IndentationRule : ILintRule
         ///     Decides the indentation of a block sequence that is the value of a mapping key.
         /// </summary>
         /// <param name="keyIndent">The indentation of the key.</param>
-        /// <param name="column">The column of the first hyphen, counted from 0.</param>
+        /// <param name="rawKeyIndent">The indentation of the key in the document as it is.</param>
+        /// <param name="column">The column of the first hyphen in the document as it is, counted from 0.</param>
         /// <returns>The indentation of the entries.</returns>
-        private int SequenceValueIndent(int keyIndent, int column)
+        private int SequenceValueIndent(int keyIndent, int rawKeyIndent, int column)
         {
             switch (_indentSequences)
             {
@@ -711,11 +951,11 @@ internal sealed class IndentationRule : ILintRule
                 case SequenceIndent.Indented:
                     // The number of spaces is not known yet and the first sequence is not indented: it should be
                     // indented, but nothing says how far
-                    return _spaces is null && column - keyIndent == 0
+                    return _spaces is null && column - rawKeyIndent == 0
                         ? UnknownIndent
                         : Detect(keyIndent, column);
                 default:
-                    if (column == keyIndent)
+                    if (column == rawKeyIndent)
                     {
                         if (_indentSequences == SequenceIndent.Consistent)
                         {

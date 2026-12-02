@@ -327,3 +327,130 @@ sections:
                   A missing document is a programming error of the caller.
                 tests:
                   - IndentationRule_GetExpectedIndentation_NullDocument_ThrowsArgumentNullException
+              - id: YamlLint-IndentationRule-FixLine
+                title: >-
+                  The IndentationRule shall give for a line that is not indented as the rule expects one fix that
+                  replaces the spaces before its content by the expected number of spaces, and no fix for a line that
+                  has the expected indentation.
+                justification: |
+                  A line is clean when it has the expected indentation, and a fix that touches only what is wrong keeps
+                  the diff of a fix small.
+                tests:
+                  - IndentationRule_Fix_Mappings_ReindentsBlocksConsistently
+                  - IndentationRule_Analyze_CleanText_ReturnsNoFixes
+
+              - id: YamlLint-IndentationRule-FixBlock
+                title: >-
+                  The IndentationRule shall give, in the fix of a line that it moves, the edits that move the lines that
+                  are nested under it by the same number of characters, so that the nesting of the lines does not
+                  change.
+                justification: |
+                  The indentation of a line is relative to its parent, so a block that moves with its parent in parts
+                  would change what the file says.
+                tests:
+                  - IndentationRule_Analyze_Findings_AreFixedByTheEditsOfTheirBlock
+                  - IndentationRule_Fix_Mappings_ReindentsBlocksConsistently
+
+              - id: YamlLint-IndentationRule-FixSequences
+                title: >-
+                  The IndentationRule shall indent a block sequence that is the value of a mapping key, keep it at the
+                  indentation of the key, or leave it as it is, as the option indent-sequences says, and move what is
+                  nested in its entries with it.
+                justification: |
+                  The option says which of the two styles of lists the project uses, and the fix must produce it.
+                tests:
+                  - IndentationRule_Fix_Sequences_FollowsTheIndentSequencesOption
+
+              - id: YamlLint-IndentationRule-FixUnknownSpaces
+                title: >-
+                  The IndentationRule shall indent a block sequence that is the value of a mapping key by 2 spaces
+                  when the option spaces is consistent and the document shows no nested level to take the number
+                  from.
+                justification: |
+                  A sequence that has to be indented needs a number of spaces, and 2 is the usual one.
+                tests:
+                  - IndentationRule_Fix_NoNestedLevelYet_UsesTwoSpaces
+
+              - id: YamlLint-IndentationRule-FixComments
+                title: >-
+                  The IndentationRule shall move a comment on a line of its own with the content line that the comment
+                  is indented like, which is the line after it when both are indented alike and otherwise the line
+                  before it, and a comment that follows another comment with that comment.
+                justification: |
+                  A comment belongs to the lines around it, and comments that move with them stay accepted by the rule
+                  comments-indentation, so that the two rules do not undo each other.
+                tests:
+                  - IndentationRule_Fix_Comments_MoveWithTheContentTheyAreIndentedLike
+                  - IndentationRule_Fix_WithCommentsIndentation_ReachesAStableText
+
+              - id: YamlLint-IndentationRule-FixScalarLines
+                title: >-
+                  The IndentationRule shall move the lines that follow the first line of a plain scalar, a quoted
+                  scalar, and a flow collection by the number of characters that the line of the scalar or collection
+                  moves.
+                justification: |
+                  The text of a scalar that spans lines must not change, and the lines of a flow collection are
+                  indented relative to the line that opens it.
+                tests:
+                  - IndentationRule_Fix_MultiLineScalarsAndFlows_MoveWithTheirParent
+
+              - id: YamlLint-IndentationRule-FixBlockScalars
+                title: >-
+                  The IndentationRule shall move all lines of a literal or folded scalar by the same number of
+                  characters, including the lines that consist of spaces and have content, and shall give no fix for a
+                  line of the scalar that is indented differently from its first line when the option
+                  check-multi-line-strings is true.
+                justification: |
+                  The relative indentation of the lines of a block scalar is data, so no fix may change it.
+                tests:
+                  - IndentationRule_Fix_MultiLineScalarsAndFlows_MoveWithTheirParent
+                  - IndentationRule_Analyze_BlockScalarLineOfOtherIndentation_HasNoFix
+
+              - id: YamlLint-IndentationRule-FixCheckedScalars
+                title: >-
+                  The IndentationRule shall move the first line of a literal or folded scalar to the expected
+                  indentation, and indent the continuation lines of a plain or quoted scalar as the check expects, when
+                  the option check-multi-line-strings is true.
+                justification: |
+                  A project that checks multi-line strings wants them aligned, and the fix must reach that where it can
+                  without changing the text.
+                tests:
+                  - IndentationRule_Fix_CheckMultiLineStrings_AlignsScalarsAndKeepsBlockScalarContent
+
+              - id: YamlLint-IndentationRule-FixDocuments
+                title: >-
+                  The IndentationRule shall fix every document of a text that has several documents, and keep the line
+                  endings of the text.
+                justification: |
+                  A file with several documents is fixed as a whole, and the fix must not change what the other rules
+                  say about the line endings.
+                tests:
+                  - IndentationRule_Fix_CrlfAndSeveralDocuments_KeepsEndingsAndFixesEachDocument
+
+              - id: YamlLint-IndentationRule-FixLeavesAlone
+                title: >-
+                  The IndentationRule shall not change an empty text, a text that is indented as required, a text in
+                  which the rule is disabled, and a text with a syntax error.
+                justification: |
+                  A fix that changes what needs no fix, or text that cannot be parsed, is a risk without a benefit.
+                tests:
+                  - IndentationRule_Fix_CleanDisabledOrBrokenText_IsNotChanged
+
+              - id: YamlLint-IndentationRule-FixFixability
+                title: >-
+                  The IndentationRule shall state its fixability as partial, give its fixes in the layout phase, and
+                  declare no relaxation of the data.
+                justification: |
+                  The lines of a block scalar that are indented differently from its first line cannot be fixed, which
+                  the help of the rule says, and no fix may change the data.
+                tests:
+                  - IndentationRule_Analyze_Contract_PhaseRelaxationAndNullArguments
+
+              - id: YamlLint-IndentationRule-FixNullArguments
+                title: >-
+                  The IndentationRule shall throw an argument null exception when the document or the context given to
+                  its analysis is null, when it is called.
+                justification: |
+                  A missing value is a programming error of the caller, and it must show at the call.
+                tests:
+                  - IndentationRule_Analyze_Contract_PhaseRelaxationAndNullArguments

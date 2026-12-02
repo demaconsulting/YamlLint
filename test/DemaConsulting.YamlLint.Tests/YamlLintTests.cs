@@ -771,12 +771,12 @@ public class YamlLintTests
         // Assert: the messages, positions, and levels of yamllint
         Assert.Multiple(
             () => Assert.Equal(
-                [new LintProblem("i.yaml", 4, 6, RuleLevel.Error, "indentation", "wrong indentation: expected 4 but found 5")],
+                [new LintProblem("i.yaml", 4, 6, RuleLevel.Error, "indentation", "wrong indentation: expected 4 but found 5", true)],
                 problems),
             () => Assert.Equal(
                 [
-                    new LintProblem("i.yaml", 3, 3, RuleLevel.Warning, "indentation", "wrong indentation: expected 4 but found 2"),
-                    new LintProblem("i.yaml", 4, 6, RuleLevel.Warning, "indentation", "wrong indentation: expected 6 but found 5")
+                    new LintProblem("i.yaml", 3, 3, RuleLevel.Warning, "indentation", "wrong indentation: expected 4 but found 2", true),
+                    new LintProblem("i.yaml", 4, 6, RuleLevel.Warning, "indentation", "wrong indentation: expected 6 but found 5", true)
                 ],
                 fourSpacesProblems));
     }
@@ -800,8 +800,8 @@ public class YamlLintTests
         Assert.Multiple(
             () => Assert.Equal(
                 [
-                    new LintProblem("a.yaml", 3, 1, RuleLevel.Error, "indentation", "wrong indentation: expected at least 1"),
-                    new LintProblem("a.yaml", 5, 1, RuleLevel.Error, "indentation", "wrong indentation: expected at least 1")
+                    new LintProblem("a.yaml", 3, 1, RuleLevel.Error, "indentation", "wrong indentation: expected at least 1", true),
+                    new LintProblem("a.yaml", 5, 1, RuleLevel.Error, "indentation", "wrong indentation: expected at least 1", true)
                 ],
                 byDefault),
             () => Assert.Empty(relaxed));

@@ -375,6 +375,7 @@ public class RuleCatalogTests
     [InlineData("braces", RuleFixability.Partial)]
     [InlineData("brackets", RuleFixability.Partial)]
     [InlineData("line-length", RuleFixability.Partial)]
+    [InlineData("indentation", RuleFixability.Partial)]
     [InlineData("new-line-at-end-of-file", RuleFixability.Full)]
     [InlineData("new-lines", RuleFixability.Full)]
     [InlineData("colons", RuleFixability.Full)]

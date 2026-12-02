@@ -1154,6 +1154,7 @@ sections:
               - YamlLint-FlowCollectionRule-FixContract
               - YamlLint-CommentsRule-FixNullArguments
               - YamlLint-CommentsIndentationRule-FixNullArguments
+              - YamlLint-IndentationRule-FixNullArguments
               - YamlLint-LineLengthRule-FixNullArguments
             tests:
               - RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData
@@ -1183,6 +1184,7 @@ sections:
               - YamlLint-BracketsRule-FixFixability
               - YamlLint-CommentsRule-FixFixability
               - YamlLint-CommentsIndentationRule-FixFixability
+              - YamlLint-IndentationRule-FixFixability
               - YamlLint-LineLengthRule-FixFixability
             tests:
               - RulesSubsystem_ImplementedRules_FixabilityMatchesTheContract
@@ -1288,9 +1290,31 @@ sections:
               - YamlLint-CommentsRule-FixBoth
               - YamlLint-CommentsIndentationRule-FixIndent
               - YamlLint-CommentsIndentationRule-FixConsecutive
+              - YamlLint-CommentsIndentationRule-FixRun
+              - YamlLint-CommentsIndentationRule-FixEndOfText
             tests:
               - RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData
 
+          - id: YamlLint-Rules-FixIndentation
+            title: >-
+              The Rules subsystem shall fix the lines that the indentation rule reports by moving them, together with
+              the lines that belong to them, to the indentation that the rule expects, without changing the data.
+            justification: |
+              Indentation is the style problem that is hardest to fix by hand, because a block has to move as a whole,
+              and the structure of the file and the text of its scalars must stay as they are.
+            children:
+              - YamlLint-IndentationRule-FixLine
+              - YamlLint-IndentationRule-FixBlock
+              - YamlLint-IndentationRule-FixSequences
+              - YamlLint-IndentationRule-FixUnknownSpaces
+              - YamlLint-IndentationRule-FixComments
+              - YamlLint-IndentationRule-FixScalarLines
+              - YamlLint-IndentationRule-FixBlockScalars
+              - YamlLint-IndentationRule-FixCheckedScalars
+              - YamlLint-IndentationRule-FixDocuments
+              - YamlLint-IndentationRule-FixLeavesAlone
+            tests:
+              - RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData
           - id: YamlLint-Rules-FixLineLength
             title: >-
               The Rules subsystem shall shorten the lines that the line-length rule reports, wherever that is possible

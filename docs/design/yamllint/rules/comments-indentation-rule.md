@@ -43,9 +43,13 @@ findings follow the output of yamllint 1.38.
 **Analyze(document, context)**: Yields one fix for each finding that `Check` reports, which returns the findings of
 `Analyze`. The edit replaces the indentation of the comment by the nearer of the two indentations that the rule accepts,
 that of the content before the comment and that of the content after it, and by the indentation of the next content when
-both are equally near. A run of consecutive comments follows the first of them, and the second comment after a block
-scalar is checked. The fixes are in the layout phase, need no data relaxation, and the descriptor states the fixability
-full. A `null` document or context throws `ArgumentNullException` when the method is called.
+both are equally near. A run of consecutive comments follows the first of them, as it will be after the fix: the
+comments that are accepted only because they are indented like a comment that moves have their edits in the fix of that
+comment, so a run is fixed in one pass. The second comment after a block scalar is checked. A comment at the end of a
+text that does not end with a line break is compared with the end of the text, which would move with the comment; its
+fix adds the line break and indents the comment as it would be indented with it. The fixes are in the layout phase, need
+no data relaxation, and the descriptor states the fixability full. A `null` document or context throws
+`ArgumentNullException` when the method is called.
 
 #### Error Handling
 

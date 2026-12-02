@@ -78,7 +78,7 @@ internal sealed class CommentsIndentationRule : IFixableRule
     {
         // Validate eagerly: an iterator method would only throw when the sequence is first enumerated
         ArgumentNullException.ThrowIfNull(document);
-        return AnalyzeComments(document).Select(fix => fix.Finding);
+        return AnalyzeComments(document, FixContext.Default.NewLine).Select(fix => fix.Finding);
     }
 
     /// <inheritdoc/>
@@ -86,7 +86,7 @@ internal sealed class CommentsIndentationRule : IFixableRule
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(context);
-        return AnalyzeComments(document);
+        return AnalyzeComments(document, context.NewLine);
     }
 
     /// <summary>
@@ -94,12 +94,24 @@ internal sealed class CommentsIndentationRule : IFixableRule
     ///     edits that indent them.
     /// </summary>
     /// <param name="document">The document.</param>
+    /// <param name="newLine">The line terminator that a fix adds at the end of a text that has none.</param>
     /// <returns>The fixes in comment order.</returns>
-    private static IEnumerable<RuleFix> AnalyzeComments(SourceDocument document)
+    private static IEnumerable<RuleFix> AnalyzeComments(SourceDocument document, string newLine)
     {
         var stream = document.Tokens;
-        foreach (var comment in stream.Comments)
+        var comments = stream.Comments;
+        var results = new List<(RuleFinding Finding, List<TextEdit> Edits)>();
+
+        // The indentation that each comment has after the fix, and the fix that moves it (-1 for none)
+        var newIndent = new int[comments.Count];
+        var owner = new int[comments.Count];
+        for (var i = 0; i < comments.Count; i++)
         {
+            var comment = comments[i];
+            var indent = comment.Start.Column - 1;
+            newIndent[i] = indent;
+            owner[i] = -1;
+
             // A comment on the line of content is not checked, and neither is the first comment after a block
             // scalar, because the scalar can be indented as its author wants
             if (comment.IsInline || (comment.FollowsBlockScalar && comment.PreviousInGap < 0))
@@ -118,24 +130,59 @@ internal sealed class CommentsIndentationRule : IFixableRule
                 previous = next;
             }
 
-            // A comment that follows another comment of its own line has to be indented like that one
-            if (comment.PreviousInGap >= 0 && !stream.Comments[comment.PreviousInGap].IsInline)
+            // A comment that follows another comment of its own line has to be indented like that one, which is
+            // where that one will be after the fix
+            var follows = comment.PreviousInGap >= 0 && !comments[comment.PreviousInGap].IsInline;
+            var fixedPrevious = previous;
+            var fixedNext = next;
+
+            // A text that ends in the middle of a line has its end as the content after the last comments, which moves
+            // with the comments; the fix adds the line break first, so that the comment is compared with the start of a line
+            var atEndOfText = after.Kind != TokenKind.StreamEnd && after.Start.Index >= document.Text.Length && after.Start.Column > 1;
+            if (atEndOfText)
             {
-                previous = stream.Comments[comment.PreviousInGap].Start.Column - 1;
+                fixedNext = 0;
+                fixedPrevious = before.Kind == TokenKind.StreamStart ? 0 : IndentOf(document.Lines[before.Start.Line - 1]);
             }
 
-            var indent = comment.Start.Column - 1;
+            if (follows)
+            {
+                previous = comments[comment.PreviousInGap].Start.Column - 1;
+                fixedPrevious = newIndent[comment.PreviousInGap];
+            }
+
+            var line = document.Lines[comment.Start.Line - 1];
             if (indent != previous && indent != next)
             {
                 // The fix moves the comment to the nearer of the two accepted indentations, to the content after
                 // it when both are as near
-                var target = Math.Abs(indent - previous) < Math.Abs(indent - next) ? previous : next;
-                var line = document.Lines[comment.Start.Line - 1];
                 var finding = new RuleFinding(comment.Start.Line, comment.Start.Column, "comment not indented like content");
-                yield return RuleFix.Of(finding, TextEdit.Replace(line.StartIndex, comment.Start.Index, new string(' ', target)));
+                var target = Math.Abs(indent - fixedPrevious) < Math.Abs(indent - fixedNext) ? fixedPrevious : fixedNext;
+                var edits = new List<TextEdit> { TextEdit.Replace(line.StartIndex, comment.Start.Index, new string(' ', target)) };
+                if (atEndOfText)
+                {
+                    edits.Add(TextEdit.Insert(document.Text.Length, newLine));
+                }
+
+                results.Add((finding, edits));
+                owner[i] = results.Count - 1;
+                newIndent[i] = target;
+            }
+            else if (follows && indent == previous && owner[comment.PreviousInGap] >= 0 && indent != next)
+            {
+                // The comment is accepted only because it follows a comment that moves, so it moves with it, in the
+                // fix of that comment
+                var moved = newIndent[comment.PreviousInGap];
+                results[owner[comment.PreviousInGap]].Edits.Add(
+                    TextEdit.Replace(line.StartIndex, comment.Start.Index, new string(' ', moved)));
+                owner[i] = owner[comment.PreviousInGap];
+                newIndent[i] = moved;
             }
         }
+
+        return results.Select(result => new RuleFix(result.Finding, result.Edits));
     }
+
 
     /// <summary>
     ///     Counts the spaces that start a line.

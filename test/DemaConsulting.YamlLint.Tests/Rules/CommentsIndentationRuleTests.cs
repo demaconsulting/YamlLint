@@ -476,6 +476,47 @@ public class CommentsIndentationRuleTests
     }
 
     /// <summary>
+    ///     Validates that the comments that follow a comment that moves, and are indented like it, move with it in
+    ///     the fix of that comment, so that a run of comments is fixed in one pass.
+    /// </summary>
+    [Fact]
+    public void CommentsIndentationRule_Analyze_CommentsThatFollowAMovedComment_MoveWithIt()
+    {
+        // Arrange: a run of comments that is indented deeper than the content before it
+        var text = Yaml.Lines("a:", "  b: 1", "    # c1", "    # c2", "    # c3", "c: 2");
+
+        // Act: analyze
+        var fixes = Analyze(text);
+
+        // Assert: only the first comment is reported, and its fix moves the whole run
+        var fix = Assert.Single(fixes);
+        Assert.Equal(3, fix.Finding.Line);
+        Assert.Equal(3, fix.Edits.Count);
+        Assert.Equal(Yaml.Lines("a:", "  b: 1", "  # c1", "  # c2", "  # c3", "c: 2"), RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates that the fix of a comment at the end of a text that has no final line break adds the line
+    ///     break and indents the comment as it would be with it, because the content after the comment is the end
+    ///     of the text, which would move with the comment.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 1\n  # c", "a: 1\n# c\n")]
+    [InlineData("a:\n  b: 1\n   # c", "a:\n  b: 1\n  # c\n")]
+    [InlineData("a:\n  b: 1\n# c", "a:\n  b: 1\n# c\n")]
+    public void CommentsIndentationRule_Analyze_CommentAtEndWithoutFinalLineBreak_AddsTheLineBreak(string text, string expected)
+    {
+        // Arrange: a comment that is the last line of a text that does not end with a line break
+
+        // Act: analyze with the line feed as the line break of the document
+        var fixes = Analyze(text);
+
+        // Assert: the comment is reported and the fix gives the text with the line break and the comment indented
+        var fix = Assert.Single(fixes);
+        Assert.Equal(text.Count(c => c == '\n') + 1, fix.Finding.Line);
+        Assert.Equal(expected, RuleFixing.Apply(text, fixes));
+    }
+    /// <summary>
     ///     Validates that consecutive comments are fixed to the indentation of the first of them, in the end.
     /// </summary>
     [Fact]
@@ -488,9 +529,9 @@ public class CommentsIndentationRuleTests
         var fixes = Analyze(text);
 
         // Assert: both are reported, the first moves to the next content, the second is judged against the
-        // first as it was written
+        // first as it will be, so both are fixed in one pass
         Assert.Equal([3, 4], fixes.Select(f => f.Finding.Line));
-        Assert.Equal("a:\n  b: 1\n# c1\n # c2\nc: 2\n", RuleFixing.Apply(text, fixes));
+        Assert.Equal("a:\n  b: 1\n# c1\n# c2\nc: 2\n", RuleFixing.Apply(text, fixes));
     }
 
     /// <summary>

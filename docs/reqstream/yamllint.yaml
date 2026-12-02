@@ -591,7 +591,8 @@ sections:
       - id: YamlLint-System-FixRules
         title: >-
           The library shall fix the trailing whitespace, line terminators, blank lines, document markers, spacing around
-          colons, commas, hyphens, and flow collections, comments, and over-long lines that its rules report.
+          colons, commas, hyphens, and flow collections, comments, indentation, and over-long lines that its rules
+          report.
         tags: [system]
         justification: |
           These are the problems that yamllint reports on real files, and a fixer that leaves them to a person is not a
@@ -603,6 +604,7 @@ sections:
           - YamlLint-Rules-FixSpacing
           - YamlLint-Rules-FixFlowCollections
           - YamlLint-Rules-FixComments
+          - YamlLint-Rules-FixIndentation
           - YamlLint-Rules-FixLineLength
         tests:
           - YamlLint_Fix_ProblemsOfSeveralRules_AreFixedAndLintClean
