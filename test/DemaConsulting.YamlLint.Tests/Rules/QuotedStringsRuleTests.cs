@@ -350,6 +350,9 @@ public class QuotedStringsRuleTests
     [InlineData("{k: 'v', l: 'a,b'}\n", 1, 5)]
     [InlineData("a: !x 'x'\n", 1, 7)]
     [InlineData("a: 'x\n  y'\n", 1, 4)]
+    [InlineData("a: ['a:b']\n", 1, 5)]
+    [InlineData("a: {k: \"http://x.y/z\"}\n", 1, 8)]
+    [InlineData("a: 'x:y'\n", 1, 4)]
     public void QuotedStringsRule_Check_OnlyWhenNeeded_ReportsRedundantQuotes(string text, int line, int column)
     {
         // Arrange: a string with quotes that it does not need
@@ -359,6 +362,30 @@ public class QuotedStringsRuleTests
 
         // Assert: one finding at the first character of the string
         Assert.Equal([At(line, column, "string value is redundantly quoted with any quotes")], findings);
+    }
+
+    /// <summary>
+    ///     Validates that <c>required: only-when-needed</c> does not report the quotes of a string in a flow collection
+    ///     that a loader would read differently without them: unlike yamllint, which reports them although no fix can
+    ///     settle the report, because unquoting them changes the value that PyYAML loads.
+    /// </summary>
+    [Theory]
+    [InlineData("a: [':x']\n")]
+    [InlineData("a: ['x:']\n")]
+    [InlineData("a: ['?x']\n")]
+    [InlineData("a: ['a?b']\n")]
+    [InlineData("a: {k: 'x:'}\n")]
+    [InlineData("a: {k: \"https://x.y/?q=1\"}\n")]
+    [InlineData("a: {'x:y': 1}\n")]
+    public void QuotedStringsRule_Check_OnlyWhenNeeded_QuotesThatLoadersNeedInFlow_ReportNothing(string text)
+    {
+        // Arrange: strings in a flow collection with a colon at an end, a question mark, or a colon in a key
+
+        // Act: check with quotes only when needed, keys included
+        var findings = Check(text, ("required", "only-when-needed"), ("check-keys", true));
+
+        // Assert: nothing is reported
+        Assert.Empty(findings);
     }
 
     /// <summary>
@@ -1018,7 +1045,8 @@ public class QuotedStringsRuleTests
     [InlineData("a: 'it''s'\n", "a: it's\n")]
     [InlineData("a: 'true'\nb: ''\nc: '- x'\nd: 'x: y'\ne: ' x'\nf: '12'\ng: 'a #b'\nh: 'x\\ty'\ni: \"a\\tb\"\n", "a: 'true'\nb: ''\nc: '- x'\nd: 'x: y'\ne: ' x'\nf: '12'\ng: 'a #b'\nh: x\\ty\ni: \"a\\tb\"\n")]
     [InlineData("a: [',', 'b']\n", "a: [',', b]\n")]
-    [InlineData("a: ['x:y']\n", "a: ['x:y']\n")]
+    [InlineData("a: ['x:y']\n", "a: [x:y]\n")]
+    [InlineData("a: {k: 'http://x.y/z'}\n", "a: {k: http://x.y/z}\n")]
     [InlineData("a: ['?x']\n", "a: ['?x']\n")]
     [InlineData("a: 'ends:'\n", "a: 'ends:'\n")]
     [InlineData("a: 'b'\r\nc: \"d\"\r\n", "a: b\r\nc: d\r\n")]
@@ -1098,8 +1126,6 @@ public class QuotedStringsRuleTests
     [InlineData("a: \"x\\ny\"\n", "single", "true")]
     [InlineData("a: \"x\\u0001\"\n", "single", "true")]
     [InlineData("a: [?x]\n", "single", "true")]
-    [InlineData("a: {b: ':c'}\n", "single", "only-when-needed")]
-    [InlineData("a: ['?c']\n", "single", "only-when-needed")]
     public void QuotedStringsRule_Fix_NoSafeSpelling_StaysAsAProblem(string text, string quoteType, string required)
     {
         // Arrange: a string with no safe spelling in the allowed quotes

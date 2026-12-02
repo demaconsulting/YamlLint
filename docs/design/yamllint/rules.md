@@ -323,6 +323,11 @@ differences that are known, and accepted, are these, each with its cause.
 - **Order of keys.** `key-ordering` compares keys by Unicode code point, as yamllint documents. Python on Windows
   compares characters outside the Basic Multilingual Plane by UTF-16 unit, so it can order such keys differently. The
   option `locale` of yamllint is not supported.
+- **Quotes that a flow collection needs.** With `required: only-when-needed`, `quoted-strings` does not report as
+  redundant the quotes of a string in a flow collection that has a question mark, starts or ends with a colon, or, for
+  a key, has a colon, where yamllint does: PyYAML ends a plain scalar of a flow collection at a question mark and reads
+  a trailing colon as a key, so removing the quotes would change what it loads, and a report that no fix can settle
+  would stay forever.
 - **Regular expressions.** The patterns of `ignored-keys`, `extra-required`, and `extra-allowed` are .NET regular
   expressions, searched anywhere in the text, with a time limit of two seconds. A pattern with syntax that only Python
   knows, such as `(?P<name>...)`, is a configuration error, where yamllint accepts it; yamllint stops with an exception

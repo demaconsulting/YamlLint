@@ -59,9 +59,15 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         single quotes when any kind is allowed), or by double quotes with escapes when a value has a character
 ///         that single quotes cannot hold; a redundant quote is removed. A string has no fix when the allowed kind
 ///         of quote cannot hold its value, when the plain spelling of a key would join the colon after it, when
-///         it is a plain scalar that ends with a colon, when a plain spelling in a flow collection has a colon or
-///         starts with a question mark (loaders disagree on it), or when a plain scalar starts with a question mark
+///         it is a plain scalar that ends with a colon, or when a plain scalar starts with a question mark
 ///         in a flow collection.
+///     </para>
+///     <para>
+///         A quoted string in a flow collection that has a question mark, starts or ends with a colon (for a key,
+///         has a colon) is not reported as redundantly quoted, unlike yamllint: the quotes cannot be removed without
+///         changing what a loader reads (PyYAML ends a plain scalar of a flow collection at a question mark and reads
+///         a trailing colon as a key), so a report that no fix can settle would never go away. A colon in the
+///         middle of a string (<c>a:b</c>, <c>http://example.com</c>) is reported and fixed as yamllint does.
 ///     </para>
 /// </remarks>
 internal sealed class QuotedStringsRule : IFixableRule
@@ -246,8 +252,8 @@ internal sealed class QuotedStringsRule : IFixableRule
             var end = token.End.Index;
             var joinsColon = end + 1 < text.Length && text[end] == ':' && text[end + 1] is not (' ' or '\t' or '\r' or '\n');
 
-            // Loaders disagree on a colon or a leading question mark in a plain scalar of a flow collection
-            var loadersDisagree = issue.InFlow && (issue.Value.Contains(':') || issue.Value.StartsWith('?'));
+            // Loaders disagree on some texts in a plain scalar of a flow collection; the rule does not report these
+            var loadersDisagree = issue.InFlow && ScalarQuoting.IsAmbiguousInFlow(issue.Value, issue.IsKey);
             return joinsColon || loadersDisagree || issue.Value.EndsWith(':') ? null : issue.Value;
         }
 
@@ -409,7 +415,8 @@ internal sealed class QuotedStringsRule : IFixableRule
 
                 break;
             default:
-                if (!plain && resolvesToString && value.Length > 0 && !ScalarQuoting.RequiresQuotes(value, inFlow))
+                if (!plain && resolvesToString && value.Length > 0 && !ScalarQuoting.RequiresQuotes(value, inFlow)
+                    && !(inFlow && ScalarQuoting.IsAmbiguousInFlow(value, isKey)))
                 {
                     // A string that an option forces or allows to be quoted is not redundantly quoted
                     if (!_extraRequired.IsMatch(value) && !_extraAllowed.IsMatch(value))

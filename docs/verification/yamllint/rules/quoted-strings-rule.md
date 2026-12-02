@@ -92,6 +92,11 @@ string that does not need them. This scenario is tested by
 strings and quotes that are needed. This scenario is tested by
 `QuotedStringsRule_Check_OnlyWhenNeeded_NeededQuotesOrPlain_ReportNothing`.
 
+**QuotedStringsRule_Check_OnlyWhenNeeded_QuotesThatLoadersNeedInFlow_ReportNothing**: `required: only-when-needed` does
+not report the quotes of a string in a flow collection that has a question mark, starts or ends with a colon, or, for a
+key, has a colon. This scenario is tested by
+`QuotedStringsRule_Check_OnlyWhenNeeded_QuotesThatLoadersNeedInFlow_ReportNothing`.
+
 **QuotedStringsRule_Check_OnlyWhenNeededWithQuoteType_ReportsRedundantAndWrongQuotes**: Validates that, with
 `only-when-needed`, a string that needs quotes must still have the allowed kind of quotes, and redundant quotes are
 reported with the quote type. This scenario is tested by

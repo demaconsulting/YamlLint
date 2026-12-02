@@ -36,6 +36,11 @@ does.
 **ScalarQuoting.RequiresQuotes(value, inFlow)**: `true` when the text does not resolve to a string or cannot be plain.
 For any string, writing it without quotes when this is `false` loads the same string.
 
+**ScalarQuoting.IsAmbiguousInFlow(value, isKey)**: `true` when a plain spelling of the value inside a flow collection is
+read differently by some loader: the text starts with a colon, ends with a colon, or has a question mark, or, for a key,
+has a colon. The quoted-strings rule does not report the quotes of such a string as redundant, and its fix never removes
+them.
+
 #### Error Handling
 
 A `null` value throws `ArgumentNullException`, naming the value. The scanner exceptions are caught and mean that the

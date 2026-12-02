@@ -105,6 +105,18 @@ sections:
                 tests:
                   - QuotedStringsRule_Check_OnlyWhenNeeded_NeededQuotesOrPlain_ReportNothing
 
+              - id: YamlLint-QuotedStringsRule-NeededInFlow
+                title: >-
+                  The QuotedStringsRule shall report nothing, when the option required is only-when-needed, for a quoted
+                  string in a flow collection that has a question mark, starts or ends with a colon, or, for a key, has
+                  a colon.
+                justification: |
+                  A loader reads the same text without quotes as something else, so the quotes are needed for the data
+                  and a report that no fix can settle would stay forever; yamllint reports them, and this is a
+                  deliberate difference.
+                tests:
+                  - QuotedStringsRule_Check_OnlyWhenNeeded_QuotesThatLoadersNeedInFlow_ReportNothing
+
               - id: YamlLint-QuotedStringsRule-NeededQuoteType
                 title: >-
                   The QuotedStringsRule shall report, when the option required is only-when-needed, a string that needs

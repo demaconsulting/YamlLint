@@ -20,6 +20,8 @@ N/A - standard test environment.
 - A string with white space at an end, a tab, a line break, a control character, a lone surrogate, or text that reads as
   an indicator, a comment, or a mapping needs quotes.
 - A string with a comma or a bracket or brace needs quotes inside a flow collection only.
+- A plain spelling in a flow collection that starts or ends with a colon, has a question mark, or, for a key, has a
+  colon is reported as read differently by some loader.
 - The empty text cannot be plain, a surrogate pair is accepted, and a `null` text is rejected, naming the value.
 
 #### Test Scenarios
@@ -37,6 +39,10 @@ hold need quotes. This scenario is tested by
 
 **ScalarQuoting_RequiresQuotes_FlowIndicator_NeedsQuotesInFlowOnly**: The flow indicators need quotes inside a flow
 collection only. This scenario is tested by `ScalarQuoting_RequiresQuotes_FlowIndicator_NeedsQuotesInFlowOnly`.
+
+**ScalarQuoting_IsAmbiguousInFlow_Text_FollowsWhatLoadersRead**: A text that starts or ends with a colon, has a question
+mark, or, for a key, has a colon is ambiguous in a flow collection. This scenario is tested by
+`ScalarQuoting_IsAmbiguousInFlow_Text_FollowsWhatLoadersRead`.
 
 **ScalarQuoting_RequiresQuotes_LoneSurrogate_ReturnsTrue**: A lone surrogate, which is not a character of the YAML
 character set, needs quotes. This scenario is tested by `ScalarQuoting_RequiresQuotes_LoneSurrogate_ReturnsTrue`.

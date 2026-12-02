@@ -455,6 +455,9 @@ The rules report the message and position of Python's yamllint 1.38. The differe
   character, such as a raw U+0085, can be decided differently. `anchors` accepts more characters in an anchor name than
   yamllint, and the rules after a character that only one of the scanners rejects are checked differently.
 - `required: only-when-needed` treats a string that holds a tab as needing quotes, as yamllint does; `0o7` is a number.
+- `required: only-when-needed` does not report the quotes of a string in a flow collection that has a question mark,
+  starts or ends with a colon, or (for a key) has a colon: yamllint reports them, but a loader reads the text without
+  quotes as something else, so no fix could settle the report.
 
 # Directives
 

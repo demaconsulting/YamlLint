@@ -890,6 +890,42 @@ public class LineLengthRuleTests
     }
 
     /// <summary>
+    ///     Validates that the header of a block scalar that does not fit behind its key moves to a line of its own,
+    ///     below the key, so that the content of the scalar is the same.
+    /// </summary>
+    [Theory]
+    [InlineData("a-key-of-19-chars-x: |\n  text\n", "a-key-of-19-chars-x:\n  |\n  text\n")]
+    [InlineData("a-key-of-19-chars-x: |\r\n  text\r\n", "a-key-of-19-chars-x:\r\n  |\r\n  text\r\n")]
+    [InlineData("a:\n  a-key-of-16-chrs: >-\n    text\n", "a:\n  a-key-of-16-chrs:\n    >-\n    text\n")]
+    public void LineLengthRule_Fix_BlockScalarHeaderBehindLongKey_MovesToItsOwnLine(string text, string expected)
+    {
+        // Arrange: a key that fits, followed by the header of a block scalar that reaches beyond the limit of 20
+
+        // Act: fix with only this rule enabled (the shared checks verify that the value is the same)
+        var movedHeader = FixedLines(text, 20);
+
+        // Assert: the header is on the line below the key
+        Assert.Equal(expected, movedHeader);
+    }
+
+    /// <summary>
+    ///     Validates that a scalar in a flow collection that ends within the limit, and is followed by the closing
+    ///     bracket beyond it, is wrapped.
+    /// </summary>
+    [Fact]
+    public void LineLengthRule_Fix_ScalarBeforeTheClosingBracketBeyondTheLimit_IsWrapped()
+    {
+        // Arrange: a flow sequence whose quoted scalar ends at the limit of 20, so that only the bracket is beyond it
+        const string text = "- ['aaa bbb ccc ddd']\n";
+
+        // Act: fix with only this rule enabled (the shared checks verify that the value is the same)
+        var wrappedScalar = FixedLines(text, 20);
+
+        // Assert: the quoted scalar is broken at a space
+        Assert.Equal("- ['aaa bbb ccc\n    ddd']\n", wrappedScalar);
+    }
+
+    /// <summary>
     ///     Validates that a key that is longer than the limit but is not a simple block key stays and remains a
     ///     problem that is not fixable: a key in a flow mapping and a key behind a sequence entry.
     /// </summary>

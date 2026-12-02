@@ -393,6 +393,18 @@ sections:
                 tests:
                   - LineLengthRule_Fix_LongKey_BecomesExplicitQuotedKey
 
+              - id: YamlLint-LineWrapper-BlockHeaderAndBracket
+                title: >-
+                  The LineWrapper shall move the header of a block scalar that does not fit behind its key to the line
+                  below the key, and break the scalar that ends within the limit before a closing bracket or a comma
+                  that is beyond it.
+                justification: |
+                  The key and the content of the scalar stay as they are, so the loaded data does not change, and the
+                  line fits without rewriting the scalar.
+                tests:
+                  - LineLengthRule_Fix_BlockScalarHeaderBehindLongKey_MovesToItsOwnLine
+                  - LineLengthRule_Fix_ScalarBeforeTheClosingBracketBeyondTheLimit_IsWrapped
+
               - id: YamlLint-LineWrapper-ScalarAt
                 title: >-
                   The LineWrapper shall find the scalar that spans lines at an offset of the text, and no scalar for an

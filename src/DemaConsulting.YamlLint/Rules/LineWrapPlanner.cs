@@ -465,14 +465,69 @@ internal sealed class LineWrapPlanner
 
         if (tokenIndex < 0)
         {
-            return [];
+            // The header of a block scalar is not on the lines of the token index: it is the end of a long line
+            // when nothing before it reaches the limit
+            var header = _blockScalars.FirstOrDefault(entry => entry.Token.Start.Line == line.Number);
+            return header.Token is not null ? PlanBeyondScalar(line, header.Index) : [];
         }
 
         if (!IsWrappableScalar(tokenIndex))
         {
-            return PlanLongKey(line, tokenIndex);
+            var longKey = PlanLongKey(line, tokenIndex);
+            return longKey.Count > 0 ? longKey : PlanBeyondScalar(line, tokenIndex);
         }
 
+        return PlanWrappableScalar(line, tokenIndex);
+    }
+
+    /// <summary>
+    ///     Plans the edits for a line whose first token beyond the limit is not a scalar that can be wrapped and not a
+    ///     key that can be rewritten: the header of a block scalar that does not fit behind its key moves to a line of
+    ///     its own, and a scalar that ends within the limit and is followed by a closing bracket or a comma beyond it
+    ///     is wrapped.
+    /// </summary>
+    /// <param name="line">The line.</param>
+    /// <param name="tokenIndex">The index of the first token that reaches beyond the limit.</param>
+    /// <returns>The edits; empty when the line has no fix.</returns>
+    private List<TextEdit> PlanBeyondScalar(SourceLine line, int tokenIndex)
+    {
+        var token = _tokens[tokenIndex];
+        if (tokenIndex >= 2
+            && token.IsBlockScalar
+            && token.Start.Line == line.Number
+            && _tokens[tokenIndex - 1].Kind == TokenKind.Value
+            && _tokens[tokenIndex - 1].End.Line == line.Number
+            && _tokens[tokenIndex - 2].Kind == TokenKind.Scalar
+            && _tokens[tokenIndex - 2].End.Line == line.Number
+            && FlowDepthAt(token.Start.Index) == 0)
+        {
+            // The header keeps its modifiers and comment; the content lines are indented more than the key, so they
+            // stay the content of the scalar
+            var indicator = _tokens[tokenIndex - 1];
+            var indent = _tokens[tokenIndex - 2].Start.Index - line.StartIndex + ScalarIndent;
+            return [TextEdit.Replace(indicator.End.Index, token.Start.Index, _newLine + new string(' ', indent))];
+        }
+
+        if (tokenIndex >= 1
+            && token.Kind is TokenKind.FlowSequenceEnd or TokenKind.FlowMappingEnd or TokenKind.FlowEntry
+            && _tokens[tokenIndex - 1].End.Line == line.Number
+            && IsWrappableScalar(tokenIndex - 1))
+        {
+            return PlanWrappableScalar(line, tokenIndex - 1);
+        }
+
+        return [];
+    }
+
+    /// <summary>
+    ///     Plans the breaks of a scalar that can be wrapped, and that the line holds or ends on.
+    /// </summary>
+    /// <param name="line">The line.</param>
+    /// <param name="tokenIndex">The index of the scalar token.</param>
+    /// <returns>The edits; empty when the line has no fix.</returns>
+    private List<TextEdit> PlanWrappableScalar(SourceLine line, int tokenIndex)
+    {
+        var text = line.Text;
         var scalar = _tokens[tokenIndex];
         var candidates = new List<BreakPoint>();
         var movePoint = scalar.Start.Line == line.Number ? FindMovePoint(tokenIndex, line) : null;

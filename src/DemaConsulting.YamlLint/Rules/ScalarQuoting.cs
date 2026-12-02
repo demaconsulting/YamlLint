@@ -204,6 +204,26 @@ internal static class ScalarQuoting
     public static bool RequiresQuotes(string value, bool inFlow) => !ResolvesToString(value) || !CanBePlain(value, inFlow);
 
     /// <summary>
+    ///     Determines whether a string that is written as a plain scalar inside a flow collection would be read as
+    ///     something else by some YAML loader, although the YAML scanner reads it back with the same value.
+    /// </summary>
+    /// <param name="value">The decoded value of the string. Must not be <see langword="null"/>.</param>
+    /// <param name="isKey">Whether the scalar is a key.</param>
+    /// <returns>
+    ///     <see langword="true"/> when the text starts with a colon or a question mark, has a question mark, or ends
+    ///     with a colon, or, for a key, has a colon: PyYAML reads the first two as errors or as a single pair, and
+    ///     the colon at the end as a key, while the YAML 1.2 scanner of YamlDotNet reads plain text. A string with
+    ///     such a text keeps its quotes, because removing them would change what a loader reads.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="value"/> is <see langword="null"/>.</exception>
+    public static bool IsAmbiguousInFlow(string value, bool isKey)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        return value.Length > 0
+            && (value[0] == ':' || value[^1] == ':' || value.Contains('?') || (isKey && value.Contains(':')));
+    }
+
+    /// <summary>
     ///     Determines whether every character of a text is one that a plain scalar may hold on a single line:
     ///     printable, not a tab, and not a line break.
     /// </summary>

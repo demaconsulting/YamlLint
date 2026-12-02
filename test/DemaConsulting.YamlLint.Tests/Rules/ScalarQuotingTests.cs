@@ -331,5 +331,31 @@ public class ScalarQuotingTests
         Assert.Equal("value", Assert.Throws<ArgumentNullException>(() => ScalarQuoting.ResolvesToString(null!)).ParamName);
         Assert.Equal("value", Assert.Throws<ArgumentNullException>(() => ScalarQuoting.CanBePlain(null!, false)).ParamName);
         Assert.Equal("value", Assert.Throws<ArgumentNullException>(() => ScalarQuoting.RequiresQuotes(null!, false)).ParamName);
+        Assert.Equal("value", Assert.Throws<ArgumentNullException>(() => ScalarQuoting.IsAmbiguousInFlow(null!, false)).ParamName);
+    }
+
+    /// <summary>
+    ///     Validates which plain spellings in a flow collection some loaders read differently.
+    /// </summary>
+    [Theory]
+    [InlineData("a:b", false, false)]
+    [InlineData("http://x.y/z", false, false)]
+    [InlineData("plain", false, false)]
+    [InlineData("", false, false)]
+    [InlineData(":x", false, true)]
+    [InlineData("x:", false, true)]
+    [InlineData("?x", false, true)]
+    [InlineData("a?b", false, true)]
+    [InlineData("a:b", true, true)]
+    [InlineData("plain", true, false)]
+    public void ScalarQuoting_IsAmbiguousInFlow_Text_FollowsWhatLoadersRead(string value, bool isKey, bool expected)
+    {
+        // Arrange: a text and whether it is a key
+
+        // Act: decide
+        var ambiguous = ScalarQuoting.IsAmbiguousInFlow(value, isKey);
+
+        // Assert: a colon at the start or end, a question mark, or a colon in a key is ambiguous
+        Assert.Equal(expected, ambiguous);
     }
 }

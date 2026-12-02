@@ -133,7 +133,10 @@ quotes when any kind is allowed), changes quotes of the wrong kind, or removes
 quotes that the string does not need, and keeps the value, so the loaded data
 does not change. A string that the allowed quotes cannot hold (a value with a
 line break in single quotes), and a string that loaders read differently when
-it is plain in a flow collection, are not fixed. See [[fixing]].
+it is plain in a flow collection (one with a `?`, or a `:` at its start or end,
+or in a key), are not fixed. Such a quoted string in a flow collection is not
+reported as redundantly quoted either, unlike in yamllint, because its quotes
+cannot be removed without changing the data. See [[fixing]].
 
 A file with a syntax error is checked up to the error. The rule does not see
 text that the YAML scanner could not read; fix the syntax problem first (see

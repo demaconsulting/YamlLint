@@ -194,6 +194,12 @@ key that is not simple stays a problem, while a long key becomes an explicit key
 `CommentWrapper_Plan_ListItemOfOneLongWord_PutsTheWordOnItsOwnLine`, and
 `LineLengthRule_Fix_CommentListItemThatIsOneLongWord_PutsTheWordOnItsOwnLine`.
 
+**Block scalar header and closing bracket**: The header of a block scalar that does not fit behind its key moves to the
+line below the key, with LF and CRLF endings, and a scalar in a flow collection that ends within the limit is broken
+when the closing bracket is beyond it. Tested by
+`LineLengthRule_Fix_BlockScalarHeaderBehindLongKey_MovesToItsOwnLine` and
+`LineLengthRule_Fix_ScalarBeforeTheClosingBracketBeyondTheLimit_IsWrapped`.
+
 **One-line writers**: A value is written on one line as a double-quoted scalar with the characters that cannot stand for
 themselves escaped, or as a single-quoted scalar with the quotes doubled, and the parser reads the value back; a value
 that a single-quoted scalar cannot hold gives none, and a null value is rejected. Tested by

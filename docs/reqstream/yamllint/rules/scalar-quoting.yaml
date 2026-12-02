@@ -59,6 +59,17 @@ sections:
                 tests:
                   - ScalarQuoting_RequiresQuotes_FlowIndicator_NeedsQuotesInFlowOnly
 
+              - id: YamlLint-ScalarQuoting-AmbiguousInFlow
+                title: >-
+                  The ScalarQuoting unit shall report that a plain spelling inside a flow collection is read
+                  differently by some loader when the text starts or ends with a colon, has a question mark, or, for a
+                  key, has a colon.
+                justification: |
+                  PyYAML ends a plain scalar of a flow collection at a question mark and reads a trailing colon as a
+                  key, so removing the quotes of such a string would change the data for it.
+                tests:
+                  - ScalarQuoting_IsAmbiguousInFlow_Text_FollowsWhatLoadersRead
+
               - id: YamlLint-ScalarQuoting-Arguments
                 title: >-
                   The ScalarQuoting unit shall throw an argument null exception, naming the value, when the text

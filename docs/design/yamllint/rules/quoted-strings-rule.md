@@ -41,7 +41,8 @@ that follows a block entry, a flow entry, an opening bracket, a tag, a value ind
    pattern of `extra-required` matches is `NotQuoted` with the message `string value is not quoted`.
 5. With `only-when-needed`, a quoted, non-empty scalar that resolves to a string and does not need its quotes
    (`ScalarQuoting.RequiresQuotes`) is `RedundantlyQuoted`, unless a pattern of `extra-required` or `extra-allowed`
-   matches it; otherwise a quoted scalar with quotes that do not match is `WrongQuoteType`, and a plain scalar that
+   matches it or loaders read its plain spelling in a flow collection differently (`ScalarQuoting.IsAmbiguousInFlow`);
+   otherwise a quoted scalar with quotes that do not match is `WrongQuoteType`, and a plain scalar that
    matches `extra-required` is `NotQuoted`.
 
 The quotes match when `quote-type` is `any`, or `single` or `double` and the style is that one, or `consistent` and the
@@ -60,9 +61,11 @@ issue of `FindIssues` gets one fix that replaces the scalar token with the new s
 string that is not quoted or is quoted wrongly, the allowed style (`QuotedScalarWriter.WriteSingle` or `WriteDouble`),
 and when any style is allowed, single quotes, or double quotes with escapes for a value that single quotes cannot hold;
 for a redundantly quoted string, the value as a plain scalar. There is no fix when the allowed quotes cannot hold the
-value, when a plain key would join the colon after it, when the plain scalar ends with a colon, or when the plain
-spelling would be a scalar in a flow collection that loaders read differently (it has a colon or starts with a question
-mark). A `null` document or context throws `ArgumentNullException` when the method is called.
+value, when a plain key would join the colon after it, or when the plain scalar ends with a colon. A quoted scalar in a
+flow collection whose text loaders read differently without quotes (`ScalarQuoting.IsAmbiguousInFlow`: it has a
+question mark, starts or ends with a colon, or, for a key, has a colon) is never `RedundantlyQuoted`, as the quotes
+cannot be removed without changing the data; this is a deliberate difference from yamllint, which reports it. A `null`
+document or context throws `ArgumentNullException` when the method is called.
 
 #### Error Handling
 

@@ -46,10 +46,16 @@ strategies is fixed:
    quoting it would change its type (`ScalarResolver` decides).
 
 7. A key that is too long, a single-line scalar that starts its line in a block mapping and is followed by its colon,
-   is\n rewritten as an explicit key: a question mark, the key as a double-quoted scalar written by
-   `QuotedScalarWriter`,\n and the colon on the next line at the indentation of the question mark. A key in a flow
-   collection, behind a sequence\n entry, or with a tag or anchor in front of it, and a plain key that does not load as
-   a string, are left.\n\nAn alias, an anchor, a tag, and a line that is none of these have no fix.
+   is rewritten as an explicit key: a question mark, the key as a double-quoted scalar written by
+   `QuotedScalarWriter`, and the colon on the next line at the indentation of the question mark. A key in a flow
+   collection, behind a sequence entry, or with a tag or anchor in front of it, and a plain key that does not load as
+   a string, are left.
+8. The header of a block scalar that does not fit behind its key (the key itself fits) moves to the line below the key,
+   indented two more spaces than the key; the content lines stay as they are, because they are indented more than the
+   key. A quoted or plain scalar that ends within the limit in a flow collection, and is followed beyond the limit by
+   the closing bracket or a comma, is broken as the scalars of strategy 5.
+
+An alias, an anchor, a tag, and a line that is none of these have no fix.
 
 **GreedyBreaker.Break(line, candidates, max, indent)**: Takes the last candidate that keeps the first piece within the
 limit, then does the same for the rest of the line, where every piece after the first starts with `indent` spaces. A
