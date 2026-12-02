@@ -18,6 +18,8 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Text.RegularExpressions;
+
 namespace DemaConsulting.YamlLint.Rules;
 
 /// <summary>
@@ -125,6 +127,66 @@ internal sealed class OptionReader
     }
 
     /// <summary>
+    ///     Reads an option that must be either a whole number or one fixed word.
+    /// </summary>
+    /// <param name="name">The option name.</param>
+    /// <param name="defaultValue">The value used when the option is not set or is invalid; <see langword="null"/> stands for the word.</param>
+    /// <param name="word">The accepted word, compared case-sensitively.</param>
+    /// <param name="minimum">The smallest accepted whole number.</param>
+    /// <returns>The whole number, or <see langword="null"/> when the word is set, or <paramref name="defaultValue"/>.</returns>
+    public int? ReadIntegerOrWord(string name, int? defaultValue, string word, int minimum)
+    {
+        if (!_options.TryGetValue(name, out var option))
+        {
+            return defaultValue;
+        }
+
+        if (option.TryGetInteger(out var value) && value >= minimum)
+        {
+            return value;
+        }
+
+        if (option.TryGetText(out var text) && string.Equals(text, word, StringComparison.Ordinal))
+        {
+            return null;
+        }
+
+        _problems.Add(new RuleOptionProblem(name, $"option \"{name}\" must be a whole number of at least {minimum} or {word}"));
+        return defaultValue;
+    }
+
+    /// <summary>
+    ///     Reads an option that must be a boolean or one of a fixed set of words.
+    /// </summary>
+    /// <param name="name">The option name.</param>
+    /// <param name="defaultValue">The value used when the option is not set or is invalid.</param>
+    /// <param name="words">The accepted words, compared case-sensitively.</param>
+    /// <returns>
+    ///     <c>true</c> or <c>false</c> for a boolean, the word for a word, or <paramref name="defaultValue"/>.
+    /// </returns>
+    public string ReadBooleanOrWord(string name, string defaultValue, params string[] words)
+    {
+        if (!_options.TryGetValue(name, out var option))
+        {
+            return defaultValue;
+        }
+
+        if (option.TryGetBoolean(out var flag))
+        {
+            return flag ? "true" : "false";
+        }
+
+        // The text must be exactly one of the words; a quoted true or false is text and is rejected as in the boolean options
+        if (option.TryGetText(out var text) && words.Contains(text, StringComparer.Ordinal))
+        {
+            return text;
+        }
+
+        _problems.Add(new RuleOptionProblem(name, $"option \"{name}\" must be true, false, or one of: {string.Join(", ", words)}"));
+        return defaultValue;
+    }
+
+    /// <summary>
     ///     Reads a text option that must be one of a fixed set of choices.
     /// </summary>
     /// <param name="name">The option name.</param>
@@ -197,5 +259,103 @@ internal sealed class OptionReader
 
         _problems.Add(new RuleOptionProblem(name, $"option \"{name}\" must be a list of text values"));
         return defaultValue;
+    }
+
+    /// <summary>
+    ///     Reads a list-of-text option whose items must all be among a fixed set of choices.
+    /// </summary>
+    /// <param name="name">The option name.</param>
+    /// <param name="defaultValue">The value used when the option is not set or is invalid.</param>
+    /// <param name="choices">The accepted items, compared case-sensitively.</param>
+    /// <returns>The set list, or <paramref name="defaultValue"/>.</returns>
+    public IReadOnlyList<string> ReadChoiceList(string name, IReadOnlyList<string> defaultValue, params string[] choices)
+    {
+        if (!_options.TryGetValue(name, out var option))
+        {
+            return defaultValue;
+        }
+
+        if (option.TryGetList(out var value) && value.All(item => choices.Contains(item, StringComparer.Ordinal)))
+        {
+            return value;
+        }
+
+        _problems.Add(new RuleOptionProblem(name, $"option \"{name}\" must be a list of values from: {string.Join(", ", choices)}"));
+        return defaultValue;
+    }
+
+    /// <summary>
+    ///     Reads an option that is either a boolean or one fixed keyword, such as <c>true</c>, <c>false</c>, or
+    ///     <c>only-when-needed</c>.
+    /// </summary>
+    /// <param name="name">The option name.</param>
+    /// <param name="defaultFlag">The flag used when the option is not set or is invalid.</param>
+    /// <param name="keyword">The accepted keyword, compared case-sensitively.</param>
+    /// <returns>
+    ///     The flag and whether the keyword was given: <c>(flag, false)</c> for a boolean, <c>(false, true)</c> for
+    ///     the keyword, and <c>(<paramref name="defaultFlag"/>, false)</c> when the option is not set or is invalid.
+    /// </returns>
+    public (bool Flag, bool IsKeyword) ReadFlagOrKeyword(string name, bool defaultFlag, string keyword)
+    {
+        if (!_options.TryGetValue(name, out var option))
+        {
+            return (defaultFlag, false);
+        }
+
+        if (option.TryGetBoolean(out var flag))
+        {
+            return (flag, false);
+        }
+
+        // The text must be exactly the keyword; a quoted true or false is text and is rejected as in the boolean options
+        if (option.TryGetText(out var text) && string.Equals(text, keyword, StringComparison.Ordinal))
+        {
+            return (false, true);
+        }
+
+        _problems.Add(new RuleOptionProblem(name, $"option \"{name}\" must be true, false, or {keyword}"));
+        return (defaultFlag, false);
+    }
+
+    /// <summary>
+    ///     Reads a list-of-text option whose entries are regular expressions, and compiles them.
+    /// </summary>
+    /// <param name="name">The option name.</param>
+    /// <returns>
+    ///     The compiled expressions in the order written; an empty set when the option is not set or is invalid.
+    ///     An entry that is not a valid regular expression is reported as a problem that names the option and
+    ///     quotes the entry. The expressions search anywhere in the text they are applied to.
+    /// </returns>
+    public PatternSet ReadPatterns(string name)
+    {
+        var patterns = ReadList(name, []);
+        var compiled = new List<Regex>();
+        foreach (var pattern in patterns)
+        {
+            try
+            {
+                compiled.Add(new Regex(pattern, RegexOptions.CultureInvariant, PatternSet.MatchTimeout));
+            }
+            catch (ArgumentException)
+            {
+                _problems.Add(new RuleOptionProblem(name, $"option \"{name}\" contains an invalid regular expression: \"{pattern}\""));
+            }
+        }
+
+        return new PatternSet(compiled);
+    }
+
+    /// <summary>
+    ///     Reports a problem with an option that the individual <c>Read</c> methods cannot see, such as two
+    ///     options that must not be used together.
+    /// </summary>
+    /// <param name="name">The name of the option that the problem is reported for.</param>
+    /// <param name="message">The message that describes the problem. Must not be <see langword="null"/>.</param>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="name"/> or <paramref name="message"/> is <see langword="null"/>.</exception>
+    public void AddProblem(string name, string message)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(message);
+        _problems.Add(new RuleOptionProblem(name, message));
     }
 }

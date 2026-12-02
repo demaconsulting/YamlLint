@@ -73,7 +73,7 @@ internal static class LintCommand
         }
         catch (OperationCanceledException)
         {
-            context.WriteError("The lint run was canceled.");
+            context.WriteError(context.Fix ? "The fix run was canceled." : "The lint run was canceled.");
         }
     }
 
@@ -103,6 +103,17 @@ internal static class LintCommand
         if (context.ListFiles)
         {
             ListFiles(context, configuration.Settings, workingDirectory, configuration.SettingsRoot, cancellationToken);
+            return;
+        }
+
+        if (context.Fix)
+        {
+            await FixCommand.RunAsync(
+                context,
+                configuration.Settings,
+                workingDirectory,
+                configuration.SettingsRoot,
+                cancellationToken).ConfigureAwait(false);
             return;
         }
 

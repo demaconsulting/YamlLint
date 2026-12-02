@@ -16,6 +16,7 @@ see-also:
   - rules
   - command-line
   - configuration
+  - fixing
 examples:
   - name: file
     kind: source
@@ -111,7 +112,8 @@ marks the line in the pull request:
   "summary": { "filesChecked": 1, "errors": 1, "warnings": 0, "failures": 0, "exitCode": 1, "strict": false },
   "problems": [
     { "file": "bad.yaml", "line": 2, "column": 81, "level": "error", "rule": "line-length",
-      "message": "line too long (98 > 80 characters)", "helpCommand": "yamllint help line-length" }
+      "message": "line too long (98 > 80 characters)", "fixable": true,
+      "helpCommand": "yamllint help line-length" }
   ],
   "failures": [],
   "help": { "index": "yamllint help", "rules": "yamllint help rules" }
@@ -123,9 +125,20 @@ marks the line in the pull request:
 | `problems[].file`, `line`, `column` | Where: path with `/`, 1-based line and column. |
 | `problems[].level` | `error` or `warning`. |
 | `problems[].rule` | The rule id, or `syntax`. Run `yamllint help <rule>`. |
+| `problems[].fixable` | `true` when `--fix` has a fix for the problem, `false` when you must fix it. |
 | `problems[].helpCommand` | The exact command that explains the rule. |
 | `failures[]` | Errors that are not problems: `kind` is `configuration` or `file`. |
 | `summary.exitCode` | The exit code of this run. |
+| `fix` | Only in the report of `--fix`: what was fixed, per file; see below. |
+
+**The `fix` object.** A run with `--fix` adds `fix` after `summary`, with
+`dryRun`, `filesChanged`, `applied`, and `files`. Each file that changed or had
+a refused fix has `file`, `changed`, `written`, `applied`, `passes`,
+`reachedPassLimit`, and `refused` (a list of `rule`, `line`, `column`,
+`message`, and `reason`). With `--dry-run` a changed file also has `diff`, the
+unified diff as text, and `written` is `false`. The `problems` of a fix run are
+the ones that remain. The text formats print the same problems, after a line
+for each changed file; see [[fixing]].
 
 The JSON object is written even when the configuration is wrong, so you can
 always parse the standard output. `version` is the version of the tool that
@@ -140,6 +153,9 @@ of the other fields does not depend on it.
 | `0` | No error-level problems. Warnings may exist. |
 | `1` | An error-level problem, or a configuration, file, or usage failure. |
 | `2` | Only warnings were found, and `--strict` was given. |
+
+After `--fix` the codes follow the problems that remain, and `--fix --dry-run`
+also exits `1` when a file would change.
 
 `--no-warnings` hides warning problems; they no longer count for `--strict`.
 A missing path is reported as a failure and the other files are still

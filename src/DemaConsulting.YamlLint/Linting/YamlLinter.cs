@@ -33,8 +33,7 @@ namespace DemaConsulting.YamlLint.Linting;
 ///         selects the files (the paths of the request, the YAML file patterns and the ignore patterns of the
 ///         settings), reads and decodes each one, and lints it. Both create the enabled rules from the
 ///         settings first and throw an <see cref="ArgumentException"/> that lists every invalid option, so a
-///         bad configuration is reported before anything is checked. A rule that is enabled but not yet
-///         implemented is accepted and not checked. Get the settings from
+///         bad configuration is reported before anything is checked. Get the settings from
 ///         <c>SettingsResolver.ResolveAsync</c>, which also gives the <c>SettingsRoot</c> that the request needs; the
 ///         example in <c>DemaConsulting.YamlLint.Linting</c> (the namespace documentation) shows the whole path
 ///         from configuration discovery to an exit code.
@@ -165,7 +164,23 @@ public static class YamlLinter
     /// <param name="failures">The list that receives the failure.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The text of the file, or <see langword="null"/> when a failure was recorded.</returns>
-    private static async Task<string?> TryReadAsync(
+    internal static async Task<string?> TryReadAsync(
+        SelectedFile file,
+        List<FileFailure> failures,
+        CancellationToken cancellationToken)
+    {
+        var read = await TryReadBytesAsync(file, failures, cancellationToken).ConfigureAwait(false);
+        return read?.Text;
+    }
+
+    /// <summary>
+    ///     Reads and decodes a file, recording a failure when that is not possible, and keeps the bytes.
+    /// </summary>
+    /// <param name="file">The file.</param>
+    /// <param name="failures">The list that receives the failure.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The bytes and the text of the file, or <see langword="null"/> when a failure was recorded.</returns>
+    internal static async Task<(byte[] Bytes, string Text)?> TryReadBytesAsync(
         SelectedFile file,
         List<FileFailure> failures,
         CancellationToken cancellationToken)
@@ -187,7 +202,7 @@ public static class YamlLinter
             return null;
         }
 
-        return text;
+        return (bytes, text);
     }
 
     /// <summary>
@@ -196,7 +211,7 @@ public static class YamlLinter
     /// <param name="fullPath">The full path of the file.</param>
     /// <param name="root">The full path of the root of the settings.</param>
     /// <returns>The path relative to the root with <c>/</c> as separator, or <see langword="null"/> when the file is outside the root.</returns>
-    private static string? IgnorePathOfFile(string fullPath, string root)
+    internal static string? IgnorePathOfFile(string fullPath, string root)
     {
         var relative = Path.GetRelativePath(root, fullPath);
         var outside = Path.IsPathRooted(relative)
@@ -211,7 +226,7 @@ public static class YamlLinter
     /// </summary>
     /// <param name="displayPath">The path the caller gave.</param>
     /// <returns>The path with <c>/</c> as separator and without a leading <c>./</c>, or <see langword="null"/> when it is absolute or leaves the root.</returns>
-    private static string? IgnorePathOfDisplayPath(string displayPath)
+    internal static string? IgnorePathOfDisplayPath(string displayPath)
     {
         var path = displayPath.Replace('\\', '/');
         while (path.StartsWith("./", StringComparison.Ordinal))

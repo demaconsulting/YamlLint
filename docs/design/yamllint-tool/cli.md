@@ -7,8 +7,8 @@
 The `Cli` subsystem is the boundary between the host environment's command-line invocation and
 the tool's internal logic. It owns argument parsing, output channel management, and exit-code
 tracking. All other subsystems receive a `Context` object from this subsystem to read parsed
-flags and write output. It also answers the built-in `help` command and runs the lint command. The
-`Cli` subsystem contains four units: `Context`, `HelpCommand`, `LintCommand`, and
+flags and write output. It also answers the built-in `help` command and runs the lint and fix commands. The
+`Cli` subsystem contains five units: `Context`, `HelpCommand`, `LintCommand`, `FixCommand`, and
 `ProblemFormatter`.
 
 ### Interfaces
@@ -18,10 +18,11 @@ flags and write output. It also answers the built-in `help` command and runs the
 - *Type*: In-process .NET static method.
 - *Role*: Provider.
 - *Contract*: Parses `string[] args` into flag properties (including the paths, `--config`,
-  `--config-data`, `--format`, `--strict`, `--no-warnings`, and `--list-files`) and opens the log
+  `--config-data`, `--format`, `--strict`, `--no-warnings`, `--list-files`, `--fix`, and `--dry-run`) and opens the log
   file if `--log` is present. Returns a fully initialized `Context`. Accepts `--result` as a
   legacy alias for `--results`.
-- *Constraints*: Throws `ArgumentException` for unknown or malformed arguments; throws
+- *Constraints*: Throws `ArgumentException` for unknown or malformed arguments, for `--dry-run` without `--fix`,
+  and for `--fix` together with `--list-files`; throws
   `InvalidOperationException` when the log file cannot be opened.
 
 **Context.WriteLine**: Writes a message to stdout and to the log file.
@@ -58,7 +59,7 @@ code.
 - *Role*: Provider.
 - *Contract*: `WriteNote` writes a message to stderr and the log file without changing the exit
   code; `RequestExitCode` raises the exit code without writing a message.
-- *Constraints*: Used by the lint command only.
+- *Constraints*: Used by the lint and fix commands only.
 
 **Context.Dispose**: Releases the log file `StreamWriter`.
 
@@ -75,14 +76,24 @@ the options select.
 - *Role*: Provider.
 - *Contract*: Resolves the settings, calls the library, writes failures to stderr, hands the
   result to `ProblemFormatter`, and sets the exit code (0, 1, or 2). See the LintCommand design.
-- *Constraints*: Contains no linting logic; a cancellation is reported as a failure.
+- *Constraints*: Contains no linting logic; a cancellation is reported as a failure. With `--fix` it hands over
+  to `FixCommand`.
+
+**FixCommand.RunAsync**: Fixes the files the options select.
+
+- *Type*: In-process .NET static method.
+- *Role*: Provider.
+- *Contract*: Calls the library to fix the files, writes the changed files (not with `--dry-run`), reports each
+  changed file and the total, writes notes about refused fixes to stderr, hands the remaining problems to
+  `ProblemFormatter`, and sets the exit code. See the FixCommand design.
+- *Constraints*: Contains no fixing logic; a cancellation propagates to `LintCommand`.
 
 **ProblemFormatter.Write** and **ProblemFormatter.WriteFileList**: Format the report.
 
 - *Type*: In-process .NET static methods.
 - *Role*: Provider.
-- *Contract*: Write the problems, or the selected files, in the format of the context. See the
-  ProblemFormatter design.
+- *Contract*: Write the problems, or the selected files, in the format of the context; for a fix run, also
+  the `fix` object of the JSON report. See the ProblemFormatter design.
 - *Constraints*: Format only; they decide nothing about what is a problem.
 
 **HelpCommand.TryRun**: Answers the `help` command from the built-in help cards.
@@ -104,17 +115,19 @@ the options select.
 ### Design
 
 The `Cli` subsystem has no subsystem-level code of its own; its behavior is provided by the
-`Context`, `HelpCommand`, `LintCommand`, and `ProblemFormatter` units. `Program.Main` offers the
+`Context`, `HelpCommand`, `LintCommand`, `FixCommand`, and `ProblemFormatter` units. `Program.Main` offers the
 arguments to `HelpCommand.TryRun` first. When the help command answers, the invocation ends
 with its exit code and no `Context` is created. Otherwise `Program` creates a `Context` and
 passes it to all other units that produce output. `LintCommand` is the glue of a lint run: it
 reads the options from the `Context`, calls the library, and passes the result to
-`ProblemFormatter`, which writes through the `Context`.
+`ProblemFormatter`, which writes through the `Context`. With `--fix`, `LintCommand` resolves the configuration
+the same way and then calls `FixCommand`, which calls the library to fix the files, reports what changed, and
+passes the problems that remain to `ProblemFormatter`.
 
 `HelpCommand` writes its answers to the console itself. It is the one exception to `Context`
 owning all output, because the `help` command is answered before a `Context` exists.
 
-The subsystem depends on the `DemaConsulting.YamlLint` library (`LintCommand` and
+The subsystem depends on the `DemaConsulting.YamlLint` library (`LintCommand`, `FixCommand`, and
 `ProblemFormatter`) and has no dependencies on other tool subsystems. `Context` uses only .NET BCL
 types (`Console`, `StreamWriter`); `HelpCommand` uses the HelpCards OTS library and reads the
 tool version from `Program.Version`; `ProblemFormatter` uses `System.Text.Json` and also reads

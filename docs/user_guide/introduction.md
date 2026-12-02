@@ -13,12 +13,15 @@ agents read the rule help](workflow.svg)
 YamlLint is a YAML linter and fixer for .NET, delivered as the `DemaConsulting.YamlLint` .NET library and the
 `DemaConsulting.YamlLint.Tool` .NET tool (command `yamllint`), which is a thin command-line front-end over the
 library. It is a .NET equivalent of Python's yamllint and yamlfix, reading yamllint-compatible `.yamllint.yaml`
-configuration, so a project can lint its YAML without installing Python.
+configuration, so a project can lint and fix its YAML without installing Python.
 
-This version lints with 14 of yamllint's 23 rules (the line rules and the rules for document markers, spacing,
-flow collections, and comments) and reports YAML that cannot be parsed. All 23 rule names are accepted in the
-configuration, with their options; the other 9 rules do not report anything yet. More rules and the `--fix`
-capability (the yamlfix equivalent) are coming.
+This version lints with all 23 of yamllint's rules (the line rules and the rules for document markers, spacing,
+indentation, flow collections, comments, anchors, keys, and the values of scalars) and reports YAML that cannot be
+parsed. `yamllint --fix` fixes the problems of all the rules, some of them partly. A fix never changes what the YAML
+loads to, with one deliberate exception: `key-ordering` reorders the keys of a mapping. A fix that would change the
+loaded data is refused and reported with its reason, while the other fixes are still applied; the problems that remain
+are reported. YAML that cannot be parsed is never changed: its `syntax` problem is reported and the file is left as it
+is.
 
 ## Scope
 
@@ -26,8 +29,9 @@ This user guide covers:
 
 - Installation instructions
 - Linting files and folders, and reading the report
+- Fixing files with `--fix`, and previewing the changes with `--dry-run`
 - Configuration: discovery, presets, `extends`, `ignore`, and `yaml-files`
-- The rules that are checked now, and the rules that are accepted but not yet checked
+- The rules, their options, and which of them `--fix` fixes
 - Directive comments that suppress problems
 - Output formats and exit codes, including use in CI
 - Using the library, and using the tool from AI agents
@@ -129,6 +133,86 @@ Each problem has a line, a 1-based column, a level (`error` or `warning`), a mes
 yamllint, and the rule that found it. YAML that cannot be parsed is reported as a `syntax` problem, and the
 rules still check the text before the error (the line rules check every line).
 
+## Fixing Files
+
+`--fix` fixes the problems that have a fix and reports the others. It changes only the files that need a change:
+
+```bash
+yamllint --fix .
+yamllint --fix --dry-run .
+```
+
+A fix run loops: it lints the text, applies the fixes of all fixable problems that do not overlap in one step, and
+lints again, until no fixable problem is left, a pass makes no progress, or 10 passes are made. After every pass it
+compares the data that the text loads to with the data before. The comparison follows YAML 1.1 as yamllint's loader
+does: `yes` and `true` are the same value, `010` is the number 8, and a plain `8` is not the quoted string `"8"`;
+comments, spacing, quoting style, and the names of anchors do not matter. A pass that would change the data is not
+applied: the fixes that would change it are refused, the others are applied, and each refused fix is printed as a
+note such as `a.yaml:3:5: not fixed (colons): the fix would change the data that the file loads to`. A file that
+does not parse is never changed and reports its `syntax` problem.
+
+A file keeps its encoding, its byte order mark, and its line ending style, except where the `new-lines` rule asks
+for the other style; it is written through a temporary file in its folder, and only when its text changed. The rules
+decide what is fixed: a rule that is disabled, a file that a rule ignores, and a line that a `# yamllint` directive
+switches off are not changed.
+
+The report of a fix run lists, for each changed file, how many problems were fixed and by which rules, then the
+total, and then the problems that remain, in the selected format, with the exit codes of a lint run for those
+problems:
+
+```text
+bad.yaml: fixed 2 problems (line-length 1, trailing-spaces 1)
+Fixed 2 problems in 1 file.
+```
+
+`--dry-run` shows what would change as a unified diff and writes nothing; it exits with code 1 when any file would
+change, so that it can gate a pipeline. With `--format json` every problem has a `fixable` field, and a fix run adds
+a `fix` object with the counts, the files that changed or had a refused fix, and the diff of a dry run.
+
+These rules have a fix (the help card of each rule says exactly what is left):
+
+| Rule | Fixable | What the fix does |
+| --- | --- | --- |
+| `trailing-spaces` | yes | Removes the trailing whitespace; a block scalar is rewritten with the same value |
+| `new-line-at-end-of-file` | yes | Adds the line break that the file already uses |
+| `new-lines` | yes | Gives every line the expected terminator |
+| `empty-lines` | yes | Removes surplus blank lines; a multi-line scalar is rewritten with the same value |
+| `document-start`, `document-end` | partial | Adds or removes the marker; a marker that separates two documents stays |
+| `colons`, `commas`, `hyphens` | yes | Sets the gaps to the allowed spaces; nested blocks and commas move along |
+| `braces`, `brackets` | partial | Sets the spaces inside; a forbidden collection is not rewritten |
+| `comments` | yes | Adds the space after `#` and the spaces in front of a comment |
+| `comments-indentation` | yes | Indents the comment like the content after it, or before it when that is nearer |
+| `line-length` | partial | See below |
+| `truthy` | yes | Writes `true` or `false` for `yes`, `On`, `off`, and the like (the first allowed word) |
+| `octal-values` | partial | Writes `010` as `8` and `0o10` as `'0o10'`; `%YAML 1.2` documents stay |
+| `float-values` | partial | Writes `.5` as `0.5` and `1.0e-3` as `0.001`; `.nan` and `.inf` stay |
+| `empty-values` | partial | Writes `null` after the colon or hyphen; the key of `{key:}` stays |
+| `key-duplicates` | partial | Keeps the last entry of a repeated key and removes earlier ones; merge keys stay |
+| `key-ordering` | partial | Sorts the entries of a mapping with their comments; only the key order changes |
+| `quoted-strings` | partial | Adds, changes, or removes quotes and keeps the value; some values stay |
+| `anchors` | partial | Renames a repeated anchor and its aliases, removes an unused one; undeclared aliases stay |
+
+For `line-length` only the lines over the limit change. A comment on a line of its own is re-wrapped (its indentation
+and number signs stay, a bare `#` ends a paragraph, a URL is never broken, and directives are left alone). A plain,
+single-quoted, or double-quoted scalar and a folded block scalar are wrapped at single spaces, which keeps the value,
+and a value that does not fit behind its key moves to the next line. A flow collection is split after its commas. A
+comment behind content moves to a line of its own above it. When none of these makes the lines fit (a word longer than
+the limit, when the rule does not accept long words, or a literal block scalar), the value is rewritten as a
+double-quoted scalar with escaped line continuations. A key that is too long becomes an explicit key with a
+double-quoted scalar, the header of a block scalar that does not fit behind its key moves to the line below it, and a
+list item in a comment that is one long URL puts the URL on a line of its own. An alias, an anchor, a tag, and a number
+that is too long stay.
+
+What stays after `--fix` is limited to YAML that does not parse, and to a few rare forms where the only fix would change
+what a loader reads: a document marker `---` that would add a document to a file of only `...` markers, a space before a
+colon after a tag with no key (`!!null : a`), the empty key of `{ : }`, the odd indentation of tabs or of the explicit
+key forms `? a` and `: b` that follow each other, `.nan` and `.inf` that `float-values` forbids, a double-quoted string
+with an escape that single quotes cannot hold, and an alias that is not declared.
+
+Fixing is the same engine for the library: `YamlFixer.FixText` and `YamlFixer.FixFilesAsync` in the
+`DemaConsulting.YamlLint.Fixing` namespace give a `FixedFile` or a `FixResult` with the applied and refused fixes and
+the remaining problems. The topic `yamllint help fixing` explains the details.
+
 ## Display Help
 
 Display usage information:
@@ -150,14 +234,15 @@ yamllint help getting-started
 yamllint help line-length
 ```
 
-There are 22 topics: `getting-started`, `command-line`, `configuration`, `directives`, `output-formats`, `rules`,
-`syntax`, `self-validation`, and one for each rule that is checked (`line-length`, `trailing-spaces`,
+There are 32 topics: `getting-started`, `command-line`, `configuration`, `directives`, `output-formats`, `rules`,
+`syntax`, `fixing`, `self-validation`, and one for each rule (`line-length`, `trailing-spaces`,
 `new-line-at-end-of-file`, `new-lines`, `empty-lines`, `document-start`, `document-end`, `colons`, `commas`, `hyphens`,
-`braces`, `brackets`, `comments`, and `comments-indentation`). Every rule that appears in a report has a topic with the
-rule's name: it says what the rule checks, lists its options with their defaults, shows a failing and a corrected
-example, and explains how to fix the problem. The `rules` topic lists all 23 yamllint rules and which of them are
-checked, and `syntax` explains the problem that is reported for YAML that cannot be parsed. `--tag rule` lists the rule
-topics.
+`braces`, `brackets`, `comments`, `comments-indentation`, `indentation`, `truthy`, `octal-values`, `float-values`,
+`empty-values`, `anchors`, `key-duplicates`, `key-ordering`, and `quoted-strings`). Every rule that appears in a report
+has a topic with the rule's name: it says what the rule checks, lists its options with their defaults, shows a failing
+and a corrected example, and explains how to fix the problem. The `rules` topic lists all 23 yamllint rules and
+whether `--fix` fixes them, and `syntax` explains the problem that is reported for YAML that cannot be parsed. `--tag
+rule` lists the rule topics.
 
 Add `--search <words>` to find a topic, `--example <name>` to print one example of a topic, and
 `--json` to get any help answer as JSON. `help` is a command, not an option: it must be the first
@@ -192,11 +277,11 @@ warnings and larger limits. A configuration without `extends` starts with no rul
 `extends: default`. `extends` also accepts the path of another configuration file; the rules of your file change
 the base option by option.
 
-This table gives the level of each rule that is checked now in each preset (a rule that is off reports nothing). The
-nine rules that are not checked yet are accepted and listed by `yamllint help rules`.
+This table gives the level of each rule in each preset (a rule that is off reports nothing).
 
 | Rule | `default` | `relaxed` |
 | :--- | :--- | :--- |
+| `anchors` | error | error |
 | `braces` | error | warning (`max-spaces-inside: 1`) |
 | `brackets` | error | warning (`max-spaces-inside: 1`) |
 | `colons` | error | warning |
@@ -206,11 +291,19 @@ nine rules that are not checked yet are accepted and listed by `yamllint help ru
 | `document-end` | off | off |
 | `document-start` | warning | off |
 | `empty-lines` | error | warning |
+| `empty-values` | off | off |
+| `float-values` | off | off |
 | `hyphens` | error | warning |
+| `indentation` | error | warning (`indent-sequences: consistent`) |
+| `key-duplicates` | error | error |
+| `key-ordering` | off | off |
 | `line-length` | error | warning (`allow-non-breakable-inline-mappings: true`) |
 | `new-line-at-end-of-file` | error | error |
 | `new-lines` | error | error |
+| `octal-values` | off | off |
+| `quoted-strings` | off | off |
 | `trailing-spaces` | error | error |
+| `truthy` | warning | off |
 
 ```yaml
 extends: default
@@ -260,7 +353,7 @@ suggestion), an unknown key, a wrong option value, and a bad `level`.
 
 Every rule has a name, a level, and optionally options. `yamllint help <rule>` explains a rule that is checked.
 
-## Rules Checked Now
+## The Rules
 
 | Rule | Checks | Level in `default` |
 | --- | --- | --- |
@@ -274,10 +367,19 @@ Every rule has a name, a level, and optionally options. `yamllint help <rule>` e
 | `colons` | Spaces before a colon (more than 0) or after it (more than 1), and after a question mark | error |
 | `commas` | Spaces before a comma (more than 0), or after it (fewer than 1 or more than 1) | error |
 | `hyphens` | More than 1 space after the hyphen of a list entry | error |
+| `indentation` | A line not indented like its level (by `spaces`, default `consistent`) | error |
 | `braces` | A flow mapping `{...}` that is forbidden, or has spaces inside the braces | error |
 | `brackets` | A flow sequence `[...]` that is forbidden, or has spaces inside the brackets | error |
 | `comments` | A comment with no space after `#`, or fewer than 2 spaces after content | warning |
 | `comments-indentation` | A comment on its own line not indented like the content around it | warning |
+| `truthy` | A plain `yes`, `no`, `on`, `off`, or spelling of `true` or `false` that is not allowed | warning |
+| `octal-values` | A plain number such as `010` or `0o10` that a loader may read as octal | disabled |
+| `float-values` | A float such as `.5`, `10e-6`, `.nan`, or `.inf` that an option forbids | disabled |
+| `empty-values` | A mapping value or a hyphen with no content, which loads as null | disabled |
+| `anchors` | An alias of an undeclared anchor; with options, a repeated or an unused anchor | error |
+| `key-duplicates` | A key that a mapping has more than once; with an option, a repeated merge key `<<` | error |
+| `key-ordering` | A key that sorts before the key before it, by Unicode code point | disabled |
+| `quoted-strings` | A string that is not quoted, is quoted with the wrong quotes, or is redundantly quoted | disabled |
 
 The options of `line-length` are `max`, `allow-non-breakable-words` (default `true`), and
 `allow-non-breakable-inline-mappings` (default `false`). The other options are:
@@ -286,42 +388,49 @@ The options of `line-length` are `max`, `allow-non-breakable-words` (default `tr
 - `colons`: `max-spaces-before` (0) and `max-spaces-after` (1).
 - `commas`: `max-spaces-before` (0), `min-spaces-after` (1), and `max-spaces-after` (1).
 - `hyphens`: `max-spaces-after` (1).
+- `indentation`: `spaces` (`consistent`; or a whole number from 1), `indent-sequences` (`true`; `false`, `whatever`, or
+  `consistent`), and `check-multi-line-strings` (`false`).
 - `braces` and `brackets`: `forbid` (`false`; `true` or `non-empty`), `min-spaces-inside` (0),
   `max-spaces-inside` (0), `min-spaces-inside-empty` (-1), and `max-spaces-inside-empty` (-1).
 - `comments`: `require-starting-space` (`true`), `ignore-shebangs` (`true`), and `min-spaces-from-content` (2).
 - `comments-indentation`: no options.
+- `truthy`: `allowed-values` (`['true', 'false']`; a list of the 18 words `yes`, `Yes`, `YES`, `no`, `No`, `NO`,
+  `true`, `True`, `TRUE`, `false`, `False`, `FALSE`, `on`, `On`, `ON`, `off`, `Off`, `OFF`) and `check-keys` (`true`).
+- `octal-values`: `forbid-implicit-octal` (`true`) and `forbid-explicit-octal` (`true`).
+- `float-values`: `require-numeral-before-decimal`, `forbid-scientific-notation`, `forbid-nan`, and `forbid-inf` (all
+  `false`).
+- `empty-values`: `forbid-in-block-mappings`, `forbid-in-flow-mappings`, and `forbid-in-block-sequences` (all `true`).
+- `anchors`: `forbid-undeclared-aliases` (`true`), `forbid-duplicated-anchors` (`false`), and
+  `forbid-unused-anchors` (`false`).
+- `key-duplicates`: `forbid-duplicated-merge-keys` (`false`).
+- `key-ordering`: `ignored-keys` (an empty list of regular expressions; a key that one of them matches anywhere is left
+  out of the check).
+- `quoted-strings`: `quote-type` (`any`; `single`, `double`, or `consistent`), `required` (`true`; `false` or
+  `only-when-needed`), `extra-required` and `extra-allowed` (empty lists of regular expressions; `extra-required`
+  is not allowed with `required: true`, and `extra-allowed` only with `only-when-needed`), `allow-quoted-quotes`
+  (`false`), and `check-keys` (`false`). A string needs quotes when it would load as another type (`"true"`, `"8080"`,
+  `"2001-01-01"`, `""`) or would not read back as the same plain text.
 
 Every option that counts spaces is an unquoted whole number from -1 up, and -1 switches that check off. For the
 empty-collection options of `braces` and `brackets`, -1 means that the option for a collection that is not empty
 applies. The `forbid` option takes `true`, `false`, or the word `non-empty`; `present`, `require-starting-space`,
-and `ignore-shebangs` take `true` or `false`. A value below -1, a fraction, a quoted number, or a word where a number
-is expected is a configuration error that names the option. The `default` preset makes `document-start`,
-`comments`, and `comments-indentation` warnings and leaves `document-end` off; the `relaxed` preset turns `comments`,
-`comments-indentation`, and `document-start` off and allows one space inside braces and brackets.
+`ignore-shebangs`, the options of `anchors` and `key-duplicates`, `allow-quoted-quotes`, and `check-keys` take
+`true` or `false`. A value below -1, a fraction, a quoted number, or a word where a number is
+expected is a configuration error that names the option. `spaces` of `indentation` is a whole number from 1 or the word
+`consistent`, and `indent-sequences` takes `true`, `false`, `whatever`, or `consistent`. The `default` preset makes
+`document-start`, `comments`, and `comments-indentation` warnings and leaves `document-end` off; the `relaxed` preset
+turns `comments`, `comments-indentation`, and `document-start` off and allows one space inside braces and brackets.
 
 The always-on `syntax` problem reports YAML that cannot be parsed. Its column is approximate for some errors, and
 only `# yamllint disable-file` suppresses it.
 
-## Rules Accepted But Not Yet Checked
+## Rules and Fixes
 
-The following 9 rules are accepted in the configuration, with their options, so that a configuration written for
-Python's yamllint loads and an unknown name is still caught. They are enabled and do nothing until a later
-version checks them:
-
-| Rule | Level in `default` |
-| --- | --- |
-| `anchors` | error |
-| `empty-values` | disabled |
-| `float-values` | disabled |
-| `indentation` | error |
-| `key-duplicates` | error |
-| `key-ordering` | disabled |
-| `octal-values` | disabled |
-| `quoted-strings` | disabled |
-| `truthy` | warning |
-
-More rules and the `--fix` capability are coming. `yamllint help rules` always shows what the installed version
-checks.
+All 23 rules of yamllint are checked, and each is listed in the table above with the preset levels in the section
+*Presets and Extends*. `yamllint --fix` fixes the problems of all rules, some partly (see *Fixing Files*): `truthy`
+words, octal and float numbers, empty values, repeated keys, key order, quotes, anchors, and indentation are rewritten
+with the value kept, except that `key-ordering` changes the order of keys. `yamllint help rules` shows which rules the
+installed version fixes.
 
 ## Known Differences from yamllint
 
@@ -337,7 +446,27 @@ The rules report the message and position of Python's yamllint 1.38. The differe
 - A carriage return that is not followed by a line feed, at the end of a file, is not a line break for the line rules,
   and the YAML parser reads it as one.
 - A value below -1 for an option that counts spaces is a configuration error; yamllint accepts it and then reports
-  every line.
+  every line. The same holds for a `spaces` of `indentation` below 1.
+- With `check-multi-line-strings`, a blank line with a carriage return inside a multi-line scalar is not a continuation
+  line for `indentation`, where yamllint reports it as not indented in a file with carriage return line feed endings.
+- An unquoted list for `truthy: allowed-values` (`[true, false]`) is accepted, where yamllint reads booleans and
+  rejects the configuration.
+- The scanner of the YAML parser reads `{key:}` and `[key:]` as a plain key that ends with a colon; the rules for
+  truthy, octal, and float values check the key without the colon, and `empty-values` treats `{key:}` as an empty value,
+  as yamllint does.
+- `key-ordering` compares keys by Unicode code point, as yamllint documents. Python on Windows compares characters
+  outside the Basic Multilingual Plane by their UTF-16 units, so it can order such keys differently. The `locale`
+  option of yamllint, which sorts by locale, is not supported.
+- The patterns of `ignored-keys`, `extra-required`, and `extra-allowed` are .NET regular expressions, searched anywhere
+  in the text. They agree with Python's for common patterns, but a pattern with Python-only syntax, such as
+  `(?P<name>...)`, is a configuration error. A pattern that cannot finish in two seconds does not match.
+- `quoted-strings` decides that a string needs quotes with the scanner of this tool, so a string with an unusual
+  character, such as a raw U+0085, can be decided differently. `anchors` accepts more characters in an anchor name than
+  yamllint, and the rules after a character that only one of the scanners rejects are checked differently.
+- `required: only-when-needed` treats a string that holds a tab as needing quotes, as yamllint does; `0o7` is a number.
+- `required: only-when-needed` does not report the quotes of a string in a flow collection that has a question mark,
+  starts or ends with a colon, or (for a key) has a colon: yamllint reports them, but a loader reads the text without
+  quotes as something else, so no fix could settle the report.
 
 # Directives
 
@@ -546,9 +675,10 @@ Example validation report:
 ✓ YamlLintTool_LintDetectsProblems - Passed
 ✓ YamlLintTool_LintAcceptsCleanFile - Passed
 ✓ YamlLintTool_LintHonorsConfiguration - Passed
+✓ YamlLintTool_FixRepairsProblems - Passed
 
-Total Tests: 5
-Passed: 5
+Total Tests: 6
+Passed: 6
 Failed: 0
 ```
 
@@ -563,6 +693,8 @@ Each test proves specific functionality works correctly:
 - **`YamlLintTool_LintAcceptsCleanFile`** - linting a clean file reports nothing and exits with code 0.
 - **`YamlLintTool_LintHonorsConfiguration`** - a configuration file that makes `line-length` a warning and
   disables `trailing-spaces`, with `--strict`, reports only the warning and exits with code 2.
+- **`YamlLintTool_FixRepairsProblems`** - `--fix` removes the trailing spaces from a file and wraps its long line,
+  exits with code 0, and the fixed file lints clean.
 
 ## Silent Mode
 
@@ -606,6 +738,8 @@ The following command-line options are supported:
 | `-s`, `--strict` | Exit with code 2 when only warnings are found |
 | `--no-warnings` | Do not report warnings |
 | `--list-files` | List the files that would be linted, and exit |
+| `--fix` | Fix the problems that have a fix, and report the others; the exit code follows the remaining problems |
+| `--dry-run` | With `--fix`: show the changes as a unified diff and write nothing; exit 1 when any file would change |
 | `-v`, `--version` | Display version information |
 | `-?`, `-h`, `--help` | Display help message |
 | `--silent` | Suppress console output |
@@ -645,6 +779,13 @@ yamllint --validate --results validation-results.trx
 
 ```bash
 yamllint --silent --log tool-output.log
+```
+
+## Example 6: Fix the Files, or Check in CI That Nothing Needs Fixing
+
+```bash
+yamllint --fix .
+yamllint --fix --dry-run --no-warnings .
 ```
 
 ## References

@@ -31,6 +31,8 @@ N/A - standard test environment.
 - Line feed and carriage return line feed endings, a missing final line break, astral characters, and several
   documents give the expected findings.
 - A syntax error does not stop the rule from checking the text before it, and a `null` document is rejected.
+- The fix replaces a gap around a comma that is outside the limits by the allowed spaces, honors the options, moves a
+  comma that starts its line to the end of the previous entry, and the rule states the fixability full.
 
 #### Test Scenarios
 
@@ -117,3 +119,28 @@ invalid one. This scenario is tested by `CommasRule_Create_UnknownAndInvalidOpti
 **CommasRule_Check_NullDocument_ThrowsArgumentNullException**: A null document is rejected when the rule is called,
 not when the findings are read. This scenario is tested by
 `CommasRule_Check_NullDocument_ThrowsArgumentNullException`.
+
+**CommasRule_Analyze_GapOutsideTheLimits_ReplacesTheGapByTheAllowedSpaces**: A gap outside the limits has one fix that
+replaces it by the allowed spaces, a text without a problem has none, and surrogate pairs in the entries do not shift
+the edits. This scenario is tested by `CommasRule_Analyze_GapOutsideTheLimits_ReplacesTheGapByTheAllowedSpaces`,
+`CommasRule_Analyze_NothingToFix_ReturnsNoFixes`, `CommasRule_Analyze_SurrogatePairEntries_UseUtf16Offsets`, and
+`CommasRule_Fix_Spacing_IsRepaired`.
+
+**CommasRule_Analyze_Options_SetTheTargetGaps**: The options decide the widths that the fix produces. This scenario is
+tested by `CommasRule_Analyze_Options_SetTheTargetGaps` and `CommasRule_Fix_Options_AreHonored`.
+
+**CommasRule_Analyze_CommaStartsLine_MovesToTheEndOfThePreviousEntry**: A comma that starts its line moves to the end of
+the previous entry, in front of a comment that follows it, and when the limit before the comma is off only the gap after
+it is fixed. This scenario is tested by `CommasRule_Analyze_CommaStartsLine_MovesToTheEndOfThePreviousEntry`,
+`CommasRule_Analyze_CommaStartsLineWithComment_StaysBeforeTheComment`, and
+`CommasRule_Analyze_CommaStartsLineAndBeforeOff_OnlyTheGapAfterIsChecked`.
+
+**CommasRule_Analyze_TrailingCommaBeforeClosingToken_IsDeleted**: A comma that touches the closing bracket or brace is
+deleted, and a comma before an entry gets the missing space. This scenario is tested by
+`CommasRule_Analyze_TrailingCommaBeforeClosingToken_IsDeleted`,
+`CommasRule_Analyze_CommaBeforeAnEntry_GetsTheMissingSpace`, `CommasRule_Fix_Spacing_IsRepaired`, and
+`FixStability_TrailingCommaInFlowCollection_ConvergesAndStays`.
+
+**CommasRule_Analyze_Contract_PhaseRelaxationAndNullArguments**: The fixes are in the layout phase without a data
+relaxation, the descriptor states the fixability full, and a null document or context is rejected by the call. This
+scenario is tested by `CommasRule_Analyze_Contract_PhaseRelaxationAndNullArguments`.

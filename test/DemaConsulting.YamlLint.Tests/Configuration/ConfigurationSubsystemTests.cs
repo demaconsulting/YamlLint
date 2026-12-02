@@ -508,6 +508,54 @@ public class ConfigurationSubsystemTests
     }
 
     /// <summary>
+    ///     Validates that an <c>extends</c> value that is neither a name nor a path is reported as an error.
+    /// </summary>
+    /// <param name="yaml">The configuration text.</param>
+    [Theory]
+    [InlineData("extends: [default]\n")]
+    [InlineData("extends: {a: b}\n")]
+    [InlineData("extends:\n")]
+    [InlineData("extends: [default, relaxed]\n")]
+    public void ConfigurationSubsystem_ExtendsInvalidValue_IsReported(string yaml)
+    {
+        // Arrange and act: load a configuration whose extends value is a list, a mapping, or empty
+        var result = SettingsLoader.Parse(yaml, "invalid.yaml");
+
+        // Assert: no settings, and one error on the first line that names extends
+        Assert.False(result.Succeeded);
+        Assert.Null(result.Settings);
+        var diagnostic = Assert.Single(result.Diagnostics);
+        Assert.Equal(1, diagnostic.Line);
+        Assert.Contains("\"extends\" must be", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Validates that files that extend each other, or one that extends itself, are reported as an
+    ///     error instead of looping.
+    /// </summary>
+    [Fact]
+    public async Task ConfigurationSubsystem_ExtendsCycle_IsReported()
+    {
+        // Arrange: a extends b, b extends c, and c extends a; and a file that extends itself
+        using var directory = new TempDirectory();
+        var a = directory.WriteFile("a.yaml", "extends: b.yaml\n");
+        directory.WriteFile("b.yaml", "extends: c.yaml\n");
+        directory.WriteFile("c.yaml", "extends: a.yaml\n");
+        var self = directory.WriteFile("self.yaml", "extends: self.yaml\n");
+
+        // Act: load both
+        var cycle = await SettingsLoader.LoadFileAsync(a, TestContext.Current.CancellationToken);
+        var itself = await SettingsLoader.LoadFileAsync(self, TestContext.Current.CancellationToken);
+
+        // Assert: each fails with one error that names the cycle
+        Assert.False(cycle.Succeeded);
+        Assert.Null(cycle.Settings);
+        Assert.Contains("extend each other", Assert.Single(cycle.Diagnostics).Message, StringComparison.Ordinal);
+        Assert.False(itself.Succeeded);
+        Assert.Contains("extend each other", Assert.Single(itself.Diagnostics).Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Validates that every one of the 23 rule names of yamllint is accepted in a configuration.
     /// </summary>
     [Fact]
@@ -522,21 +570,6 @@ public class ConfigurationSubsystemTests
         // Assert: it loads, and every rule is enabled
         Assert.True(result.Succeeded, string.Join(Environment.NewLine, result.Diagnostics));
         Assert.All(RuleCatalog.RuleIds, id => Assert.True(result.Settings!.GetRule(id).Enabled, id));
-    }
-
-    /// <summary>
-    ///     Validates that options of a rule that is not implemented are accepted without being checked.
-    /// </summary>
-    [Fact]
-    public void ConfigurationSubsystem_UnimplementedRuleOptions_AreAcceptedUnchecked()
-    {
-        // Arrange and act: options with values that no real rule would accept, on rules that are not implemented
-        var unimplemented = RuleCatalog.RuleIds.First(id => !RuleCatalog.IsImplemented(id));
-        var result = SettingsLoader.Parse($"rules:\n  {unimplemented}:\n    anything: [1, 2]\n    other: -5\n", "u.yaml");
-
-        // Assert: the options are kept as written
-        Assert.True(result.Succeeded, string.Join(Environment.NewLine, result.Diagnostics));
-        Assert.Equal(OptionValue.Integer(-5), result.Settings!.GetRule(unimplemented).Options["other"]);
     }
 
     /// <summary>

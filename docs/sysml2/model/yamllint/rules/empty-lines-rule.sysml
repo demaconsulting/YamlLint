@@ -17,4 +17,6 @@ package YamlLint_EmptyLinesRule {
     dependency EmptyLinesRule to YamlLint_RuleOptions::RuleOptions;
     // The rule counts the blank lines of the document
     dependency EmptyLinesRule to YamlLint_SourceDocument::SourceDocument;
+    // The fix is built with the fixable rule contract
+    dependency EmptyLinesRule to YamlLint_FixableRule::FixableRule;
 }

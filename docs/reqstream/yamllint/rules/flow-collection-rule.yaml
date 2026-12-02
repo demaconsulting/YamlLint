@@ -70,10 +70,17 @@ sections:
 
               - id: YamlLint-FlowCollectionRule-Compliant
                 title: >-
-                  The FlowCollectionRule shall report nothing for text whose collections comply with the limits, and
-                  for text without collections of its kind.
+                  The FlowCollectionRule shall report nothing for text whose collections comply with the limits.
                 justification: |
                   A rule that reports compliant text makes every file noisy.
+                tests:
+                  - FlowCollectionRule_Check_Compliant_ReportsNothing
+
+              - id: YamlLint-FlowCollectionRule-NoCollection
+                title: >-
+                  The FlowCollectionRule shall report nothing for text without a collection of its kind.
+                justification: |
+                  A rule must not report text that has nothing for it to check.
                 tests:
                   - FlowCollectionRule_Check_Compliant_ReportsNothing
 
@@ -214,12 +221,28 @@ sections:
 
               - id: YamlLint-FlowCollectionRule-Options
                 title: >-
-                  The FlowCollectionRule shall forbid nothing, allow no space inside a collection, and hold an empty
-                  collection to the same limit when the options are not set.
+                  The FlowCollectionRule shall forbid nothing when the options are not set.
                 justification: |
                   The defaults of yamllint make the rule usable without any option.
                 tests:
                   - FlowCollectionRule_Create_NoOptions_UsesDefaults
+
+              - id: YamlLint-FlowCollectionRule-OptionsMaxDefault
+                title: >-
+                  The FlowCollectionRule shall allow no space inside a collection when the options are not set.
+                justification: |
+                  The defaults of yamllint make the rule usable without any option.
+                tests:
+                  - FlowCollectionRule_Create_NoOptions_AllowsNoSpaceInside
+
+              - id: YamlLint-FlowCollectionRule-OptionsEmptyDefault
+                title: >-
+                  The FlowCollectionRule shall hold an empty collection to the same limit as the other collections
+                  when the options are not set.
+                justification: |
+                  The defaults of yamllint make the rule usable without any option.
+                tests:
+                  - FlowCollectionRule_Create_NoOptions_ChecksEmptyCollectionLikeOthers
 
               - id: YamlLint-FlowCollectionRule-ForbidValues
                 title: >-
@@ -242,13 +265,19 @@ sections:
 
               - id: YamlLint-FlowCollectionRule-LimitsInvalid
                 title: >-
-                  The FlowCollectionRule shall reject a value of a spacing option that is not a whole number of at
-                  least -1, naming the option.
+                  The FlowCollectionRule shall reject a value of a spacing option that is not a whole number, naming
+                  the option.
                 justification: |
                   A value that the rule cannot use must be reported where it was made, not replaced by a default.
-                  A value below -1 has no meaning, because only -1 switches a check off.
                 tests:
                   - FlowCollectionRule_Create_LimitOfWrongKind_ReportsOptionProblem
+
+              - id: YamlLint-FlowCollectionRule-LimitsRange
+                title: >-
+                  The FlowCollectionRule shall reject a value of a spacing option that is below -1, naming the option.
+                justification: |
+                  A value below -1 has no meaning, because only -1 switches a check off.
+                tests:
                   - FlowCollectionRule_Create_LimitRange_RejectsBelowMinusOne
 
               - id: YamlLint-FlowCollectionRule-OptionsUnknown
@@ -325,3 +354,123 @@ sections:
                   the findings are read.
                 tests:
                   - FlowCollectionRule_Check_NullDocument_ThrowsArgumentNullException
+
+              - id: YamlLint-FlowCollectionRule-FixSpaces
+                title: >-
+                  The FlowCollectionRule shall give for each gap inside the brackets of a flow collection that has too
+                  many or too few spaces one fix that replaces the gap by the allowed number of spaces.
+                justification: |
+                  The collection is clean when the gaps inside it have the allowed widths, and nothing else on the line
+                  may change.
+                tests:
+                  - FlowCollectionRule_Analyze_SpacesInside_AreDeletedByDefault
+                  - FlowCollectionRule_Fix_SpacesInside_AreRemoved
+
+              - id: YamlLint-FlowCollectionRule-FixAllowedGap
+                title: >-
+                  The FlowCollectionRule shall give no fix for a gap inside the brackets of a flow collection that has
+                  an allowed number of spaces.
+                justification: |
+                  A gap that complies is left as it is, so that a fix makes the smallest change.
+                tests:
+                  - FlowCollectionRule_Analyze_Options_SetTheTargetSpaces
+
+              - id: YamlLint-FlowCollectionRule-FixOptions
+                title: >-
+                  The FlowCollectionRule shall make the gaps as wide as the options of its limits allow.
+                justification: |
+                  The fix has to produce what the configuration of the project asks for.
+                tests:
+                  - FlowCollectionRule_Analyze_Options_SetTheTargetSpaces
+                  - FlowCollectionRule_Fix_Options_AreHonored
+
+              - id: YamlLint-FlowCollectionRule-FixEmptyOptions
+                title: >-
+                  The FlowCollectionRule shall use the limits for an empty collection for a collection that has nothing
+                  inside.
+                justification: |
+                  An empty collection has its own limits, and the fix has to produce what they ask for.
+                tests:
+                  - FlowCollectionRule_Analyze_EmptyCollection_UsesTheEmptyOptions
+
+              - id: YamlLint-FlowCollectionRule-FixForbidden
+                title: >-
+                  The FlowCollectionRule shall report a forbidden flow collection without a fix and leave the
+                  collection in the text.
+                justification: |
+                  Rewriting a flow collection as a block collection is more than a fix of spacing, so it is left to the
+                  user.
+                tests:
+                  - FlowCollectionRule_Analyze_Forbidden_HasNoEdit
+                  - FlowCollectionRule_Fix_Forbidden_StaysAndRemainsAsUnfixableProblem
+
+              - id: YamlLint-FlowCollectionRule-FixForbiddenFirst
+                title: >-
+                  The FlowCollectionRule shall report a forbidden flow collection before the findings about the spaces
+                  inside it.
+                justification: |
+                  The forbidden collection is the main problem, and the findings about its spaces follow it.
+                tests:
+                  - FlowCollectionRule_Analyze_ForbiddenWithSpaces_ReportsTheForbiddenFindingFirstWithoutEdit
+
+              - id: YamlLint-FlowCollectionRule-FixLines
+                title: >-
+                  The FlowCollectionRule shall fix a gap only where its two tokens are on one line.
+                justification: |
+                  A gap that contains a line break is the layout of the collection and not a spacing problem.
+                tests:
+                  - FlowCollectionRule_Analyze_MultiLineCollection_IsFixedOnlyWhereTheTokensShareALine
+
+              - id: YamlLint-FlowCollectionRule-FixOtherKind
+                title: >-
+                  The FlowCollectionRule shall not touch the tokens of a collection of the other kind inside a
+                  collection of its kind when it fixes.
+                justification: |
+                  Each of the rules for flow collections owns its own collections.
+                tests:
+                  - FlowCollectionRule_Analyze_OtherKindInside_IsNotTouched
+
+              - id: YamlLint-FlowCollectionRule-FixTrailingComma
+                title: >-
+                  The FlowCollectionRule shall remove a trailing comma together with the spaces between it and the
+                  closing token when the spaces are too many and the allowed number of spaces is zero.
+                justification: |
+                  The rule for commas asks for a space after a comma, so leaving the comma would make the two fixes undo
+                  each other; removing it keeps the data of the collection.
+                tests:
+                  - FlowCollectionRule_Fix_SpacesBehindTrailingComma_RemoveTheCommaToo
+
+              - id: YamlLint-FlowCollectionRule-FixTrailingCommaKept
+                title: >-
+                  The FlowCollectionRule shall keep a trailing comma when the allowed number of spaces between it and
+                  the closing token is not zero.
+                justification: |
+                  A comma that is followed by the allowed space complies with the rule for commas, so it stays.
+                tests:
+                  - FlowCollectionRule_Fix_OneSpaceInsideAllowed_KeepsTheTrailingComma
+                  - FlowCollectionRule_Fix_TooManySpacesBehindTrailingCommaWithOneAllowed_KeepsOneSpaceAndTheComma
+
+              - id: YamlLint-FlowCollectionRule-FixContract
+                title: >-
+                  The FlowCollectionRule shall apply its fixes in the layout phase.
+                justification: |
+                  The layout phase orders the fix of the spaces inside a collection with the fixes of the other rules.
+                tests:
+                  - FlowCollectionRule_Analyze_Contract_PhaseRelaxationAndNullArguments
+
+              - id: YamlLint-FlowCollectionRule-FixRelaxation
+                title: >-
+                  The FlowCollectionRule shall apply its fixes without a data relaxation.
+                justification: |
+                  Spaces inside a collection are not data, so a fix must never change what the file loads to.
+                tests:
+                  - FlowCollectionRule_Analyze_Contract_PhaseRelaxationAndNullArguments
+
+              - id: YamlLint-FlowCollectionRule-FixNullArguments
+                title: >-
+                  The FlowCollectionRule shall throw an argument null exception when the document or the context given
+                  to its analysis is null, when it is called.
+                justification: |
+                  A missing value is a programming error of the caller, and it must show at the call.
+                tests:
+                  - FlowCollectionRule_Analyze_Contract_PhaseRelaxationAndNullArguments

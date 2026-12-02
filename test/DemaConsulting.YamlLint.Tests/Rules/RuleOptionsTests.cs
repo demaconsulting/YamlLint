@@ -327,6 +327,67 @@ public class RuleOptionsTests
     }
 
     /// <summary>
+    ///     Validates that a list option whose items must come from a set of choices returns the set list, including
+    ///     the empty list and repeated items, and the default when it is not set.
+    /// </summary>
+    [Fact]
+    public void OptionReader_ReadChoiceList_AcceptedValues_ReturnTheList()
+    {
+        // Arrange: readers over a list of choices, an empty list, a repeated item, and no option
+        var valid = new OptionReader(Options(("items", OptionValue.List(["b", "a"]))), "items");
+        var empty = new OptionReader(Options(("items", OptionValue.List([]))), "items");
+        var repeated = new OptionReader(Options(("items", OptionValue.List(["a", "a"]))), "items");
+        var unset = new OptionReader(Options(), "items");
+
+        // Act: read each with the choices a, b, and c
+        var validItems = valid.ReadChoiceList("items", ["c"], "a", "b", "c");
+        var emptyItems = empty.ReadChoiceList("items", ["c"], "a", "b", "c");
+        var repeatedItems = repeated.ReadChoiceList("items", ["c"], "a", "b", "c");
+        var unsetItems = unset.ReadChoiceList("items", ["c"], "a", "b", "c");
+
+        // Assert: the set lists are returned, the default when not set, and nothing is reported
+        Assert.Equal(["b", "a"], validItems);
+        Assert.Empty(emptyItems);
+        Assert.Equal(["a", "a"], repeatedItems);
+        Assert.Equal(["c"], unsetItems);
+        Assert.All([valid, empty, repeated, unset], reader => Assert.Empty(reader.Problems));
+    }
+
+    /// <summary>
+    ///     Validates that a list option whose items must come from a set of choices reports a value of another
+    ///     kind, an item that is not a choice, and an item in another case, naming the option and the choices.
+    /// </summary>
+    /// <param name="kind">The kind of the invalid value.</param>
+    [Theory]
+    [InlineData("boolean")]
+    [InlineData("integer")]
+    [InlineData("text")]
+    [InlineData("unknown")]
+    [InlineData("case")]
+    public void OptionReader_ReadChoiceList_OtherValues_ReportsProblem(string kind)
+    {
+        // Arrange: a reader over a value that is not a list of the choices
+        OptionValue value = kind switch
+        {
+            "boolean" => OptionValue.Boolean(true),
+            "integer" => OptionValue.Integer(1),
+            "text" => OptionValue.Text("a"),
+            "unknown" => OptionValue.List(["a", "d"]),
+            _ => OptionValue.List(["A"])
+        };
+        var reader = new OptionReader(Options(("items", value)), "items");
+
+        // Act: read with the choices a, b, and c
+        var items = reader.ReadChoiceList("items", ["c"], "a", "b", "c");
+
+        // Assert: the default is returned and the problem names the option and the choices
+        Assert.Equal(["c"], items);
+        var problem = Assert.Single(reader.Problems);
+        Assert.Equal("items", problem.OptionName);
+        Assert.Equal("option \"items\" must be a list of values from: a, b, c", problem.Message);
+    }
+
+    /// <summary>
     ///     Validates that the option that says which flow collections are forbidden accepts true, false, and the word
     ///     non-empty, and gives the default when it is not set.
     /// </summary>
@@ -387,6 +448,148 @@ public class RuleOptionsTests
         Assert.Equal("forbid", problem.OptionName);
         Assert.Equal("option \"forbid\" must be true, false, or non-empty", problem.Message);
     }
+
+    /// <summary>
+    ///     Validates that the option that is a whole number or one word accepts a whole number from the minimum, the
+    ///     word, and gives the default when it is not set.
+    /// </summary>
+    [Theory]
+    [InlineData("1", 1)]
+    [InlineData("4", 4)]
+    [InlineData("2147483647", int.MaxValue)]
+    [InlineData("consistent", null)]
+    public void OptionReader_ReadIntegerOrWord_AcceptedValues_ReturnTheNumberOrNull(string value, int? expected)
+    {
+        // Arrange: a reader over the option set to a whole number or the word
+        OptionValue option = int.TryParse(value, out var number) ? OptionValue.Integer(number) : OptionValue.Text(value);
+        var reader = new OptionReader(Options(("spaces", option)), "spaces");
+
+        // Act: read the option with the default 7 and the minimum 1
+        var result = reader.ReadIntegerOrWord("spaces", 7, "consistent", 1);
+
+        // Assert: the number, or null for the word, and nothing is reported
+        Assert.Equal(expected, result);
+        Assert.Empty(reader.Problems);
+    }
+
+    /// <summary>
+    ///     Validates that the option that is a whole number or one word gives the default, whether a number or the
+    ///     word, when it is not set.
+    /// </summary>
+    [Theory]
+    [InlineData(7)]
+    [InlineData(null)]
+    public void OptionReader_ReadIntegerOrWord_NotSet_ReturnsTheDefault(int? defaultValue)
+    {
+        // Arrange: a reader over no options
+        var reader = new OptionReader(Options(), "spaces");
+
+        // Act: read the option with the default
+        var result = reader.ReadIntegerOrWord("spaces", defaultValue, "consistent", 1);
+
+        // Assert: the default and nothing is reported
+        Assert.Equal(defaultValue, result);
+        Assert.Empty(reader.Problems);
+    }
+
+    /// <summary>
+    ///     Validates that any other value of the option that is a whole number or one word is reported with the
+    ///     option name and what is accepted, and gives the default.
+    /// </summary>
+    [Theory]
+    [InlineData("boolean")]
+    [InlineData("text")]
+    [InlineData("case")]
+    [InlineData("quoted")]
+    [InlineData("below")]
+    [InlineData("list")]
+    public void OptionReader_ReadIntegerOrWord_OtherValues_ReportsProblem(string kind)
+    {
+        // Arrange: a value that is neither a whole number from 1 nor the word
+        OptionValue value = kind switch
+        {
+            "boolean" => OptionValue.Boolean(true),
+            "text" => OptionValue.Text("many"),
+            "case" => OptionValue.Text("Consistent"),
+            "quoted" => OptionValue.Text("2"),
+            "below" => OptionValue.Integer(0),
+            _ => OptionValue.List(["consistent"])
+        };
+        var reader = new OptionReader(Options(("spaces", value)), "spaces");
+
+        // Act: read the option with the default 7
+        var result = reader.ReadIntegerOrWord("spaces", 7, "consistent", 1);
+
+        // Assert: the default is returned and the problem names the option and the accepted values
+        Assert.Equal(7, result);
+        var problem = Assert.Single(reader.Problems);
+        Assert.Equal("spaces", problem.OptionName);
+        Assert.Equal("option \"spaces\" must be a whole number of at least 1 or consistent", problem.Message);
+    }
+
+    /// <summary>
+    ///     Validates that the option that is a boolean or one of some words accepts both booleans and each word, and
+    ///     gives the default when it is not set.
+    /// </summary>
+    [Theory]
+    [InlineData("true", "true")]
+    [InlineData("false", "false")]
+    [InlineData("whatever", "whatever")]
+    [InlineData("consistent", "consistent")]
+    [InlineData("", "default")]
+    public void OptionReader_ReadBooleanOrWord_AcceptedValues_ReturnTheValue(string value, string expected)
+    {
+        // Arrange: a reader over the option set to a boolean or a word, or over no option for the empty row
+        OptionValue? option = value switch
+        {
+            "true" => OptionValue.Boolean(true),
+            "false" => OptionValue.Boolean(false),
+            "" => null,
+            _ => OptionValue.Text(value)
+        };
+        var reader = new OptionReader(option is null ? Options() : Options(("sequences", option)), "sequences");
+
+        // Act: read the option with the default and the two words
+        var result = reader.ReadBooleanOrWord("sequences", "default", "whatever", "consistent");
+
+        // Assert: the boolean as true or false, the word, or the default, and nothing is reported
+        Assert.Equal(expected, result);
+        Assert.Empty(reader.Problems);
+    }
+
+    /// <summary>
+    ///     Validates that any other value of the option that is a boolean or one of some words is reported with the
+    ///     option name and what is accepted, and gives the default.
+    /// </summary>
+    [Theory]
+    [InlineData("integer")]
+    [InlineData("text")]
+    [InlineData("case")]
+    [InlineData("quoted")]
+    [InlineData("list")]
+    public void OptionReader_ReadBooleanOrWord_OtherValues_ReportsProblem(string kind)
+    {
+        // Arrange: a value that is neither a boolean nor one of the words
+        OptionValue value = kind switch
+        {
+            "integer" => OptionValue.Integer(1),
+            "text" => OptionValue.Text("maybe"),
+            "case" => OptionValue.Text("Whatever"),
+            "quoted" => OptionValue.Text("true"),
+            _ => OptionValue.List(["whatever"])
+        };
+        var reader = new OptionReader(Options(("sequences", value)), "sequences");
+
+        // Act: read the option with the default
+        var result = reader.ReadBooleanOrWord("sequences", "default", "whatever", "consistent");
+
+        // Assert: the default is returned and the problem names the option and the accepted values
+        Assert.Equal("default", result);
+        var problem = Assert.Single(reader.Problems);
+        Assert.Equal("sequences", problem.OptionName);
+        Assert.Equal("option \"sequences\" must be true, false, or one of: whatever, consistent", problem.Message);
+    }
+
     /// <summary>
     ///     Validates that the list of a list value cannot be used to change the value.
     /// </summary>
@@ -469,5 +672,243 @@ public class RuleOptionsTests
         // Act / Assert: null options and null known names are rejected
         Assert.Throws<ArgumentNullException>(() => new OptionReader(null!));
         Assert.Throws<ArgumentNullException>(() => new OptionReader(Options(), (string[])null!));
+    }
+
+    /// <summary>
+    ///     Validates that an option that is a boolean or a keyword is read as the flag or as the keyword.
+    /// </summary>
+    [Theory]
+    [InlineData("true", true, false)]
+    [InlineData("false", false, false)]
+    [InlineData("keyword", false, true)]
+    public void OptionReader_ReadFlagOrKeyword_AcceptedValues_ReturnTheFlagOrKeyword(string value, bool flag, bool isKeyword)
+    {
+        // Arrange: an option that holds a boolean or the keyword
+        var option = value == "keyword" ? OptionValue.Text("only-when-needed") : OptionValue.Boolean(value == "true");
+        var reader = new OptionReader(Options(("required", option)), "required");
+
+        // Act: read it with a default of true
+        var result = reader.ReadFlagOrKeyword("required", true, "only-when-needed");
+
+        // Assert: the flag and the keyword are as written, and there is no problem
+        Assert.Equal((flag, isKeyword), result);
+        Assert.Empty(reader.Problems);
+    }
+
+    /// <summary>
+    ///     Validates that an option that is not set gives the default flag and no keyword.
+    /// </summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void OptionReader_ReadFlagOrKeyword_NotSet_ReturnsTheDefaultFlag(bool defaultFlag)
+    {
+        // Arrange: a reader without the option
+        var reader = new OptionReader(Options(), "required");
+
+        // Act: read it
+        var result = reader.ReadFlagOrKeyword("required", defaultFlag, "only-when-needed");
+
+        // Assert: the default flag, no keyword, and no problem
+        Assert.Equal((defaultFlag, false), result);
+        Assert.Empty(reader.Problems);
+    }
+
+    /// <summary>
+    ///     Validates that other text, a quoted boolean, a number, and a list are problems, with the default flag.
+    /// </summary>
+    [Theory]
+    [InlineData("text")]
+    [InlineData("quoted-true")]
+    [InlineData("other-case")]
+    [InlineData("integer")]
+    [InlineData("list")]
+    public void OptionReader_ReadFlagOrKeyword_OtherValues_ReportsProblemAndReturnsDefault(string kind)
+    {
+        // Arrange: values that are neither a boolean nor the keyword
+        var option = kind switch
+        {
+            "text" => OptionValue.Text("sometimes"),
+            "quoted-true" => OptionValue.Text("true"),
+            "other-case" => OptionValue.Text("Only-When-Needed"),
+            "integer" => OptionValue.Integer(1),
+            _ => OptionValue.List(["only-when-needed"])
+        };
+        var reader = new OptionReader(Options(("required", option)), "required");
+
+        // Act: read it with a default of true
+        var result = reader.ReadFlagOrKeyword("required", true, "only-when-needed");
+
+        // Assert: the default flag, and one problem that names the option and the choices
+        Assert.Equal((true, false), result);
+        var problem = Assert.Single(reader.Problems);
+        Assert.Equal("required", problem.OptionName);
+        Assert.Equal("option \"required\" must be true, false, or only-when-needed", problem.Message);
+    }
+
+    /// <summary>
+    ///     Validates that the patterns of a list option are compiled in the order written and search anywhere.
+    /// </summary>
+    [Fact]
+    public void OptionReader_ReadPatterns_ValidList_ReturnsPatternsThatSearchAnywhere()
+    {
+        // Arrange: an option with two patterns
+        var reader = new OptionReader(Options(("ignored", OptionValue.List(["^name$", "x"]))), "ignored");
+
+        // Act: read the patterns
+        var patterns = reader.ReadPatterns("ignored");
+
+        // Assert: two patterns, matching anywhere in a text, and no problem
+        Assert.Equal(2, patterns.Count);
+        Assert.Multiple(
+            () => Assert.True(patterns.IsMatch("name")),
+            () => Assert.True(patterns.IsMatch("a-x-b")),
+            () => Assert.False(patterns.IsMatch("first-name")),
+            () => Assert.Empty(reader.Problems));
+    }
+
+    /// <summary>
+    ///     Validates that an option that is not set, or is an empty list, gives an empty set of patterns.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void OptionReader_ReadPatterns_NotSetOrEmptyList_ReturnsEmptySet(bool set)
+    {
+        // Arrange: a reader with an empty list, or without the option
+        var options = set ? Options(("ignored", OptionValue.List([]))) : Options();
+        var reader = new OptionReader(options, "ignored");
+
+        // Act: read the patterns
+        var patterns = reader.ReadPatterns("ignored");
+
+        // Assert: no pattern, nothing matches, and no problem
+        Assert.Multiple(
+            () => Assert.Equal(0, patterns.Count),
+            () => Assert.False(patterns.IsMatch("anything")),
+            () => Assert.Empty(reader.Problems));
+    }
+
+    /// <summary>
+    ///     Validates that a pattern that is not a valid regular expression is a problem that quotes it, and that the
+    ///     valid patterns are still returned.
+    /// </summary>
+    [Fact]
+    public void OptionReader_ReadPatterns_InvalidPattern_ReportsProblemAndKeepsTheValidOnes()
+    {
+        // Arrange: an option with a valid and an invalid pattern, and another invalid one
+        var reader = new OptionReader(Options(("ignored", OptionValue.List(["ok", "(", "[a"]))), "ignored");
+
+        // Act: read the patterns
+        var patterns = reader.ReadPatterns("ignored");
+
+        // Assert: one pattern is kept, and each invalid one is a problem that names the option and quotes the pattern
+        Assert.Equal(1, patterns.Count);
+        Assert.Equal(
+            ["option \"ignored\" contains an invalid regular expression: \"(\"", "option \"ignored\" contains an invalid regular expression: \"[a\""],
+            reader.Problems.Select(p => p.Message));
+        Assert.All(reader.Problems, p => Assert.Equal("ignored", p.OptionName));
+    }
+
+    /// <summary>
+    ///     Validates that a value that is not a list of text is a problem and gives an empty set.
+    /// </summary>
+    [Fact]
+    public void OptionReader_ReadPatterns_NotAList_ReportsProblemAndReturnsEmptySet()
+    {
+        // Arrange: an option that holds a text
+        var reader = new OptionReader(Options(("ignored", OptionValue.Text("name"))), "ignored");
+
+        // Act: read the patterns
+        var patterns = reader.ReadPatterns("ignored");
+
+        // Assert: no pattern, and a problem about the kind
+        Assert.Equal(0, patterns.Count);
+        Assert.Equal("option \"ignored\" must be a list of text values", Assert.Single(reader.Problems).Message);
+    }
+
+    /// <summary>
+    ///     Validates that a problem that a rule adds is reported with the others, in the order added.
+    /// </summary>
+    [Fact]
+    public void OptionReader_AddProblem_RuleProblem_IsReportedAfterTheReaderProblems()
+    {
+        // Arrange: a reader with an unknown option
+        var reader = new OptionReader(Options(("other", OptionValue.Boolean(true))), "known");
+
+        // Act: add a problem for a known option
+        reader.AddProblem("known", "option \"known\" cannot be used here");
+
+        // Assert: both problems, the unknown option first
+        Assert.Equal(["other", "known"], reader.Problems.Select(p => p.OptionName));
+        Assert.Equal("option \"known\" cannot be used here", reader.Problems[1].Message);
+    }
+
+    /// <summary>
+    ///     Validates that a null name or message is rejected when a problem is added.
+    /// </summary>
+    [Fact]
+    public void OptionReader_AddProblem_NullArguments_ThrowsArgumentNullException()
+    {
+        // Arrange: a reader
+        var reader = new OptionReader(Options(), "known");
+
+        // Act / Assert: a null name and a null message are rejected
+        Assert.Throws<ArgumentNullException>(() => reader.AddProblem(null!, "message"));
+        Assert.Throws<ArgumentNullException>(() => reader.AddProblem("known", null!));
+    }
+
+    /// <summary>
+    ///     Validates that the empty set matches nothing, and that a set copies the patterns that it is given.
+    /// </summary>
+    [Fact]
+    public void PatternSet_Empty_MatchesNothing()
+    {
+        // Arrange: the empty set
+
+        // Act: ask about two texts
+        var set = PatternSet.Empty;
+
+        // Assert: it holds no pattern and matches neither text
+        Assert.Multiple(
+            () => Assert.Equal(0, set.Count),
+            () => Assert.False(set.IsMatch(string.Empty)),
+            () => Assert.False(set.IsMatch("a")));
+    }
+
+    /// <summary>
+    ///     Validates that a pattern that runs over its time limit is treated as not matching, and that the next
+    ///     pattern is still tried.
+    /// </summary>
+    [Fact]
+    public void PatternSet_IsMatch_PatternOverTheTimeLimit_IsTreatedAsNoMatch()
+    {
+        // Arrange: a pattern that backtracks without end on the text, with a very short limit, and one that matches
+        var slow = new System.Text.RegularExpressions.Regex("(a+)+$", System.Text.RegularExpressions.RegexOptions.None, TimeSpan.FromMilliseconds(1));
+        var text = new string('a', 60) + "!";
+        var withSlowOnly = new PatternSet([slow]);
+        var withBoth = new PatternSet([slow, new System.Text.RegularExpressions.Regex("!")]);
+
+        // Act: match
+        var slowOnly = withSlowOnly.IsMatch(text);
+        var both = withBoth.IsMatch(text);
+
+        // Assert: the slow pattern does not match and does not throw, and the other pattern still does
+        Assert.False(slowOnly);
+        Assert.True(both);
+    }
+
+    /// <summary>
+    ///     Validates that null arguments are rejected.
+    /// </summary>
+    [Fact]
+    public void PatternSet_NullArguments_ThrowsArgumentNullException()
+    {
+        // Arrange: a set
+        var set = PatternSet.Empty;
+
+        // Act / Assert: a null list and a null text are rejected
+        Assert.Throws<ArgumentNullException>(() => new PatternSet(null!));
+        Assert.Throws<ArgumentNullException>(() => set.IsMatch(null!));
     }
 }

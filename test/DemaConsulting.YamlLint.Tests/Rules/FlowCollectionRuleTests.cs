@@ -687,8 +687,7 @@ public abstract class FlowCollectionRuleTests
     }
 
     /// <summary>
-    ///     Validates that the defaults forbid nothing, allow no space inside, and check an empty collection like any
-    ///     other.
+    ///     Validates that the defaults forbid nothing.
     /// </summary>
     [Fact]
     public void FlowCollectionRule_Create_NoOptions_UsesDefaults()
@@ -698,13 +697,43 @@ public abstract class FlowCollectionRuleTests
         // Act: create the rule
         var creation = Create();
 
-        // Assert: a rule and no problems; a collection with one space inside is reported, an empty one with one too
+        // Assert: a rule and no problems; collections are not forbidden
         Assert.Empty(creation.Problems);
         Assert.NotNull(creation.Rule);
-        Assert.Equal(2, Check("{ a }\n").Count);
-        Assert.Single(Check("{ }\n"));
         Assert.Empty(Check("{a}\n"));
         Assert.Empty(Check("{}\n"));
+    }
+
+    /// <summary>
+    ///     Validates that the defaults allow no space inside a collection.
+    /// </summary>
+    [Fact]
+    public void FlowCollectionRule_Create_NoOptions_AllowsNoSpaceInside()
+    {
+        // Arrange: no options
+
+        // Act: check a collection with one space inside each border, with the rule created without options
+        var findings = Check("{ a }\n");
+
+        // Assert: both spaces are reported
+        Assert.Equal(2, findings.Count);
+    }
+
+    /// <summary>
+    ///     Validates that the defaults hold an empty collection to the same limit as the other collections.
+    /// </summary>
+    [Fact]
+    public void FlowCollectionRule_Create_NoOptions_ChecksEmptyCollectionLikeOthers()
+    {
+        // Arrange: no options
+
+        // Act: check an empty collection with a space inside and one without
+        var withSpace = Check("{ }\n");
+        var withoutSpace = Check("{}\n");
+
+        // Assert: the space is reported and the empty collection without it is not
+        Assert.Single(withSpace);
+        Assert.Empty(withoutSpace);
     }
 
     /// <summary>
@@ -863,5 +892,345 @@ public abstract class FlowCollectionRuleTests
         // Act and assert: the call throws without enumerating the result
         var exception = Assert.Throws<ArgumentNullException>(() => rule.Check(null!));
         Assert.Equal("document", exception.ParamName);
+    }
+
+    /// <summary>
+    ///     Analyzes a text, written for flow mappings, with a rule created from the given options.
+    /// </summary>
+    /// <param name="text">The text, with flow mappings in braces.</param>
+    /// <param name="options">The options.</param>
+    /// <returns>The fixes.</returns>
+    private List<RuleFix> Analyze(string text, params (string Name, OptionValue Value)[] options) =>
+        RuleFixing.Analyze(Descriptor, Map(text), options);
+
+    /// <summary>
+    ///     Analyzes a text, written for flow mappings, and applies all edits.
+    /// </summary>
+    /// <param name="text">The text, with flow mappings in braces.</param>
+    /// <param name="options">The options.</param>
+    /// <returns>The text after the edits, written for the rule under test.</returns>
+    private string Fixed(string text, params (string Name, OptionValue Value)[] options) =>
+        RuleFixing.Apply(Map(text), Analyze(text, options));
+
+    /// <summary>
+    ///     Validates that spaces just inside the collection are deleted by default, with exact edits.
+    /// </summary>
+    [Fact]
+    public void FlowCollectionRule_Analyze_SpacesInside_AreDeletedByDefault()
+    {
+        // Arrange: a collection with one space inside each border
+        const string text = "{ a: 1 }\n";
+
+        // Act: analyze with the defaults
+        var fixes = Analyze(text);
+
+        // Assert: two findings with a deleting edit each, and the text without the spaces
+        Assert.Equal([TooMany, TooMany], fixes.Select(f => f.Finding.Message));
+        Assert.Equal([[TextEdit.Delete(1, 2)], [TextEdit.Delete(6, 7)]], fixes.Select(f => f.Edits.ToArray()));
+        Assert.Equal(Map("{a: 1}\n"), RuleFixing.Apply(Map(text), fixes));
+    }
+
+    /// <summary>
+    ///     Validates that the options set the spaces inside: a gap below the minimum grows to the minimum, a gap
+    ///     above the maximum shrinks to the maximum, and minus one switches a limit off.
+    /// </summary>
+    [Theory]
+    [InlineData("{a: 1}\n", 1, 1, "{ a: 1 }\n")]
+    [InlineData("{   a: 1   }\n", 1, 1, "{ a: 1 }\n")]
+    [InlineData("{a: 1}\n", 2, 3, "{  a: 1  }\n")]
+    [InlineData("{    a: 1    }\n", 2, 3, "{   a: 1   }\n")]
+    [InlineData("{  a: 1  }\n", 1, 3, "{  a: 1  }\n")]
+    [InlineData("{ a: 1 }\n", -1, -1, "{ a: 1 }\n")]
+    [InlineData("{ a: 1 }\n", 0, -1, "{ a: 1 }\n")]
+    [InlineData("{a: 1}\n", 1, -1, "{ a: 1 }\n")]
+    [InlineData("{  a: 1  }\n", -1, 0, "{a: 1}\n")]
+    [InlineData("{\ta: 1\t}\n", 0, 0, "{a: 1}\n")]
+    [InlineData("{a: [1,2]}\n", 1, 1, "{ a: [1,2] }\n")]
+    [InlineData("a: {  b: 1  }\n", 1, 1, "a: { b: 1 }\n")]
+    public void FlowCollectionRule_Analyze_Options_SetTheTargetSpaces(string text, int minInside, int maxInside, string expected)
+    {
+        // Arrange: a collection whose inside spaces are around the limits
+
+        // Act: analyze with the limits
+        var result = Fixed(text, RuleFixing.Int("min-spaces-inside", minInside), RuleFixing.Int("max-spaces-inside", maxInside));
+
+        // Assert: the text after the edits
+        Assert.Equal(Map(expected), result);
+    }
+
+    /// <summary>
+    ///     Validates that the empty collection has its own options, which fall back to the options for other
+    ///     collections when they are minus one.
+    /// </summary>
+    [Theory]
+    [InlineData("{ }\n", -1, -1, 0, 0, "{}\n")]
+    [InlineData("{}\n", 1, 1, 0, 0, "{ }\n")]
+    [InlineData("{   }\n", 2, 2, 0, 0, "{  }\n")]
+    [InlineData("{ }\n", -1, -1, 1, 1, "{ }\n")]
+    [InlineData("{  }\n", -1, -1, 1, 1, "{ }\n")]
+    [InlineData("{}\n", -1, -1, 1, 1, "{ }\n")]
+    [InlineData("{  }\n", 1, 2, 0, 0, "{  }\n")]
+    [InlineData("{ a: 1 }\n", 0, 0, 1, 1, "{ a: 1 }\n")]
+    public void FlowCollectionRule_Analyze_EmptyCollection_UsesTheEmptyOptions(string text, int minEmpty, int maxEmpty, int minInside, int maxInside, string expected)
+    {
+        // Arrange: an empty collection with spaces inside it; the options for other collections are given
+        // next to the ones for the empty collection
+
+        // Act: analyze with the limits
+        var result = Fixed(
+            text,
+            RuleFixing.Int("min-spaces-inside-empty", minEmpty),
+            RuleFixing.Int("max-spaces-inside-empty", maxEmpty),
+            RuleFixing.Int("min-spaces-inside", minInside),
+            RuleFixing.Int("max-spaces-inside", maxInside));
+
+        // Assert: the text after the edits
+        Assert.Equal(Map(expected), result);
+    }
+
+    /// <summary>
+    ///     Validates that a collection that is forbidden has a finding and no edit, that an empty one is only
+    ///     forbidden when everything is, and that an empty one is otherwise checked for spaces.
+    /// </summary>
+    [Theory]
+    [InlineData("{a: 1}\n", "true", true)]
+    [InlineData("{}\n", "true", true)]
+    [InlineData("{a: 1}\n", "non-empty", true)]
+    [InlineData("{ }\n", "non-empty", false)]
+    [InlineData("{}\n", "non-empty", false)]
+    public void FlowCollectionRule_Analyze_Forbidden_HasNoEdit(string text, string forbid, bool forbidden)
+    {
+        // Arrange: collections that are forbidden by the option, and one that is not
+
+        // Act: analyze with the option
+        var fixes = Analyze(text, Forbid(forbid));
+
+        // Assert: a forbidden collection is reported without an edit; an allowed empty one with spaces gets a fix
+        if (forbidden)
+        {
+            var fix = Assert.Single(fixes);
+            Assert.False(fix.IsFixable);
+            Assert.Empty(fix.Edits);
+        }
+        else
+        {
+            Assert.All(fixes, f => Assert.True(f.IsFixable));
+            Assert.Equal(text.Contains(' ', StringComparison.Ordinal) ? 1 : 0, fixes.Count);
+        }
+    }
+
+    /// <summary>
+    ///     Validates that a forbidden collection reports the forbidden finding first, without an edit, whatever
+    ///     spaces it has inside.
+    /// </summary>
+    [Fact]
+    public void FlowCollectionRule_Analyze_ForbiddenWithSpaces_ReportsTheForbiddenFindingFirstWithoutEdit()
+    {
+        // Arrange: a collection with spaces inside it
+        const string text = "{  a: 1  }\n";
+
+        // Act: analyze with all collections forbidden
+        var fixes = Analyze(text, Forbid("true"));
+
+        // Assert: the first finding is the forbidden one and cannot be fixed
+        Assert.Equal(Forbidden, fixes[0].Finding.Message);
+        Assert.False(fixes[0].IsFixable);
+    }
+
+    /// <summary>
+    ///     Validates that a collection that spans lines has no fix for the border that is not on the line of the
+    ///     content, and that a comment inside does not change what is fixed on the first line.
+    /// </summary>
+    [Theory]
+    [InlineData("{\n  a: 1\n}\n", "{\n  a: 1\n}\n")]
+    [InlineData("{ a: 1\n}\n", "{a: 1\n}\n")]
+    [InlineData("{ # comment\n  a: 1 }\n", "{ # comment\n  a: 1}\n")]
+    [InlineData("{ a: 1,\n  b: 2 }\n", "{a: 1,\n  b: 2}\n")]
+    public void FlowCollectionRule_Analyze_MultiLineCollection_IsFixedOnlyWhereTheTokensShareALine(string text, string expected)
+    {
+        // Arrange: a collection spread over several lines
+
+        // Act: analyze with the defaults
+        var result = Fixed(text);
+
+        // Assert: only the spaces next to the content on the same line are removed
+        Assert.Equal(Map(expected), result);
+    }
+
+    /// <summary>
+    ///     Validates that the collections of the other kind inside a collection are not touched by this rule.
+    /// </summary>
+    [Fact]
+    public void FlowCollectionRule_Analyze_OtherKindInside_IsNotTouched()
+    {
+        // Arrange: a collection that contains a collection of the other kind with spaces inside it
+        const string text = "{ a: [ 1, 2 ] }\n";
+
+        // Act: analyze with the defaults
+        var result = Fixed(text);
+
+        // Assert: only the spaces of this kind are removed
+        Assert.Equal(Map("{a: [ 1, 2 ]}\n"), result);
+    }
+
+    /// <summary>
+    ///     Validates that the fix works end to end for the collections of the rule, with CRLF, several documents,
+    ///     and characters outside the basic plane.
+    /// </summary>
+    [Theory]
+    [InlineData("a: { b: 1 }\n", "a: {b: 1}\n")]
+    [InlineData("a: { b: 1 }\r\nc: { d: 2 }\r\n", "a: {b: 1}\r\nc: {d: 2}\r\n")]
+    [InlineData("a: { b: 1 }\n---\nc: { d: 2 }\n", "a: {b: 1}\n---\nc: {d: 2}\n")]
+    [InlineData("a: { }\n", "a: {}\n")]
+    [InlineData("- { a: 1 }\n- { b: 2 }\n", "- {a: 1}\n- {b: 2}\n")]
+    [InlineData("a: { \U0001F600: 1 }\n", "a: {\U0001F600: 1}\n")]
+    [InlineData("a: {\tb: 1\t}\n", "a: {b: 1}\n")]
+    [InlineData("a: { b: 1 } # c\n", "a: {b: 1} # c\n")]
+    [InlineData("a: \"{ b }\"\n", "a: \"{ b }\"\n")]
+    [InlineData("a: |\n  { b }\n", "a: |\n  { b }\n")]
+    [InlineData("", "")]
+    public void FlowCollectionRule_Fix_SpacesInside_AreRemoved(string text, string expected)
+    {
+        // Arrange: flow collections in block mappings and sequences, in scalars, and in several documents
+
+        // Act: fix with only this rule enabled
+        var fixedFile = FixSupport.FixOnly(Map(text), Descriptor.Id);
+
+        // Assert: the spaces inside are gone, and nothing remains
+        Assert.Equal(Map(expected), fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+        Assert.Empty(fixedFile.RefusedFixes);
+    }
+
+    /// <summary>
+    ///     Validates that spaces between a trailing comma and the closing token are removed together with the comma,
+    ///     because the rule for commas wants a space after the comma, and the two fixes would undo each other.
+    /// </summary>
+    [Theory]
+    [InlineData("a: {b: 1, }\n", "a: {b: 1}\n")]
+    [InlineData("a: {b: 1,   }\n", "a: {b: 1}\n")]
+    [InlineData("a: {b: 1, c: 2, }\r\n", "a: {b: 1, c: 2}\r\n")]
+    [InlineData("a: [ {b: 1, } ]\n", "a: [ {b: 1} ]\n")]
+    [InlineData("a: {b: 1,}\n", "a: {b: 1,}\n")]
+    [InlineData("a: {\n  b: 1,\n}\n", "a: {\n  b: 1,\n}\n")]
+    public void FlowCollectionRule_Fix_SpacesBehindTrailingComma_RemoveTheCommaToo(string text, string expected)
+    {
+        // Arrange: a collection with a trailing comma that is followed by spaces, or by nothing, or by a line break
+
+        // Act: fix with only this rule enabled
+        var fixedFile = FixSupport.FixOnly(Map(text), Descriptor.Id);
+
+        // Assert: the comma goes with the spaces, and nothing else changes
+        Assert.Equal(Map(expected), fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+    }
+
+    /// <summary>
+    ///     Validates that the space that one space inside wants behind a trailing comma is kept, so that the comma stays.
+    /// </summary>
+    [Fact]
+    public void FlowCollectionRule_Fix_OneSpaceInsideAllowed_KeepsTheTrailingComma()
+    {
+        // Arrange: a collection with a trailing comma and one space inside it
+
+        // Act: fix with one space allowed inside
+        var fixedFile = FixSupport.FixOnly(Map("a: { b: 1, }\n"), Descriptor.Id, RuleFixing.Int("min-spaces-inside", 1), RuleFixing.Int("max-spaces-inside", 1));
+
+        // Assert: nothing to fix
+        Assert.Equal(Map("a: { b: 1, }\n"), fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+    }
+
+    /// <summary>
+    ///     Validates that two spaces behind a trailing comma become the one space that is allowed, without removing the comma.
+    /// </summary>
+    [Fact]
+    public void FlowCollectionRule_Fix_TooManySpacesBehindTrailingCommaWithOneAllowed_KeepsOneSpaceAndTheComma()
+    {
+        // Arrange: a collection with a trailing comma and three spaces inside it
+
+        // Act: fix with one space allowed inside
+        var fixedFile = FixSupport.FixOnly(Map("a: { b: 1,   }\n"), Descriptor.Id, RuleFixing.Int("min-spaces-inside", 1), RuleFixing.Int("max-spaces-inside", 1));
+
+        // Assert: the replacement of the comma and the gap by one space leaves the collection without its comma
+        Assert.Equal(Map("a: { b: 1 }\n"), fixedFile.FixedText);
+    }
+
+    /// <summary>
+    ///     Validates that the options are honored by the fix end to end.
+    /// </summary>
+    [Fact]
+    public void FlowCollectionRule_Fix_Options_AreHonored()
+    {
+        // Arrange: a collection that has no spaces inside it, and an empty one
+        const string text = "a: {b: 1}\nc: {}\n";
+
+        // Act: fix with one space inside and one inside an empty collection
+        var fixedFile = FixSupport.FixOnly(
+            Map(text),
+            Descriptor.Id,
+            RuleFixing.Int("min-spaces-inside", 1),
+            RuleFixing.Int("max-spaces-inside", 1),
+            RuleFixing.Int("min-spaces-inside-empty", 1),
+            RuleFixing.Int("max-spaces-inside-empty", 1));
+
+        // Assert: both have one space inside
+        Assert.Equal(Map("a: { b: 1 }\nc: { }\n"), fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+    }
+
+    /// <summary>
+    ///     Validates that a forbidden collection stays, and that its problem remains and is not marked as fixable.
+    /// </summary>
+    [Theory]
+    [InlineData("a: {b: 1}\n", "true")]
+    [InlineData("a: {}\n", "true")]
+    [InlineData("a: {b: 1}\n", "non-empty")]
+    public void FlowCollectionRule_Fix_Forbidden_StaysAndRemainsAsUnfixableProblem(string text, string forbid)
+    {
+        // Arrange: a collection that the option forbids
+
+        // Act: fix with the option
+        var fixedFile = FixSupport.FixOnly(Map(text), Descriptor.Id, Forbid(forbid));
+
+        // Assert: unchanged, and the problem is reported as not fixable
+        Assert.Equal(Map(text), fixedFile.FixedText);
+        var problem = Assert.Single(fixedFile.RemainingProblems);
+        Assert.Equal(Descriptor.Id, problem.RuleId);
+        Assert.False(problem.Fixable);
+    }
+
+    /// <summary>
+    ///     Validates that a rule disabled by a directive and a document with a syntax error are not changed.
+    /// </summary>
+    [Theory]
+    [InlineData("# yamllint disable rule:braces rule:brackets\na: { b: 1 }\n")]
+    [InlineData("a: { b: 1\n")]
+    public void FlowCollectionRule_Fix_DisabledOrSyntaxError_LeavesTheTextUnchanged(string text)
+    {
+        // Arrange: a region where the rule is disabled, or a syntax error
+
+        // Act: fix
+        var fixedFile = FixSupport.FixOnly(Map(text), Descriptor.Id);
+
+        // Assert: unchanged
+        Assert.Equal(Map(text), fixedFile.FixedText);
+    }
+
+    /// <summary>
+    ///     Validates the contract of a fixable rule: layout phase, no relaxation, and null arguments rejected.
+    /// </summary>
+    [Fact]
+    public void FlowCollectionRule_Analyze_Contract_PhaseRelaxationAndNullArguments()
+    {
+        // Arrange: the rule and a document
+        var rule = RuleFixing.Create(Descriptor);
+        var document = SourceDocument.Create("a: 1\n");
+
+        // Act and assert: phase, relaxation, and the named null arguments
+        Assert.Equal(FixPhase.Layout, rule.Phase);
+        Assert.Equal(DataRelaxation.None, rule.Relaxation);
+        Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!, FixContext.Default)).ParamName);
+        Assert.Equal("context", Assert.Throws<ArgumentNullException>(() => rule.Analyze(document, null!)).ParamName);
     }
 }

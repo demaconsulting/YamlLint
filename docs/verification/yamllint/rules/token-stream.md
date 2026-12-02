@@ -21,6 +21,8 @@ N/A - standard test environment.
 - The tokens of a document that uses every kind of token are listed in stream order, and the empty text has only the
   stream start and end.
 - Scalars have their style, and a token without text has an empty extent.
+- Scalars carry their decoded value, anchors and aliases their names, tags their handle and suffix, and every other
+  token an empty value.
 - A bracket or brace is one character, a document end marker three, and a directive covers its text without a trailing
   comment; the question mark of an explicit key is one character and a simple key is empty.
 - Offsets count UTF-16 units, columns count code points, and carriage return and line feed text gives the same lines
@@ -116,6 +118,11 @@ quote, keeps the earlier tokens, and limits the checked tokens to all but the la
 the end of the last token that was read. This scenario is tested by
 `TokenStream_Read_UnclosedFlowSequence_ReportsFailureAtEndOfLastToken`.
 
+**TokenFailure_IsParserFailure_ExceptionType_DecidesWhetherItIsATextFailure**: Every exception type counts as a failure
+of the text except out of memory, an access violation, and a cancellation, and a missing exception is rejected. This
+scenario is tested by `TokenFailure_IsParserFailure_ExceptionType_DecidesWhetherItIsATextFailure` and
+`TokenFailure_IsParserFailure_NullException_ThrowsArgumentNullException`.
+
 **TokenStream_Read_RepeatedErrorToken_StopsAtTheFirst**: A text for which the scanner reports error tokens forever is
 read to its first error token. This scenario is tested by `TokenStream_Read_RepeatedErrorToken_StopsAtTheFirst`.
 
@@ -133,6 +140,10 @@ may be checked. This scenario is tested by `TokenStream_Read_WellFormedText_HasN
 start offsets never decrease, every extent is ordered, and every start equals the position that the document gives for
 its offset. This scenario is tested by `TokenStream_Read_RepositoryYamlFiles_StartOffsetsNeverDecrease`.
 
+**TokenStream_Read_EntriesWithoutKey_KeepStartOffsetsOrdered**: A mapping entry without a key, which the scanner gives
+an empty key at an earlier position, keeps the start offsets in order, with the empty key at its value indicator. This
+scenario is tested by `TokenStream_Read_EntriesWithoutKey_KeepStartOffsetsOrdered`.
+
 **TokenStream_Lists_CastToMutableCollection_CannotChangeStream**: The lists are read-only when cast to a mutable
 interface. This scenario is tested by `TokenStream_Lists_CastToMutableCollection_CannotChangeStream`.
 
@@ -141,6 +152,15 @@ scenario is tested by `TokenStream_Read_ManyThreads_GiveEqualStreams`.
 
 **SourceToken_Constructor_EndBeforeStart_ThrowsArgumentException**: A token whose end is before its start is rejected,
 naming the end. This scenario is tested by `SourceToken_Constructor_EndBeforeStart_ThrowsArgumentException`.
+
+**TokenStream_Read_ScalarAnchorAliasAndTag_CarryTheirValue**: A document with an anchored scalar, an alias, a tagged
+scalar, a double-quoted scalar with an escape, a single-quoted scalar with a doubled quote, and a plain scalar of two
+lines gives the decoded value of each scalar, the names of the anchor and the alias, the handle and suffix of the
+tag, and an empty value for every other token. This scenario is tested by
+`TokenStream_Read_ScalarAnchorAliasAndTag_CarryTheirValue`.
+
+**SourceToken_Constructor_NullValue_ThrowsArgumentNullException**: A token without value is rejected, naming the
+value. This scenario is tested by `SourceToken_Constructor_NullValue_ThrowsArgumentNullException`.
 
 **SourceComment_Constructor_NullText_ThrowsArgumentNullException**: A comment without text is rejected, naming the
 text. This scenario is tested by `SourceComment_Constructor_NullText_ThrowsArgumentNullException`.

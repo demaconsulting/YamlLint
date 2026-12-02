@@ -446,4 +446,253 @@ public class HyphensRuleTests
         var exception = Assert.Throws<ArgumentNullException>(() => rule.Check(null!));
         Assert.Equal("document", exception.ParamName);
     }
+
+    /// <summary>
+    ///     Analyzes a text with the rule created with the given limit.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="maxAfter">The value of <c>max-spaces-after</c>, or <see langword="null"/> for the default.</param>
+    /// <returns>The fixes.</returns>
+    private static List<RuleFix> Analyze(string text, int? maxAfter = null) =>
+        maxAfter is null
+            ? RuleFixing.Analyze(HyphensRule.Descriptor, text)
+            : RuleFixing.Analyze(HyphensRule.Descriptor, text, RuleFixing.Int("max-spaces-after", maxAfter.Value));
+
+    /// <summary>
+    ///     Validates that the gap after a hyphen is replaced by the allowed spaces, with an exact edit, when no
+    ///     block collection follows.
+    /// </summary>
+    [Theory]
+    [InlineData("-   a\n", null, 1, 4, " ")]
+    [InlineData("-  a\n", null, 1, 3, " ")]
+    [InlineData("-\t\ta\n", null, 1, 3, " ")]
+    [InlineData("-   a\n", 2, 1, 4, "  ")]
+    [InlineData("-    a\n", 3, 1, 5, "   ")]
+    [InlineData("-   [a, b]\n", null, 1, 4, " ")]
+    [InlineData("-   {a: 1}\n", null, 1, 4, " ")]
+    [InlineData("-   'a'\n", null, 1, 4, " ")]
+    [InlineData("-   *a\n", null, 1, 4, " ")]
+    [InlineData("- a\n-   b\n", null, 5, 8, " ")]
+    public void HyphensRule_Analyze_TooManySpaces_ReplacesTheGapByTheAllowedSpaces(string text, int? maxAfter, int start, int end, string replacement)
+    {
+        // Arrange: a hyphen with more spaces behind it than allowed
+
+        // Act: analyze with the limit
+        var fix = Assert.Single(Analyze(text, maxAfter));
+
+        // Assert: the finding has the message and the only edit replaces the gap
+        Assert.Equal(TooMany, fix.Finding.Message);
+        Assert.Equal([TextEdit.Replace(start, end, replacement)], fix.Edits);
+    }
+
+    /// <summary>
+    ///     Validates the boundary of the option: a gap at the limit has no fix, one more has.
+    /// </summary>
+    [Theory]
+    [InlineData(1, "- a\n", false)]
+    [InlineData(1, "-  a\n", true)]
+    [InlineData(2, "-  a\n", false)]
+    [InlineData(2, "-   a\n", true)]
+    [InlineData(5, "-     a\n", false)]
+    [InlineData(5, "-      a\n", true)]
+    [InlineData(-1, "-          a\n", false)]
+    public void HyphensRule_Analyze_MaxBoundary_FixesOnlyAboveTheLimit(int maxAfter, string text, bool expectFix)
+    {
+        // Arrange: a hyphen with a gap around the limit
+
+        // Act: analyze with the limit
+        var fixes = Analyze(text, maxAfter);
+
+        // Assert: a fix only when the gap is above the limit
+        Assert.Equal(expectFix, fixes.Count == 1);
+    }
+
+    /// <summary>
+    ///     Validates that a block mapping or sequence that starts behind the hyphen is reindented with it, and that
+    ///     the reindentation ends at the first line that is not deeper than the hyphen.
+    /// </summary>
+    [Theory]
+    [InlineData("-   a: 1\n    b: 2\n", "- a: 1\n  b: 2\n")]
+    [InlineData("-   - a\n    - b\n", "- - a\n  - b\n")]
+    [InlineData("-   a: 1\n    b: 2\n- c: 3\n", "- a: 1\n  b: 2\n- c: 3\n")]
+    [InlineData("-   a: 1\n    b: 2\n-   c: 3\n    d: 4\n", "- a: 1\n  b: 2\n- c: 3\n  d: 4\n")]
+    [InlineData("k:\n  -   a: 1\n      b: 2\n  - c: 3\nz: 1\n", "k:\n  - a: 1\n    b: 2\n  - c: 3\nz: 1\n")]
+    [InlineData("-   a: 1\n\n    b: 2\n", "- a: 1\n\n  b: 2\n")]
+    [InlineData("-   a: 1\n    # note\n    b: 2\n", "- a: 1\n  # note\n  b: 2\n")]
+    [InlineData("-   a:\n      b: 1\n    c: 2\n", "- a:\n    b: 1\n  c: 2\n")]
+    [InlineData("-   a: |\n      x\n      y\n    b: 2\n", "- a: |\n    x\n    y\n  b: 2\n")]
+    [InlineData("-   a: 'x\n      y'\n    b: 2\n", "- a: 'x\n    y'\n  b: 2\n")]
+    [InlineData("-   a: 1\r\n    b: 2\r\n", "- a: 1\r\n  b: 2\r\n")]
+    [InlineData("-   a: 1\n    b: 2", "- a: 1\n  b: 2")]
+    [InlineData("-   -   a\n    -   b\n", "- - a\n  - b\n")]
+    public void HyphensRule_Analyze_BlockCollectionBehindHyphen_IsReindented(string text, string expected)
+    {
+        // Arrange: a hyphen with too many spaces, followed by a block collection of several lines
+
+        // Act: analyze with the defaults
+        var fixes = Analyze(text);
+
+        // Assert: the text after the edits
+        Assert.Equal(expected, RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates that a gap that shrinks by less than the indentation of a following line only moves the
+    ///     indentation by the amount of the gap, and that a growing gap is never reindented.
+    /// </summary>
+    [Theory]
+    [InlineData("-    a: 1\n     b: 2\n", 3, "-   a: 1\n    b: 2\n")]
+    [InlineData("-  a: 1\n   b: 2\n", 3, "-  a: 1\n   b: 2\n")]
+    public void HyphensRule_Analyze_OptionWithBlockCollection_ReindentsByTheSizeOfTheShrink(string text, int maxAfter, string expected)
+    {
+        // Arrange: a block mapping behind a hyphen
+
+        // Act: analyze with the limit
+        var fixes = Analyze(text, maxAfter);
+
+        // Assert: the lines move by what the gap shrank
+        Assert.Equal(expected, RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates that the fix of a hyphen followed by a scalar does not touch the following lines.
+    /// </summary>
+    [Fact]
+    public void HyphensRule_Analyze_ScalarBehindHyphen_DoesNotReindentFollowingLines()
+    {
+        // Arrange: items whose values are scalars, one of them multi-line
+        const string text = "-   a\n-   b\n      c\n";
+
+        // Act: analyze
+        var fixes = Analyze(text);
+
+        // Assert: only the gaps change
+        Assert.Equal("- a\n- b\n      c\n", RuleFixing.Apply(text, fixes));
+        Assert.All(fixes, f => Assert.Single(f.Edits));
+    }
+
+    /// <summary>
+    ///     Validates that hyphens that comply, empty items, items on the next line, and hyphens inside scalars have
+    ///     no fix.
+    /// </summary>
+    [Theory]
+    [InlineData("- a\n- b\n")]
+    [InlineData("-\n  a\n")]
+    [InlineData("-   # comment\n  a\n")]
+    [InlineData("- a - b\n")]
+    [InlineData("a: 'x -   y'\n")]
+    [InlineData("a: |\n  -   x\n")]
+    [InlineData("---\n")]
+    [InlineData("")]
+    public void HyphensRule_Analyze_NothingToFix_ReturnsNoFixes(string text)
+    {
+        // Arrange: texts in which no gap behind a block entry is too wide
+
+        // Act: analyze with the defaults
+        var fixes = Analyze(text);
+
+        // Assert: nothing
+        Assert.Empty(fixes);
+    }
+
+    /// <summary>
+    ///     Validates the contract of a fixable rule: layout phase, no relaxation, and null arguments rejected.
+    /// </summary>
+    [Fact]
+    public void HyphensRule_Analyze_Contract_PhaseRelaxationAndNullArguments()
+    {
+        // Arrange: the rule and a document
+        var rule = RuleFixing.Create(HyphensRule.Descriptor);
+        var document = SourceDocument.Create("a: 1\n");
+
+        // Act and assert: phase, relaxation, and the named null arguments
+        Assert.Equal(FixPhase.Layout, rule.Phase);
+        Assert.Equal(DataRelaxation.None, rule.Relaxation);
+        Assert.Equal(RuleFixability.Full, HyphensRule.Descriptor.Fixability);
+        Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!, FixContext.Default)).ParamName);
+        Assert.Equal("context", Assert.Throws<ArgumentNullException>(() => rule.Analyze(document, null!)).ParamName);
+    }
+
+    /// <summary>
+    ///     Validates that the fix repairs the spacing behind hyphens end to end.
+    /// </summary>
+    [Theory]
+    [InlineData("-   a\n-   b\n", "- a\n- b\n")]
+    [InlineData("-   a: 1\n    b: 2\n- c: 3\n", "- a: 1\n  b: 2\n- c: 3\n")]
+    [InlineData("-   - a\n    - b\n- c\n", "- - a\n  - b\n- c\n")]
+    [InlineData("-   -   a\n    -   b\n", "- - a\n  - b\n")]
+    [InlineData("k:\n  -   a: 1\n      b: 2\n  -   c: 3\nz: 1\n", "k:\n  - a: 1\n    b: 2\n  - c: 3\nz: 1\n")]
+    [InlineData("-   a: |\n      x\n    b: 2\n", "- a: |\n    x\n  b: 2\n")]
+    [InlineData("-   a: 1\r\n    b: 2\r\n", "- a: 1\r\n  b: 2\r\n")]
+    [InlineData("-   a: 1\n---\n-   b: 2\n    c: 3\n", "- a: 1\n---\n- b: 2\n  c: 3\n")]
+    [InlineData("-   a\n  # note\n-   b\n", "- a\n  # note\n- b\n")]
+    [InlineData("-   [a, b]\n-   {c: 1}\n", "- [a, b]\n- {c: 1}\n")]
+    [InlineData("- 'x\n   y'\n", "- 'x\n   y'\n")]
+    [InlineData("", "")]
+    public void HyphensRule_Fix_Spacing_IsRepaired(string text, string expected)
+    {
+        // Arrange: sequences of scalars, mappings, nested sequences, block scalars, and several documents
+
+        // Act: fix with only this rule enabled
+        var fixedFile = FixSupport.FixOnly(text, "hyphens");
+
+        // Assert: the spacing is as allowed, and nothing remains
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+        Assert.Empty(fixedFile.RefusedFixes);
+    }
+
+    /// <summary>
+    ///     Validates that the option is honored by the fix end to end.
+    /// </summary>
+    [Theory]
+    [InlineData("-    a\n", 3, "-   a\n")]
+    [InlineData("-   a\n", 3, "-   a\n")]
+    [InlineData("-          a\n", -1, "-          a\n")]
+    public void HyphensRule_Fix_Option_IsHonored(string text, int maxAfter, string expected)
+    {
+        // Arrange: the text under test
+
+        // Act: fix with the limit
+        var fixedFile = FixSupport.FixOnly(text, "hyphens", RuleFixing.Int("max-spaces-after", maxAfter));
+
+        // Assert: the expected text
+        Assert.Equal(expected, fixedFile.FixedText);
+    }
+
+    /// <summary>
+    ///     Validates that no space after a hyphen is refused, because "-a" is a plain scalar, and that the problem
+    ///     remains.
+    /// </summary>
+    [Fact]
+    public void HyphensRule_Fix_NoSpaceAllowed_IsRefused()
+    {
+        // Arrange: a sequence item
+        const string text = "- a\n";
+
+        // Act: fix with zero spaces allowed
+        var fixedFile = FixSupport.FixOnly(text, "hyphens", RuleFixing.Int("max-spaces-after", 0));
+
+        // Assert: unchanged, the fix was refused, and the problem remains
+        Assert.Equal(text, fixedFile.FixedText);
+        Assert.Equal("hyphens", Assert.Single(fixedFile.RefusedFixes).RuleId);
+        Assert.Equal("hyphens", Assert.Single(fixedFile.RemainingProblems).RuleId);
+    }
+
+    /// <summary>
+    ///     Validates that a rule disabled by a directive and a document with a syntax error are not changed.
+    /// </summary>
+    [Theory]
+    [InlineData("# yamllint disable rule:hyphens\n-   a\n")]
+    [InlineData("-   [a\n")]
+    public void HyphensRule_Fix_DisabledOrSyntaxError_LeavesTheTextUnchanged(string text)
+    {
+        // Arrange: a region where the rule is disabled, or a syntax error
+
+        // Act: fix
+        var fixedFile = FixSupport.FixOnly(text, "hyphens");
+
+        // Assert: unchanged
+        Assert.Equal(text, fixedFile.FixedText);
+    }
 }

@@ -10,10 +10,10 @@ rule off; a project that wants explicit ends of documents turns it on.
 
 #### Data Model
 
-`DocumentEndRule` is an internal sealed class that implements `ILintRule`. Its only state is the boolean option
-`present` (default `true`), so the instance is immutable. It exposes a static `RuleDescriptor` with the identifier
-`document-end` that the catalog lists. The rule reads the token view of the document (`SourceDocument.Tokens`) and
-counts the line feeds of its lines.
+`DocumentEndRule` is an internal sealed class that implements `IFixableRule` (which extends `ILintRule`). Its only state
+is the boolean option `present` (default `true`), so the instance is immutable. It exposes a static `RuleDescriptor`
+with the identifier `document-end` that the catalog lists. The rule reads the token view of the document
+(`SourceDocument.Tokens`) and counts the line feeds of its lines.
 
 #### Key Methods
 
@@ -39,6 +39,15 @@ It examines the tokens that may be checked (see `TokenStream.CheckedCount`).
 Empty text and text of only comments give no finding. After a syntax error the end of the stream is never read, so
 only the markers before the error are reported.
 
+**Analyze(document, context)**: Yields one fix for each finding that `Check` reports, which returns the findings of
+`Analyze`. For a missing marker in front of the next document the edit inserts `...` and the terminator of the context
+at the start of the line of the next start marker; for a missing marker at the end of the text it inserts the marker and
+a terminator at the end of the text, after a terminator of the context first when the text has none. For a forbidden
+marker the edit is `FixEdits.RemoveMarker`. A marker that ends a document in front of a document without a start marker
+is needed; removing it would change the data, so the fixing engine refuses that fix and the problem stays. The fixes are
+in the layout phase, need no data relaxation, and the descriptor states the fixability partial. A `null` document or
+context throws `ArgumentNullException` when the method is called.
+
 #### Error Handling
 
 An invalid option is data returned by `Create`. A `null` document throws `ArgumentNullException` when `Check` is
@@ -50,6 +59,7 @@ called, not when its result is read. Text with a syntax error never throws.
 - **SourceDocument** — the document, its token view, and its lines.
 - **TokenStream** — the kinds and positions of the tokens and the limit of the tokens that may be checked.
 - **RuleCatalog** — the `ILintRule`, `RuleFinding`, and `RuleDescriptor` contract.
+- **FixableRule** and **FixEdits** — the fixable rule contract, the edits, and the removal of a marker.
 
 #### Callers
 

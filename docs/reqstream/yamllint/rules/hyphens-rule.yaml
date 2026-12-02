@@ -153,3 +153,54 @@ sections:
                   when the findings are read.
                 tests:
                   - HyphensRule_Check_NullDocument_ThrowsArgumentNullException
+
+              - id: YamlLint-HyphensRule-FixGap
+                title: >-
+                  The HyphensRule shall give for each gap after a hyphen that has too many spaces one fix that replaces
+                  the gap by the allowed number of spaces, and no fix for a gap that is allowed.
+                justification: |
+                  The hyphen is clean when its gap has the allowed width, and nothing else on the line may change.
+                tests:
+                  - HyphensRule_Analyze_TooManySpaces_ReplacesTheGapByTheAllowedSpaces
+                  - HyphensRule_Analyze_MaxBoundary_FixesOnlyAboveTheLimit
+                  - HyphensRule_Analyze_NothingToFix_ReturnsNoFixes
+                  - HyphensRule_Fix_Spacing_IsRepaired
+                  - HyphensRule_Fix_Option_IsHonored
+
+              - id: YamlLint-HyphensRule-FixBlock
+                title: >-
+                  The HyphensRule shall, when it shortens the gap in front of a block collection, move the following
+                  lines of that collection by the same number of characters, and shall not move lines after a scalar.
+                justification: |
+                  The lines of a block collection are indented relative to its first entry, so shortening the gap
+                  must not change the structure.
+                tests:
+                  - HyphensRule_Analyze_BlockCollectionBehindHyphen_IsReindented
+                  - HyphensRule_Analyze_OptionWithBlockCollection_ReindentsByTheSizeOfTheShrink
+                  - HyphensRule_Analyze_ScalarBehindHyphen_DoesNotReindentFollowingLines
+
+              - id: YamlLint-HyphensRule-FixRefused
+                title: >-
+                  The HyphensRule shall leave a hyphen alone whose gap cannot be shortened to the allowed width without
+                  changing the data, such as when no space is allowed.
+                justification: |
+                  A hyphen without a space is not an entry marker, so removing the gap would change the data.
+                tests:
+                  - HyphensRule_Fix_NoSpaceAllowed_IsRefused
+
+              - id: YamlLint-HyphensRule-FixFixability
+                title: >-
+                  The HyphensRule shall state its fixability as full.
+                justification: |
+                  Every problem that the rule reports has a fix, and the help of the rule says so.
+                tests:
+                  - HyphensRule_Analyze_Contract_PhaseRelaxationAndNullArguments
+
+              - id: YamlLint-HyphensRule-FixNullArguments
+                title: >-
+                  The HyphensRule shall throw an argument null exception when the document or the context given to its
+                  analysis is null, when it is called.
+                justification: |
+                  A missing value is a programming error of the caller, and it must show at the call.
+                tests:
+                  - HyphensRule_Analyze_Contract_PhaseRelaxationAndNullArguments

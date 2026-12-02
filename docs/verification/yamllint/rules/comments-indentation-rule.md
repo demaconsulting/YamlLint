@@ -32,6 +32,9 @@ N/A - standard test environment.
 - Line feed and carriage return line feed endings, astral characters, and several documents give the expected
   findings.
 - A syntax error does not stop the rule from checking the comments before it, and a `null` document is rejected.
+- The fix indents a misindented comment like the nearer accepted content, the next content on a tie, follows the first
+  of consecutive comments in one pass, adds the line break before a comment at the end of a text without one, and the
+  rule states the fixability full.
 
 #### Test Scenarios
 
@@ -99,3 +102,33 @@ without options, and any option is reported as unknown together with the others.
 **CommentsIndentationRule_Check_NullDocument_ThrowsArgumentNullException**: A null document is rejected when the rule
 is called, not when the findings are read. This scenario is tested by
 `CommentsIndentationRule_Check_NullDocument_ThrowsArgumentNullException`.
+
+**CommentsIndentationRule_Analyze_MisindentedComment_MovesToTheNearerAcceptedIndentation**: A misindented comment moves
+to the nearer accepted indentation, to that of the next content on a tie, or to that of the previous content when it is
+nearer, and an accepted comment has no fix. This scenario is tested by
+`CommentsIndentationRule_Analyze_MisindentedComment_MovesToTheNearerAcceptedIndentation`,
+`CommentsIndentationRule_Analyze_Tie_TakesTheIndentationOfTheNextContent`,
+`CommentsIndentationRule_Analyze_NearerPreviousContent_ReplacesTheIndentationByThePreviousOne`,
+`CommentsIndentationRule_Analyze_AcceptedComment_ReturnsNoFixes`, and
+`CommentsIndentationRule_Fix_Comments_AreReindented`.
+
+**CommentsIndentationRule_Analyze_ConsecutiveComments_FollowTheFirstOne**: Consecutive comments follow the first of
+them, and the second comment after a block scalar is checked. This scenario is tested by
+`CommentsIndentationRule_Analyze_ConsecutiveComments_FollowTheFirstOne` and
+`CommentsIndentationRule_Analyze_SecondCommentAfterBlockScalar_IsChecked`.
+
+**CommentsIndentationRule_Analyze_CommentsThatFollowAMovedComment_MoveWithIt**: The comments after a comment that moves
+move with it in its fix and are not reported when they are fine as written, and a reported comment that already stands
+where its predecessor goes has a fix that changes nothing, so that a run of any length is fixed in one pass. This
+scenario is tested by `CommentsIndentationRule_Analyze_CommentsThatFollowAMovedComment_MoveWithIt`,
+`CommentsIndentationRule_Analyze_CommentAlreadyWhereTheFirstGoes_IsReportedAndStays`,
+`FixStability_CommentsOfWrongIndentation_AreFixedInOnePass`, and
+`FixStability_CommentsBeforeDeeperContent_MoveTogether`.
+
+**CommentsIndentationRule_Analyze_CommentAtEndWithoutFinalLineBreak_AddsTheLineBreak**: The fix of a comment at the end
+of a text without a final line break adds the line break and indents the comment as it would be indented with it. This
+scenario is tested by `CommentsIndentationRule_Analyze_CommentAtEndWithoutFinalLineBreak_AddsTheLineBreak`.
+
+**CommentsIndentationRule_Analyze_Contract_PhaseRelaxationAndNullArguments**: The fixes are in the layout phase without
+a data relaxation, the descriptor states the fixability full, and a null document or context is rejected by the call.
+This scenario is tested by `CommentsIndentationRule_Analyze_Contract_PhaseRelaxationAndNullArguments`.

@@ -181,6 +181,8 @@ public class ColonsRuleTests
     [InlineData("?\n  a\n: b\n")]
     [InlineData("? a  \n: b\n")]
     [InlineData("{a:\n   1}\n")]
+    [InlineData("a:\n  ? >\n    b\n  :\n")]
+    [InlineData("a:\n  ? |\n    b\n  : c\n")]
     public void ColonsRule_Check_NeighborOnAnotherLine_ReportsNothing(string text)
     {
         // Arrange: the text under test
@@ -707,5 +709,333 @@ public class ColonsRuleTests
         // Act and assert: the call throws without enumerating the result
         var exception = Assert.Throws<ArgumentNullException>(() => rule.Check(null!));
         Assert.Equal("document", exception.ParamName);
+    }
+
+    /// <summary>
+    ///     Analyzes a text with a rule created with the given options.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="options">The options.</param>
+    /// <returns>The fixes.</returns>
+    private static List<RuleFix> Analyze(string text, params (string Name, OptionValue Value)[] options) =>
+        RuleFixing.Analyze(ColonsRule.Descriptor, text, options);
+
+    /// <summary>
+    ///     Validates that the gap before a colon is deleted and the gap after it is reduced to one space, with
+    ///     exact edits.
+    /// </summary>
+    [Theory]
+    [InlineData("a : 1\n", Before, 1, 2, "")]
+    [InlineData("a   : 1\n", Before, 1, 4, "")]
+    [InlineData("a:   1\n", After, 2, 5, " ")]
+    [InlineData("a:\t\t1\n", After, 2, 4, " ")]
+    [InlineData("{a : 1}\n", Before, 2, 3, "")]
+    [InlineData("{a:  1}\n", After, 3, 5, " ")]
+    public void ColonsRule_Analyze_TooManySpaces_ReplacesTheGapByTheAllowedSpaces(string text, string message, int start, int end, string replacement)
+    {
+        // Arrange: a colon with a gap that is wider than the defaults of zero before and one after
+
+        // Act: analyze with the defaults
+        var fix = Assert.Single(Analyze(text));
+
+        // Assert: the finding has the message, the only edit replaces the gap
+        Assert.Equal(message, fix.Finding.Message);
+        Assert.Equal([TextEdit.Replace(start, end, replacement)], fix.Edits);
+    }
+
+    /// <summary>
+    ///     Validates that a colon with gaps on both sides gets two fixes whose edits do not overlap.
+    /// </summary>
+    [Fact]
+    public void ColonsRule_Analyze_GapsOnBothSides_HaveOneFixEach()
+    {
+        // Arrange: a colon with three spaces before it and four after it
+        const string text = "a   :    1\n";
+
+        // Act: analyze with the defaults
+        var fixes = Analyze(text);
+
+        // Assert: before first, after second, and the text is fixed
+        Assert.Equal([Before, After], fixes.Select(f => f.Finding.Message));
+        Assert.Equal("a: 1\n", RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates that the limits are the options: the gap is reduced to exactly the limit, and limits of minus
+    ///     one switch the check off.
+    /// </summary>
+    [Theory]
+    [InlineData("a   : 1\n", 2, 1, "a  : 1\n")]
+    [InlineData("a : 1\n", 1, 1, "a : 1\n")]
+    [InlineData("a:    1\n", 0, 3, "a:   1\n")]
+    [InlineData("a: 1\n", 0, 0, "a:1\n")]
+    [InlineData("a   :    1\n", -1, -1, "a   :    1\n")]
+    [InlineData("a   :    1\n", -1, 1, "a   : 1\n")]
+    [InlineData("a   :    1\n", 0, -1, "a:    1\n")]
+    public void ColonsRule_Analyze_Options_SetTheTargetGap(string text, int maxBefore, int maxAfter, string expected)
+    {
+        // Arrange: the text under test
+
+        // Act: analyze with the limits
+        var fixes = Analyze(text, RuleFixing.Int("max-spaces-before", maxBefore), RuleFixing.Int("max-spaces-after", maxAfter));
+
+        // Assert: the text after the edits
+        Assert.Equal(expected, RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates that a colon that complies, an empty value, a comment after the colon, and a value on the next
+    ///     line have no fix.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 1\n")]
+    [InlineData("a:\n  b: 1\n")]
+    [InlineData("a:   # comment\n  b: 1\n")]
+    [InlineData("a:\n   1\n")]
+    [InlineData("a:   \n")]
+    [InlineData("a: 'x :  y'\n")]
+    [InlineData("a: x :  y\n")]
+    [InlineData("")]
+    public void ColonsRule_Analyze_NothingToFix_ReturnsNoFixes(string text)
+    {
+        // Arrange: texts in which no gap around a colon is too wide
+
+        // Act: analyze with the defaults
+        var fixes = Analyze(text);
+
+        // Assert: nothing
+        Assert.Empty(fixes);
+    }
+
+    /// <summary>
+    ///     Validates that the gap after the question mark of an explicit key is fixed, and that a block collection
+    ///     that starts behind it is moved with its content.
+    /// </summary>
+    [Theory]
+    [InlineData("?   a\n: b\n", "? a\n: b\n")]
+    [InlineData("?   - a\n    - b\n: c\n", "? - a\n  - b\n: c\n")]
+    [InlineData("?   a: 1\n    b: 2\n: c\n", "? a: 1\n  b: 2\n: c\n")]
+    [InlineData("?   - a\n\n    - b\n: c\n", "? - a\n\n  - b\n: c\n")]
+    [InlineData("? a\n:   c\n", "? a\n: c\n")]
+    [InlineData("?\n  a\n: b\n", "?\n  a\n: b\n")]
+    public void ColonsRule_Analyze_ExplicitKey_QuestionMarkGapIsFixedWithItsBlock(string text, string expected)
+    {
+        // Arrange: an explicit key with too many spaces after the question mark, with and without a block behind it
+
+        // Act: analyze with the defaults
+        var fixes = Analyze(text);
+
+        // Assert: the text after the edits
+        Assert.Equal(expected, RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates that the finding for the question mark has its own message and that the reindent edits belong
+    ///     to the same fix.
+    /// </summary>
+    [Fact]
+    public void ColonsRule_Analyze_ExplicitKeyWithBlock_OneFixWithGapAndReindentEdits()
+    {
+        // Arrange: a question mark with three spaces and a sequence of two lines behind it
+        const string text = "?   - a\n    - b\n: c\n";
+
+        // Act: analyze
+        var fix = Assert.Single(Analyze(text));
+
+        // Assert: the message names the question mark, the first edit is the gap, the second reindents line two
+        Assert.Equal(QuestionMark, fix.Finding.Message);
+        Assert.Equal([TextEdit.Replace(1, 4, " "), TextEdit.Delete(8, 10)], fix.Edits);
+    }
+
+    /// <summary>
+    ///     Validates that the colon of an alias key that is followed by a single space is left alone, and that an
+    ///     alias key with wider gap is reported.
+    /// </summary>
+    [Theory]
+    [InlineData("a: &a 1\n*a : x\n", 0)]
+    [InlineData("a: &a 1\n*a  : x\n", 1)]
+    [InlineData("a: &a 1\n*a :   x\n", 0)]
+    public void ColonsRule_Analyze_AliasKey_SingleSpaceIsNotTouched(string text, int expectedFixes)
+    {
+        // Arrange: an alias used as a key, with one, two, and one space before the colon
+
+        // Act: analyze with the defaults
+        var fixes = Analyze(text);
+
+        // Assert: the one-space form is not reported, the wide form is
+        Assert.Equal(expectedFixes, fixes.Count);
+    }
+
+    /// <summary>
+    ///     Validates that the offsets are UTF-16 offsets for text with surrogate pairs.
+    /// </summary>
+    [Fact]
+    public void ColonsRule_Analyze_SurrogatePairKey_UsesUtf16Offsets()
+    {
+        // Arrange: a key outside the basic plane with a space before the colon
+        const string text = "\U0001F600 : 1\n";
+
+        // Act: analyze
+        var fixes = Analyze(text);
+
+        // Assert: the space is deleted
+        Assert.Equal("\U0001F600: 1\n", RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates the contract of a fixable rule: layout phase, no relaxation, and null arguments rejected.
+    /// </summary>
+    [Fact]
+    public void ColonsRule_Analyze_Contract_PhaseRelaxationAndNullArguments()
+    {
+        // Arrange: the rule and a document
+        var rule = RuleFixing.Create(ColonsRule.Descriptor);
+        var document = SourceDocument.Create("a: 1\n");
+
+        // Act and assert: phase, relaxation, and the named null arguments
+        Assert.Equal(FixPhase.Layout, rule.Phase);
+        Assert.Equal(DataRelaxation.None, rule.Relaxation);
+        Assert.Equal(RuleFixability.Full, ColonsRule.Descriptor.Fixability);
+        Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!, FixContext.Default)).ParamName);
+        Assert.Equal("context", Assert.Throws<ArgumentNullException>(() => rule.Analyze(document, null!)).ParamName);
+    }
+
+    /// <summary>
+    ///     Validates that the fix repairs the spacing around colons end to end.
+    /// </summary>
+    [Theory]
+    [InlineData("a : 1\n", "a: 1\n")]
+    [InlineData("a:    1\n", "a: 1\n")]
+    [InlineData("a   :    1\n", "a: 1\n")]
+    [InlineData("a:\t\t1\n", "a: 1\n")]
+    [InlineData("a :  1\r\nb :  2\r\n", "a: 1\r\nb: 2\r\n")]
+    [InlineData("a :  1\n---\nb :  2\n", "a: 1\n---\nb: 2\n")]
+    [InlineData("{a : 1,  b :  2}\n", "{a: 1,  b: 2}\n")]
+    [InlineData("a:\n  b :   1\n  c:    2\n", "a:\n  b: 1\n  c: 2\n")]
+    [InlineData("- a :  1\n  b :  2\n", "- a: 1\n  b: 2\n")]
+    [InlineData("a:   # comment\n  b : 1\n", "a:   # comment\n  b: 1\n")]
+    [InlineData("a: 'x :  y'   \n", "a: 'x :  y'   \n")]
+    [InlineData("a: |\n  x :   y\n", "a: |\n  x :   y\n")]
+    [InlineData("?   a\n:   b\n", "? a\n: b\n")]
+    [InlineData("?   - a\n    - b\n:   c\n", "? - a\n  - b\n: c\n")]
+    [InlineData("", "")]
+    public void ColonsRule_Fix_Spacing_IsRepaired(string text, string expected)
+    {
+        // Arrange: block and flow mappings, explicit keys, quoted and block scalars, and several documents
+
+        // Act: fix with only this rule enabled
+        var fixedFile = FixSupport.FixOnly(text, "colons");
+
+        // Assert: the spacing is as allowed, and nothing remains
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+        Assert.Empty(fixedFile.RefusedFixes);
+    }
+
+    /// <summary>
+    ///     Validates that the options are honored by the fix end to end.
+    /// </summary>
+    [Theory]
+    [InlineData("a   : 1\n", 2, 1, "a  : 1\n")]
+    [InlineData("a:    1\n", 0, 2, "a:  1\n")]
+    [InlineData("a   :    1\n", -1, -1, "a   :    1\n")]
+    public void ColonsRule_Fix_Options_AreHonored(string text, int maxBefore, int maxAfter, string expected)
+    {
+        // Arrange: the text under test
+
+        // Act: fix with the limits
+        var fixedFile = FixSupport.FixOnly(text, "colons", RuleFixing.Int("max-spaces-before", maxBefore), RuleFixing.Int("max-spaces-after", maxAfter));
+
+        // Assert: the expected text
+        Assert.Equal(expected, fixedFile.FixedText);
+    }
+
+    /// <summary>
+    ///     Validates that no space after a colon is allowed after a quoted key of a flow mapping, because the value
+    ///     still loads the same.
+    /// </summary>
+    [Fact]
+    public void ColonsRule_Fix_NoSpaceAfterColonInFlowMappingWithQuotedKey_IsApplied()
+    {
+        // Arrange: a flow mapping with a quoted key
+        const string text = "{\"a\":   1}\n";
+
+        // Act: fix with no space allowed after the colon
+        var fixedFile = FixSupport.FixOnly(text, "colons", RuleFixing.Int("max-spaces-after", 0));
+
+        // Assert: the colon touches the value
+        Assert.Equal("{\"a\":1}\n", fixedFile.FixedText);
+    }
+
+    /// <summary>
+    ///     Validates that a zero maximum after the colon is refused for block mappings, where "a:1" is a plain
+    ///     scalar, and that the problem remains.
+    /// </summary>
+    [Fact]
+    public void ColonsRule_Fix_NoSpaceAfterColonInBlockMapping_IsRefused()
+    {
+        // Arrange: a block mapping
+        const string text = "a: 1\n";
+
+        // Act: fix with no space allowed after the colon
+        var fixedFile = FixSupport.FixOnly(text, "colons", RuleFixing.Int("max-spaces-after", 0));
+
+        // Assert: the text stays, the fix is refused, the problem remains
+        Assert.Equal(text, fixedFile.FixedText);
+        Assert.Equal("colons", Assert.Single(fixedFile.RefusedFixes).RuleId);
+        Assert.Equal("colons", Assert.Single(fixedFile.RemainingProblems).RuleId);
+    }
+
+    /// <summary>
+    ///     Validates that the block collection behind the colon of an explicit mapping value moves with its
+    ///     content when the gap shrinks.
+    /// </summary>
+    [Fact]
+    public void ColonsRule_Fix_ExplicitValueWithBlockCollection_IsReindented()
+    {
+        // Arrange: an explicit key whose value is a sequence that starts three spaces behind the colon
+        const string text = "? a\n:   - x\n    - y\n";
+
+        // Act: fix
+        var fixedFile = FixSupport.FixOnly(text, "colons");
+
+        // Assert: the gap is one space and the second item moved with the first
+        Assert.Equal("? a\n: - x\n  - y\n", fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+    }
+
+    /// <summary>
+    ///     Validates that an alias key with a wide gap is reduced to the single space that keeps the colon out of
+    ///     the alias name.
+    /// </summary>
+    [Fact]
+    public void ColonsRule_Fix_AliasKeyWithWideGap_KeepsOneSpace()
+    {
+        // Arrange: an alias key with two spaces before the colon; without any space the colon would belong to
+        // the alias name
+        const string text = "a: &a 1\n*a  : x\n";
+
+        // Act: fix
+        var fixedFile = FixSupport.FixOnly(text, "colons");
+
+        // Assert: one space stays between the alias and the colon
+        Assert.Equal("a: &a 1\n*a : x\n", fixedFile.FixedText);
+    }
+
+    /// <summary>
+    ///     Validates that a rule disabled by a directive and a document with a syntax error are not changed.
+    /// </summary>
+    [Theory]
+    [InlineData("# yamllint disable rule:colons\na :  1\n")]
+    [InlineData("a :  [1\n")]
+    public void ColonsRule_Fix_DisabledOrSyntaxError_LeavesTheTextUnchanged(string text)
+    {
+        // Arrange: a region where the rule is disabled, or a syntax error
+
+        // Act: fix
+        var fixedFile = FixSupport.FixOnly(text, "colons");
+
+        // Assert: unchanged
+        Assert.Equal(text, fixedFile.FixedText);
     }
 }

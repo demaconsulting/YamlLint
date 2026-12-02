@@ -11,6 +11,7 @@ order: 2
 see-also:
   - configuration
   - output-formats
+  - fixing
   - self-validation
 examples:
   - name: usage
@@ -86,6 +87,8 @@ order.
 | `-s`, `--strict` | Exit with code 2 when only warnings were found. |
 | `--no-warnings` | Do not report warnings. |
 | `--list-files` | List the files that would be linted, and exit. |
+| `--fix` | Fix the problems that have a fix, in the files; see [[fixing]]. |
+| `--dry-run` | With `--fix`: print the diff of each change and write nothing. |
 | `-v`, `--version` | Print only the version. |
 | `-?`, `-h`, `--help` | Print the short usage text. |
 | `--silent` | Hide console output. Errors still set exit code 1. |
@@ -94,12 +97,15 @@ order.
 | `--results <file>` | Write the self-test results as `.trx` or `.xml`. `--result` also works. |
 | `--depth <n>` | First heading level of the self-test report, 1 to 6; default 1. |
 
-Do not give both `-c` and `-d`. The formats are in [[output-formats]].
+Do not give both `-c` and `-d`. `--dry-run` needs `--fix`, and `--fix` cannot be
+combined with `--list-files`; both are usage errors. The formats are in
+[[output-formats]].
 
 **Exit codes.** `0`: no error-level problems (warnings do not count). `1`: an
 error-level problem, a configuration, file, or usage failure. `2`: only
 warnings, and `--strict`. The command `help` with an unknown topic also exits
-2.
+2. After `--fix` the codes follow the problems that remain, and `--fix
+--dry-run` also exits 1 when a file would change; see [[fixing]].
 
 **Order.** `--version`, when all arguments are valid, prints only the
 version and skips everything else. Without it, `--help` and `--validate`
@@ -116,6 +122,8 @@ run prints nothing in the `standard` format.
   `--no-warnings` then change how warnings count (`strict`, `no-warnings`).
 - `yamllint --list-files` shows what is selected before you lint. The configuration file `.yamllint.yaml` is a
   YAML file too, so it is listed and linted like the others; see [[configuration]].
+- `yamllint --fix --dry-run` previews the fixes, and `yamllint --fix` writes them.
+  The configuration file is fixed like the other files.
 
 **Errors.** An unknown argument, or an option without its value, prints
 `Error: ...` and exits 1 ([[#unknown-option]]). These errors are found

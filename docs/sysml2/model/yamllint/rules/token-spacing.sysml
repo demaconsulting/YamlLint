@@ -15,4 +15,7 @@ package YamlLint_TokenSpacing {
 
     // The measurement reads the tokens, their extents, and the neighbors of a token from the token view
     dependency TokenSpacing to YamlLint_TokenStream::TokenStream;
+    // The measurement also gives the edit that fixes a gap, with the fix and edit types of the fixable rule contract
+    dependency TokenSpacing to YamlLint_FixableRule::FixableRule;
+    dependency TokenSpacing to YamlLint_SourceDocument::SourceDocument;
 }

@@ -16,6 +16,7 @@
 #                                             unless project or build configuration files changed
 #   pwsh ./lint.ps1 -Check lintmark,textlint  Only the named checks, in full; with -Changed, only the named
 #                                             checks whose inputs changed
+#   The yamllint check builds and runs this repository's own YamlLint tool (src/DemaConsulting.YamlLint.Tool).
 #   Add -DryRun to any scope to print which checks would run without running them.
 #   With no arguments the usage text is printed and the script exits 1 (a scope must be chosen).
 #
@@ -132,8 +133,8 @@ if ($Changed) {
         # A tool manifest change can change any dotnet tool, so it runs them all
         $toolManifest = Test-AnyMatch $files '^\.config/dotnet-tools\.json$'
 
-        # yamllint: YAML files (including .yamllint.yaml) and its Python requirements
-        $inputsChanged.yamllint = Test-AnyMatch $files '\.ya?ml$|^pip-requirements\.txt$'
+        # yamllint: YAML files (including .yamllint.yaml) and the sources of this repository's own YamlLint tool
+        $inputsChanged.yamllint = Test-AnyMatch $files '\.ya?ml$|^src/DemaConsulting\.YamlLint(\.Tool)?/.*\.cs$'
 
         # TextLint: the file types in the 'files' setting of .textlint.yaml (and that YAML file itself)
         $inputsChanged.textlint = $toolManifest -or (Test-AnyMatch $files '\.(md|yaml|yml|json|cs|cpp|hpp|h|txt)$')
@@ -200,29 +201,27 @@ if ($DryRun) {
 
 $lintError = $false
 
-# --- PYTHON SECTION ---
-# Sets up a virtual environment and runs yamllint.
-$skipPython = $true
+# --- YAML SECTION ---
+# Builds this repository's own YamlLint tool from source (dogfooding) and lints every YAML file with it,
+# using the settings in .yamllint.yaml. The tool is built once (Release, net10.0) and run from its dll.
 if ($run.yamllint) {
     Write-Host "Linting: YAML..."
-    $skipPython = -not (Initialize-PythonVenv)
-    if ($skipPython) { $lintError = $true }
-
-    if (-not $skipPython) {
-        yamllint .
+    $yamlLintProject = 'src/DemaConsulting.YamlLint.Tool'
+    $yamlLintDll = Join-Path $yamlLintProject 'bin/Release/net10.0/DemaConsulting.YamlLint.Tool.dll'
+    $buildOutput = dotnet build $yamlLintProject -c Release -f net10.0 --nologo -v quiet 2>&1
+    if ($LASTEXITCODE -ne 0) {
+        $buildOutput | ForEach-Object { Write-Host $_ }
+        Write-Host "Error: the YamlLint tool could not be built."
+        $lintError = $true
+    } else {
+        dotnet $yamlLintDll .
         if ($LASTEXITCODE -ne 0) { $lintError = $true }
-        deactivate
     }
 } else {
     Write-Skipped 'yamllint'
 }
 
-# [PROJECT-SPECIFIC] Add additional Python-based lint checks here.
-# Example:
-#   if (-not $skipPython) {
-#       flake8 src/
-#       if ($LASTEXITCODE -ne 0) { $lintError = $true }
-#   }
+# [PROJECT-SPECIFIC] Add additional lint checks that run before the dotnet tools here.
 
 # --- DOTNET TOOLS RESTORE ---
 # Restores the local dotnet tools; required by TextLint, LintMark, and the compliance tools.

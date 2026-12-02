@@ -1,0 +1,144 @@
+---
+# Software Unit Requirements for the FixableRule Unit
+#
+# The FixableRule unit is the contract that lets a rule fix the problems it reports: the finding together with its
+# edits, the text edit, the context of the document, the phase and the data relaxation of the fixes, and the
+# fixability that a rule states. A rule opts in by implementing the contract; the fixing engine uses nothing else.
+# Each requirement states one observable behavior.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        sections:
+          - title: FixableRule Unit Requirements
+            requirements:
+              - id: YamlLint-FixableRule-FixIsFindingWithEdits
+                title: >-
+                  The FixableRule shall describe a fix as a finding together with its edits in the order that the
+                  rule gave them, and shall tell a fix that has edits from a finding that cannot be fixed.
+                justification: |
+                  The engine applies all edits of a fix or none, and the report of a rule and its fix must come from
+                  the same finding so that they cannot disagree.
+                tests:
+                  - RuleFix_IsFixable_WithEdits_IsTrue
+                  - RuleFix_IsFixable_WithoutEdits_IsFalse
+                  - RuleFix_Unfixable_Finding_KeepsFindingWithoutEdits
+                  - RuleFix_Of_Edits_KeepsFindingAndEditsInOrder
+                  - RuleFix_Of_NoEdits_IsNotFixable
+
+              - id: YamlLint-FixableRule-FixKeepsOwnEdits
+                title: >-
+                  The FixableRule shall keep a read-only copy of the edits that a fix is created with, so that a later
+                  change of the collection that the rule passed does not change the fix, and shall reject missing
+                  edits.
+                justification: |
+                  The engine reads the edits of a fix in later steps; a rule that reuses its list must not be able to
+                  change a fix after the fact.
+                tests:
+                  - RuleFix_Constructor_Edits_AreSnapshotOfTheCollectionPassed
+                  - RuleFix_Of_Array_AreSnapshotOfTheArrayPassed
+                  - RuleFix_Constructor_NullEdits_ThrowsArgumentNullException
+
+              - id: YamlLint-FixableRule-EditValues
+                title: >-
+                  The FixableRule shall describe an edit by the offset of its first replaced character, the number of
+                  replaced characters, and the replacement, and shall offer the creation of an insertion, a deletion,
+                  and a replacement.
+                justification: |
+                  Every fix of every rule is made of edits, against the text that was checked.
+                tests:
+                  - TextEdit_Constructor_Values_AreKept
+                  - TextEdit_End_StartAndLength_IsTheSum
+                  - TextEdit_Insert_OffsetAndText_IsEmptyRangeWithTheText
+                  - TextEdit_Delete_Range_IsRangeWithEmptyReplacement
+                  - TextEdit_Delete_EmptyRange_HasNoLength
+                  - TextEdit_Replace_Range_IsRangeWithTheText
+
+              - id: YamlLint-FixableRule-EditConflicts
+                title: >-
+                  The FixableRule shall tell that two edits conflict when their ranges intersect, when an insertion
+                  lies inside a replacement, or when they insert at the same offset, and not when they only touch.
+                justification: |
+                  The engine collects the fixes of many rules and applies them together, so it must know exactly which
+                  edits can go together.
+                tests:
+                  - TextEdit_ConflictsWith_TruthTable_MatchesTheDefinition
+                  - TextEdit_ConflictsWith_TwoInsertionsAtOneOffset_ConflictsWhateverTheTexts
+                  - TextEdit_ConflictsWith_SameEdit_Conflicts
+
+              - id: YamlLint-FixableRule-PhaseOrder
+                title: >-
+                  The FixableRule shall order the phases of the fixes as content, layout, and wrapping.
+                justification: |
+                  Wrapping decides on text that the other fixes have already cleaned up, so the engine applies the
+                  phases in this order.
+                tests:
+                  - FixPhase_Order_ContentBeforeLayoutBeforeWrapping
+
+              - id: YamlLint-FixableRule-RelaxationFlags
+                title: >-
+                  The FixableRule shall offer the data relaxations for the order of keys and for earlier duplicate keys
+                  as flags that combine, and none as the absence of a relaxation.
+                justification: |
+                  A rule that rewrites the data on purpose declares exactly what it needs, and the engine allows
+                  exactly that.
+                tests:
+                  - DataRelaxation_Flags_AreDistinctAndCombine
+
+              - id: YamlLint-FixableRule-FixabilityValues
+                title: >-
+                  The FixableRule shall state the fixability of a rule as none, partial, or full, with none for a rule
+                  that has no fix.
+                justification: |
+                  The help of a rule and the problems that a lint reports say how much of what a rule reports can be
+                  fixed, and a rule that has no fix is the default.
+                tests:
+                  - RuleFixability_Values_DefaultIsNoneAndCoverageGrows
+
+              - id: YamlLint-FixableRule-ContextDefault
+                title: >-
+                  The FixableRule shall give a document that has no line break the context with the line feed as
+                  line terminator.
+                justification: |
+                  A fix that adds a line has to write a terminator even when the document has none.
+                tests:
+                  - FixContext_Default_NewLine_IsLineFeed
+                  - FixContext_Default_Twice_IsTheSameInstance
+                  - FixContext_For_NoTerminator_UsesLineFeed
+                  - FixContext_For_EmptyDocument_UsesLineFeed
+                  - FixContext_For_LoneCarriageReturnOnly_UsesLineFeed
+
+              - id: YamlLint-FixableRule-ContextTerminator
+                title: >-
+                  The FixableRule shall give a document the context whose line terminator is the one of the first
+                  line that has a terminator, so that a fix writes the line ending that the document uses.
+                justification: |
+                  A fix must not mix the line endings of a file.
+                tests:
+                  - FixContext_For_TerminatedLines_UsesTheFirstTerminator
+                  - FixContext_Constructor_NewLine_IsKept
+                  - FixContext_For_UsedByRule_WritesTheDocumentsTerminator
+
+              - id: YamlLint-FixableRule-ContextLineLength
+                title: >-
+                  The FixableRule shall give the context of a document the longest line that the line-length rule
+                  allows,
+                  or no limit when the rule is off.
+                justification: |
+                  A fix that writes new lines, such as the rewrite of a scalar, must not write lines that the
+                  line-length
+                  rule would report.
+                tests:
+                  - FixContext_MaxLineLength_DefaultAndGiven_AreKept
+                  - FixContext_For_WithLimit_KeepsLimitAndTerminator
+                  - FixContext_For_WithoutLimitOrWithNullDocument_IsUnlimitedOrThrows
+
+              - id: YamlLint-FixableRule-ContextNullArguments
+                title: >-
+                  The FixableRule shall reject a null document when it creates the context of a document with an
+                  argument null exception.
+                justification: |
+                  A missing value is a caller error that must be reported at the call.
+                tests:
+                  - FixContext_For_NullDocument_ThrowsArgumentNullException

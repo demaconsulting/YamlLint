@@ -46,8 +46,14 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         that are followed by two more tokens. Instances are immutable and safe for concurrent use; the rule is
 ///         synchronous and cannot be canceled.
 ///     </para>
+///     <para>
+///         The fix replaces the spaces inside the collection with the allowed number of spaces; a trailing comma
+///         before too many spaces at the closing token is removed with them, so that the <c>commas</c> rule does not
+///         undo the fix. A forbidden
+///         collection has no fix, because it would have to be rewritten as a block collection.
+///     </para>
 /// </remarks>
-internal abstract class FlowCollectionRule : ILintRule
+internal abstract class FlowCollectionRule : IFixableRule
 {
     /// <summary>
     ///     The names of the options that the rules for flow collections accept.
@@ -135,11 +141,25 @@ internal abstract class FlowCollectionRule : ILintRule
     public string Id { get; }
 
     /// <inheritdoc/>
+    public FixPhase Phase => FixPhase.Layout;
+
+    /// <inheritdoc/>
+    public DataRelaxation Relaxation => DataRelaxation.None;
+
+    /// <inheritdoc/>
     public IEnumerable<RuleFinding> Check(SourceDocument document)
     {
         // Validate eagerly: an iterator method would only throw when the sequence is first enumerated
         ArgumentNullException.ThrowIfNull(document);
-        return CheckTokens(document.Tokens);
+        return AnalyzeTokens(document).Select(fix => fix.Finding);
+    }
+
+    /// <inheritdoc/>
+    public IEnumerable<RuleFix> Analyze(SourceDocument document, FixContext context)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(context);
+        return AnalyzeTokens(document);
     }
 
     /// <summary>
@@ -168,21 +188,23 @@ internal abstract class FlowCollectionRule : ILintRule
     }
 
     /// <summary>
-    ///     Finds the forbidden collections and the spaces inside the collections that violate the limits.
+    ///     Finds the forbidden collections and the spaces inside the collections that violate the limits, and the
+    ///     edits that fix the spaces.
     /// </summary>
-    /// <param name="stream">The token view of the document.</param>
-    /// <returns>The findings in token order.</returns>
-    private IEnumerable<RuleFinding> CheckTokens(TokenStream stream)
+    /// <param name="document">The document to check.</param>
+    /// <returns>The fixes in token order; a forbidden collection has no fix.</returns>
+    private IEnumerable<RuleFix> AnalyzeTokens(SourceDocument document)
     {
+        var stream = document.Tokens;
         for (var i = 0; i < stream.CheckedCount; i++)
         {
             var token = stream.Tokens[i];
             if (token.Kind == _open)
             {
-                var finding = CheckOpening(stream, i);
-                if (finding is not null)
+                var fix = AnalyzeOpening(document, i);
+                if (fix is not null)
                 {
-                    yield return finding.Value;
+                    yield return fix.Value;
                 }
             }
             else if (token.Kind == _close)
@@ -190,33 +212,57 @@ internal abstract class FlowCollectionRule : ILintRule
                 // A closing token right after its opening token is the end of an empty collection, which the
                 // opening token has checked
                 var previous = TokenSpacing.Previous(stream, i);
-                var finding = previous is null || previous.Kind == _open
+                var fix = previous is null || previous.Kind == _open
                     ? null
-                    : TokenSpacing.Between(previous, token, _minInside, _maxInside, $"too few spaces inside {_word}", $"too many spaces inside {_word}");
-                if (finding is not null)
+                    : TokenSpacing.Evaluate(document, previous, token, _minInside, _maxInside, $"too few spaces inside {_word}", $"too many spaces inside {_word}");
+                if (fix is not null)
                 {
-                    yield return finding.Value;
+                    yield return DropTrailingComma(previous!, token, fix.Value);
                 }
             }
         }
     }
 
     /// <summary>
+    ///     Makes the fix of too many spaces before a closing token also remove a trailing comma in front of the gap.
+    /// </summary>
+    /// <param name="previous">The token before the closing token.</param>
+    /// <param name="closing">The closing token.</param>
+    /// <param name="fix">The fix of the gap.</param>
+    /// <returns>
+    ///     The fix that replaces the comma and the gap by the allowed spaces when <paramref name="previous"/> is a
+    ///     comma and the gap is too wide, because the <c>commas</c> rule asks for a space after the comma and would
+    ///     undo the removal of the gap; otherwise <paramref name="fix"/>.
+    /// </returns>
+    private static RuleFix DropTrailingComma(SourceToken previous, SourceToken closing, RuleFix fix)
+    {
+        if (previous.Kind != TokenKind.FlowEntry || !fix.IsFixable || !fix.Finding.Message.StartsWith("too many", StringComparison.Ordinal))
+        {
+            return fix;
+        }
+
+        var allowed = fix.Edits[0].Replacement;
+        return RuleFix.Of(fix.Finding, TextEdit.Replace(previous.Start.Index, closing.Start.Index, allowed));
+    }
+
+    /// <summary>
     ///     Checks an opening token: a forbidden collection, or the spaces between it and the next token.
     /// </summary>
-    /// <param name="stream">The token view of the document.</param>
+    /// <param name="document">The document to check.</param>
     /// <param name="index">The index of the opening token.</param>
-    /// <returns>The finding, or <see langword="null"/>.</returns>
-    private RuleFinding? CheckOpening(TokenStream stream, int index)
+    /// <returns>The fix, or <see langword="null"/>.</returns>
+    private RuleFix? AnalyzeOpening(SourceDocument document, int index)
     {
+        var stream = document.Tokens;
         var token = stream.Tokens[index];
         var next = TokenSpacing.Next(stream, index);
         var empty = next is not null && next.Kind == _close;
 
-        // A forbidden collection is reported at the column after its opening token and is not checked for spaces
+        // A forbidden collection is reported at the column after its opening token and is not checked for spaces;
+        // rewriting it as a block collection is not part of the fix
         if (_forbid == ForbidMode.All || (_forbid == ForbidMode.NonEmpty && !empty))
         {
-            return new RuleFinding(token.Start.Line, token.Start.Column + 1, _forbiddenMessage);
+            return RuleFix.Unfixable(new RuleFinding(token.Start.Line, token.Start.Column + 1, _forbiddenMessage));
         }
 
         if (next is null)
@@ -225,7 +271,7 @@ internal abstract class FlowCollectionRule : ILintRule
         }
 
         return empty
-            ? TokenSpacing.Between(token, next, _minInsideEmpty, _maxInsideEmpty, $"too few spaces inside empty {_word}", $"too many spaces inside empty {_word}")
-            : TokenSpacing.Between(token, next, _minInside, _maxInside, $"too few spaces inside {_word}", $"too many spaces inside {_word}");
+            ? TokenSpacing.Evaluate(document, token, next, _minInsideEmpty, _maxInsideEmpty, $"too few spaces inside empty {_word}", $"too many spaces inside empty {_word}")
+            : TokenSpacing.Evaluate(document, token, next, _minInside, _maxInside, $"too few spaces inside {_word}", $"too many spaces inside {_word}");
     }
 }

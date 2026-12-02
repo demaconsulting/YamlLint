@@ -73,6 +73,9 @@ is not checked. It is an error in the `default` preset and a warning in the
 character just before the content. Columns count characters (Unicode code
 points).
 
+**Fixable:** yes. `yamllint --fix` reduces the spaces after each hyphen to the
+allowed number. See [[fixing]].
+
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `max-spaces-after` | `1` | Most spaces allowed after the hyphen. `-1` switches the check off. |
@@ -109,7 +112,7 @@ items:
 
 **How to fix.**
 
-1. Reduce the spaces after each hyphen to one.
+1. Run `yamllint --fix`, or reduce the spaces after each hyphen to one.
 2. If your files indent list content on purpose, allow a larger number for the
    whole project (the configuration of `config-wide`), or switch the check
    off:

@@ -19,10 +19,27 @@ package YamlLint_RulesSubsystem {
     public import YamlLint_ColonsRule::*;
     public import YamlLint_CommasRule::*;
     public import YamlLint_HyphensRule::*;
+    public import YamlLint_FixableRule::*;
+    public import YamlLint_FixEdits::*;
+    public import YamlLint_ScalarResolver::*;
+    public import YamlLint_LineWrapper::*;
+    public import YamlLint_IndentationRule::*;
+    public import YamlLint_PlainScalarScanner::*;
+    public import YamlLint_TruthyRule::*;
+    public import YamlLint_OctalValuesRule::*;
+    public import YamlLint_FloatValuesRule::*;
+    public import YamlLint_EmptyValuesRule::*;
+    public import YamlLint_MappingKeyReader::*;
+    public import YamlLint_MappingEntryLayout::*;
+    public import YamlLint_ScalarQuoting::*;
+    public import YamlLint_AnchorsRule::*;
+    public import YamlLint_KeyDuplicatesRule::*;
+    public import YamlLint_KeyOrderingRule::*;
+    public import YamlLint_QuotedStringsRule::*;
     private import SoftwareItemMetadata::*;
 
     part def RulesSubsystem {
-        doc /* The lint rule contract and catalog, the typed rule options, the line and token views of a document that rules check, and the implemented rules. */
+        doc /* The lint rule contract and catalog, the typed rule options, the line and token views of a document that rules check, the contract that lets a rule fix its findings with the helpers that fixes share, and the implemented rules. */
 
         metadata info : SoftwareInfo {
             testFiles = ("test/DemaConsulting.YamlLint.Tests/Rules/RulesSubsystemTests.cs");
@@ -51,5 +68,22 @@ package YamlLint_RulesSubsystem {
         part colonsRule : ColonsRule;
         part commasRule : CommasRule;
         part hyphensRule : HyphensRule;
+        part fixableRule : FixableRule;
+        part fixEdits : FixEdits;
+        part scalarResolver : ScalarResolver;
+        part lineWrapper : LineWrapper;
+        part indentationRule : IndentationRule;
+        part plainScalarScanner : PlainScalarScanner;
+        part truthyRule : TruthyRule;
+        part octalValuesRule : OctalValuesRule;
+        part floatValuesRule : FloatValuesRule;
+        part emptyValuesRule : EmptyValuesRule;
+        part mappingKeyReader : MappingKeyReader;
+        part mappingEntryLayout : MappingEntryLayout;
+        part scalarQuoting : ScalarQuoting;
+        part anchorsRule : AnchorsRule;
+        part keyDuplicatesRule : KeyDuplicatesRule;
+        part keyOrderingRule : KeyOrderingRule;
+        part quotedStringsRule : QuotedStringsRule;
     }
 }

@@ -73,3 +73,28 @@ sections:
                   Each of the two rules for flow collections can be configured on its own.
                 tests:
                   - BracketsRule_Check_OtherCollections_AreNotChecked
+
+              - id: YamlLint-BracketsRule-FixSpaces
+                title: >-
+                  The BracketsRule shall fix the spaces inside the brackets of a flow sequence and nothing else.
+                justification: |
+                  Each of the two rules for flow collections owns its own collections.
+                tests:
+                  - BracketsRule_Fix_SpacesInsideBracketsOnly_OnlyBracketsAreChanged
+
+              - id: YamlLint-BracketsRule-FixForbidden
+                title: >-
+                  The BracketsRule shall report a forbidden flow sequence without a fix.
+                justification: |
+                  Rewriting a flow sequence as a block sequence is more than a fix of spacing, so it is left to the
+                  user.
+                tests:
+                  - BracketsRule_Fix_ForbiddenFlowSequence_IsReportedWithoutFix
+
+              - id: YamlLint-BracketsRule-FixFixability
+                title: >-
+                  The BracketsRule shall state its fixability as partial.
+                justification: |
+                  A forbidden flow sequence is left for the user, and the help of the rule says so.
+                tests:
+                  - BracketsRule_Fix_Fixability_IsPartial

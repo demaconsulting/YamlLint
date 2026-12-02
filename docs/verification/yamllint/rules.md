@@ -28,8 +28,7 @@ N/A - standard test environment.
   have.
 - Every option of every implemented rule accepts values of its documented kind and range through the catalog,
   including -1 for the limits that it switches off.
-- A value of the wrong kind or out of range for an option of an implemented rule is reported with the option name,
-  and the options of a rule that is not implemented are accepted without being checked.
+- A value of the wrong kind or out of range for an option of an implemented rule is reported with the option name.
 - The lists of the catalog cannot be changed by callers.
 - On a document that violates several implemented rules, each rule reports its own findings at the right
   positions, and a document that violates one rule produces findings of that rule only.
@@ -44,8 +43,28 @@ N/A - standard test environment.
 - The comment rules require a space after the number signs of a comment and spaces before a comment that follows
   content, and require a comment on a line of its own to be indented like the content around it, with the message and
   position of yamllint.
+- A fixable rule gives for each finding the edits that remove it, against the text that was checked, so that applying
+  all edits of a document leaves nothing for the rule to report and does not change the data that the text loads to; a
+  finding that a rule leaves to the user, such as a forbidden flow collection, has no edits.
+- Every implemented rule states a fixability other than none exactly when it can fix, and the catalog reports it.
 - The spacing rules report spaces around colons, commas, and hyphens with the message and position of yamllint, and a
   limit of -1 switches that check off.
+- The indentation rule reports lines that are not indented like their level with the message and position of yamllint,
+  its options `indent-sequences` and `check-multi-line-strings` change what it reports when set through the catalog, and
+  the indentation that it expects for every line is available to the library.
+- The rules for truthy, octal, float, and empty values report each finding with the message and position of yamllint
+  on one document, check only the tokens before a syntax error, count columns in code points, accept each of their
+  options through the catalog with the effect that the option has, and expose for each finding the span and canonical
+  replacement text that a fix writes, so that the edited document has no finding.
+- The rules for anchors, keys, and quoted strings report an alias of an undeclared anchor, a repeated key, a key out of
+  order, and a string that is not quoted, each with the message and position of yamllint, and with their options
+  (repeated and unused anchors, repeated merge keys, ignored keys by pattern, quotes only where they are needed)
+  report what the options ask for.
+- The options that cannot be used together are reported by name through the catalog, a list of patterns is accepted
+  as an option, and a string that loads the same without quotes is reported as redundantly quoted while a string that
+  needs its quotes is not.
+- Every rule that reports problems states `Full` or `Partial` and implements the fix contract, with the fix of each
+  problem or without one where no spelling keeps the data.
 
 ### Test Scenarios
 
@@ -91,9 +110,10 @@ character too long and has no final terminator is checked with every implemented
 finding at its own line and column, the missing start marker at line 1 and the missing end marker at line 4. This
 scenario is tested by `RulesSubsystem_ImplementedRules_OneDocument_EachRuleReportsItsFindings`.
 
-**RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports**: Fourteen documents, each with exactly one kind
-of violation, are checked with every implemented rule; only the rule that the document violates reports. This
-scenario is tested by `RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports`.
+**RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports**: One document for each implemented rule that
+reports with its default options, each with exactly one kind of violation, is checked with every implemented rule; only
+the rule that the document violates reports. This scenario is tested by
+`RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports`.
 
 **RulesSubsystem_SpacingRules_OneDocument_EachRuleReportsItsFindings**: A document with spaces before and after colons,
 after a question mark, a flow sequence with a comma that has a space before it and none after it, and a list entry with
@@ -128,6 +148,24 @@ tested by `RulesSubsystem_CommentRules_MinusOne_SwitchesOffTheSpacesBeforeCommen
 entries around it is reported by `comments-indentation` at its number sign, and `comments` reports nothing. This
 scenario is tested by `RulesSubsystem_CommentRules_CommentNotIndentedLikeContent_IsReported`.
 
+**RulesSubsystem_IndentationRule_OneDocument_ReportsItsFindings**: A document in which a nested key is indented one
+space too far, a list is indented as required, and a list under a key is not indented is checked with every implemented
+rule; `indentation` reports the two lines at their first character and no other rule reports. This scenario is tested by
+`RulesSubsystem_IndentationRule_OneDocument_ReportsItsFindings`.
+
+**RulesSubsystem_IndentationRule_IndentSequencesOption_ChangesWhatIsReported**: With `indent-sequences` set to `true`,
+`false`, `whatever`, and `consistent` through the catalog, a document with an indented list and then one that is not
+indented gives the findings of that value. This scenario is tested by
+`RulesSubsystem_IndentationRule_IndentSequencesOption_ChangesWhatIsReported`.
+
+**RulesSubsystem_IndentationRule_CheckMultiLineStringsOption_ChecksContinuationLines**: With `check-multi-line-strings`
+set through the catalog, the continuation lines of a literal and a quoted scalar are reported only when the option is
+true. This scenario is tested by `RulesSubsystem_IndentationRule_CheckMultiLineStringsOption_ChecksContinuationLines`.
+
+**RulesSubsystem_IndentationRule_ExpectedIndentation_ListsEveryLine**: The rule that the catalog creates gives the
+indentation that every line of a document has and should have. This scenario is tested by
+`RulesSubsystem_IndentationRule_ExpectedIndentation_ListsEveryLine`.
+
 **RulesSubsystem_TokenRules_OnTextWithSyntaxError_DoNotThrowAndStopAtFailure**: A document without a start marker,
 with spaces before a colon and a close comment without a starting space on its first line and an unclosed quote on its
 last line, is checked with every implemented rule: the start marker, the spaces before the colon, and the comment are
@@ -135,22 +173,70 @@ reported and, because the scanner never reached the end of
 the stream, no end marker. This scenario is tested by
 `RulesSubsystem_TokenRules_OnTextWithSyntaxError_DoNotThrowAndStopAtFailure`.
 
-**RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings**: Five documents, with and without markers, with spacing
-violations, and with comments, give the same findings of the token rules with both line endings. This scenario is tested
-by `RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings`.
+**RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings**: Seven documents, with and without markers, with spacing
+violations, with comments, with truthy, octal, and empty values, and with anchors, repeated keys, and plain strings,
+give the same findings of the token rules with both line endings. This scenario is tested by
+`RulesSubsystem_TokenRules_CrlfAndLf_GiveSameFindings`.
 
 **RulesSubsystem_Catalog_Lists_CannotBeChangedByCallers**: The lists of known and implemented rules are read-only when
 cast to `IList<string>`, and a rule is still created from an implemented name. This scenario is tested by
 `RulesSubsystem_Catalog_Lists_CannotBeChangedByCallers`.
 
-**RulesSubsystem_UnimplementedRules_OptionsOfEveryKind_AreAcceptedWithoutRule**: Every rule that is known but not
-implemented accepts options of every kind, including a negative number, without a problem and without creating a
-rule. This scenario is tested by `RulesSubsystem_UnimplementedRules_OptionsOfEveryKind_AreAcceptedWithoutRule`.
+**RulesSubsystem_ValueRules_OneDocument_EachRuleReportsItsFindings**: A document with a truthy word, an implicit and an
+explicit octal number, a decimal without a digit before the point, and an empty value is checked with the four rules
+through the catalog, the float rule with its option for the digit before the point; each rule reports its own findings
+at its own line and column. This scenario is tested by
+`RulesSubsystem_ValueRules_OneDocument_EachRuleReportsItsFindings`.
 
-**RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName**: For each option of `line-length`,
-`empty-lines`, `new-lines`, `document-start`, `document-end`, `colons`, `commas`, `hyphens`, `braces`, `brackets`, and
-`comments`, a value of the wrong kind or out of range (for the spacing options, below -1) gives no rule and one problem
-that names the option. This scenario is tested by
+**RulesSubsystem_ValueRules_Option_ChangesWhatIsReported**: For each option of the four rules, a text is checked through
+the catalog with the option on and with the option off (or with a list of allowed words); the option decides how many
+findings there are. This scenario is tested by `RulesSubsystem_ValueRules_Option_ChangesWhatIsReported`.
+
+**RulesSubsystem_FloatValuesRule_NoOptions_ReportsNothing**: Created through the catalog without options, the rule for
+floating-point numbers reports nothing on a document that has every form that an option can report. This scenario is
+tested by `RulesSubsystem_FloatValuesRule_NoOptions_ReportsNothing`.
+
+**RulesSubsystem_ValueRules_TextWithSyntaxError_ReportOnlyBeforeFailure**: A document with one violation of each value
+rule before a quoted scalar that is never closed gets the violations before the error and no exception. This scenario is
+tested by `RulesSubsystem_ValueRules_TextWithSyntaxError_ReportOnlyBeforeFailure`.
+
+**RulesSubsystem_ValueRules_AstralCharacters_ReportCodePointColumns**: An emoji before a truthy word, an octal number, a
+decimal, and an empty flow mapping value counts as one column. This scenario is tested by
+`RulesSubsystem_ValueRules_AstralCharacters_ReportCodePointColumns`.
+
+**RulesSubsystem_ValueRules_Edits_FixTheDocumentThroughCatalog**: The edits that each of the four rules gives for a
+document are applied to it, and the edited text is the expected canonical text (`true`, the decimal `8` and the quoted
+`'0o7'`, `5.0`, and `null`) and has no finding of the rule. This scenario is tested by
+`RulesSubsystem_ValueRules_Edits_FixTheDocumentThroughCatalog`.
+
+**RulesSubsystem_KeyAndStringRules_OneDocument_EachRuleReportsItsFindings**: A document with a plain string, an alias
+that no anchor declares, and a key that repeats after a key that sorts later is checked with every implemented rule
+created from the catalog; `quoted-strings`, `anchors`, `key-duplicates`, and `key-ordering` each report their own
+findings with their own words at their own positions. This scenario is tested by
+`RulesSubsystem_KeyAndStringRules_OneDocument_EachRuleReportsItsFindings`.
+
+**RulesSubsystem_KeyAndStringRules_WithOptions_ReportWhatTheOptionsAskFor**: A document with repeated and unused
+anchors, a repeated merge key, keys that match patterns, and a plain key is checked with the four rules created through
+the catalog with options that are not the defaults: the repeated anchor is reported once and the used one is not
+reported as unused, the repeated merge key is reported, the ignored keys do not count, and nothing is reported as
+redundantly quoted. This scenario is tested by
+`RulesSubsystem_KeyAndStringRules_WithOptions_ReportWhatTheOptionsAskFor`.
+
+**RulesSubsystem_KeyAndStringRules_UnusableOptionCombination_IsReportedWithOptionName**: Patterns for an option that the
+mode of `required` cannot use are rejected through the catalog with the name of the pattern option, and no rule is
+created. This scenario is tested by
+`RulesSubsystem_KeyAndStringRules_UnusableOptionCombination_IsReportedWithOptionName`.
+
+**RulesSubsystem_QuotedStrings_OnlyWhenNeeded_ReportsOnlyRedundantQuotes**: With quotes only where they are needed, the
+rule created through the catalog reports the quotes of strings that load the same without them, and keeps the quotes of
+strings that look like a number or a boolean, of the empty string, of a string with a leading space, and of a string
+with a comma in a flow sequence. This scenario is tested by
+`RulesSubsystem_QuotedStrings_OnlyWhenNeeded_ReportsOnlyRedundantQuotes`.
+
+**RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName**: For each option of every implemented
+rule that has options, a value of the wrong kind or out of range (for the spacing options, below -1; for
+`allowed-values`, a list with a word that is not one of the 18) gives no rule and one problem that names the option.
+This scenario is tested by
 `RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName`.
 
 **RulesSubsystem_ImplementedRulesWithoutOptions_AnyOption_IsReported**: `trailing-spaces`, `new-line-at-end-of-file`,
@@ -172,3 +258,19 @@ This scenario is tested by `RulesSubsystem_TokenView_Comments_ReportTextAndSurro
 quote has the failure at the quote, the tokens before it, a checked count that leaves out the last two tokens, and the
 comment before them. This scenario is tested by
 `RulesSubsystem_TokenView_TextWithSyntaxError_KeepsTokensBeforeFailure`.
+
+**RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData**: For each of the 14 fixable rules, created through
+the catalog with its defaults, a text that the rule reports is analyzed: every finding of `Check` has a fix, the edits
+of all fixes are applied, the rule reports nothing for the result, and the data that the text loads to is the same. The
+rows are the line rules, the document marker rules, the spacing rules, the flow collection rules, the comment rules, and
+the line-length rule, so this scenario proves the fixes of each group. This scenario is tested by
+`RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData`.
+
+**RulesSubsystem_FixableRules_ForbiddenFlowCollection_IsReportedWithoutFix**: With the option `forbid`, `braces` and
+`brackets` each report their collection and neither has an edit for it. This scenario is tested by
+`RulesSubsystem_FixableRules_ForbiddenFlowCollection_IsReportedWithoutFix`.
+
+**RulesSubsystem_ImplementedRules_FixabilityMatchesTheContract**: For every implemented rule created through the
+catalog, the fixability that the catalog reports is other than none exactly when the rule implements the fixable
+contract, and the pseudo rule `syntax` has none. This scenario is tested by
+`RulesSubsystem_ImplementedRules_FixabilityMatchesTheContract`.

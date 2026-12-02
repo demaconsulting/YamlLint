@@ -109,3 +109,130 @@ sections:
                   A misspelled word must not silently forbid nothing.
                 tests:
                   - OptionReader_ReadFlowForbid_OtherValues_ReportsProblem
+
+              - id: YamlLint-RuleOptions-IntegerOrWord
+                title: >-
+                  The RuleOptions unit shall read an option that is a whole number of at least a given minimum or one
+                  given word, and give the default when the option is not set.
+                justification: |
+                  The indentation rule accepts a whole number or the word consistent for one option, which none of the
+                  other option readers accepts.
+                tests:
+                  - OptionReader_ReadIntegerOrWord_AcceptedValues_ReturnTheNumberOrNull
+                  - OptionReader_ReadIntegerOrWord_NotSet_ReturnsTheDefault
+
+              - id: YamlLint-RuleOptions-IntegerOrWordInvalid
+                title: >-
+                  The RuleOptions unit shall report any other value of an option that is a whole number or one given
+                  word, naming the option and what is accepted.
+                justification: |
+                  A misspelled word or a number below the minimum must not silently take the default.
+                tests:
+                  - OptionReader_ReadIntegerOrWord_OtherValues_ReportsProblem
+
+              - id: YamlLint-RuleOptions-BooleanOrWord
+                title: >-
+                  The RuleOptions unit shall read an option that is a boolean or one of some given words, and give the
+                  default when the option is not set.
+                justification: |
+                  The indentation rule accepts a boolean or one of two words for one option, which none of the other
+                  option readers accepts.
+                tests:
+                  - OptionReader_ReadBooleanOrWord_AcceptedValues_ReturnTheValue
+
+              - id: YamlLint-RuleOptions-BooleanOrWordInvalid
+                title: >-
+                  The RuleOptions unit shall report any other value of an option that is a boolean or one of some given
+                  words, naming the option and what is accepted.
+                justification: |
+                  A misspelled word must not silently take the default.
+                tests:
+                  - OptionReader_ReadBooleanOrWord_OtherValues_ReportsProblem
+              - id: YamlLint-RuleOptions-ChoiceList
+                title: >-
+                  The RuleOptions unit shall read an option that is a list of text values from a fixed set of choices
+                  as the list that is set, including the empty list, and as the default when the option is not set.
+                justification: |
+                  The truthy rule accepts a list of words, and an empty list means that no word is allowed.
+                tests:
+                  - OptionReader_ReadChoiceList_AcceptedValues_ReturnTheList
+
+              - id: YamlLint-RuleOptions-ChoiceListInvalid
+                title: >-
+                  The RuleOptions unit shall report a value of a list option from a fixed set of choices that is not a
+                  list, or that has an item that is not a choice or is in another case, naming the option and the
+                  choices.
+                justification: |
+                  A misspelled word must not silently change what a rule accepts.
+                tests:
+                  - OptionReader_ReadChoiceList_OtherValues_ReportsProblem
+              - id: YamlLint-RuleOptions-FlagOrKeyword
+                title: >-
+                  The RuleOptions unit shall read an option that is a boolean or one keyword as the flag or as the
+                  keyword, and the default flag when the option is not set.
+                justification: |
+                  The option required of the rule quoted-strings is true, false, or the word only-when-needed, which
+                  none of the other option readers accepts.
+                tests:
+                  - OptionReader_ReadFlagOrKeyword_AcceptedValues_ReturnTheFlagOrKeyword
+                  - OptionReader_ReadFlagOrKeyword_NotSet_ReturnsTheDefaultFlag
+
+              - id: YamlLint-RuleOptions-FlagOrKeywordInvalid
+                title: >-
+                  The RuleOptions unit shall report any other value of an option that is a boolean or one keyword,
+                  naming the option and what is accepted, including a quoted boolean and the keyword in another case.
+                justification: |
+                  A misspelled word must not silently select the default.
+                tests:
+                  - OptionReader_ReadFlagOrKeyword_OtherValues_ReportsProblemAndReturnsDefault
+
+              - id: YamlLint-RuleOptions-Patterns
+                title: >-
+                  The RuleOptions unit shall read a list option of regular expressions as patterns that match anywhere
+                  in a text, in the order written, and an empty set of patterns when the option is not set or is empty.
+                justification: |
+                  The options ignored-keys, extra-required, and extra-allowed select keys and strings by pattern, and
+                  yamllint searches for the pattern anywhere in the text.
+                tests:
+                  - OptionReader_ReadPatterns_ValidList_ReturnsPatternsThatSearchAnywhere
+                  - OptionReader_ReadPatterns_NotSetOrEmptyList_ReturnsEmptySet
+
+              - id: YamlLint-RuleOptions-PatternsInvalid
+                title: >-
+                  The RuleOptions unit shall report an entry of a list of patterns that is not a valid regular
+                  expression, naming the option and quoting the entry, and a value that is not a list of text.
+                justification: |
+                  A pattern that cannot be compiled must be reported where it was written, not ignored, and each bad
+                  entry must be findable.
+                tests:
+                  - OptionReader_ReadPatterns_InvalidPattern_ReportsProblemAndKeepsTheValidOnes
+                  - OptionReader_ReadPatterns_NotAList_ReportsProblemAndReturnsEmptySet
+
+              - id: YamlLint-RuleOptions-PatternTimeout
+                title: >-
+                  The RuleOptions unit shall treat a pattern that runs over its time limit on a text as not matching
+                  the text, and the empty set of patterns as matching nothing.
+                justification: |
+                  A pattern from a configuration file that backtracks without end must not stop the linter.
+                tests:
+                  - PatternSet_Empty_MatchesNothing
+                  - PatternSet_IsMatch_PatternOverTheTimeLimit_IsTreatedAsNoMatch
+
+              - id: YamlLint-RuleOptions-RuleProblems
+                title: >-
+                  The RuleOptions unit shall let a rule add a problem for an option, such as two options that cannot be
+                  used together, reported after the problems that the reader found.
+                justification: |
+                  Some mistakes involve more than one option, which the reader of a single option cannot see.
+                tests:
+                  - OptionReader_AddProblem_RuleProblem_IsReportedAfterTheReaderProblems
+
+              - id: YamlLint-RuleOptions-PatternArguments
+                title: >-
+                  The RuleOptions unit shall throw an argument null exception when a pattern set, a pattern text, a
+                  problem name, or a problem message is null.
+                justification: |
+                  A missing argument is a programming error of the caller.
+                tests:
+                  - PatternSet_NullArguments_ThrowsArgumentNullException
+                  - OptionReader_AddProblem_NullArguments_ThrowsArgumentNullException

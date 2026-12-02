@@ -172,6 +172,29 @@ dotnet run --project src/DemaConsulting.YamlLint.Tool \
   --configuration Release --framework net10.0 --no-build -- --validate
 ```
 
+#### Corpus Verification (development only)
+
+`tools/YamlLint.Verify` compares the library with Python yamllint and checks the fixer over a corpus of real YAML. It
+is a development tool, not part of the shipped package, and needs `git` and `python` with `yamllint` and `PyYAML`
+installed (for example `pip install yamllint PyYAML`; the repository's own lint and fix scripts do not use Python).
+
+```pwsh
+# Fetch the corpus into .corpus (git-ignored, never committed; shallow, capped, commit SHAs recorded)
+pwsh tools/YamlLint.Verify/fetch-corpus.ps1
+
+# lint-diff: per-rule agreement with Python yamllint for the default, relaxed and repository configurations
+dotnet run --project tools/YamlLint.Verify -- lint-diff .corpus --dema --report artifacts/lint-diff.md
+
+# fix-check: data, comments, idempotency and lint-clean checks of the fixer (the library fixer is reached
+# through tools/YamlLint.Verify/FixCheck/YamlFixerAdapter.cs; --fixer identity tests the checks alone)
+dotnet run --project tools/YamlLint.Verify -- fix-check .corpus --dema --report artifacts/fix-check.md
+```
+
+Useful options are `--config <default|relaxed|repo|file>` (repeatable), `--only <text>`, `--max-files <n>`,
+`--jobs <n>`, `--python <path>` and `--suppressions <file>` (known intended differences with a reason each). The exit
+code is 0 when there is no unexpected difference, 1 otherwise and 2 for a setup error; `--help` lists everything. Its
+own tests run with the normal `dotnet test` and do not need Python or the corpus.
+
 ## Documentation
 
 ### Markdown Guidelines

@@ -21,6 +21,7 @@
 using System.Text.Json;
 using DemaConsulting.YamlLint.Configuration;
 using DemaConsulting.YamlLint.FileSelection;
+using DemaConsulting.YamlLint.Fixing;
 using DemaConsulting.YamlLint.Linting;
 using DemaConsulting.YamlLint.Tool.Cli;
 using DemaConsulting.YamlLint.Tool.Tests.TestSupport;
@@ -66,6 +67,48 @@ public class ProblemFormatterTests
         ProblemFormatter.Write(context, result, failures ?? [], exitCode);
         return sandbox.Output.ReplaceLineEndings("\n");
     }
+
+    /// <summary>
+    ///     Writes the report of a fix run and returns the console output with line feeds as line endings.
+    /// </summary>
+    /// <param name="sandbox">The sandbox that collects the output.</param>
+    /// <param name="fix">The result of the fix run; its remaining problems are reported.</param>
+    /// <param name="exitCode">The exit code to state.</param>
+    /// <param name="args">The command-line arguments that select format and options.</param>
+    /// <returns>The output.</returns>
+    private static string ReportFix(LintSandbox sandbox, FixResult fix, int exitCode, params string[] args)
+    {
+        using var context = Context.Create(args);
+        ProblemFormatter.Write(context, new LintResult(fix.RemainingProblems, [], fix.FilesChecked), [], exitCode, fix);
+        return sandbox.Output.ReplaceLineEndings("\n");
+    }
+
+    /// <summary>
+    ///     Gets a file that two applied fixes changed.
+    /// </summary>
+    /// <param name="path">The display path.</param>
+    /// <param name="wasWritten">Whether the file was written.</param>
+    /// <param name="passCount">The number of passes.</param>
+    /// <param name="reachedPassLimit">Whether the pass limit was reached.</param>
+    /// <returns>The file.</returns>
+    private static FixedFile ChangedFile(
+        string path,
+        bool wasWritten,
+        int passCount = 1,
+        bool reachedPassLimit = false) =>
+        new(
+            path,
+            "---\nkey: value  \n#c\n",
+            "---\nkey: value\n# c\n",
+            passCount,
+            reachedPassLimit,
+            [
+                new AppliedFix("trailing-spaces", 2, 11, "trailing spaces", 1),
+                new AppliedFix("comments", 3, 2, "missing starting space in comment", 1)
+            ],
+            [],
+            [],
+            wasWritten);
 
     /// <summary>
     ///     Test that the standard format groups problems by file and ends with a summary and rule help hints.
@@ -297,6 +340,178 @@ public class ProblemFormatterTests
         Assert.Equal(0, root.GetProperty("failures").GetArrayLength());
         Assert.Equal("yamllint help", root.GetProperty("help").GetProperty("index").GetString());
         Assert.Equal("yamllint help rules", root.GetProperty("help").GetProperty("rules").GetString());
+    }
+
+    /// <summary>
+    ///     Test that the JSON format states for every problem whether a fix exists.
+    /// </summary>
+    [Fact]
+    public void ProblemFormatter_Write_JsonFormat_StatesFixablePerProblem()
+    {
+        // Arrange: one problem that has a fix and two that have not
+        using var sandbox = new LintSandbox();
+        var result = new LintResult(
+            [
+                new LintProblem("a.yaml", 1, 1, RuleLevel.Error, "trailing-spaces", "trailing spaces", true),
+                new LintProblem("a.yaml", 2, 1, RuleLevel.Error, "braces", "forbidden flow mapping", false),
+                new LintProblem("a.yaml", 3, 1, RuleLevel.Error, "syntax", "syntax error: bad")
+            ],
+            [],
+            1);
+
+        // Act: execute the operation being tested
+        var output = Report(sandbox, result, 1, null, "-f", "json");
+
+        // Assert: every problem has a boolean, true only where the problem has a fix, and the default is false
+        using var document = JsonDocument.Parse(output);
+        var problems = document.RootElement.GetProperty("problems").EnumerateArray().ToList();
+        Assert.Equal(
+            [JsonValueKind.True, JsonValueKind.False, JsonValueKind.False],
+            problems.Select(problem => problem.GetProperty("fixable").ValueKind));
+    }
+
+    /// <summary>
+    ///     Test that a lint report has no fix object.
+    /// </summary>
+    [Fact]
+    public void ProblemFormatter_Write_JsonFormatWithoutFixResult_HasNoFixObject()
+    {
+        // Arrange: a result of a lint run
+        using var sandbox = new LintSandbox();
+
+        // Act: execute the operation being tested
+        var output = Report(sandbox, TwoFileResult(), 1, null, "-f", "json");
+
+        // Assert: the object is only part of the report of a fix run
+        using var document = JsonDocument.Parse(output);
+        Assert.False(document.RootElement.TryGetProperty("fix", out _));
+    }
+
+    /// <summary>
+    ///     Test that the fix object lists the files that changed or had a refused fix, and counts them.
+    /// </summary>
+    [Fact]
+    public void ProblemFormatter_Write_JsonFormatWithFixResult_WritesFixObjectWithChangedAndRefusedFiles()
+    {
+        // Arrange: a changed and written file, an unchanged file, and an unchanged file with a refused fix
+        using var sandbox = new LintSandbox();
+        var fix = new FixResult(
+            [
+                ChangedFile("a.yaml", wasWritten: true, passCount: 2, reachedPassLimit: true),
+                new FixedFile("clean.yaml", "x: 1\n", "x: 1\n", 0, false, [], [], []),
+                new FixedFile(
+                    "refused.yaml",
+                    "x: 1\n",
+                    "x: 1\n",
+                    0,
+                    false,
+                    [],
+                    [new RefusedFix("document-start", 4, 2, "found forbidden document start", "it changes the data")],
+                    [])
+            ],
+            []);
+
+        // Act: execute the operation being tested
+        var output = ReportFix(sandbox, fix, 0, "-f", "json", "--fix");
+
+        // Assert: the totals count the change, and the unchanged clean file is left out
+        using var document = JsonDocument.Parse(output);
+        var root = document.RootElement.GetProperty("fix");
+        Assert.False(root.GetProperty("dryRun").GetBoolean());
+        Assert.Equal(1, root.GetProperty("filesChanged").GetInt32());
+        Assert.Equal(2, root.GetProperty("applied").GetInt32());
+        Assert.Equal(3, document.RootElement.GetProperty("summary").GetProperty("filesChecked").GetInt32());
+
+        var files = root.GetProperty("files").EnumerateArray().ToList();
+        Assert.Equal(["a.yaml", "refused.yaml"], files.Select(file => file.GetProperty("file").GetString()));
+
+        var changed = files[0];
+        Assert.True(changed.GetProperty("changed").GetBoolean());
+        Assert.True(changed.GetProperty("written").GetBoolean());
+        Assert.Equal(2, changed.GetProperty("applied").GetInt32());
+        Assert.Equal(2, changed.GetProperty("passes").GetInt32());
+        Assert.True(changed.GetProperty("reachedPassLimit").GetBoolean());
+        Assert.Equal(0, changed.GetProperty("refused").GetArrayLength());
+        Assert.False(changed.TryGetProperty("diff", out _));
+
+        var refusedFile = files[1];
+        Assert.False(refusedFile.GetProperty("changed").GetBoolean());
+        Assert.False(refusedFile.GetProperty("written").GetBoolean());
+        var refused = Assert.Single(refusedFile.GetProperty("refused").EnumerateArray());
+        Assert.Equal("document-start", refused.GetProperty("rule").GetString());
+        Assert.Equal(4, refused.GetProperty("line").GetInt32());
+        Assert.Equal(2, refused.GetProperty("column").GetInt32());
+        Assert.Equal("found forbidden document start", refused.GetProperty("message").GetString());
+        Assert.Equal("it changes the data", refused.GetProperty("reason").GetString());
+    }
+
+    /// <summary>
+    ///     Test that the fix object of a dry run carries the unified diff of each changed file and escapes it.
+    /// </summary>
+    [Fact]
+    public void ProblemFormatter_Write_JsonFormatWithDryRunFixResult_WritesDiffOfChangedFiles()
+    {
+        // Arrange: a changed file whose name and text need JSON escapes
+        using var sandbox = new LintSandbox();
+        var fix = new FixResult(
+            [
+                new FixedFile(
+                    "dir/\"q\" \\ a.yaml",
+                    "k: \"v\"  \n",
+                    "k: \"v\"\n",
+                    1,
+                    false,
+                    [new AppliedFix("trailing-spaces", 1, 7, "trailing spaces", 1)],
+                    [],
+                    [])
+            ],
+            []);
+
+        // Act: execute the operation being tested
+        var output = ReportFix(sandbox, fix, 1, "-f", "json", "--fix", "--dry-run");
+
+        // Assert: the dry run is stated, the file is not written, and the diff round-trips through JSON
+        using var document = JsonDocument.Parse(output);
+        var root = document.RootElement.GetProperty("fix");
+        Assert.True(root.GetProperty("dryRun").GetBoolean());
+        var file = Assert.Single(root.GetProperty("files").EnumerateArray());
+        Assert.Equal("dir/\"q\" \\ a.yaml", file.GetProperty("file").GetString());
+        Assert.False(file.GetProperty("written").GetBoolean());
+        Assert.Equal(
+            fix.Files[0].ToUnifiedDiff(),
+            file.GetProperty("diff").GetString());
+        Assert.Contains("-k: \"v\"  \n", file.GetProperty("diff").GetString());
+        Assert.Contains("\\\"q\\\" \\\\ a.yaml", output);
+        Assert.DoesNotContain("\r", sandbox.Output.TrimEnd());
+    }
+
+    /// <summary>
+    ///     Test that a fix result does not change the text formats, which print the remaining problems only.
+    /// </summary>
+    /// <param name="format">The format name.</param>
+    [Theory]
+    [InlineData("standard")]
+    [InlineData("parsable")]
+    [InlineData("github")]
+    public void ProblemFormatter_Write_TextFormatWithFixResult_PrintsSameAsWithout(string format)
+    {
+        // Arrange: the output of a report without a fix result
+        string expected;
+        using (var plain = new LintSandbox())
+        {
+            expected = Report(plain, TwoFileResult(), 1, null, "-f", format);
+        }
+
+        using var sandbox = new LintSandbox();
+        var fix = new FixResult([ChangedFile("a.yaml", wasWritten: true)], []);
+
+        // Act: execute the operation being tested with a fix result
+        using var context = Context.Create(["-f", format, "--fix"]);
+        ProblemFormatter.Write(context, TwoFileResult(), [], 1, fix);
+
+        // Assert: the report is the same text
+        Assert.NotEqual(string.Empty, expected);
+        Assert.Equal(expected, sandbox.Output.ReplaceLineEndings("\n"));
     }
 
     /// <summary>

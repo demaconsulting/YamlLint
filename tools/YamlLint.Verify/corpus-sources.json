@@ -1,0 +1,190 @@
+{
+  "schema": 1,
+  "description": "The curated verification corpus of tools/YamlLint.Verify, read by fetch-corpus.ps1. Diversity over quantity: the YAML test suite (spec edge cases), the YAML 1.2 spec examples from yamllint, and real-world YAML of the major ecosystems (CI, Kubernetes, Compose, Ansible, OpenAPI, CloudFormation, Helm, tool configuration).",
+  "fields": {
+    "name": "Unique source name; the folder .corpus/<category>/<name>/ receives the produced files.",
+    "category": "spec | fixture | realworld | dema.",
+    "repo": "GitHub owner/name (members: each member names its own repo).",
+    "ref": "The branch (or tag) that is fetched, checked when the manifest was written. The resolved commit SHA is written to .corpus/<category>/<name>/SOURCE.txt, never here.",
+    "paths": "Repository paths that are considered: a prefix that ends with '/' or one exact file. Only the files picked from them are downloaded.",
+    "include": "Regex (on the repository-relative path, forward slashes) that selects the files; default: \\.ya?ml$.",
+    "exclude": "Array of regexes; files that match any are never used.",
+    "cap": "Largest number of files per repository, picked deterministically (sorted, evenly spread). Absent: no cap.",
+    "appendExtension": "true: a selected file whose name does not end in .yaml or .yml gets '.yaml' appended so the verifier finds it.",
+    "members": "An aggregate source: every member names a repo (plus the fields above that it overrides); output goes to files/<owner>__<repo>/.",
+    "local": "dema only: a folder that is verified in place with the verifier's --dema option and never fetched.",
+    "license": "The license of the source, for information only: the corpus is read-only test input and is never committed or redistributed.",
+    "notes": "Why the source is here."
+  },
+  "sources": [
+    {
+      "name": "yaml-test-suite",
+      "category": "spec",
+      "repo": "yaml/yaml-test-suite",
+      "ref": "data",
+      "paths": [""],
+      "include": "^[0-9A-Z]{4}(/[0-9]+)?/in\\.yaml$",
+      "license": "MIT",
+      "notes": "The official YAML test suite: every in.yaml (valid and deliberately invalid YAML 1.2 documents, including the sub-cases), the spec edge cases."
+    },
+    {
+      "name": "yaml-spec-examples",
+      "category": "spec",
+      "repo": "adrienverge/yamllint",
+      "ref": "master",
+      "paths": ["tests/yaml-1.2-spec-examples/"],
+      "include": "^tests/yaml-1\\.2-spec-examples/[^/]+$",
+      "appendExtension": true,
+      "license": "GPL-3.0 (test input only, never committed)",
+      "notes": "The YAML 1.2 specification examples as shipped with yamllint's own tests."
+    },
+    {
+      "name": "github-workflows",
+      "category": "realworld",
+      "repo": "actions/starter-workflows",
+      "ref": "main",
+      "paths": ["ci/", "automation/", "deployments/", "code-scanning/", "pages/"],
+      "cap": 250,
+      "license": "MIT",
+      "notes": "GitHub Actions workflow templates: flow sequences, expressions, long lines, 'on:' keys, block scalars."
+    },
+    {
+      "name": "kubernetes",
+      "category": "realworld",
+      "repo": "kubernetes/examples",
+      "ref": "master",
+      "paths": [""],
+      "cap": 350,
+      "license": "Apache-2.0",
+      "notes": "Kubernetes manifests: multi-document files, block scalars, embedded configuration files."
+    },
+    {
+      "name": "docker-compose",
+      "category": "realworld",
+      "repo": "docker/awesome-compose",
+      "ref": "master",
+      "paths": [""],
+      "cap": 200,
+      "license": "CC0-1.0",
+      "notes": "Docker Compose files: flow style lists, anchors and merge keys, quoted ports."
+    },
+    {
+      "name": "ansible",
+      "category": "realworld",
+      "ref": "master",
+      "members": [
+        { "repo": "geerlingguy/ansible-for-devops", "ref": "master", "paths": [""], "cap": 200 },
+        { "repo": "geerlingguy/ansible-role-docker", "ref": "master", "paths": [""], "cap": 20 },
+        { "repo": "geerlingguy/ansible-role-nginx", "ref": "master", "paths": [""], "cap": 20 },
+        { "repo": "geerlingguy/ansible-role-postgresql", "ref": "master", "paths": [""], "cap": 20 }
+      ],
+      "license": "MIT",
+      "notes": "Ansible playbooks, roles and inventories: Jinja expressions in values, long lines, yes/no booleans, document starts."
+    },
+    {
+      "name": "openapi",
+      "category": "realworld",
+      "ref": "main",
+      "members": [
+        { "repo": "OAI/OpenAPI-Specification", "ref": "main", "paths": ["_archive_/", "proposals/"], "cap": 80 },
+        { "repo": "OAI/learn.openapis.org", "ref": "main", "paths": [""], "cap": 60 },
+        { "repo": "OAI/Overlay-Specification", "ref": "main", "paths": [""], "cap": 40 },
+        { "repo": "swagger-api/swagger-petstore", "ref": "master", "paths": [""], "cap": 20 }
+      ],
+      "license": "Apache-2.0, CC-BY-4.0",
+      "notes": "OpenAPI 2.0, 3.0 and 3.1 example descriptions, schemas and overlays: deep nesting, quoted keys, long descriptions."
+    },
+    {
+      "name": "kubernetes-website",
+      "category": "realworld",
+      "repo": "kubernetes/website",
+      "ref": "main",
+      "paths": ["content/en/examples/"],
+      "cap": 400,
+      "license": "CC-BY-4.0",
+      "notes": "The manifests of the Kubernetes documentation: multi-document files, comments, block scalars."
+    },
+    {
+      "name": "istio",
+      "category": "realworld",
+      "repo": "istio/istio",
+      "ref": "master",
+      "paths": ["samples/"],
+      "cap": 200,
+      "license": "Apache-2.0",
+      "notes": "Istio sample manifests and configuration."
+    },
+    {
+      "name": "argo-cd",
+      "category": "realworld",
+      "repo": "argoproj/argo-cd",
+      "ref": "master",
+      "paths": ["docs/", "manifests/", "examples/"],
+      "cap": 100,
+      "license": "Apache-2.0",
+      "notes": "Argo CD manifests, applications and documentation examples."
+    },
+    {
+      "name": "grafana-helm",
+      "category": "realworld",
+      "repo": "grafana/helm-charts",
+      "ref": "main",
+      "paths": ["charts/"],
+      "include": "(^|/)(values|Chart)\\.ya?ml$",
+      "cap": 100,
+      "license": "Apache-2.0",
+      "notes": "Helm values and chart files of the Grafana charts."
+    },
+    {
+      "name": "cloudformation",
+      "category": "realworld",
+      "repo": "aws-cloudformation/aws-cloudformation-templates",
+      "ref": "main",
+      "paths": [""],
+      "cap": 300,
+      "license": "Apache-2.0",
+      "notes": "AWS CloudFormation templates in YAML: custom tags (!Ref, !Sub, !GetAtt, !If), long strings."
+    },
+    {
+      "name": "helm-values",
+      "category": "realworld",
+      "repo": "bitnami/charts",
+      "ref": "main",
+      "paths": ["bitnami/"],
+      "include": "^bitnami/[^/]+/(values|Chart)\\.ya?ml$",
+      "cap": 200,
+      "license": "Apache-2.0",
+      "notes": "Helm chart values and Chart.yaml files: very long commented files, comment blocks with commented-out YAML, empty values."
+    },
+    {
+      "name": "argo-workflows",
+      "category": "realworld",
+      "repo": "argoproj/argo-workflows",
+      "ref": "main",
+      "paths": ["examples/"],
+      "cap": 150,
+      "license": "Apache-2.0",
+      "notes": "Argo Workflows manifests: scripts in block scalars, templated values."
+    },
+    {
+      "name": "tool-configs",
+      "category": "realworld",
+      "ref": "main",
+      "members": [
+        { "repo": "pre-commit/pre-commit-hooks", "ref": "main", "paths": [""], "cap": 10 },
+        { "repo": "pre-commit/pre-commit", "ref": "main", "paths": [""], "cap": 40 },
+        { "repo": "mkdocs/mkdocs", "ref": "master", "paths": [""], "cap": 60 },
+        { "repo": "squidfunk/mkdocs-material", "ref": "master", "paths": [""], "cap": 60 },
+        { "repo": "prometheus/prometheus", "ref": "main", "paths": ["config/testdata/", "documentation/", "promtool/testdata/"], "cap": 60 }
+      ],
+      "license": "MIT, BSD-2-Clause, Apache-2.0",
+      "notes": "Tool configuration: .pre-commit-config.yaml and hook definitions, mkdocs.yml (with !!python/name tags), Prometheus configuration and rule files."
+    },
+    {
+      "name": "dema",
+      "category": "dema",
+      "local": "C:\\work\\DemaConsulting\\BuildTools",
+      "notes": "The DEMA repositories: every YAML file (workflows, configuration, requirements), verified in place with the verifier's --dema option."
+    }
+  ]
+}

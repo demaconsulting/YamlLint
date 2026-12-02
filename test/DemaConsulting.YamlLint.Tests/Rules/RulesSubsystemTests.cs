@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using DemaConsulting.YamlLint.Fixing;
 using DemaConsulting.YamlLint.Rules;
 using DemaConsulting.YamlLint.Tests.TestSupport;
 
@@ -257,38 +258,12 @@ public class RulesSubsystemTests
     }
 
     /// <summary>
-    ///     Validates that a rule that is known but not implemented accepts options of every kind without
-    ///     validating them and creates no rule.
-    /// </summary>
-    [Fact]
-    public void RulesSubsystem_UnimplementedRules_OptionsOfEveryKind_AreAcceptedWithoutRule()
-    {
-        // Arrange: options of every kind, with values that no real rule would accept
-        var options = new Dictionary<string, OptionValue>
-        {
-            ["flag"] = OptionValue.Boolean(true),
-            ["count"] = OptionValue.Integer(-5),
-            ["mode"] = OptionValue.Text("anything"),
-            ["items"] = OptionValue.List(["a", "b"])
-        };
-        var unimplemented = RuleCatalog.RuleIds.Where(id => !RuleCatalog.IsImplemented(id)).ToList();
-
-        // Act: create each rule that is not implemented
-        var creations = unimplemented.Select(id => RuleCatalog.Create(id, options)).ToList();
-
-        // Assert: there are such rules, and none gives a rule or a problem
-        Assert.NotEmpty(unimplemented);
-        Assert.All(creations, c => Assert.Null(c.Rule));
-        Assert.All(creations, c => Assert.Empty(c.Problems));
-    }
-
-    /// <summary>
     ///     Validates that every option of every implemented rule accepts values of its documented kind and
     ///     range through the catalog, including the limits that switch a check off with -1.
     /// </summary>
     /// <param name="ruleId">The rule name.</param>
     /// <param name="option">The option name.</param>
-    /// <param name="spec">The valid value as <c>kind:value</c>, where the kind is <c>boolean</c>, <c>integer</c>, or <c>text</c>.</param>
+    /// <param name="spec">The valid value as <c>kind:value</c>, where the kind is <c>boolean</c>, <c>integer</c>, <c>text</c>, or <c>list</c> (the items separated by commas).</param>
     [Theory]
     [InlineData("line-length", "max", "integer:120")]
     [InlineData("line-length", "allow-non-breakable-words", "boolean:false")]
@@ -315,6 +290,15 @@ public class RulesSubsystemTests
     [InlineData("commas", "max-spaces-after", "integer:2")]
     [InlineData("hyphens", "max-spaces-after", "integer:-1")]
     [InlineData("hyphens", "max-spaces-after", "integer:4")]
+    [InlineData("indentation", "spaces", "integer:1")]
+    [InlineData("indentation", "spaces", "integer:4")]
+    [InlineData("indentation", "spaces", "text:consistent")]
+    [InlineData("indentation", "indent-sequences", "boolean:true")]
+    [InlineData("indentation", "indent-sequences", "boolean:false")]
+    [InlineData("indentation", "indent-sequences", "text:whatever")]
+    [InlineData("indentation", "indent-sequences", "text:consistent")]
+    [InlineData("indentation", "check-multi-line-strings", "boolean:true")]
+    [InlineData("indentation", "check-multi-line-strings", "boolean:false")]
     [InlineData("braces", "forbid", "boolean:true")]
     [InlineData("braces", "forbid", "boolean:false")]
     [InlineData("braces", "forbid", "text:non-empty")]
@@ -343,6 +327,40 @@ public class RulesSubsystemTests
     [InlineData("comments", "ignore-shebangs", "boolean:true")]
     [InlineData("comments", "min-spaces-from-content", "integer:-1")]
     [InlineData("comments", "min-spaces-from-content", "integer:4")]
+    [InlineData("truthy", "allowed-values", "list:true,false")]
+    [InlineData("truthy", "allowed-values", "list:yes,no,on,off")]
+    [InlineData("truthy", "allowed-values", "list:")]
+    [InlineData("truthy", "check-keys", "boolean:true")]
+    [InlineData("truthy", "check-keys", "boolean:false")]
+    [InlineData("octal-values", "forbid-implicit-octal", "boolean:true")]
+    [InlineData("octal-values", "forbid-implicit-octal", "boolean:false")]
+    [InlineData("octal-values", "forbid-explicit-octal", "boolean:true")]
+    [InlineData("octal-values", "forbid-explicit-octal", "boolean:false")]
+    [InlineData("float-values", "require-numeral-before-decimal", "boolean:true")]
+    [InlineData("float-values", "require-numeral-before-decimal", "boolean:false")]
+    [InlineData("float-values", "forbid-scientific-notation", "boolean:true")]
+    [InlineData("float-values", "forbid-scientific-notation", "boolean:false")]
+    [InlineData("float-values", "forbid-nan", "boolean:true")]
+    [InlineData("float-values", "forbid-nan", "boolean:false")]
+    [InlineData("float-values", "forbid-inf", "boolean:true")]
+    [InlineData("float-values", "forbid-inf", "boolean:false")]
+    [InlineData("empty-values", "forbid-in-block-mappings", "boolean:true")]
+    [InlineData("empty-values", "forbid-in-block-mappings", "boolean:false")]
+    [InlineData("empty-values", "forbid-in-flow-mappings", "boolean:true")]
+    [InlineData("empty-values", "forbid-in-flow-mappings", "boolean:false")]
+    [InlineData("empty-values", "forbid-in-block-sequences", "boolean:true")]
+    [InlineData("empty-values", "forbid-in-block-sequences", "boolean:false")]
+    [InlineData("anchors", "forbid-undeclared-aliases", "boolean:false")]
+    [InlineData("anchors", "forbid-duplicated-anchors", "boolean:true")]
+    [InlineData("anchors", "forbid-unused-anchors", "boolean:true")]
+    [InlineData("key-duplicates", "forbid-duplicated-merge-keys", "boolean:true")]
+    [InlineData("key-ordering", "ignored-keys", "list:^name$,x")]
+    [InlineData("quoted-strings", "quote-type", "text:single")]
+    [InlineData("quoted-strings", "quote-type", "text:consistent")]
+    [InlineData("quoted-strings", "required", "text:only-when-needed")]
+    [InlineData("quoted-strings", "required", "boolean:false")]
+    [InlineData("quoted-strings", "allow-quoted-quotes", "boolean:true")]
+    [InlineData("quoted-strings", "check-keys", "boolean:true")]
     public void RulesSubsystem_ImplementedRules_ValidOptionValue_IsAcceptedThroughCatalog(string ruleId, string option, string spec)
     {
         // Arrange: one option with a value of the documented kind and range
@@ -351,6 +369,7 @@ public class RulesSubsystemTests
         {
             "boolean" => OptionValue.Boolean(bool.Parse(parts[1])),
             "integer" => OptionValue.Integer(int.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture)),
+            "list" => OptionValue.List(parts[1].Length == 0 ? [] : parts[1].Split(',')),
             _ => OptionValue.Text(parts[1])
         };
         var options = new Dictionary<string, OptionValue> { [option] = value };
@@ -405,6 +424,15 @@ public class RulesSubsystemTests
     [InlineData("commas", "max-spaces-after", "below")]
     [InlineData("hyphens", "max-spaces-after", "text")]
     [InlineData("hyphens", "max-spaces-after", "below")]
+    [InlineData("indentation", "spaces", "boolean")]
+    [InlineData("indentation", "spaces", "text")]
+    [InlineData("indentation", "spaces", "negative")]
+    [InlineData("indentation", "spaces", "list")]
+    [InlineData("indentation", "indent-sequences", "integer")]
+    [InlineData("indentation", "indent-sequences", "text")]
+    [InlineData("indentation", "indent-sequences", "list")]
+    [InlineData("indentation", "check-multi-line-strings", "integer")]
+    [InlineData("indentation", "check-multi-line-strings", "text")]
     [InlineData("braces", "forbid", "integer")]
     [InlineData("braces", "forbid", "text")]
     [InlineData("braces", "forbid", "list")]
@@ -425,6 +453,39 @@ public class RulesSubsystemTests
     [InlineData("comments", "ignore-shebangs", "list")]
     [InlineData("comments", "min-spaces-from-content", "boolean")]
     [InlineData("comments", "min-spaces-from-content", "below")]
+    [InlineData("truthy", "allowed-values", "boolean")]
+    [InlineData("truthy", "allowed-values", "integer")]
+    [InlineData("truthy", "allowed-values", "text")]
+    [InlineData("truthy", "allowed-values", "list")]
+    [InlineData("truthy", "check-keys", "integer")]
+    [InlineData("truthy", "check-keys", "text")]
+    [InlineData("truthy", "check-keys", "list")]
+    [InlineData("octal-values", "forbid-implicit-octal", "integer")]
+    [InlineData("octal-values", "forbid-implicit-octal", "text")]
+    [InlineData("octal-values", "forbid-explicit-octal", "integer")]
+    [InlineData("octal-values", "forbid-explicit-octal", "list")]
+    [InlineData("float-values", "require-numeral-before-decimal", "integer")]
+    [InlineData("float-values", "forbid-scientific-notation", "text")]
+    [InlineData("float-values", "forbid-nan", "list")]
+    [InlineData("float-values", "forbid-inf", "integer")]
+    [InlineData("empty-values", "forbid-in-block-mappings", "integer")]
+    [InlineData("empty-values", "forbid-in-flow-mappings", "text")]
+    [InlineData("empty-values", "forbid-in-block-sequences", "list")]
+    [InlineData("anchors", "forbid-undeclared-aliases", "text")]
+    [InlineData("anchors", "forbid-duplicated-anchors", "integer")]
+    [InlineData("anchors", "forbid-unused-anchors", "list")]
+    [InlineData("key-duplicates", "forbid-duplicated-merge-keys", "integer")]
+    [InlineData("key-duplicates", "forbid-duplicated-merge-keys", "text")]
+    [InlineData("key-ordering", "ignored-keys", "text")]
+    [InlineData("key-ordering", "ignored-keys", "boolean")]
+    [InlineData("quoted-strings", "quote-type", "integer")]
+    [InlineData("quoted-strings", "quote-type", "text")]
+    [InlineData("quoted-strings", "required", "text")]
+    [InlineData("quoted-strings", "required", "integer")]
+    [InlineData("quoted-strings", "allow-quoted-quotes", "list")]
+    [InlineData("quoted-strings", "check-keys", "integer")]
+    [InlineData("quoted-strings", "extra-required", "text")]
+    [InlineData("quoted-strings", "extra-allowed", "boolean")]
     public void RulesSubsystem_ImplementedRules_InvalidOptionValue_IsReportedWithOptionName(string ruleId, string option, string kind)
     {
         // Arrange: one option with a value that the rule cannot accept
@@ -540,24 +601,33 @@ public class RulesSubsystemTests
     [Fact]
     public void RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports()
     {
-        // Arrange: fourteen documents, each with exactly one kind of violation; every document that is not about the
-        // document markers starts with a marker and ends with an end marker
+        // Arrange: one document for each rule that reports with its default options, with exactly one kind of
+        // violation; every document that is not about the document markers starts with a marker and ends with an
+        // end marker
         var documents = new Dictionary<string, string>
         {
             ["trailing-spaces"] = Yaml.Lines("---", "a: 1 ", "b: 2", "..."),
             ["new-line-at-end-of-file"] = Yaml.LinesWithoutFinalNewline("---", "a: 1", "b: 2", "..."),
             ["new-lines"] = Yaml.LinesCrlf("---", "a: 1", "b: 2", "..."),
-            ["line-length"] = Yaml.Lines("---", "a: 1", "b: " + new string('x', 78), "..."),
+            ["line-length"] = Yaml.Lines("---", "a: 1", "b: " + new string('1', 78), "..."),
             ["empty-lines"] = Yaml.Lines("---", "a: 1", string.Empty, string.Empty, string.Empty, "b: 2", "..."),
             ["braces"] = Yaml.Lines("---", "a: { b: 1}", "c: 2", "..."),
-            ["brackets"] = Yaml.Lines("---", "a: [ b]", "c: 2", "..."),
+            ["brackets"] = Yaml.Lines("---", "a: [ 1]", "c: 2", "..."),
             ["colons"] = Yaml.Lines("---", "a  : 1", "b: 2", "..."),
             ["comments"] = Yaml.Lines("---", "a: 1 # c", "b: 2", "..."),
             ["comments-indentation"] = Yaml.Lines("---", "a: 1", "  # c", "b: 2", "..."),
-            ["commas"] = Yaml.Lines("---", "a: [x,y]", "b: 2", "..."),
-            ["hyphens"] = Yaml.Lines("---", "a:", "  -   x", "b: 2", "..."),
+            ["commas"] = Yaml.Lines("---", "a: [1,2]", "b: 2", "..."),
+            ["hyphens"] = Yaml.Lines("---", "a:", "  -   1", "b: 2", "..."),
+            ["indentation"] = Yaml.Lines("---", "a:", "  b:", "     c: 1", "..."),
             ["document-start"] = Yaml.Lines("a: 1", "b: 2", "..."),
-            ["document-end"] = Yaml.Lines("---", "a: 1", "b: 2")
+            ["document-end"] = Yaml.Lines("---", "a: 1", "b: 2"),
+            ["truthy"] = Yaml.Lines("---", "a: yes", "b: 2", "..."),
+            ["octal-values"] = Yaml.Lines("---", "a: 010", "b: 2", "..."),
+            ["empty-values"] = Yaml.Lines("---", "a:", "b: 2", "..."),
+            ["anchors"] = Yaml.Lines("---", "a: *x", "b: 2", "..."),
+            ["key-duplicates"] = Yaml.Lines("---", "a: 1", "a: 2", "..."),
+            ["key-ordering"] = Yaml.Lines("---", "b: 1", "a: 2", "..."),
+            ["quoted-strings"] = Yaml.Lines("---", "a: b", "c: 2", "...")
         };
 
         // Act: check each document with every implemented rule
@@ -569,6 +639,226 @@ public class RulesSubsystemTests
             Assert.All(byRule, r => Assert.Equal(r.Key == violated, r.Value.Count > 0));
         }
     }
+
+    /// <summary>
+    ///     Validates that the float-values rule, which reports nothing without an option, is independent of the other
+    ///     rules: with an option on, a document that violates only it is clean for all the others.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_FloatValuesRule_OptionEnabledSingleViolation_OnlyThatRuleReports()
+    {
+        // Arrange: a document with one decimal without a digit before the point
+        var document = SourceDocument.Create(Yaml.Lines("---", "a: .5", "b: 2", "..."));
+        var numeral = new Dictionary<string, OptionValue> { ["require-numeral-before-decimal"] = OptionValue.Boolean(true) };
+        var noOptions = new Dictionary<string, OptionValue>();
+
+        // Act: check with float-values and its option, and with every other implemented rule without options
+        var results = RuleCatalog.ImplementedRuleIds.ToDictionary(
+            id => id,
+            id => RuleCatalog.Create(id, id == "float-values" ? numeral : noOptions).Rule!.Check(document).ToList());
+
+        // Assert: only float-values reports
+        Assert.All(results, r => Assert.Equal(r.Key == "float-values", r.Value.Count > 0));
+    }
+
+    /// <summary>
+    ///     Validates that the rules for the values of scalars report the expected findings on one document that
+    ///     violates each of them.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_ValueRules_OneDocument_EachRuleReportsItsFindings()
+    {
+        // Arrange: a document with a truthy word, two octal numbers, a decimal without a digit before the point,
+        // and an empty value, and the four rules created through the catalog; the float rule needs an option
+        var document = SourceDocument.Create(Yaml.Lines("---", "a: yes", "b: 010", "c: .5", "d:", "e: 0o7", "..."));
+        var none = new Dictionary<string, OptionValue>();
+        var numeral = new Dictionary<string, OptionValue> { ["require-numeral-before-decimal"] = OptionValue.Boolean(true) };
+
+        // Act: check with each rule
+        var truthy = RuleCatalog.Create("truthy", none).Rule!.Check(document).ToList();
+        var octal = RuleCatalog.Create("octal-values", none).Rule!.Check(document).ToList();
+        var floats = RuleCatalog.Create("float-values", numeral).Rule!.Check(document).ToList();
+        var empty = RuleCatalog.Create("empty-values", none).Rule!.Check(document).ToList();
+
+        // Assert: each rule reports its own findings at their positions
+        Assert.Equal([new RuleFinding(2, 4, "truthy value should be one of [false, true]")], truthy);
+        Assert.Equal(
+            [
+                new RuleFinding(3, 7, "forbidden implicit octal value \"010\""),
+                new RuleFinding(6, 7, "forbidden explicit octal value \"0o7\"")
+            ],
+            octal);
+        Assert.Equal([new RuleFinding(4, 4, "forbidden decimal missing 0 prefix \".5\"")], floats);
+        Assert.Equal([new RuleFinding(5, 3, "empty value in block mapping")], empty);
+    }
+
+    /// <summary>
+    ///     Validates that every option of the rules for the values of scalars, set through the catalog, changes
+    ///     what the rule reports.
+    /// </summary>
+    /// <param name="ruleId">The rule name.</param>
+    /// <param name="option">The option name.</param>
+    /// <param name="spec">The value as <c>kind:value</c>, where the kind is <c>boolean</c> or <c>list</c>.</param>
+    /// <param name="text">The text to check.</param>
+    /// <param name="expected">The number of findings with the option set.</param>
+    [Theory]
+    [InlineData("truthy", "allowed-values", "list:yes,no", "a: yes\nb: true\n", 1)]
+    [InlineData("truthy", "allowed-values", "list:true,false", "a: yes\nb: true\n", 1)]
+    [InlineData("truthy", "check-keys", "boolean:false", "yes: 1\n", 0)]
+    [InlineData("truthy", "check-keys", "boolean:true", "yes: 1\n", 1)]
+    [InlineData("octal-values", "forbid-implicit-octal", "boolean:false", "a: 010\n", 0)]
+    [InlineData("octal-values", "forbid-implicit-octal", "boolean:true", "a: 010\n", 1)]
+    [InlineData("octal-values", "forbid-explicit-octal", "boolean:false", "a: 0o10\n", 0)]
+    [InlineData("octal-values", "forbid-explicit-octal", "boolean:true", "a: 0o10\n", 1)]
+    [InlineData("float-values", "require-numeral-before-decimal", "boolean:true", "a: .5\n", 1)]
+    [InlineData("float-values", "require-numeral-before-decimal", "boolean:false", "a: .5\n", 0)]
+    [InlineData("float-values", "forbid-scientific-notation", "boolean:true", "a: 1e3\n", 1)]
+    [InlineData("float-values", "forbid-scientific-notation", "boolean:false", "a: 1e3\n", 0)]
+    [InlineData("float-values", "forbid-nan", "boolean:true", "a: .nan\n", 1)]
+    [InlineData("float-values", "forbid-nan", "boolean:false", "a: .nan\n", 0)]
+    [InlineData("float-values", "forbid-inf", "boolean:true", "a: .inf\n", 1)]
+    [InlineData("float-values", "forbid-inf", "boolean:false", "a: .inf\n", 0)]
+    [InlineData("empty-values", "forbid-in-block-mappings", "boolean:false", "a:\n", 0)]
+    [InlineData("empty-values", "forbid-in-block-mappings", "boolean:true", "a:\n", 1)]
+    [InlineData("empty-values", "forbid-in-flow-mappings", "boolean:false", "{a: }\n", 0)]
+    [InlineData("empty-values", "forbid-in-flow-mappings", "boolean:true", "{a: }\n", 1)]
+    [InlineData("empty-values", "forbid-in-block-sequences", "boolean:false", "-\n", 0)]
+    [InlineData("empty-values", "forbid-in-block-sequences", "boolean:true", "-\n", 1)]
+    public void RulesSubsystem_ValueRules_Option_ChangesWhatIsReported(string ruleId, string option, string spec, string text, int expected)
+    {
+        // Arrange: the rule created through the catalog with one option set
+        var parts = spec.Split(':', 2);
+        OptionValue value = parts[0] == "list" ? OptionValue.List(parts[1].Split(',')) : OptionValue.Boolean(bool.Parse(parts[1]));
+        var rule = RuleCatalog.Create(ruleId, new Dictionary<string, OptionValue> { [option] = value }).Rule!;
+
+        // Act: check the text
+        var findings = rule.Check(SourceDocument.Create(text)).ToList();
+
+        // Assert: the option decides how many findings there are
+        Assert.Equal(expected, findings.Count);
+    }
+
+    /// <summary>
+    ///     Validates that the rule for floating-point numbers reports nothing with its default options, because every
+    ///     option is off by default.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_FloatValuesRule_NoOptions_ReportsNothing()
+    {
+        // Arrange: a document with every form that an option of the rule can report
+        var document = SourceDocument.Create(Yaml.Lines("---", "a: .5", "b: 1e3", "c: .nan", "d: -.inf", "..."));
+
+        // Act: check with the rule created from the catalog without options
+        var findings = RuleCatalog.Create("float-values", new Dictionary<string, OptionValue>()).Rule!.Check(document).ToList();
+
+        // Assert: nothing is reported
+        Assert.Empty(findings);
+    }
+
+    /// <summary>
+    ///     Validates that the rules for the values of scalars check the tokens before a syntax error and not those after
+    ///     it, without throwing.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_ValueRules_TextWithSyntaxError_ReportOnlyBeforeFailure()
+    {
+        // Arrange: a document with one violation of each rule on the lines before a quoted scalar that is never
+        // closed; the float rule needs an option
+        var document = SourceDocument.Create(Yaml.Lines("a: yes", "b: 010", "c:", "d: .5", "e: 'x"));
+        var none = new Dictionary<string, OptionValue>();
+        var numeral = new Dictionary<string, OptionValue> { ["require-numeral-before-decimal"] = OptionValue.Boolean(true) };
+
+        // Act: check with each rule created through the catalog
+        var truthy = RuleCatalog.Create("truthy", none).Rule!.Check(document).ToList();
+        var octal = RuleCatalog.Create("octal-values", none).Rule!.Check(document).ToList();
+        var floats = RuleCatalog.Create("float-values", numeral).Rule!.Check(document).ToList();
+        var empty = RuleCatalog.Create("empty-values", none).Rule!.Check(document).ToList();
+
+        // Assert: the violations before the error are reported
+        Assert.NotNull(document.Tokens.Failure);
+        Assert.Equal([new RuleFinding(1, 4, "truthy value should be one of [false, true]")], truthy);
+        Assert.Equal([new RuleFinding(2, 7, "forbidden implicit octal value \"010\"")], octal);
+        Assert.Equal([new RuleFinding(4, 4, "forbidden decimal missing 0 prefix \".5\"")], floats);
+        Assert.Equal([new RuleFinding(3, 3, "empty value in block mapping")], empty);
+    }
+
+    /// <summary>
+    ///     Validates that the rules for the values of scalars report columns in code points, so that a character
+    ///     outside the Basic Multilingual Plane does not shift a finding.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_ValueRules_AstralCharacters_ReportCodePointColumns()
+    {
+        // Arrange: a flow sequence with an emoji before a truthy word, an octal number, and a decimal, and a flow
+        // mapping with an emoji key that has an empty value
+        var document = SourceDocument.Create(Yaml.Lines("[\U0001F600, yes, 010, .5]", "---", "{\U0001F600: }"));
+        var none = new Dictionary<string, OptionValue>();
+        var numeral = new Dictionary<string, OptionValue> { ["require-numeral-before-decimal"] = OptionValue.Boolean(true) };
+
+        // Act: check with each rule created through the catalog
+        var truthy = RuleCatalog.Create("truthy", none).Rule!.Check(document).ToList();
+        var octal = RuleCatalog.Create("octal-values", none).Rule!.Check(document).ToList();
+        var floats = RuleCatalog.Create("float-values", numeral).Rule!.Check(document).ToList();
+        var empty = RuleCatalog.Create("empty-values", none).Rule!.Check(document).ToList();
+
+        // Assert: each emoji counts as one column
+        Assert.Equal([new RuleFinding(1, 5, "truthy value should be one of [false, true]")], truthy);
+        Assert.Equal([new RuleFinding(1, 13, "forbidden implicit octal value \"010\"")], octal);
+        Assert.Equal([new RuleFinding(1, 15, "forbidden decimal missing 0 prefix \".5\"")], floats);
+        Assert.Equal([new RuleFinding(3, 4, "empty value in flow mapping")], empty);
+    }
+
+    /// <summary>
+    ///     Validates that the edits that the rules for the values of scalars give for their findings fix the document
+    ///     that the findings are about: the edited text has no finding of the rule.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_ValueRules_Edits_FixTheDocumentThroughCatalog()
+    {
+        // Arrange: a document with a truthy word, an octal number in both forms, a decimal with an exponent that has
+        // no digit before the point, and an empty value; the float rule needs its two options
+        var text = Yaml.Lines("---", "a: Yes", "b: 010", "c: .5e1", "d:", "e: 0o7", "...");
+        var none = new Dictionary<string, OptionValue>();
+        var floatOptions = new Dictionary<string, OptionValue>
+        {
+            ["require-numeral-before-decimal"] = OptionValue.Boolean(true),
+            ["forbid-scientific-notation"] = OptionValue.Boolean(true)
+        };
+        var truthy = Assert.IsType<TruthyRule>(RuleCatalog.Create("truthy", none).Rule);
+        var octal = Assert.IsType<OctalValuesRule>(RuleCatalog.Create("octal-values", none).Rule);
+        var floats = Assert.IsType<FloatValuesRule>(RuleCatalog.Create("float-values", floatOptions).Rule);
+        var empty = Assert.IsType<EmptyValuesRule>(RuleCatalog.Create("empty-values", none).Rule);
+
+        // Act: apply the edits of each rule to the document
+        var truthyText = ApplyEdits(text, truthy.FindValues(SourceDocument.Create(text)));
+        var octalText = ApplyEdits(text, octal.FindValues(SourceDocument.Create(text)));
+        var floatText = ApplyEdits(text, floats.FindValues(SourceDocument.Create(text)));
+        var emptyText = ApplyEdits(text, empty.FindValues(SourceDocument.Create(text)));
+
+        // Assert: each edited text has the canonical form, and no finding of the rule that was fixed
+        Assert.Equal(Yaml.Lines("---", "a: true", "b: 010", "c: .5e1", "d:", "e: 0o7", "..."), truthyText);
+        Assert.Equal(Yaml.Lines("---", "a: Yes", "b: 8", "c: .5e1", "d:", "e: '0o7'", "..."), octalText);
+        Assert.Equal(Yaml.Lines("---", "a: Yes", "b: 010", "c: 5.0", "d:", "e: 0o7", "..."), floatText);
+        Assert.Equal(Yaml.Lines("---", "a: Yes", "b: 010", "c: .5e1", "d: null", "e: 0o7", "..."), emptyText);
+        Assert.Empty(truthy.Check(SourceDocument.Create(truthyText)));
+        Assert.Empty(octal.Check(SourceDocument.Create(octalText)));
+        Assert.Empty(floats.Check(SourceDocument.Create(floatText)));
+        Assert.Empty(empty.Check(SourceDocument.Create(emptyText)));
+    }
+
+    /// <summary>
+    ///     Applies the edits of the findings of a value rule to a text, from the last edit to the first; findings of
+    ///     one scalar that share an edit apply it once.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="findings">The findings, each with an edit, in document order.</param>
+    /// <returns>The edited text.</returns>
+    private static string ApplyEdits(string text, IEnumerable<ValueFinding> findings) =>
+        findings
+            .Select(f => f.Edit!.Value)
+            .Distinct()
+            .Reverse()
+            .Aggregate(text, (current, edit) => current[..edit.StartIndex] + edit.Replacement + current[edit.EndIndex..]);
 
     /// <summary>
     ///     Validates that the spacing rules report the expected findings on one document that violates each of them.
@@ -770,6 +1060,103 @@ public class RulesSubsystemTests
         Assert.Equal([new RuleFinding(3, 3, "comment not indented like content")], findings["comments-indentation"]);
         Assert.Empty(findings["comments"]);
     }
+
+    /// <summary>
+    ///     Validates that the indentation rule, created through the catalog with its defaults, reports the lines that
+    ///     are not indented like their level.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_IndentationRule_OneDocument_ReportsItsFindings()
+    {
+        // Arrange: a mapping whose nested key is indented one space too far, a list that is indented as required, and
+        // a list that is not indented under a key, in a document with both markers
+        var text = Yaml.Lines("---", "a:", "  b:", "     c: 1", "  d:", "    - 5", "f:", "- 6", "...");
+
+        // Act: check with every implemented rule created from the catalog
+        var findings = CheckWithImplementedRules(text);
+
+        // Assert: the indentation rule reports the two lines at their first character, and no other rule reports
+        Assert.Equal(
+            [
+                new RuleFinding(4, 6, "wrong indentation: expected 4 but found 5"),
+                new RuleFinding(8, 1, "wrong indentation: expected 2 but found 0")
+            ],
+            findings["indentation"]);
+        Assert.All(findings.Where(f => f.Key != "indentation"), f => Assert.Empty(f.Value));
+    }
+
+    /// <summary>
+    ///     Validates that the option <c>indent-sequences</c>, set through the catalog, changes which sequences under a
+    ///     key the indentation rule reports.
+    /// </summary>
+    [Theory]
+    [InlineData("true", "4:1 expected 2 but found 0")]
+    [InlineData("false", "2:3 expected 0 but found 2")]
+    [InlineData("whatever", "")]
+    [InlineData("consistent", "4:1 expected 2 but found 0")]
+    public void RulesSubsystem_IndentationRule_IndentSequencesOption_ChangesWhatIsReported(string value, string expected)
+    {
+        // Arrange: a sequence that is indented, then one that is not, and the rule created through the catalog with
+        // the option
+        OptionValue option = value is "true" or "false" ? OptionValue.Boolean(value == "true") : OptionValue.Text(value);
+        var rule = RuleCatalog.Create("indentation", new Dictionary<string, OptionValue> { ["indent-sequences"] = option }).Rule!;
+        var document = SourceDocument.Create(Yaml.Lines("a:", "  - x", "b:", "- y"));
+
+        // Act: check the document
+        var findings = rule.Check(document).Select(f => $"{f.Line}:{f.Column} {f.Message["wrong indentation: ".Length..]}");
+
+        // Assert: the findings of the option
+        Assert.Equal(expected, string.Join("|", findings));
+    }
+
+    /// <summary>
+    ///     Validates that the option <c>check-multi-line-strings</c>, set through the catalog, makes the indentation rule
+    ///     check the continuation lines of scalars.
+    /// </summary>
+    [Theory]
+    [InlineData(true, "3:4 expected 2 but found 3|5:3 expected 4 but found 2")]
+    [InlineData(false, "")]
+    public void RulesSubsystem_IndentationRule_CheckMultiLineStringsOption_ChecksContinuationLines(bool value, string expected)
+    {
+        // Arrange: a literal scalar and a single-quoted scalar with a wrongly indented continuation line each, and the
+        // rule created through the catalog with the option
+        var rule = RuleCatalog.Create(
+            "indentation",
+            new Dictionary<string, OptionValue> { ["check-multi-line-strings"] = OptionValue.Boolean(value) }).Rule!;
+        var document = SourceDocument.Create(Yaml.Lines("a: |", "  x", "   y", "b: 'p", "  q'"));
+
+        // Act: check the document
+        var findings = rule.Check(document).Select(f => $"{f.Line}:{f.Column} {f.Message["wrong indentation: ".Length..]}");
+
+        // Assert: the continuation lines are reported only when the option is true
+        Assert.Equal(expected, string.Join("|", findings));
+    }
+
+    /// <summary>
+    ///     Validates that the rule created through the catalog gives the expected indentation of every line, for a
+    ///     caller that re-indents a document.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_IndentationRule_ExpectedIndentation_ListsEveryLine()
+    {
+        // Arrange: the rule created through the catalog with two spaces, and a document with one line that is too far
+        var rule = Assert.IsType<IndentationRule>(
+            RuleCatalog.Create("indentation", new Dictionary<string, OptionValue> { ["spaces"] = OptionValue.Integer(2) }).Rule);
+        var document = SourceDocument.Create(Yaml.Lines("a:", "    b: 1", "c: 2"));
+
+        // Act: compute the expected indentation
+        var lines = rule.GetExpectedIndentation(document);
+
+        // Assert: every line is listed with what it has and what it should have
+        Assert.Equal(
+            [
+                new IndentationRule.IndentedLine(1, 0, 0, false),
+                new IndentationRule.IndentedLine(2, 4, 2, false),
+                new IndentationRule.IndentedLine(3, 0, 0, false)
+            ],
+            lines);
+    }
+
     /// <summary>
     ///     Validates that the rules that read tokens do not throw on a document with a syntax error and report
     ///     only on the tokens that were read before it.
@@ -795,6 +1182,112 @@ public class RulesSubsystemTests
     }
 
     /// <summary>
+    ///     Validates that the rules for anchors, keys, and quoted strings report the expected findings on one document
+    ///     that violates each of them.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_KeyAndStringRules_OneDocument_EachRuleReportsItsFindings()
+    {
+        // Arrange: a plain string, an alias that no anchor declares, and a key that repeats after a key that sorts later
+        var text = Yaml.Lines("---", "b: v", "a: *y", "a: 'w'", "...");
+
+        // Act: check with every implemented rule created from the catalog
+        var findings = CheckWithImplementedRules(text);
+
+        // Assert: each rule reports its own findings, with its own words
+        Assert.Equal([new RuleFinding(2, 4, "string value is not quoted with any quotes")], findings["quoted-strings"]);
+        Assert.Equal([new RuleFinding(3, 4, "found undeclared alias \"y\"")], findings["anchors"]);
+        Assert.Equal([new RuleFinding(4, 1, "duplication of key \"a\" in mapping")], findings["key-duplicates"]);
+        Assert.Equal(
+            [
+                new RuleFinding(3, 1, "wrong ordering of key \"a\" in mapping"),
+                new RuleFinding(4, 1, "wrong ordering of key \"a\" in mapping")
+            ],
+            findings["key-ordering"]);
+    }
+
+    /// <summary>
+    ///     Validates that the rules for anchors, keys, and quoted strings, created through the catalog with their options,
+    ///     report what the options ask for.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_KeyAndStringRules_WithOptions_ReportWhatTheOptionsAskFor()
+    {
+        // Arrange: repeated and unused anchors, a repeated merge key, keys of which one is ignored, and a plain key
+        var document = SourceDocument.Create(Yaml.Lines("---", "name: &x v", "c: &x w", "<<: *x", "<<: *x", "b: 1"));
+        RuleCreation Create(string id, params (string Name, OptionValue Value)[] options) =>
+            RuleCatalog.Create(id, options.ToDictionary(o => o.Name, o => o.Value));
+
+        // Act: check with each rule and options that are not the defaults
+        var anchors = Create("anchors", ("forbid-duplicated-anchors", OptionValue.Boolean(true)), ("forbid-unused-anchors", OptionValue.Boolean(true)));
+        var keys = Create("key-duplicates", ("forbid-duplicated-merge-keys", OptionValue.Boolean(true)));
+        var ordering = Create("key-ordering", ("ignored-keys", OptionValue.List(["^name$", "^<<$"])));
+        var strings = Create("quoted-strings", ("check-keys", OptionValue.Boolean(true)), ("required", OptionValue.Text("only-when-needed")));
+
+        // Assert: the repeated anchor is reported once and the used one is not unused, the merge key repeats, the
+        // ignored keys do not count, and nothing is redundantly quoted
+        Assert.Equal([new RuleFinding(3, 4, "found duplicated anchor \"x\"")], anchors.Rule!.Check(document));
+        Assert.Equal([new RuleFinding(5, 1, "duplication of key \"<<\" in mapping")], keys.Rule!.Check(document));
+        Assert.Equal([new RuleFinding(6, 1, "wrong ordering of key \"b\" in mapping")], ordering.Rule!.Check(document));
+        Assert.Empty(strings.Rule!.Check(document));
+    }
+
+    /// <summary>
+    ///     Validates that, with quotes only where they are needed, the rule created through the catalog reports the quotes
+    ///     of strings that keep their value without quotes and keeps the quotes of those that do not.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_QuotedStrings_OnlyWhenNeeded_ReportsOnlyRedundantQuotes()
+    {
+        // Arrange: strings that do not need their quotes, strings that look like a number or a boolean, an empty string,
+        // a string with a leading space, and a string with a comma in a flow sequence
+        var document = SourceDocument.Create(Yaml.Lines(
+            "---", "a: 'x'", "b: '1'", "c: 'yes'", "d: 'x y'", "e: ''", "f: [ 'p', 'a,b' ]", "g: ' lead'"));
+        var options = new Dictionary<string, OptionValue> { ["required"] = OptionValue.Text("only-when-needed") };
+
+        // Act: check with the rule created from the catalog
+        var findings = RuleCatalog.Create("quoted-strings", options).Rule!.Check(document).ToList();
+
+        // Assert: only the three strings that load the same without quotes are reported
+        Assert.Equal(
+            [
+                new RuleFinding(2, 4, "string value is redundantly quoted with any quotes"),
+                new RuleFinding(5, 4, "string value is redundantly quoted with any quotes"),
+                new RuleFinding(7, 6, "string value is redundantly quoted with any quotes")
+            ],
+            findings);
+    }
+
+    /// <summary>
+    ///     Validates that the rules for anchors, keys, and quoted strings reject through the catalog the combinations of
+    ///     options that cannot be used together, and a pattern that is not a regular expression.
+    /// </summary>
+    [Theory]
+    [InlineData("quoted-strings", "required", "true", "extra-required")]
+    [InlineData("quoted-strings", "required", "true", "extra-allowed")]
+    [InlineData("quoted-strings", "required", "false", "extra-allowed")]
+    public void RulesSubsystem_KeyAndStringRules_UnusableOptionCombination_IsReportedWithOptionName(
+        string ruleId,
+        string modeOption,
+        string mode,
+        string patternOption)
+    {
+        // Arrange: a mode of the option required and a pattern option that the mode cannot use
+        var options = new Dictionary<string, OptionValue>
+        {
+            [modeOption] = OptionValue.Boolean(bool.Parse(mode)),
+            [patternOption] = OptionValue.List(["x"])
+        };
+
+        // Act: create the rule through the catalog
+        var creation = RuleCatalog.Create(ruleId, options);
+
+        // Assert: no rule, and the single problem names the pattern option
+        Assert.Null(creation.Rule);
+        Assert.Equal(patternOption, Assert.Single(creation.Problems).OptionName);
+    }
+
+    /// <summary>
     ///     Validates that line feed and carriage return line feed endings give the same findings.
     /// </summary>
     [Fact]
@@ -807,12 +1300,15 @@ public class RulesSubsystemTests
             ["---", "a: 1", "...", "---", "b: 2", "..."],
             ["---", "a  : 1", "b: [x,y]", "c:", "  -   z", "..."],
             ["---", "a: { b }", "c: [ d ]", "e: { }", "..."],
-            ["---", "a: 1 #c", "# d", "  # e", "b: 2", "..."]
+            ["---", "a: 1 #c", "# d", "  # e", "b: 2", "..."],
+            ["---", "a: yes", "b: 010", "c: 0o7", "d:", "e: [x, 1]", "..."],
+            ["---", "a: &x 1", "a: *y", "c: v", "..."]
         ];
         string[] tokenRules =
         [
-            "braces", "brackets", "colons", "commas", "comments", "comments-indentation", "hyphens", "document-start",
-            "document-end"
+            "braces", "brackets", "colons", "commas", "comments", "comments-indentation", "hyphens", "indentation",
+            "document-start", "document-end", "truthy", "octal-values", "empty-values", "anchors", "key-duplicates",
+            "key-ordering", "quoted-strings"
         ];
 
         foreach (var lines in documents)
@@ -911,5 +1407,123 @@ public class RulesSubsystemTests
         // Assert: only the tokens that are followed by two more tokens may be checked, and the comment before them is kept
         Assert.Equal(stream.Tokens.Count - 2, stream.CheckedCount);
         Assert.Equal(["# top"], stream.Comments.Select(c => c.Text));
+    }
+
+    /// <summary>
+    ///     Validates that the fix of every fixable rule, created through the catalog, has the findings of the rule, edits that
+    ///     remove them, and keeps the data that the text loads to.
+    /// </summary>
+    /// <param name="ruleId">The rule.</param>
+    /// <param name="text">A text that the rule reports and fixes with its default options.</param>
+    [Theory]
+    [InlineData("trailing-spaces", "a: 1   \nb: 2\t\n")]
+    [InlineData("new-line-at-end-of-file", "a: 1")]
+    [InlineData("new-lines", "a: 1\r\nb: 2\r\n")]
+    [InlineData("empty-lines", "a: 1\n\n\n\n\nb: 2\n")]
+    [InlineData("line-length", "# word word word word word word word word word word word word word word word word word word word word\n")]
+    [InlineData("document-start", "a: 1\n")]
+    [InlineData("document-end", "a: 1\n")]
+    [InlineData("colons", "a  :   1\n")]
+    [InlineData("commas", "a: [1 ,2]\n")]
+    [InlineData("hyphens", "-    a\n-   b\n")]
+    [InlineData("indentation", "a:\n    b:\n      c: 1\nd:\n- e\n")]
+    [InlineData("braces", "a: {  b: 1  }\n")]
+    [InlineData("brackets", "a: [  1, 2  ]\n")]
+    [InlineData("comments", "a: 1 # c\n#bad\n")]
+    [InlineData("comments-indentation", "a: 1\n  # indented\nb: 2\n")]
+    [InlineData("truthy", "a: yes\nb: Off\n")]
+    [InlineData("octal-values", "a: 010\nb: 0o10\n")]
+    [InlineData("empty-values", "a:\nb: {c: }\nd:\n  -\n")]
+    [InlineData("key-duplicates", "a: 1\nb: 2\na: 3\n")]
+    [InlineData("key-ordering", "b: 1\na: 2\n")]
+    [InlineData("quoted-strings", "a: b\nc: \"d\"\n")]
+    public void RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData(string ruleId, string text) =>
+        AssertFixRemovesTheFindingsAndKeepsTheData(ruleId, text, new Dictionary<string, OptionValue>());
+
+    /// <summary>
+    ///     Validates the same for the rules whose findings need an option that the defaults leave off.
+    /// </summary>
+    /// <param name="ruleId">The rule.</param>
+    /// <param name="text">A text that the rule reports and fixes with the option on.</param>
+    /// <param name="option">The boolean option that is switched on.</param>
+    [Theory]
+    [InlineData("float-values", "a: .5\n", "require-numeral-before-decimal")]
+    [InlineData("float-values", "a: 1.5e-3\n", "forbid-scientific-notation")]
+    [InlineData("anchors", "a: &x 1\nb: &x 2\nc: *x\n", "forbid-duplicated-anchors")]
+    [InlineData("anchors", "a: &x 1\nb: 2\n", "forbid-unused-anchors")]
+    public void RulesSubsystem_FixableRulesWithOptions_FixRemovesTheFindingsAndKeepsTheData(string ruleId, string text, string option) =>
+        AssertFixRemovesTheFindingsAndKeepsTheData(ruleId, text, new Dictionary<string, OptionValue> { [option] = OptionValue.Boolean(true) });
+
+    /// <summary>
+    ///     Checks that the fix of a rule created through the catalog has the findings of the rule, edits that remove
+    ///     them, and keeps the data that the text loads to.
+    /// </summary>
+    /// <param name="ruleId">The rule.</param>
+    /// <param name="text">A text that the rule reports and fixes.</param>
+    /// <param name="options">The options of the rule.</param>
+    private static void AssertFixRemovesTheFindingsAndKeepsTheData(string ruleId, string text, Dictionary<string, OptionValue> options)
+    {
+        // Arrange: the rule created through the catalog and the document that it reports
+        var rule = Assert.IsAssignableFrom<IFixableRule>(RuleCatalog.Create(ruleId, options).Rule);
+        var document = SourceDocument.Create(text);
+
+        // Act: analyze the document and apply the edits of all fixes
+        var fixes = rule.Analyze(document, FixContext.For(document)).ToList();
+        var fixedText = TextEditor.Apply(text, fixes.SelectMany(fix => fix.Edits));
+
+        // Assert: every finding of the rule has a fix, the rule reports nothing after the fix, and the data is the same
+        var before = DataSnapshot.TryRead(text);
+        var after = DataSnapshot.TryRead(fixedText);
+        var sameData = before is not null && after is not null && before.IsEquivalentTo(after, rule.Relaxation);
+        Assert.NotEmpty(fixes);
+        Assert.Multiple(
+            () => Assert.Equal(rule.Check(document), fixes.Select(fix => fix.Finding)),
+            () => Assert.All(fixes, fix => Assert.True(fix.IsFixable)),
+            () => Assert.Empty(rule.Check(SourceDocument.Create(fixedText))),
+            () => Assert.True(sameData));
+    }
+
+    /// <summary>
+    ///     Validates that a finding that a fixable rule leaves to the user, such as a forbidden flow collection, is reported
+    ///     without edits.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_FixableRules_ForbiddenFlowCollection_IsReportedWithoutFix()
+    {
+        // Arrange: the rules for braces and brackets created through the catalog with the option that forbids them
+        var options = new Dictionary<string, OptionValue> { ["forbid"] = OptionValue.Boolean(true) };
+        var document = SourceDocument.Create("a: {b: 1}\nc: [1, 2]\n");
+
+        // Act: analyze the document with both rules
+        var braces = Assert.IsAssignableFrom<IFixableRule>(RuleCatalog.Create("braces", options).Rule).Analyze(document, FixContext.For(document)).ToList();
+        var brackets = Assert.IsAssignableFrom<IFixableRule>(RuleCatalog.Create("brackets", options).Rule).Analyze(document, FixContext.For(document)).ToList();
+
+        // Assert: each rule reports its collection and has no fix for it
+        Assert.Multiple(
+            () => Assert.Equal(1, Assert.Single(braces).Finding.Line),
+            () => Assert.Equal(2, Assert.Single(brackets).Finding.Line),
+            () => Assert.All(braces.Concat(brackets), fix => Assert.False(fix.IsFixable)));
+    }
+
+    /// <summary>
+    ///     Validates that every implemented rule states a fixability exactly when it implements the fixable contract, and that
+    ///     the catalog reports the same value.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_ImplementedRules_FixabilityMatchesTheContract()
+    {
+        // Arrange: every implemented rule, created through the catalog with its defaults
+        var rules = RuleCatalog.ImplementedRuleIds
+            .Select(id => (Id: id, Rule: RuleCatalog.Create(id, new Dictionary<string, OptionValue>()).Rule))
+            .ToList();
+
+        // Act: ask the catalog for the fixability of each
+        var fixabilities = rules.Select(r => (r.Id, r.Rule, Fixability: RuleCatalog.GetFixability(r.Id))).ToList();
+
+        // Assert: a rule that has a fix says partial or full, every other rule says none
+        Assert.Multiple(
+            () => Assert.NotEmpty(fixabilities),
+            () => Assert.All(fixabilities, f => Assert.Equal(f.Rule is IFixableRule, f.Fixability != RuleFixability.None)),
+            () => Assert.Equal(RuleFixability.None, RuleCatalog.GetFixability("syntax")));
     }
 }

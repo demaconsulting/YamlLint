@@ -18,8 +18,9 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-using System.Globalization;
+using System.Text.RegularExpressions;
 using DemaConsulting.YamlLint.FileSelection;
+using DemaConsulting.YamlLint.Rules;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 
@@ -266,9 +267,10 @@ public static partial class SettingsLoader
             own.Add(At($"invalid YAML: {exception.Message}", exception.Start, context.SourceName));
             return null;
         }
-        catch (InvalidOperationException exception)
+        catch (Exception exception) when (TokenFailure.IsParserFailure(exception))
         {
-            // The scanner can fail without a position; the end of the last event read is the best guess
+            // The scanner can fail without a position (or reject a tag with an argument exception); the end of the
+            // last event read is the best guess
             own.Add(At($"invalid YAML: {exception.Message}", parser.LastEnd ?? new Mark(0, 1, 1), context.SourceName));
             return null;
         }
@@ -464,18 +466,28 @@ public static partial class SettingsLoader
     ///     Determines whether the text of an unquoted scalar reads as a boolean or a number.
     /// </summary>
     /// <param name="text">The text of the scalar.</param>
+    /// <remarks>
+    ///     Only the lexical forms of the YAML 1.1 and YAML 1.2 core schemas count as numbers, so that text that
+    ///     a .NET parser would accept, such as <c>NaN</c> or <c>Infinity</c>, remains text.
+    /// </remarks>
     /// <returns><see langword="true"/> for a boolean, integer, floating-point number, or <c>.inf</c> and <c>.nan</c> spelling.</returns>
     private static bool IsTypedPlainScalar(string text) =>
         text is "true" or "True" or "TRUE" or "false" or "False" or "FALSE"
             or ".inf" or ".Inf" or ".INF" or "+.inf" or "+.Inf" or "+.INF" or "-.inf" or "-.Inf" or "-.INF"
             or ".nan" or ".NaN" or ".NAN"
-        || text.StartsWith("0x", StringComparison.Ordinal) && text.Length > 2 && text[2..].All(Uri.IsHexDigit)
-        || text.StartsWith("0o", StringComparison.Ordinal) && text.Length > 2 && text[2..].All(c => c is >= '0' and <= '7')
-        || double.TryParse(
-            text,
-            NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent,
-            CultureInfo.InvariantCulture,
-            out _);
+        || NumberPattern().IsMatch(text);
+
+    /// <summary>
+    ///     Matches the spellings of numbers in the YAML 1.1 and YAML 1.2 core schemas: decimal, binary,
+    ///     octal, and hexadecimal integers, sexagesimal numbers, and floating-point numbers with a fraction or
+    ///     an exponent, and underscores where YAML 1.1 allows them.
+    /// </summary>
+    /// <returns>The pattern.</returns>
+    [GeneratedRegex(
+        @"^[-+]?(?:0b[01_]+|0o[0-7]+|0x[0-9a-fA-F_]+|[0-9][0-9_]*(?::[0-5]?[0-9])*(?:\.[0-9_]*)?(?:[eE][-+]?[0-9]+)?|\.[0-9][0-9_]*(?:[eE][-+]?[0-9]+)?)$",
+        RegexOptions.CultureInvariant,
+        matchTimeoutMilliseconds: 1000)]
+    private static partial Regex NumberPattern();
 
     /// <summary>
     ///     Creates a diagnostic positioned at a YAML mark.

@@ -10,10 +10,10 @@ describes is misleading, and one style for the whole project keeps files uniform
 
 #### Data Model
 
-`CommentsIndentationRule` is an internal sealed class that implements `ILintRule`. It has no state and no options, so
-the instance is immutable. It exposes a static `RuleDescriptor` with the identifier `comments-indentation` that the
-catalog lists. The rule reads the comment view of the document (`SourceDocument.Tokens.Comments`), the tokens before and
-after each comment, and the lines of the document.
+`CommentsIndentationRule` is an internal sealed class that implements `IFixableRule` (which extends `ILintRule`). It has
+no state and no options, so the instance is immutable. It exposes a static `RuleDescriptor` with the identifier
+`comments-indentation` that the catalog lists. The rule reads the comment view of the document
+(`SourceDocument.Tokens.Comments`), the tokens before and after each comment, and the lines of the document.
 
 #### Key Methods
 
@@ -40,6 +40,19 @@ sits at the next content (or at the end of the text). For a text without a final
 line, so the column at which the text ends is the indentation after a comment on the last line, as in yamllint. The
 findings follow the output of yamllint 1.38.
 
+**Analyze(document, context)**: Yields one fix for each finding that `Check` reports, which returns the findings of
+`Analyze`. The edit replaces the indentation of the comment by the nearer of the two indentations that the rule accepts,
+that of the content before the comment and that of the content after it, and by the indentation of the next content when
+both are equally near. A run of consecutive comments follows the first of them, and the second comment after a block
+scalar is checked. The analysis keeps the indentation that each comment has after the fixes: the comments that follow a
+comment that moves are planned against its new indentation, so that a run is fixed in one pass however long it is. A
+comment that follows a moved comment without being reported itself gets its edit as part of the fix of the comment that
+moved, and a reported comment that already stands where its predecessor goes gets an edit that changes nothing. A
+comment at the end of a text that does not end with a line break is compared with the end of the text, which would move
+with the comment; its fix adds the line break and indents the comment as it would be indented with it. The fixes are in
+the layout phase, need no data relaxation, and the descriptor states the fixability full. A `null` document or context
+throws `ArgumentNullException` when the method is called.
+
 #### Error Handling
 
 An invalid option is data returned by `Create`. A `null` document throws `ArgumentNullException` when `Check` is
@@ -52,6 +65,7 @@ tokens that the scanner settled before it stopped.
 - **SourceDocument** — the document, its lines, and its token view, which lists the comments.
 - **TokenStream** — the comments, the tokens around them, and the limit of the tokens that may be checked.
 - **RuleCatalog** — the `ILintRule`, `RuleFinding`, and `RuleDescriptor` contract.
+- **FixableRule** — the fixable rule contract and the edits.
 
 #### Callers
 

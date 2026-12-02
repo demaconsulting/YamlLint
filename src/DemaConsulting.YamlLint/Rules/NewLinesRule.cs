@@ -29,9 +29,10 @@ namespace DemaConsulting.YamlLint.Rules;
 ///     reports <c>wrong new line character: expected \n</c> (or <c>\r\n</c>, written with backslashes as shown) once
 ///     per document, at the first line whose terminator differs, in the column just after its last character. A
 ///     last line without a terminator is not a mismatch; the rule <c>new-line-at-end-of-file</c> covers it. The
-///     rule instance is immutable and safe for concurrent use; it is synchronous and cannot be canceled.
+///     rule instance is immutable and safe for concurrent use; it is synchronous and cannot be canceled. The fix
+///     gives every line the expected terminator.
 /// </remarks>
-internal sealed class NewLinesRule : ILintRule
+internal sealed class NewLinesRule : IFixableRule
 {
     /// <summary>
     ///     The option value that selects the line feed terminator.
@@ -68,27 +69,57 @@ internal sealed class NewLinesRule : ILintRule
         var reader = new OptionReader(options, "type");
         var type = reader.ReadChoice("type", Unix, Unix, Dos, Platform);
         return RuleCreation.FromReader(reader, () => new NewLinesRule(ExpectedTerminator(type)));
-    });
+    }, RuleFixability.Full);
 
     /// <inheritdoc/>
     public string Id => "new-lines";
 
     /// <inheritdoc/>
+    public FixPhase Phase => FixPhase.Layout;
+
+    /// <inheritdoc/>
+    public DataRelaxation Relaxation => DataRelaxation.None;
+
+    /// <inheritdoc/>
     public IEnumerable<RuleFinding> Check(SourceDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
+        return AnalyzeLines(document).Select(fix => fix.Finding);
+    }
 
+    /// <inheritdoc/>
+    public IEnumerable<RuleFix> Analyze(SourceDocument document, FixContext context)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(context);
+        return AnalyzeLines(document);
+    }
+
+    /// <summary>
+    ///     Finds the first line that ends differently and the edits that give every line the expected terminator.
+    /// </summary>
+    /// <param name="document">The document to check.</param>
+    /// <returns>The one fix of the document, or nothing when every terminator is the expected one.</returns>
+    private List<RuleFix> AnalyzeLines(SourceDocument document)
+    {
         // One finding per document, at the first line that ends differently; an unterminated last line is not a mismatch
-        var mismatch = document.Lines.FirstOrDefault(
-            line => line.Terminator.Length > 0 && !string.Equals(line.Terminator, _expected, StringComparison.Ordinal));
-        if (mismatch is null)
+        var mismatches = document.Lines
+            .Where(line => line.Terminator.Length > 0 && !string.Equals(line.Terminator, _expected, StringComparison.Ordinal))
+            .ToList();
+        if (mismatches.Count == 0)
         {
             return [];
         }
 
         // The message shows the expected terminator with visible escapes, as yamllint does
+        var first = mismatches[0];
         var shown = _expected.Replace("\r", "\\r", StringComparison.Ordinal).Replace("\n", "\\n", StringComparison.Ordinal);
-        return [new RuleFinding(mismatch.Number, mismatch.Length + 1, $"wrong new line character: expected {shown}")];
+        var finding = new RuleFinding(first.Number, first.Length + 1, $"wrong new line character: expected {shown}");
+
+        // The fix replaces every wrong terminator, so that the one finding stands for all of them
+        var edits = mismatches.Select(line =>
+            TextEdit.Replace(line.StartIndex + line.Text.Length, line.StartIndex + line.Text.Length + line.Terminator.Length, _expected));
+        return [new RuleFix(finding, [.. edits])];
     }
 
     /// <summary>

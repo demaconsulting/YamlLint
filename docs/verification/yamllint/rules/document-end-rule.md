@@ -27,6 +27,8 @@ N/A - standard test environment.
   naming the option.
 - Line feed and carriage return line feed endings and astral characters do not change the findings.
 - A syntax error does not stop the rule from checking the text before it, and a `null` document is rejected.
+- The fix inserts a missing end marker in front of the next start marker or at the end of the text, removes a forbidden
+  marker, leaves a needed separator alone, and the rule states the fixability partial.
 
 #### Test Scenarios
 
@@ -93,3 +95,21 @@ both reported, and the unknown one lists the allowed option. This scenario is te
 **DocumentEndRule_Check_NullDocument_ThrowsArgumentNullException**: A `null` document is rejected when the rule is
 called, naming the argument. This scenario is tested by
 `DocumentEndRule_Check_NullDocument_ThrowsArgumentNullException`.
+
+**DocumentEndRule_Analyze_MarkerMissingAtEndOfText_AppendsIt**: A missing end marker is appended at the end of the text,
+or inserted in front of the next start marker, and only documents that lack a marker get one. This scenario is tested by
+`DocumentEndRule_Analyze_MarkerMissingAtEndOfText_AppendsIt`,
+`DocumentEndRule_Analyze_MarkerMissingBeforeNextDocument_InsertsItInFrontOfTheStartMarker`,
+`DocumentEndRule_Analyze_Documents_AreGivenAnEndMarkerOnlyWhenTheyLackOne`, and
+`DocumentEndRule_Fix_MarkerMissing_IsAdded`.
+
+**DocumentEndRule_Analyze_ForbiddenMarker_IsDeleted**: A forbidden marker is deleted, and a text without one has no fix.
+This scenario is tested by `DocumentEndRule_Analyze_ForbiddenMarker_IsDeleted`,
+`DocumentEndRule_Analyze_ForbiddenAndNoMarker_ReturnsNoFixes`, and `DocumentEndRule_Fix_ForbiddenMarker_IsRemoved`.
+
+**DocumentEndRule_Fix_ForbiddenMarkerBeforeBareDocument_IsRefused**: A marker in front of a document that has no start
+marker is not removed. This scenario is tested by `DocumentEndRule_Fix_ForbiddenMarkerBeforeBareDocument_IsRefused`.
+
+**DocumentEndRule_Analyze_Contract_PhaseRelaxationAndNullArguments**: The fixes are in the layout phase without a data
+relaxation, the descriptor states the fixability partial, and a null document or context is rejected by the call. This
+scenario is tested by `DocumentEndRule_Analyze_Contract_PhaseRelaxationAndNullArguments`.

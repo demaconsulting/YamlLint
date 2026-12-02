@@ -41,8 +41,12 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         a failure, and only those that follow a token that is followed by two more tokens. The rule instance
 ///         is immutable and safe for concurrent use; it is synchronous and cannot be canceled.
 ///     </para>
+///     <para>
+///         The fix inserts the missing space after the number signs and the missing spaces in front of the
+///         comment.
+///     </para>
 /// </remarks>
-internal sealed class CommentsRule : ILintRule
+internal sealed class CommentsRule : IFixableRule
 {
     /// <summary>
     ///     The character that starts a comment.
@@ -94,25 +98,39 @@ internal sealed class CommentsRule : ILintRule
         var ignoreShebangs = reader.ReadBoolean("ignore-shebangs", true);
         var minSpaces = reader.ReadInteger("min-spaces-from-content", 2, minimum: TokenSpacing.Off);
         return RuleCreation.FromReader(reader, () => new CommentsRule(requireStartingSpace, ignoreShebangs, minSpaces));
-    });
+    }, RuleFixability.Full);
 
     /// <inheritdoc/>
     public string Id => "comments";
+
+    /// <inheritdoc/>
+    public FixPhase Phase => FixPhase.Layout;
+
+    /// <inheritdoc/>
+    public DataRelaxation Relaxation => DataRelaxation.None;
 
     /// <inheritdoc/>
     public IEnumerable<RuleFinding> Check(SourceDocument document)
     {
         // Validate eagerly: an iterator method would only throw when the sequence is first enumerated
         ArgumentNullException.ThrowIfNull(document);
-        return CheckComments(document.Tokens);
+        return AnalyzeComments(document.Tokens).Select(fix => fix.Finding);
+    }
+
+    /// <inheritdoc/>
+    public IEnumerable<RuleFix> Analyze(SourceDocument document, FixContext context)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(context);
+        return AnalyzeComments(document.Tokens);
     }
 
     /// <summary>
-    ///     Finds the comments that violate the rule.
+    ///     Finds the comments that violate the rule and the edits that add the missing spaces.
     /// </summary>
     /// <param name="stream">The token view of the document.</param>
-    /// <returns>The findings in comment order; for one comment, the spaces before it come first.</returns>
-    private IEnumerable<RuleFinding> CheckComments(TokenStream stream)
+    /// <returns>The fixes in comment order; for one comment, the spaces before it come first.</returns>
+    private IEnumerable<RuleFix> AnalyzeComments(TokenStream stream)
     {
         foreach (var comment in stream.Comments)
         {
@@ -121,12 +139,17 @@ internal sealed class CommentsRule : ILintRule
             if (_minSpacesFromContent != TokenSpacing.Off && comment.IsInline)
             {
                 var content = stream.Tokens[comment.TokenBefore];
-                if (comment.Start.Index - content.End.Index < _minSpacesFromContent)
+                var spaces = comment.Start.Index - content.End.Index;
+                if (spaces < _minSpacesFromContent)
                 {
-                    yield return new RuleFinding(
+                    // The fix adds the missing spaces in front of the comment
+                    var finding = new RuleFinding(
                         comment.Start.Line,
                         comment.Start.Column,
                         $"too few spaces before comment: expected {_minSpacesFromContent}");
+                    yield return RuleFix.Of(
+                        finding,
+                        TextEdit.Insert(comment.Start.Index, new string(' ', _minSpacesFromContent - Math.Max(0, spaces))));
                 }
             }
 
@@ -141,7 +164,9 @@ internal sealed class CommentsRule : ILintRule
 
                 if (signs < comment.Text.Length && comment.Text[signs] != ' ')
                 {
-                    yield return new RuleFinding(comment.Start.Line, comment.Start.Column + signs, "missing starting space in comment");
+                    // The fix puts the space after the number signs
+                    var finding = new RuleFinding(comment.Start.Line, comment.Start.Column + signs, "missing starting space in comment");
+                    yield return RuleFix.Of(finding, TextEdit.Insert(comment.Start.Index + signs, " "));
                 }
             }
         }

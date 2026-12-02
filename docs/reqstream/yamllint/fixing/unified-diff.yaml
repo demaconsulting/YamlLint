@@ -1,0 +1,116 @@
+---
+# Software Unit Requirements for the UnifiedDiff Unit
+#
+# The UnifiedDiff unit creates the unified diff of two texts, which is what a dry run of fixing shows instead of
+# writing the file. Each requirement states one observable behavior.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Fixing Subsystem Requirements
+        sections:
+          - title: UnifiedDiff Unit Requirements
+            requirements:
+              - id: YamlLint-UnifiedDiff-Equal
+                title: >-
+                  The UnifiedDiff shall create the empty string for two texts that are equal.
+                justification: |
+                  A file that does not change has no diff.
+                tests:
+                  - UnifiedDiff_Create_EqualTexts_ReturnsEmptyString
+                  - UnifiedDiff_Create_BothTextsEmpty_ReturnsEmptyString
+
+              - id: YamlLint-UnifiedDiff-Header
+                title: >-
+                  The UnifiedDiff shall start the diff with the two header lines `--- a/` and `+++ b/` followed by the
+                  path, and use line feeds as line breaks.
+                justification: |
+                  The format of `diff -u` is the one that people and tools read, patch, and review.
+                tests:
+                  - UnifiedDiff_Create_Path_IsUsedInBothHeaderLines
+                  - UnifiedDiff_Create_OneChangedLine_ShowsThreeLinesOfContext
+
+              - id: YamlLint-UnifiedDiff-Context
+                title: >-
+                  The UnifiedDiff shall show three unchanged lines around each change, as far as the text has them.
+                justification: |
+                  The context is what lets a reviewer see where a change is.
+                tests:
+                  - UnifiedDiff_Create_OneChangedLine_ShowsThreeLinesOfContext
+                  - UnifiedDiff_Create_ChangeNearTheEdges_ContextStopsAtTheText
+
+              - id: YamlLint-UnifiedDiff-Hunks
+                title: >-
+                  The UnifiedDiff shall merge changes that are at most six unchanged lines apart into one hunk and
+                  show changes that are further apart as separate hunks.
+                justification: |
+                  This is how `diff -u` groups changes, so that a diff of several changes stays readable.
+                tests:
+                  - UnifiedDiff_Create_TwoDistantChanges_ShowsTwoHunks
+                  - UnifiedDiff_Create_ChangesSixLinesApart_AreMergedIntoOneHunk
+                  - UnifiedDiff_Create_ChangesSevenLinesApart_AreTwoHunks
+
+              - id: YamlLint-UnifiedDiff-ChangeKinds
+                title: >-
+                  The UnifiedDiff shall show removed lines before the added lines of the same change, and show
+                  insertions and deletions at the start, in the middle, and at the end of a text, and for an empty
+                  text.
+                justification: |
+                  A dry run must show every kind of change correctly.
+                tests:
+                  - UnifiedDiff_Create_SeveralAdjacentChangedLines_ShowsRemovalsBeforeAdditions
+                  - UnifiedDiff_Create_InsertionInTheMiddle_ShowsAddition
+                  - UnifiedDiff_Create_InsertionAtStart_ShowsAdditionBeforeContext
+                  - UnifiedDiff_Create_InsertionAtEnd_ShowsAdditionAfterContext
+                  - UnifiedDiff_Create_DeletionAtStart_ShowsRemovalBeforeContext
+                  - UnifiedDiff_Create_DeletionAtEnd_ShowsRemovalAfterContext
+                  - UnifiedDiff_Create_ModifiedTextEmpty_ShowsOnlyRemovals
+                  - UnifiedDiff_Create_OriginalTextEmpty_ShowsOnlyAdditions
+
+              - id: YamlLint-UnifiedDiff-NoNewline
+                title: >-
+                  The UnifiedDiff shall follow a last line that has no line terminator with the line
+                  `\ No newline at end of file`, for removed, added, and unchanged lines.
+                justification: |
+                  A change of the final line break is a change of the file that the reviewer must see.
+                tests:
+                  - UnifiedDiff_Create_FinalNewlineAdded_MarksTheOldLineWithoutNewline
+                  - UnifiedDiff_Create_FinalNewlineRemoved_MarksTheNewLineWithoutNewline
+                  - UnifiedDiff_Create_CommonLastLineWithoutNewline_IsMarkedAsContext
+
+              - id: YamlLint-UnifiedDiff-LineEndings
+                title: >-
+                  The UnifiedDiff shall compare lines with their terminators, so that a change of the line ending of a
+                  line shows as a changed line.
+                justification: |
+                  A fix that converts line endings must show what it changed.
+                tests:
+                  - UnifiedDiff_Create_CrlfVersusLf_ShowsEveryLineAsChanged
+                  - UnifiedDiff_Create_OneLineEndingChanged_ShowsOnlyThatLine
+
+              - id: YamlLint-UnifiedDiff-Deterministic
+                title: >-
+                  The UnifiedDiff shall create the same diff for the same texts.
+                justification: |
+                  Reports that are the same in every run can be compared and tested.
+                tests:
+                  - UnifiedDiff_Create_SameInputTwice_GivesSameDiff
+
+              - id: YamlLint-UnifiedDiff-LargeChanges
+                title: >-
+                  The UnifiedDiff shall show a text with very many changed lines as one block of removed lines and
+                  one block of added lines around the common start and end of the texts.
+                justification: |
+                  The minimal diff of such a text would take too long to compute, and a dry run must still finish.
+                tests:
+                  - UnifiedDiff_Create_MiddleAtTheLimit_FindsCommonLine
+                  - UnifiedDiff_Create_MiddleAboveTheLimit_ShowsOneRemovalBlockAndOneAdditionBlock
+                  - UnifiedDiff_Create_FallbackWithCommonEnds_KeepsContextAroundTheBlocks
+
+              - id: YamlLint-UnifiedDiff-NullArguments
+                title: >-
+                  The UnifiedDiff shall reject null arguments with an argument null exception.
+                justification: |
+                  A missing value is a caller error that must be reported at the call.
+                tests:
+                  - UnifiedDiff_Create_NullArguments_ThrowArgumentNullException

@@ -4,10 +4,10 @@
 # PURPOSE:
 # - Define system-level requirements describing what consumers of the DemaConsulting.YamlLint
 #   library need from it: the package and layering properties every release must retain, and the
-#   linting functions that applications embed
+#   linting and fixing functions that applications embed
 # - The library owns ALL linting and fixing logic (configuration loading, file discovery, rules,
 #   fixing, and results); the tool is a thin front-end that depends on it, never the reverse
-# - The functional requirements decompose into the Configuration, FileSelection, Linting, and Rules
+# - The functional requirements decompose into the Configuration, FileSelection, Linting, Rules, and Fixing
 #   subsystem requirements, which in turn decompose into unit requirements
 # - Package requirements are validated by FileAssert checks of the produced NuGet package
 #   (.fileassert.yaml, run by build.yaml) and by the system-level tests in YamlLintTests.cs,
@@ -125,7 +125,6 @@ sections:
           - YamlLint-Configuration-LoadLocale
           - YamlLint-Configuration-ExtendsFile
           - YamlLint-Configuration-ExtendsOverlay
-          - YamlLint-Configuration-UnimplementedOptions
           - YamlLint-Configuration-DiscoveryNames
           - YamlLint-Configuration-DiscoveryNone
           - YamlLint-Configuration-ResolutionRoot
@@ -146,6 +145,8 @@ sections:
         children:
           - YamlLint-Configuration-ReportErrors
           - YamlLint-Configuration-ExtendsErrors
+          - YamlLint-Configuration-ExtendsInvalidValue
+          - YamlLint-Configuration-ExtendsCycle
           - YamlLint-Configuration-UnknownRule
           - YamlLint-Configuration-InvalidOption
           - YamlLint-Configuration-InvalidValues
@@ -303,8 +304,8 @@ sections:
           column where yamllint reports it, except in the cases of the known differences: a missing document end
           marker in a text without a line break, which is reported on line 1 instead of line 0, a comment on the
           last line of a text without a final line break, which is checked, a value below -1 for an option that
-          counts spaces, which is a configuration error, and the findings near a syntax error or in text that the
-          YAML parser accepts and yamllint rejects.
+          counts spaces and a number of spaces below 1 for the indentation rule, which are configuration errors, and
+          the findings near a syntax error or in text that the YAML parser accepts and yamllint rejects.
         tags: [system]
         justification: |
           Reporting the same message at the same position as yamllint makes the results familiar, lets
@@ -335,6 +336,19 @@ sections:
           - YamlLint_Lint_InvalidYaml_ReportsSyntaxProblem
           - YamlLint_Lint_DisableFileDirective_SkipsSyntaxCheck
 
+      - id: YamlLint-System-NeverThrows
+        title: >-
+          The library shall not throw for the text of a file, however malformed, when it lints or fixes it.
+        tags: [system]
+        justification: |
+          An application that embeds the library lints and fixes files that it does not control; an exception for
+          one text would stop its run. A text that is not valid YAML is reported as a problem, and never an error of
+          the library.
+        children:
+          - YamlLint-Linting-NeverThrows
+          - YamlLint-Fixing-NeverThrows
+        tests:
+          - YamlLint_LintAndFix_EdgeInputs_NeverThrow
       - id: YamlLint-System-SyntaxAndLineRules
         title: >-
           The library shall check the line-based rules of a file that does not parse and return their
@@ -374,6 +388,10 @@ sections:
           - YamlLint-Rules-CommentStyle
           - YamlLint-Rules-CommentSpacing
           - YamlLint-Rules-CommentIndentation
+          - YamlLint-Rules-Indentation
+          - YamlLint-Rules-IndentSequences
+          - YamlLint-Rules-MultiLineStringIndentation
+          - YamlLint-Rules-ExpectedIndentation
           - YamlLint-OTS-YamlDotNet-Tokens-Kinds
           - YamlLint-OTS-YamlDotNet-Tokens-Offsets
           - YamlLint-OTS-YamlDotNet-Tokens-Extents
@@ -386,10 +404,55 @@ sections:
           - YamlLint_Lint_TokenRulePresets_FollowTheirDefinition
           - YamlLint_Lint_SpacingRuleViolations_ReportsProblems
           - YamlLint_Lint_SpacingRulePresets_FollowTheirDefinition
+          - YamlLint_Lint_IndentationRuleViolations_ReportsProblems
+          - YamlLint_Lint_IndentationRulePresets_FollowTheirDefinition
           - YamlLint_Lint_FlowCollectionViolations_ReportsProblems
           - YamlLint_Lint_FlowCollectionPresets_FollowTheirDefinition
           - YamlLint_Lint_CommentRuleViolations_ReportsProblems
           - YamlLint_Lint_CommentRulePresets_FollowTheirDefinition
+
+      - id: YamlLint-System-ValueRules
+        title: >-
+          The library shall check the rules of yamllint for the values of scalars, namely truthy words, octal numbers,
+          the forms of floating-point numbers, and empty values, with the message and position of yamllint, and shall
+          give for each finding the span and canonical replacement text that a fix writes.
+        tags: [system]
+        justification: |
+          These rules decide on the text and the structure of the values of a file. A project that moves from yamllint
+          expects the same findings at the same places, and a file that is fixed must keep its data, so the library
+          knows the exact text to replace and its canonical form.
+        children:
+          - YamlLint-Rules-TruthyValues
+          - YamlLint-Rules-OctalValues
+          - YamlLint-Rules-FloatValues
+          - YamlLint-Rules-EmptyValues
+          - YamlLint-Rules-ValueRuleSettings
+          - YamlLint-Rules-PlainScalars
+          - YamlLint-Rules-ValueRuleEdits
+        tests:
+          - YamlLint_Lint_ValueRuleViolations_ReportsProblems
+          - YamlLint_Lint_ValueRulePresets_FollowTheirDefinition
+      - id: YamlLint-System-KeyAndStringRules
+        title: >-
+          The library shall check the rules of yamllint about anchors and aliases, repeated keys, the order of keys, and
+          the quotes around strings, with the message and position of yamllint, with the first two on and the other two
+          off in the default and relaxed presets.
+        tags: [system]
+        justification: |
+          An alias of an undeclared anchor and a repeated key lose or break data, so they are checked by default, while
+          the order of keys and the style of quotes are a choice of the project. A project that moves from yamllint
+          expects the same findings at the same places.
+        children:
+          - YamlLint-Rules-MappingKeys
+          - YamlLint-Rules-AnchorChecks
+          - YamlLint-Rules-KeyDuplicates
+          - YamlLint-Rules-KeyOrdering
+          - YamlLint-Rules-QuotedStrings
+          - YamlLint-Rules-QuoteDecision
+          - YamlLint-Rules-OptionPatterns
+        tests:
+          - YamlLint_Lint_KeyAndStringRuleViolations_ReportsProblems
+          - YamlLint_Lint_KeyAndStringRulePresets_FollowTheirDefinition
 
       - id: YamlLint-System-TokenRulesOnInvalidYaml
         title: >-
@@ -516,3 +579,216 @@ sections:
           - YamlLint-FileSelection-Cancellation
         tests:
           - YamlLint_LintFiles_CanceledToken_ThrowsOperationCanceled
+
+      - id: YamlLint-System-FixYaml
+        title: >-
+          The library shall fix the problems of a text, or of the files that paths select, that its rules report and
+          have a fix for, with the settings that it lints with.
+        tags: [system]
+        justification: |
+          YamlLint replaces a linter and a fixer, so that no person or tool has to repair what the linter reports.
+          Applications and the tool fix a text or a tree of files in one call.
+        children:
+          - YamlLint-Fixing-FixText
+          - YamlLint-Fixing-FixFiles
+          - YamlLint-Fixing-CombinedFixes
+          - YamlLint-Fixing-Phases
+          - YamlLint-Fixing-Stable
+          - YamlLint-Fixing-PassLimit
+          - YamlLint-Fixing-AppliedFixes
+          - YamlLint-Fixing-ResultModel
+          - YamlLint-Fixing-Immutable
+          - YamlLint-Fixing-InvalidOptions
+        tests:
+          - YamlLint_Fix_ProblemsOfSeveralRules_AreFixedAndLintClean
+          - YamlLint_Fix_Files_AreWrittenOnlyWhenChanged
+
+      - id: YamlLint-System-FixRules
+        title: >-
+          The library shall fix the trailing whitespace, line terminators, blank lines, document markers, spacing around
+          colons, commas, hyphens, and flow collections, comments, indentation, over-long lines, truthy words,
+          octal and floating-point numbers, empty values, repeated and unordered keys, quotes, and anchors that its
+          rules report.
+        tags: [system]
+        justification: |
+          These are the problems that yamllint reports on real files, and a fixer that leaves them to a person is not a
+          replacement for yamlfix.
+        children:
+          - YamlLint-Rules-FixContract
+          - YamlLint-Rules-FixLineRules
+          - YamlLint-Rules-FixDocumentMarkers
+          - YamlLint-Rules-FixSpacing
+          - YamlLint-Rules-FixFlowCollections
+          - YamlLint-Rules-FixComments
+          - YamlLint-Rules-FixIndentation
+          - YamlLint-Rules-FixLineLength
+          - YamlLint-Rules-FixValues
+          - YamlLint-Rules-FixKeys
+          - YamlLint-Rules-FixQuotesAndAnchors
+        tests:
+          - YamlLint_Fix_ProblemsOfSeveralRules_AreFixedAndLintClean
+          - YamlLint_Fix_ValueKeyAndQuoteProblems_AreFixedAndLintClean
+
+      - id: YamlLint-System-FixKeepsData
+        title: >-
+          The library shall fix YAML without changing the data that it loads to, under the rules of YAML 1.1 that
+          yamllint loads with.
+        tags: [system]
+        justification: |
+          A fixer is only useful when its result means what the file meant: a configuration that changes meaning
+          is worse than one that has a long line.
+        children:
+          - YamlLint-Fixing-KeepsData
+        tests:
+          - YamlLint_Fix_ValuesAndStructure_AreKeptAsTheyAre
+
+      - id: YamlLint-System-FixRefusesDataChange
+        title: >-
+          The library shall refuse a fix that would change the data that the YAML loads to, apply the other fixes, and
+          report the refused fix with a reason.
+        tags: [system]
+        justification: |
+          Some fixes are right in one place and wrong in another, and the user has to learn which problems were
+          left alone and why.
+        children:
+          - YamlLint-Fixing-RefusesDataChange
+          - YamlLint-Fixing-ReportsRefusals
+          - YamlLint-Fixing-DeliberateRewrites
+        tests:
+          - YamlLint_Fix_ChangeOfData_IsRefusedAndReported
+
+      - id: YamlLint-System-FixSyntaxErrors
+        title: >-
+          The library shall never modify a text or a file that does not parse, and shall report its syntax problem.
+        tags: [system]
+        justification: |
+          Without the data of a document no fix can be checked, and a file with a syntax error needs a person.
+        children:
+          - YamlLint-Fixing-SyntaxErrors
+        tests:
+          - YamlLint_Fix_FileThatDoesNotParse_IsNotModifiedAndReported
+
+      - id: YamlLint-System-FixEncoding
+        title: >-
+          The library shall write a fixed file in the encoding and with the byte order mark that it was read with.
+        tags: [system]
+        justification: |
+          A fix must not change the encoding of a file, which other tools may depend on.
+        children:
+          - YamlLint-Fixing-KeepsEncoding
+          - YamlLint-Linting-Encode
+          - YamlLint-Linting-EncodeFailure
+        tests:
+          - YamlLint_Fix_Files_KeepEncodingByteOrderMarkAndLineEndings
+
+      - id: YamlLint-System-FixLineEndings
+        title: >-
+          The library shall keep the line ending style of a file that it fixes.
+        tags: [system]
+        justification: |
+          A fix must not turn a file with Windows line endings into one with mixed endings.
+        children:
+          - YamlLint-Fixing-KeepsLineEndings
+        tests:
+          - YamlLint_Fix_Files_KeepEncodingByteOrderMarkAndLineEndings
+
+      - id: YamlLint-System-FixWriteOnlyWhenChanged
+        title: >-
+          The library shall write only the files that a fix changed, each in one step.
+        tags: [system]
+        justification: |
+          Files that need nothing keep their time stamp, and a failed write never leaves half a file.
+        children:
+          - YamlLint-Fixing-WriteOnlyWhenChanged
+        tests:
+          - YamlLint_Fix_Files_AreWrittenOnlyWhenChanged
+
+      - id: YamlLint-System-FixRuleSettings
+        title: >-
+          The library shall fix only the problems of the rules that the settings enable, with their options, and
+          not for the files that the ignore patterns of a rule match.
+        tags: [system]
+        justification: |
+          A rule that is off, or does not apply to a path, must not change it.
+        children:
+          - YamlLint-Fixing-RuleSettings
+        tests:
+          - YamlLint_Fix_RuleSettingsDirectivesAndIgnorePatterns_AreHonored
+
+      - id: YamlLint-System-FixDirectives
+        title: >-
+          The library shall not fix a problem that a `# yamllint` directive comment disables, and shall leave a
+          file alone whose first line disables it.
+        tags: [system]
+        justification: |
+          A project that silences a rule on purpose does not want the lines changed.
+        children:
+          - YamlLint-Fixing-Directives
+        tests:
+          - YamlLint_Fix_RuleSettingsDirectivesAndIgnorePatterns_AreHonored
+
+      - id: YamlLint-System-FixableProblems
+        title: >-
+          The library shall report for each problem whether a fix run repairs it, and shall report a forbidden flow
+          collection, a syntax error, and the other problems that it cannot fix as not fixable.
+        tags: [system]
+        justification: |
+          The user wants to know before a fix run which problems it will repair and which are left, and the answer
+          must be true.
+        children:
+          - YamlLint-Fixing-FixableProblems
+          - YamlLint-Linting-FixableFlag
+          - YamlLint-Rules-FixabilityStated
+          - YamlLint-Rules-FixForbiddenCollections
+        tests:
+          - YamlLint_Lint_Problems_ReportWhetherTheyAreFixable
+
+      - id: YamlLint-System-FixRemainingProblems
+        title: >-
+          The library shall report the problems that remain after a fix, which are the problems that a lint of the fixed
+          text reports.
+        tags: [system]
+        justification: |
+          The user needs the list of what is still wrong after the fix, with the levels of the settings, to decide
+          the next step.
+        children:
+          - YamlLint-Fixing-RemainingProblems
+        tests:
+          - YamlLint_Fix_RemainingProblems_AreThoseOfTheFixedText
+
+      - id: YamlLint-System-FixDryRun
+        title: >-
+          The library shall, when asked not to write, leave every file as it is and report the fixed text of each
+          file and its change as a unified diff.
+        tags: [system]
+        justification: |
+          A dry run shows what a fix would do, so that it can be reviewed before it is applied.
+        children:
+          - YamlLint-Fixing-DryRun
+          - YamlLint-Fixing-Diff
+        tests:
+          - YamlLint_Fix_DryRun_WritesNothingAndReportsTheFix
+
+      - id: YamlLint-System-FixFileFailures
+        title: >-
+          The library shall report a path that does not exist, a file that cannot be read, and a file that cannot be
+          written as failures of a fix, and still fix the other files.
+        tags: [system]
+        justification: |
+          One bad path must not hide the results for the others, and a run that could not fix everything must say so.
+        children:
+          - YamlLint-Fixing-Failures
+        tests:
+          - YamlLint_FixFiles_MissingPath_IsFailureAndOthersAreFixed
+
+      - id: YamlLint-System-FixCancellation
+        title: >-
+          The library shall stop fixing files when the cancellation token of the caller is canceled.
+        tags: [system]
+        justification: |
+          Fixing a large tree takes time, and an application whose user interrupts a run, or that shuts down,
+          expects the library to stop and to give control back.
+        children:
+          - YamlLint-Fixing-Cancellation
+        tests:
+          - YamlLint_FixFiles_CanceledToken_ThrowsOperationCanceled

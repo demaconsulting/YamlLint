@@ -1,0 +1,141 @@
+---
+# Software Unit Requirements for the DataSnapshot Unit
+#
+# The DataSnapshot unit reads the data that a YAML text loads to and compares the data of two texts: the
+# parse-equivalence check that guards every fixing pass. Each requirement states one observable behavior.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Fixing Subsystem Requirements
+        sections:
+          - title: DataSnapshot Unit Requirements
+            requirements:
+              - id: YamlLint-DataSnapshot-Read
+                title: >-
+                  The DataSnapshot shall read the data of a well-formed text, and none for the empty text, and shall
+                  tell that a text that the YAML parser rejects, with whatever exception, has no data.
+                justification: |
+                  The check needs the data of the text before and after a fix, and must know when there is none.
+                tests:
+                  - DataSnapshot_TryRead_EmptyText_ReadsNoDocuments
+                  - DataSnapshot_TryRead_TextWithSyntaxError_ReturnsNull
+
+              - id: YamlLint-DataSnapshot-IgnoresPresentation
+                title: >-
+                  The DataSnapshot shall treat two texts as the same data when they differ only in comments, scalar
+                  styles, spacing, or document markers that a loader does not see.
+                justification: |
+                  Most fixes change only how the YAML is written, and the check must accept exactly those changes.
+                tests:
+                  - DataSnapshot_IsEquivalentTo_SameText_ReturnsTrue
+                  - DataSnapshot_IsEquivalentTo_DifferenceNotSeenByLoader_ReturnsTrue
+
+              - id: YamlLint-DataSnapshot-ChangedData
+                title: >-
+                  The DataSnapshot shall treat two texts as different data when a value, a key, a node kind, the
+                  number or order of the documents, or the order of a sequence differs.
+                justification: |
+                  A fix that changes any of these changes what the file means and must be refused.
+                tests:
+                  - DataSnapshot_IsEquivalentTo_ChangedData_ReturnsFalse
+                  - DataSnapshot_IsEquivalentTo_DifferentValues_ReturnsFalse
+                  - DataSnapshot_IsEquivalentTo_DifferentNumberOfDocuments_ReturnsFalse
+                  - DataSnapshot_IsEquivalentTo_DocumentsSwapped_ReturnsFalse
+
+              - id: YamlLint-DataSnapshot-ScalarTypes
+                title: >-
+                  The DataSnapshot shall compare a plain scalar by the value that a YAML 1.1 loader gives it, so
+                  that spellings of one value are the same and a plain scalar differs from a quoted one of another
+                  type.
+                justification: |
+                  yamllint loads files with YAML 1.1 rules, so `yes` is `true` and `010` is 8, and a fix must keep
+                  what the file loads to today.
+                tests:
+                  - DataSnapshot_IsEquivalentTo_SpellingsOfOneValue_ReturnsTrue
+                  - DataSnapshot_IsEquivalentTo_EmptyValueAndNullSpellings_ReturnsTrue
+                  - DataSnapshot_IsEquivalentTo_PlainScalarOfOtherTypeVersusQuoted_ReturnsFalse
+                  - DataSnapshot_IsEquivalentTo_Timestamps_AreComparedByText
+
+              - id: YamlLint-DataSnapshot-Tags
+                title: >-
+                  The DataSnapshot shall treat a node whose tag changed as different data, except that a tag of the
+                  core schema that states what the scalar already is (a string, or a boolean, integer, float, or null
+                  that its spelling resolves to) is the same data as the plain spelling.
+                justification: |
+                  A tag decides how a loader builds the value, and a fix that writes a boolean with its tag keeps the
+                  value.
+                tests:
+                  - DataSnapshot_IsEquivalentTo_TagChanged_ReturnsFalse
+                  - DataSnapshot_IsEquivalentTo_SameTag_ReturnsTrue
+                  - DataSnapshot_IsEquivalentTo_CoreTagThatStatesTheType_ReturnsTrue
+                  - DataSnapshot_IsEquivalentTo_CoreTagThatChangesTheType_ReturnsFalse
+
+              - id: YamlLint-DataSnapshot-Anchors
+                title: >-
+                  The DataSnapshot shall treat anchors and aliases as the same data when the anchors are renamed
+                  together with their aliases or when other entries move, and as different data when an alias refers to
+                  another node, to nothing, or is replaced by a copy.
+                justification: |
+                  The name of an anchor is not data, but what an alias refers to is.
+                tests:
+                  - DataSnapshot_IsEquivalentTo_AnchorRenamedWithAliases_ReturnsTrue
+                  - DataSnapshot_IsEquivalentTo_DuplicateAnchorRenamed_ReturnsTrue
+                  - DataSnapshot_IsEquivalentTo_AnchorsDoNotCrossDocuments_ReturnsTrue
+                  - DataSnapshot_IsEquivalentTo_AliasReplacedByCopy_ReturnsFalse
+                  - DataSnapshot_IsEquivalentTo_AliasRetargeted_ReturnsFalse
+                  - DataSnapshot_IsEquivalentTo_EntriesMovedAroundAnAlias_ReturnsTrueWithKeyOrderRelaxation
+                  - DataSnapshot_IsEquivalentTo_AliasMovedBeforeItsAnchor_ReturnsFalse
+
+              - id: YamlLint-DataSnapshot-KeyOrder
+                title: >-
+                  The DataSnapshot shall treat a change of the order of the keys of a mapping as different data,
+                  except when the key order relaxation is given, and shall still compare the values and the
+                  sequences then.
+                justification: |
+                  The order of keys is data to a loader that keeps it, so only a fix that reorders keys on purpose
+                  may change it.
+                tests:
+                  - DataSnapshot_IsEquivalentTo_KeyOrderChangedWithoutRelaxation_ReturnsFalse
+                  - DataSnapshot_IsEquivalentTo_KeyOrderChangedWithKeyOrderRelaxation_ReturnsTrue
+                  - DataSnapshot_IsEquivalentTo_KeyOrderRelaxation_StillComparesValuesAndSequences
+
+              - id: YamlLint-DataSnapshot-DuplicateKeys
+                title: >-
+                  The DataSnapshot shall treat the removal of an earlier duplicate key as the same data only when the
+                  duplicate keys relaxation is given and the last value is kept, also in nested mappings.
+                justification: |
+                  Loaders keep the last value of a duplicate key, so removing the earlier ones keeps the data that
+                  the file loads to.
+                tests:
+                  - DataSnapshot_IsEquivalentTo_DuplicateKeyRemoved_EquivalentOnlyWithDuplicateKeysRelaxation
+                  - DataSnapshot_IsEquivalentTo_DuplicateKeyKeepingFirstValue_ReturnsFalse
+                  - DataSnapshot_IsEquivalentTo_NestedDuplicateKey_IsCollapsedWithDuplicateKeysRelaxation
+
+              - id: YamlLint-DataSnapshot-DuplicateKeysKeepOrder
+                title: >-
+                  The DataSnapshot shall treat a change of the order of the keys of a mapping as different data when
+                  only the duplicate keys relaxation is given, also when an earlier duplicate key is removed at the
+                  same time.
+                justification: |
+                  The duplicate keys relaxation lets a loader-invisible removal through; it must not also allow the
+                  keys to change their order, which only the key order relaxation permits.
+                tests:
+                  - DataSnapshot_IsEquivalentTo_UniqueKeysReorderedWithDuplicateKeysRelaxation_ReturnsFalse
+                  - DataSnapshot_IsEquivalentTo_DuplicateKeyRemovedAndKeysReordered_ReturnsFalseWithDuplicateKeysRelaxation
+
+              - id: YamlLint-DataSnapshot-MergeKey
+                title: >-
+                  The DataSnapshot shall tell the merge key `<<` from every other key.
+                justification: |
+                  A merge key changes the meaning of its mapping, so it must not be mistaken for an ordinary key.
+                tests:
+                  - DataSnapshot_IsEquivalentTo_MergeKey_IsDifferentFromOtherKeys
+
+              - id: YamlLint-DataSnapshot-NullArguments
+                title: >-
+                  The DataSnapshot shall reject null arguments with an argument null exception.
+                justification: |
+                  A missing value is a caller error that must be reported at the call.
+                tests:
+                  - DataSnapshot_NullArguments_ThrowArgumentNullException

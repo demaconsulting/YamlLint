@@ -1,0 +1,273 @@
+---
+# Software Unit Requirements for the TruthyRule Unit
+#
+# The TruthyRule unit implements the truthy rule: it forbids plain words such as yes, no, on, and off that YAML
+# loaders read as booleans, other than the allowed ones.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        sections:
+          - title: TruthyRule Unit Requirements
+            requirements:
+              - id: YamlLint-TruthyRule-Words
+                title: >-
+                  The TruthyRule shall report a plain scalar that is one of the 18 words yes, no, true, false, on, and
+                  off in lower case, with a first capital, and in upper case, unless the word is allowed, at the
+                  first character of the scalar.
+                justification: |
+                  A loader that follows YAML 1.1 reads these words as booleans, which surprises authors who meant
+                  text, and yamllint reports the first character of the word.
+                tests:
+                  - TruthyRule_Check_TruthyWords_ReportsEachNotAllowed
+
+              - id: YamlLint-TruthyRule-OtherText
+                title: >-
+                  The TruthyRule shall report nothing for a plain scalar that is not one of the 18 words, such as a
+                  single letter, a word in mixed case, or several words.
+                justification: |
+                  Only the 18 words are booleans, and a rule that reports other text makes every file noisy.
+                tests:
+                  - TruthyRule_Check_AllowedAndOtherWords_ReportsNothing
+
+              - id: YamlLint-TruthyRule-Message
+                title: >-
+                  The TruthyRule shall word its finding as "truthy value should be one of" followed by the allowed
+                  words in ordinal order, in square brackets.
+                justification: |
+                  The message tells the author which words are accepted, and yamllint lists them sorted.
+                tests:
+                  - TruthyRule_Check_Message_ListsAllowedWordsInOrdinalOrder
+                  - TruthyRule_Check_AllowedValues_SetsTheAcceptedWords
+
+              - id: YamlLint-TruthyRule-Quoted
+                title: >-
+                  The TruthyRule shall report nothing for a quoted scalar or a block scalar.
+                justification: |
+                  A quoted or block scalar is text, whatever its characters say.
+                tests:
+                  - TruthyRule_Check_QuotedAndBlockScalars_ReportsNothing
+
+              - id: YamlLint-TruthyRule-Tag
+                title: >-
+                  The TruthyRule shall report nothing for a plain scalar that has a tag, before or after an anchor, and
+                  shall still
+                  check a plain scalar that directly follows an anchor.
+                justification: |
+                  A tag such as !!str or !!bool gives the scalar an explicit type, while an anchor does not.
+                tests:
+                  - TruthyRule_Check_ScalarAfterTag_ReportsNothingButAfterAnchorIsChecked
+                  - TruthyRule_Fix_TagAndAnchor_ChangesNothing
+
+              - id: YamlLint-TruthyRule-KeysAndValues
+                title: >-
+                  The TruthyRule shall check the keys and the values of block and flow mappings, explicit keys, and
+                  the entries of sequences by default.
+                justification: |
+                  A key that is a truthy word loses entries when the loader merges it with another spelling, so
+                  keys are checked as well as values.
+                tests:
+                  - TruthyRule_Check_KeysAndValues_ReportsBoth
+                  - TruthyRule_Check_KeyBeforeClosingBracket_IsChecked
+                  - TruthyRule_Check_NoOptions_UsesDefaults
+
+              - id: YamlLint-TruthyRule-CheckKeys
+                title: >-
+                  The TruthyRule shall not check the keys of mappings when the option check-keys is false, and shall
+                  still check the values.
+                justification: |
+                  Some files use words such as on as keys on purpose, and yamllint lets the check be limited to values.
+                tests:
+                  - TruthyRule_Check_CheckKeysFalse_SkipsKeysOnly
+
+              - id: YamlLint-TruthyRule-AllowedValues
+                title: >-
+                  The TruthyRule shall accept the words of the option allowed-values and report the other words
+                  of the 18, including the words true and false when they are not allowed.
+                justification: |
+                  A project that writes yes and no, or on and off, lists them as allowed.
+                tests:
+                  - TruthyRule_Check_AllowedValues_SetsTheAcceptedWords
+                  - TruthyRule_Check_EmptyAllowedValues_ReportsEveryWord
+                  - TruthyRule_Check_AllWordsAllowed_ReportsNothing
+
+              - id: YamlLint-TruthyRule-Yaml12
+                title: >-
+                  The TruthyRule shall check only the spellings of true and false in a document that is declared as
+                  YAML 1.2 by a version directive, and all 18 words in other documents.
+                justification: |
+                  YAML 1.2 reads only true and false as booleans, so the other words are text in such a document.
+                tests:
+                  - TruthyRule_Check_Yaml12Directive_ChecksOnlyTrueAndFalse
+                  - TruthyRule_Check_OtherDirective_ChecksAllWords
+
+              - id: YamlLint-TruthyRule-Yaml12End
+                title: >-
+                  The TruthyRule shall end the YAML 1.2 declaration of a document at a document end marker and not at
+                  a document start marker.
+                justification: |
+                  yamllint keeps the version for the rest of the stream until the end marker, so the same findings
+                  are given for a stream of several documents.
+                tests:
+                  - TruthyRule_Check_Yaml12Directive_EndsAtDocumentEndMarker
+
+              - id: YamlLint-TruthyRule-Comments
+                title: >-
+                  The TruthyRule shall not check the text of comments, and shall report a word that has a comment
+                  after it.
+                justification: |
+                  A comment is not a value, and it must not hide the value before it.
+                tests:
+                  - TruthyRule_Check_Comments_AreNotChecked
+
+              - id: YamlLint-TruthyRule-MultiLine
+                title: >-
+                  The TruthyRule shall report nothing for a plain scalar that spans several lines.
+                justification: |
+                  Such a scalar folds its lines into one text with spaces, which is never one of the words.
+                tests:
+                  - TruthyRule_Check_MultiLinePlainScalar_ReportsNothing
+
+              - id: YamlLint-TruthyRule-LineEndings
+                title: >-
+                  The TruthyRule shall give the same findings for carriage return and line feed line endings as
+                  for line feed line endings, and for text without a final line break.
+                justification: |
+                  The findings must not depend on the line ending of the file.
+                tests:
+                  - TruthyRule_Check_CrlfAndLf_GiveSameFindings
+                  - TruthyRule_Check_NoFinalLineBreak_ReportsLikeWithOne
+
+              - id: YamlLint-TruthyRule-Position
+                title: >-
+                  The TruthyRule shall report columns that are not shifted by a character outside the Basic
+                  Multilingual Plane in the text.
+                justification: |
+                  yamllint counts positions in characters, so such a character must not move a finding.
+                tests:
+                  - TruthyRule_Check_AstralCharacterBefore_ReportsCodePointColumn
+
+              - id: YamlLint-TruthyRule-Documents
+                title: >-
+                  The TruthyRule shall check every document of a text that has several documents, and shall report
+                  nothing for a text without content.
+                justification: |
+                  A file with several documents is checked as a whole, and an empty file is valid.
+                tests:
+                  - TruthyRule_Check_SeveralDocuments_ChecksEachOne
+                  - TruthyRule_Check_NoContent_ReportsNothing
+
+              - id: YamlLint-TruthyRule-SyntaxError
+                title: >-
+                  The TruthyRule shall check the tokens that were read before a syntax error and report nothing
+                  for a text whose scanner failed before its first tokens were settled, without throwing.
+                justification: |
+                  A file with a syntax error is still checked up to the error, and the error must not stop the
+                  linter.
+                tests:
+                  - TruthyRule_Check_TextWithSyntaxError_ChecksTokensBeforeTheError
+                  - TruthyRule_Check_FailureBeforeContent_ReportsNothing
+
+              - id: YamlLint-TruthyRule-Options
+                title: >-
+                  The TruthyRule shall allow the words true and false and check the keys when the options are not
+                  set.
+                justification: |
+                  The defaults of yamllint make the rule usable without any option.
+                tests:
+                  - TruthyRule_Create_NoOptions_CreatesRuleWithId
+                  - TruthyRule_Check_NoOptions_UsesDefaults
+
+              - id: YamlLint-TruthyRule-OptionsInvalid
+                title: >-
+                  The TruthyRule shall reject a value of the option allowed-values that is not a list of the 18
+                  words, and a value of the option check-keys that is not a boolean, naming the option.
+                justification: |
+                  A value that the rule cannot use must be reported where it was made, not replaced by a default.
+                tests:
+                  - TruthyRule_Create_AllowedValuesInvalid_ReportsOptionProblem
+                  - TruthyRule_Create_AllowedValuesValid_CreatesRule
+                  - TruthyRule_Create_CheckKeysOfWrongKind_ReportsOptionProblem
+
+              - id: YamlLint-TruthyRule-OptionsUnknown
+                title: >-
+                  The TruthyRule shall reject an option that it does not have, and report it together with the
+                  invalid options.
+                justification: |
+                  A misspelled option that is silently ignored makes the rule behave differently from what the
+                  user configured.
+                tests:
+                  - TruthyRule_Create_UnknownAndInvalidOptions_AreReportedTogether
+
+              - id: YamlLint-TruthyRule-NullDocument
+                title: >-
+                  The TruthyRule shall throw an argument null exception when the document given to it is null,
+                  when it is called.
+                justification: |
+                  A missing document is a programming error of the caller, and it must show at the call and not
+                  when the findings are read.
+                tests:
+                  - TruthyRule_Check_NullDocument_ThrowsArgumentNullException
+
+              - id: YamlLint-TruthyRule-Edit
+                title: >-
+                  The TruthyRule shall give, for each finding, the exact span of the scalar and the word that a fix
+                  writes in its place.
+                justification: |
+                  A fix must replace exactly the text of the scalar and nothing else, so the span is part of the
+                  result of the rule.
+                tests:
+                  - TruthyRule_Analyze_Finding_HasSpanAndReplacement
+                  - TruthyRule_Analyze_ApplyingEdits_LeavesNoFinding
+
+              - id: YamlLint-TruthyRule-EditWord
+                title: >-
+                  The TruthyRule shall choose as the replacement the first allowed word that has the same meaning, in
+                  the order true, True, TRUE, yes, Yes, YES, on, On, ON (and false, no, off likewise), and the tagged
+                  scalar !!bool true or !!bool false when no allowed word has that meaning.
+                justification: |
+                  The fixed file must load with the same data and must not be reported again, and a tagged boolean is
+                  never reported.
+                tests:
+                  - TruthyRule_Analyze_Replacement_IsFirstAllowedWordOfSameMeaning
+                  - TruthyRule_Analyze_Yaml12Document_ReplacesOnlyWithTrueFalseSpellings
+
+              - id: YamlLint-TruthyRule-FixWords
+                title: >-
+                  The TruthyRule shall give for each finding one fix that replaces the word with the replacement of its
+                  edit, and no other change to the text.
+                justification: |
+                  The fix has to make the word a canonical boolean while the data, the comments, and everything else
+                  stay as they are.
+                tests:
+                  - TruthyRule_Analyze_Finding_HasTheReplacementOfTheScalarAsItsEdit
+                  - TruthyRule_Fix_Words_AreReplacedByCanonicalBooleans
+
+              - id: YamlLint-TruthyRule-FixOptions
+                title: >-
+                  The TruthyRule shall write in its fix the first word of the option allowed-values that has the meaning
+                  of the word, shall leave the keys of mappings alone when check-keys is false, and shall write the
+                  tagged boolean when no allowed word has the meaning.
+                justification: |
+                  The fix has to produce what the configuration of the project asks for.
+                tests:
+                  - TruthyRule_Fix_Options_AreHonored
+
+              - id: YamlLint-TruthyRule-FixFixability
+                title: >-
+                  The TruthyRule shall state its fixability as full, in the content phase, without a relaxation of the
+                  data.
+                justification: |
+                  Every problem that the rule reports has a fix, and the help of the rule says so.
+                tests:
+                  - TruthyRule_Analyze_Contract_FullFixabilityContentPhaseAndNoRelaxation
+
+              - id: YamlLint-TruthyRule-FixNullArguments
+                title: >-
+                  The TruthyRule shall throw an argument null exception when the document or the context given to its
+                  analysis is null, when it is called.
+                justification: |
+                  A missing value is a programming error of the caller, and it must show at the call.
+                tests:
+                  - TruthyRule_Analyze_Contract_FullFixabilityContentPhaseAndNoRelaxation

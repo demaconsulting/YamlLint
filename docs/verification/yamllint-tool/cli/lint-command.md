@@ -23,6 +23,8 @@ this irrelevant.
   make the exit code 1.
 - The configuration precedence is `--config`, `--config-data`, the discovered file, the defaults.
 - The exit code is 0, 1, or 2 as documented, and failures win over `--strict` warnings.
+- With `--fix` the files are handed to the fix command after the configuration was resolved, and a configuration
+  error or a cancellation fixes no file and exits with 1.
 
 #### Test Scenarios
 
@@ -91,8 +93,13 @@ as a `file` failure without a position. This scenario is tested by
 `LintCommand_Run_MissingPathWithJson_ListsFileFailure`.
 
 **LintCommand_Run_FileWithInvalidEncoding_ReportsFailureAndExitsOne**: A file that is not UTF-8 is
-reported as a failure on stderr and the exit code is 1. This scenario is tested by
-`LintCommand_Run_FileWithInvalidEncoding_ReportsFailureAndExitsOne`.
+reported as a failure on stderr, the exit code is 1, and a second file with a problem is still linted.
+This scenario is tested by `LintCommand_Run_FileWithInvalidEncoding_ReportsFailureAndExitsOne`.
+
+**LintCommand_Run_FileWithInvalidEncodingWithJson_ListsFailureAndLintsOtherFiles**: With
+`--format json` the file that is not UTF-8 is the one `file` failure, without a position and with a
+message, the problem of the second file is in `problems`, and `summary.failures` is 1. This scenario is
+tested by `LintCommand_Run_FileWithInvalidEncodingWithJson_ListsFailureAndLintsOtherFiles`.
 
 **LintCommand_Run_WarningsOnly_ExitsZero**, **LintCommand_Run_WarningsOnlyStrict_ExitsTwo**,
 **LintCommand_Run_WarningsOnlyStrictNoWarnings_ExitsZero**,
@@ -128,3 +135,15 @@ by `LintCommand_Run_SilentWithLog_HidesConsoleOutputAndLogsReport`.
 
 **LintCommand_Run_NullContext_ThrowsArgumentNullException**: A null context is rejected. This
 scenario is tested by `LintCommand_Run_NullContext_ThrowsArgumentNullException`.
+
+**LintCommand_Run_FixOption_FixesFileInsteadOfOnlyReporting**: With `--fix`, a file with trailing spaces is
+fixed and the output reports the fix and not the problem; the exit code is 0. This scenario is tested by
+`LintCommand_Run_FixOption_FixesFileInsteadOfOnlyReporting`.
+
+**LintCommand_Run_FixOptionWithInvalidConfiguration_FixesNoFileAndExitsOne**: With `--fix` and a configuration
+with a misspelled rule, the error is on stderr, stdout is empty, the file is as it was, and the exit code is 1.
+This scenario is tested by `LintCommand_Run_FixOptionWithInvalidConfiguration_FixesNoFileAndExitsOne`.
+
+**LintCommand_RunWithCancellation_CanceledFixRun_ReportsFixCancellationAndExitsOne**: With `--fix` and a token
+that is already canceled, stderr says `The fix run was canceled.`, the exit code is 1, and the file is as it was.
+This scenario is tested by `LintCommand_RunWithCancellation_CanceledFixRun_ReportsFixCancellationAndExitsOne`.

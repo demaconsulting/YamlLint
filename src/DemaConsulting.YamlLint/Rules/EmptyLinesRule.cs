@@ -38,8 +38,13 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         accepted. The rule instance is immutable and safe for concurrent use; it is synchronous and cannot be
 ///         canceled.
 ///     </para>
+///     <para>
+///         The fix deletes the surplus blank lines of the run. When the run is part of a block scalar or of a
+///         scalar that spans lines, and deleting the lines would change its value, the fix writes the scalar as a
+///         double-quoted scalar with escaped line breaks instead.
+///     </para>
 /// </remarks>
-internal sealed class EmptyLinesRule : ILintRule
+internal sealed class EmptyLinesRule : IFixableRule
 {
     /// <summary>
     ///     The most blank lines allowed in a row inside the document.
@@ -80,37 +85,54 @@ internal sealed class EmptyLinesRule : ILintRule
         var maxStart = reader.ReadInteger("max-start", 0);
         var maxEnd = reader.ReadInteger("max-end", 0);
         return RuleCreation.FromReader(reader, () => new EmptyLinesRule(max, maxStart, maxEnd));
-    });
+    }, RuleFixability.Full);
 
     /// <inheritdoc/>
     public string Id => "empty-lines";
+
+    /// <inheritdoc/>
+    public FixPhase Phase => FixPhase.Layout;
+
+    /// <inheritdoc/>
+    public DataRelaxation Relaxation => DataRelaxation.None;
 
     /// <inheritdoc/>
     public IEnumerable<RuleFinding> Check(SourceDocument document)
     {
         // Validate eagerly: an iterator method would only throw when the sequence is first enumerated
         ArgumentNullException.ThrowIfNull(document);
-        return CheckLines(document);
+        return AnalyzeLines(document, null).Select(fix => fix.Finding);
+    }
+
+    /// <inheritdoc/>
+    public IEnumerable<RuleFix> Analyze(SourceDocument document, FixContext context)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(context);
+        return AnalyzeLines(document, context);
     }
 
     /// <summary>
-    ///     Finds the runs of blank lines that are too long.
+    ///     Finds the runs of blank lines that are too long and the edits that delete the surplus lines.
     /// </summary>
     /// <param name="document">The document to check.</param>
-    /// <returns>One finding per run that is too long, in line order.</returns>
-    private IEnumerable<RuleFinding> CheckLines(SourceDocument document)
+    /// <param name="context">The context of the fix, or <see langword="null"/> when only the findings are needed.</param>
+    /// <returns>One fix per run that is too long, in line order.</returns>
+    private IEnumerable<RuleFix> AnalyzeLines(SourceDocument document, FixContext? context)
     {
+        // The scalars that span lines are only looked at when a run is inside one
+        var fixer = context is null ? null : new ScalarTextFixer(document, context);
         var text = document.Text;
         var offset = 0;
         foreach (var line in document.Lines)
         {
             // Only a blank line that ends with a terminator can end a run
-            if (line.Text.Length == 0 && line.Terminator.Length > 0 && !ContinuesRun(text, offset))
+            if (line.Text.Length == 0 && line.Terminator.Length > 0 && !ContinuesRun(text, offset + line.Terminator.Length))
             {
-                var finding = CheckRunEnd(text, offset, line.Number);
-                if (finding is not null)
+                var fix = CheckRunEnd(text, offset, line, fixer);
+                if (fix is not null)
                 {
-                    yield return finding.Value;
+                    yield return fix.Value;
                 }
             }
 
@@ -119,15 +141,15 @@ internal sealed class EmptyLinesRule : ILintRule
     }
 
     /// <summary>
-    ///     Determines whether the line after a blank line is a blank line with the same kind of terminator, so
-    ///     that the run goes on and only its last line is reported.
+    ///     Determines whether the line after a blank line is a blank line too, whatever kind of terminator each
+    ///     has, so that the run goes on and only its last line is reported.
     /// </summary>
     /// <param name="text">The text of the document.</param>
-    /// <param name="offset">The offset of the blank line in the text.</param>
+    /// <param name="next">The offset of the line after the blank line in the text.</param>
     /// <returns><see langword="true"/> when the run continues; otherwise <see langword="false"/>.</returns>
-    private static bool ContinuesRun(string text, int offset) =>
-        text.AsSpan(offset).StartsWith("\n\n", StringComparison.Ordinal)
-        || text.AsSpan(offset).StartsWith("\r\n\r\n", StringComparison.Ordinal);
+    private static bool ContinuesRun(string text, int next) =>
+        text.AsSpan(next).StartsWith("\n", StringComparison.Ordinal)
+        || text.AsSpan(next).StartsWith("\r\n", StringComparison.Ordinal);
 
     /// <summary>
     ///     Counts the blank lines of the run that ends with the blank line at an offset and compares the count
@@ -135,24 +157,20 @@ internal sealed class EmptyLinesRule : ILintRule
     /// </summary>
     /// <param name="text">The text of the document.</param>
     /// <param name="offset">The offset of the last blank line of the run in the text.</param>
-    /// <param name="lineNumber">The number of the last blank line of the run.</param>
-    /// <returns>The finding, or <see langword="null"/> when the run is allowed.</returns>
-    private RuleFinding? CheckRunEnd(string text, int offset, int lineNumber)
+    /// <param name="last">The last blank line of the run.</param>
+    /// <param name="fixer">Keeps the value of a scalar that spans lines, or <see langword="null"/> when only the finding is needed.</param>
+    /// <returns>The fix, or <see langword="null"/> when the run is allowed.</returns>
+    private RuleFix? CheckRunEnd(string text, int offset, SourceLine last, ScalarTextFixer? fixer)
     {
         // Count the terminators in front of the line: each belongs to one line of the run, and the first of them
         // ends the line before the run
         var start = offset;
         var blankLines = 0;
-        while (start >= 2 && text[start - 2] == '\r' && text[start - 1] == '\n')
-        {
-            blankLines++;
-            start -= 2;
-        }
-
+        // One whole terminator per step, so that line feeds and carriage return pairs can alternate
         while (start >= 1 && text[start - 1] == '\n')
         {
             blankLines++;
-            start--;
+            start -= start >= 2 && text[start - 2] == '\r' ? 2 : 1;
         }
 
         var limit = _max;
@@ -176,9 +194,25 @@ internal sealed class EmptyLinesRule : ILintRule
             limit = _maxEnd;
         }
 
-        return blankLines > limit
-            ? new RuleFinding(lineNumber, 1, $"too many blank lines ({blankLines} > {limit})")
-            : null;
+        if (blankLines <= limit)
+        {
+            return null;
+        }
+
+        // The fix deletes the surplus terminators from the end of the run, which leaves the allowed number of
+        // blank lines and keeps the terminator of the line in front of the run
+        var finding = new RuleFinding(last.Number, 1, $"too many blank lines ({blankLines} > {limit})");
+        var end = offset + last.Terminator.Length;
+        var deleteFrom = end;
+        for (var surplus = blankLines - limit; surplus > 0 && deleteFrom > 0; surplus--)
+        {
+            deleteFrom -= deleteFrom >= 2 && text[deleteFrom - 2] == '\r' && text[deleteFrom - 1] == '\n' ? 2 : 1;
+        }
+
+        // The blank lines of a scalar that spans lines can be part of its value; then the scalar is written another way
+        var delete = TextEdit.Delete(deleteFrom, end);
+        var scalar = fixer?.ScalarAt(deleteFrom);
+        return scalar is null ? RuleFix.Of(finding, delete) : new RuleFix(finding, fixer!.Fix(scalar, [delete]));
     }
 
     /// <summary>

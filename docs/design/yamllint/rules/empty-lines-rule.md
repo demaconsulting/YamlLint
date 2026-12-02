@@ -9,9 +9,9 @@ lines. It limits the size of gaps inside a document and, separately, the blank l
 
 #### Data Model
 
-`EmptyLinesRule` is an internal sealed immutable class that implements `ILintRule`. It holds the three limits and
-exposes a static `RuleDescriptor` with the identifier `empty-lines`. The options are `max` (default 2), `max-start`
-(default 0), and `max-end` (default 0), each a whole number of at least 0.
+`EmptyLinesRule` is an internal sealed immutable class that implements `IFixableRule` (which extends `ILintRule`). It
+holds the three limits and exposes a static `RuleDescriptor` with the identifier `empty-lines`. The options are `max`
+(default 2), `max-start` (default 0), and `max-end` (default 0), each a whole number of at least 0.
 
 #### Key Methods
 
@@ -34,6 +34,15 @@ line has no terminator in front of it) and use `max-start` instead of `max`. (4)
 last thing in the text, use `max-end`, which wins over `max-start`; the document that consists of one terminator is
 accepted. (5) Report when the count is larger than the limit.
 
+**Analyze(document, context)**: Yields one fix for each run that `Check` reports, which returns the findings of
+`Analyze`. The edit deletes the surplus line terminators from the end of the run (a carriage return and line feed counts
+as one), so that the allowed number of blank lines is left and the terminator of the line in front of the run stays. A
+run that is inside a block scalar or a scalar that spans lines is handed to a `ScalarTextFixer` (see *LineWrapper*): the
+deletion is kept when it leaves the values of the scalars as they are (for instance the blank lines after a clipped
+block scalar), and otherwise the scalar is written as a double-quoted scalar with the same value, which has no blank
+lines. The fixes are in the layout phase, need no data relaxation, and the descriptor states the fixability full. A
+`null` document or context throws `ArgumentNullException` when the method is called.
+
 #### Error Handling
 
 Invalid options are reported as data by `Create`. A `null` document throws `ArgumentNullException`. There is no other
@@ -44,6 +53,7 @@ failure mode.
 - **RuleOptions** — `OptionReader` for the options, and `RuleCreation` for the creation result.
 - **SourceDocument** — the lines, their terminators, and the text of the document.
 - **RuleCatalog** — the `ILintRule`, `RuleFinding`, and `RuleDescriptor` contract.
+- **FixableRule** — the fixable rule contract and the edits.
 
 #### Callers
 

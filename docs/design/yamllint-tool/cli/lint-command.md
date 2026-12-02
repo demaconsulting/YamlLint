@@ -4,11 +4,13 @@
 
 #### Purpose
 
-`LintCommand` runs the default action of the tool: it lints files. It is glue between the
+`LintCommand` runs the default action of the tool: it lints files, or, with `--fix`, hands the files to
+the fix command. It is glue between the
 command-line options of a `Context` and the `DemaConsulting.YamlLint` library: it decides which
 configuration the user asked for, calls the library, reports failures, hands the result to
 `ProblemFormatter`, and maps the outcome to an exit code. It contains **no linting logic**: file
-discovery, ignore patterns, rules, directives, and problem ordering are all done by the library.
+discovery, ignore patterns, rules, directives, and problem ordering are all done by the library. The
+fixing is done by `FixCommand`, which this unit calls with the resolved settings.
 
 #### Data Model
 
@@ -32,7 +34,8 @@ that ignore patterns are relative to, and the diagnostics.
   or 2.
 
 Runs the asynchronous library calls to completion and catches `OperationCanceledException`, which
-it reports with `context.WriteError("The lint run was canceled.")`. **Run** is the same with a token
+it reports with `context.WriteError("The lint run was canceled.")`, or, when `--fix` is set, with
+`context.WriteError("The fix run was canceled.")`. **Run** is the same with a token
 that is never canceled.
 
 Algorithm:
@@ -49,10 +52,14 @@ Algorithm:
    nothing to stdout), and stop. The exit code is 1.
 3. With `--list-files`, call `FileSelector.Select` with the paths, the `yaml-files` and `ignore`
    settings, and the root, print the display paths with `ProblemFormatter.WriteFileList`, and write
-   each selection failure to stderr. Stop.
-4. Otherwise call `YamlLinter.LintFilesAsync` with the paths (the working directory when none),
+   each selection failure to stderr. Stop. (`--fix` and `--list-files` cannot be combined; `Context`
+   rejects the combination.)
+4. With `--fix`, call `FixCommand.RunAsync` with the context, the settings, the working directory, and the
+   root, and stop; the configuration is resolved and its errors are reported as for a lint run, so a
+   configuration error fixes no file.
+5. Otherwise call `YamlLinter.LintFilesAsync` with the paths (the working directory when none),
    the settings, the working directory, and the root.
-5. Write each failure of the result to stderr (`path: message`), compute the exit code, call
+6. Write each failure of the result to stderr (`path: message`), compute the exit code, call
    `ProblemFormatter.Write`, write the note "No YAML files were found" when nothing was checked and
    nothing failed, and request the exit code.
 
@@ -80,9 +87,12 @@ library would propagate to `Program.Main`, which reports it as an expected error
   `YamlLintSettings`, `FileSelector`, `YamlLinter`, `LintFilesRequest`, and `LintResult`.
 - **Context** — options, `WriteError`, `WriteNote`, and `RequestExitCode`.
 - **ProblemFormatter** — writes the report and the file list.
+- **FixCommand** — runs the fix when `--fix` is set.
 - **HelpCommand** — `ToolName`, for the help pointers in messages.
 
 #### Callers
 
 - **Program** — `Program.RunWithCancellation` calls `LintCommand.RunWithCancellation` when no
   version, help, or validate flag is set.
+- **FixCommand** — calls `DetermineExitCode`, so that a fix run maps its remaining problems to the exit code
+  as a lint run does.

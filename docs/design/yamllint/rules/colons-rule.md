@@ -10,10 +10,11 @@ its colon, makes a mapping hard to read, and one style for the whole project kee
 
 #### Data Model
 
-`ColonsRule` is an internal sealed class that implements `ILintRule`. Its state is the two limits `max-spaces-before`
-(default 0) and `max-spaces-after` (default 1), both whole numbers of at least -1, where -1 switches that check off, so
-the instance is immutable. It exposes a static `RuleDescriptor` with the identifier `colons` that the catalog lists.
-The rule reads the token view of the document (`SourceDocument.Tokens`); it does not read lines.
+`ColonsRule` is an internal sealed class that implements `IFixableRule` (which extends `ILintRule`). Its state is the
+two limits `max-spaces-before` (default 0) and `max-spaces-after` (default 1), both whole numbers of at least -1, where
+-1 switches that check off, so the instance is immutable. It exposes a static `RuleDescriptor` with the identifier
+`colons` that the catalog lists. The rule reads the token view of the document (`SourceDocument.Tokens`); it does not
+read lines.
 
 #### Key Methods
 
@@ -41,6 +42,16 @@ Every other kind of neighbor is measured in the same way, so an anchor, a tag, a
 indicator, and a flow collection as key or value need no special case, and the colons of flow mappings are checked like
 those of block mappings. The findings follow the output of yamllint 1.38.
 
+**Analyze(document, context)**: Yields one fix for each finding that `Check` reports, which returns the findings of
+`Analyze`. The gaps are measured by `TokenSpacing.Evaluate`, which gives the finding together with the edit that
+replaces the gap by the allowed number of spaces, so a gap with too many spaces gets `max-spaces-before` or
+`max-spaces-after` spaces. The single space before the colon of an alias key is not touched, as the check does not
+report it. When the gap behind a question mark, or behind a colon that starts a value, shrinks and a block collection
+starts behind it, `FixEdits.WithReindent` adds the edits that move the lines of that collection to the left by the same
+number of characters, because they are indented relative to its first entry. The fixes are in the layout phase, need no
+data relaxation, and the descriptor states the fixability full. A `null` document or context throws
+`ArgumentNullException` when the method is called.
+
 #### Error Handling
 
 An invalid option is data returned by `Create`. A `null` document throws `ArgumentNullException` when `Check` is
@@ -54,6 +65,7 @@ delivered before it stopped.
 - **TokenStream** — the kinds, extents, and positions of the tokens and the limit of the tokens that may be checked.
 - **TokenSpacing** — the measurement of the gap between two tokens.
 - **RuleCatalog** — the `ILintRule`, `RuleFinding`, and `RuleDescriptor` contract.
+- **FixableRule** and **FixEdits** — the fixable rule contract, the edits, and the reindentation of a block.
 
 #### Callers
 

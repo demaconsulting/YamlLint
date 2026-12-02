@@ -37,7 +37,17 @@ public class DocumentLinterTests
     /// <param name="ruleIds">The rules to enable.</param>
     /// <returns>The settings.</returns>
     private static YamlLintSettings Enabling(params string[] ruleIds) =>
-        ruleIds.Aggregate(new YamlLintSettings(), (settings, id) => settings.WithRule(id, RuleSettings.Enable()));
+        ruleIds.Aggregate(
+            new YamlLintSettings(),
+            (settings, id) => settings.WithRule(id, RuleSettings.Enable(RuleLevel.Error, SampleOptions.GetValueOrDefault(id, []))));
+
+    /// <summary>
+    ///     The options that a rule needs before it reports anything, because its defaults allow everything.
+    /// </summary>
+    private static readonly Dictionary<string, (string Name, OptionValue Value)[]> SampleOptions = new(StringComparer.Ordinal)
+    {
+        ["float-values"] = [("forbid-inf", OptionValue.Boolean(true))]
+    };
 
     /// <summary>
     ///     Lints a text with the given settings.
@@ -89,22 +99,6 @@ public class DocumentLinterTests
     }
 
     /// <summary>
-    ///     Validates that an enabled rule that is not implemented is accepted and not checked.
-    /// </summary>
-    [Fact]
-    public void DocumentLinter_Configure_EnabledRuleNotImplemented_IsSkipped()
-    {
-        // Arrange: settings that enable a rule that this version does not check
-        var settings = new YamlLintSettings().WithRule("anchors", RuleSettings.Enable());
-
-        // Act: configure
-        var rules = DocumentLinter.Configure(settings);
-
-        // Assert: no rule is configured and no exception is thrown
-        Assert.Empty(rules);
-    }
-
-    /// <summary>
     ///     Validates that invalid options of several rules are all listed in one exception.
     /// </summary>
     [Fact]
@@ -150,7 +144,7 @@ public class DocumentLinterTests
         var problems = Lint(text, settings);
 
         // Assert: the problem carries everything
-        Assert.Equal([new LintProblem("a.yaml", 1, 5, RuleLevel.Warning, "trailing-spaces", "trailing spaces")], problems);
+        Assert.Equal([new LintProblem("a.yaml", 1, 5, RuleLevel.Warning, "trailing-spaces", "trailing spaces", Fixable: true)], problems);
     }
 
     /// <summary>
@@ -170,8 +164,17 @@ public class DocumentLinterTests
         ("comments-indentation", "a: 1\n # c\n", 2, 2, "comment not indented like content"),
         ("commas", "[a,  b]\n", 1, 5, "too many spaces after comma"),
         ("hyphens", "-   a\n", 1, 4, "too many spaces after hyphen"),
+        ("indentation", "a:\n  b:\n     c: 1\n", 3, 6, "wrong indentation: expected 4 but found 5"),
         ("document-start", "a: 1\n", 1, 1, "missing document start \"---\""),
-        ("document-end", "---\na: 1\n", 2, 1, "missing document end \"...\"")
+        ("document-end", "---\na: 1\n", 2, 1, "missing document end \"...\""),
+        ("truthy", "a: yes\n", 1, 4, "truthy value should be one of [false, true]"),
+        ("octal-values", "a: 010\n", 1, 7, "forbidden implicit octal value \"010\""),
+        ("float-values", "a: .inf\n", 1, 4, "forbidden infinite value \".inf\""),
+        ("empty-values", "a:\n", 1, 3, "empty value in block mapping"),
+        ("anchors", "- *a\n", 1, 3, "found undeclared alias \"a\""),
+        ("key-duplicates", "a: 1\na: 2\n", 2, 1, "duplication of key \"a\" in mapping"),
+        ("key-ordering", "b: 1\na: 2\n", 2, 1, "wrong ordering of key \"a\" in mapping"),
+        ("quoted-strings", "a: b\n", 1, 4, "string value is not quoted with any quotes")
     ];
 
     /// <summary>
@@ -206,8 +209,13 @@ public class DocumentLinterTests
         // Act: lint the sample that violates it
         var problems = Lint(text, Enabling(ruleId));
 
-        // Assert: exactly one problem with every field set
-        Assert.Equal([new LintProblem("a.yaml", line, column, RuleLevel.Error, ruleId, message)], problems);
+        // Assert: exactly one problem, of the rule that the text violates, with the level of the settings; the problem is
+        // fixable when its rule has a fix for it (not for an undeclared alias or a forbidden infinite value)
+        var fixable = RuleCatalog.GetFixability(ruleId) != RuleFixability.None
+            && !message.Contains("undeclared", StringComparison.Ordinal)
+            && !message.Contains("infinite", StringComparison.Ordinal)
+            && !message.Contains("not a number", StringComparison.Ordinal);
+        Assert.Equal([new LintProblem("a.yaml", line, column, RuleLevel.Error, ruleId, message, Fixable: fixable)], problems);
     }
 
     /// <summary>
@@ -232,13 +240,13 @@ public class DocumentLinterTests
     public void DocumentLinter_Lint_AllImplementedRulesEnabled_EachReportsItsOwnProblem()
     {
         // Arrange: a text that breaks every implemented rule once
-        var text = "a  : 1 \r\n" + "b: " + new string('x', 40) + " " + new string('y', 40) + "\r\n\r\n\r\n\r\nc: [x,  y]\r\nd:\r\n  -   z\r\ng: 1 #c\r\n # d\r\ne: { x: 1}\r\nf: [ y]";
+        var text = "a  : 1 \r\n" + "b: " + new string('x', 40) + " " + new string('y', 40) + "\r\n\r\n\r\n\r\nc: [x,  y]\r\nd:\r\n  -   z\r\ng: 1 #c\r\n # d\r\ne: { x: 1}\r\nf: [ y]\r\nn: yes\r\no: 010\r\np: .inf\r\nq:\r\nk:\r\n  l:\r\n     m: 1\r\nh: *q\r\na: 2";
         var settings = Enabling([.. RuleCatalog.ImplementedRuleIds]);
 
         // Act: lint
         var problems = Lint(text, settings);
 
-        // Assert: the problems of all fourteen rules are present
+        // Assert: the problems of all implemented rules are present
         Assert.Equal(
             [.. RuleCatalog.ImplementedRuleIds.Order(StringComparer.Ordinal)],
             problems.Select(p => p.RuleId).Distinct().Order(StringComparer.Ordinal));
@@ -542,5 +550,243 @@ public class DocumentLinterTests
             () => Assert.Throws<ArgumentNullException>(() => DocumentLinter.Lint(null!, "a.yaml", null, rules)),
             () => Assert.Throws<ArgumentNullException>(() => DocumentLinter.Lint(document, null!, null, rules)),
             () => Assert.Throws<ArgumentNullException>(() => DocumentLinter.Lint(document, "a.yaml", null, null!)));
+    }
+
+    /// <summary>
+    ///     Analyzes a text with the given settings.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="settings">The settings.</param>
+    /// <param name="ignorePath">The path that ignore patterns are matched against.</param>
+    /// <returns>The analysis.</returns>
+    private static DocumentAnalysis AnalyzeText(string text, YamlLintSettings settings, string? ignorePath = "a.yaml") =>
+        DocumentLinter.Analyze(SourceDocument.Create(text), "a.yaml", ignorePath, DocumentLinter.Configure(settings));
+
+    /// <summary>
+    ///     Creates settings that enable the trailing-spaces rule and a braces rule that forbids flow mappings, which has no fix.
+    /// </summary>
+    /// <returns>The settings.</returns>
+    private static YamlLintSettings TrailingSpacesAndForbiddenBraces() =>
+        Enabling("trailing-spaces").WithRule("braces", RuleSettings.Enable(RuleLevel.Error, ("forbid", OptionValue.Boolean(true))));
+
+    /// <summary>
+    ///     Validates that the problems of an analysis are the problems that a lint reports.
+    /// </summary>
+    [Fact]
+    public void DocumentLinter_Analyze_Problems_AreTheProblemsOfLint()
+    {
+        // Arrange: a document with problems of a fixable rule, of a rule without a fix, and of the syntax check, with the default rules
+        const string text = "a: {b: 1}  \nc:   [1, 2\n";
+        var rules = DocumentLinter.Configure(YamlLintSettings.Default);
+        var document = SourceDocument.Create(text);
+
+        // Act: lint and analyze
+        var linted = DocumentLinter.Lint(document, "a.yaml", "a.yaml", rules);
+        var analysis = DocumentLinter.Analyze(document, "a.yaml", "a.yaml", rules);
+
+        // Assert: the same problems in the same order, and some are there
+        Assert.Multiple(
+            () => Assert.NotEmpty(linted),
+            () => Assert.Equal(linted, analysis.Problems));
+    }
+
+    /// <summary>
+    ///     Validates that a problem is fixable, and has a fix, exactly when its rule has a fix for it.
+    /// </summary>
+    [Fact]
+    public void DocumentLinter_Analyze_FixableProblem_IsMarkedAndHasFix()
+    {
+        // Arrange: a line with a trailing space and a flow mapping that a rule forbids
+        const string text = "a: {b: 1}  \n";
+
+        // Act: analyze
+        var analysis = AnalyzeText(text, TrailingSpacesAndForbiddenBraces());
+
+        // Assert: the trailing space is fixable and has one fix, the forbidden mapping is not fixable and has none
+        var fix = Assert.Single(analysis.Fixes);
+        Assert.Multiple(
+            () => Assert.Equal(["braces", "trailing-spaces"], analysis.Problems.Select(p => p.RuleId)),
+            () => Assert.Equal([false, true], analysis.Problems.Select(p => p.Fixable)),
+            () => Assert.Equal("trailing-spaces", fix.Rule.Id),
+            () => Assert.Contains(fix.Problem, analysis.Problems),
+            () => Assert.True(fix.Problem.Fixable),
+            () => Assert.NotEmpty(fix.Fix.Edits),
+            () => Assert.False(analysis.HasSyntaxError));
+    }
+
+    /// <summary>
+    ///     Validates that a finding of a fixable rule that has no fix is not fixable and has no planned fix.
+    /// </summary>
+    [Fact]
+    public void DocumentLinter_Analyze_FindingWithoutFix_IsNotFixableAndHasNoPlannedFix()
+    {
+        // Arrange: a flow mapping that the rule forbids, which cannot be fixed without rewriting it
+        var text = Yaml.Lines("a: {b: 1}");
+        var settings = new YamlLintSettings().WithRule("braces", RuleSettings.Enable(RuleLevel.Error, ("forbid", OptionValue.Boolean(true))));
+
+        // Act: analyze
+        var analysis = AnalyzeText(text, settings);
+
+        // Assert: the problem is reported, marked as not fixable, and there is no fix
+        var problem = Assert.Single(analysis.Problems);
+        Assert.Multiple(
+            () => Assert.Equal("braces", problem.RuleId),
+            () => Assert.False(problem.Fixable),
+            () => Assert.Empty(analysis.Fixes));
+    }
+
+    /// <summary>
+    ///     Validates that a document with a syntax error has no fixes and no fixable problems, although its rules have problems with fixes.
+    /// </summary>
+    [Fact]
+    public void DocumentLinter_Analyze_SyntaxError_HasNoFixesAndNoFixableProblems()
+    {
+        // Arrange: a document with a syntax error and a trailing space
+        var text = Yaml.Lines("a: [1, 2" + Yaml.Spaces(1), "b: 3");
+
+        // Act: analyze with a rule that would fix the space
+        var analysis = AnalyzeText(text, Enabling("trailing-spaces"));
+
+        // Assert: the syntax error and the space are reported, but nothing is fixable
+        Assert.Multiple(
+            () => Assert.True(analysis.HasSyntaxError),
+            () => Assert.Empty(analysis.Fixes),
+            () => Assert.Contains(analysis.Problems, problem => problem.RuleId == "syntax"),
+            () => Assert.Contains(analysis.Problems, problem => problem.RuleId == "trailing-spaces"),
+            () => Assert.All(analysis.Problems, problem => Assert.False(problem.Fixable)));
+    }
+
+    /// <summary>
+    ///     Validates that a valid document does not report a syntax error.
+    /// </summary>
+    [Fact]
+    public void DocumentLinter_Analyze_ValidDocument_HasNoSyntaxError()
+    {
+        // Arrange: a valid document
+        // Act: analyze
+        var analysis = AnalyzeText("a: 1\n", Enabling("trailing-spaces"));
+
+        // Assert: no syntax error
+        Assert.False(analysis.HasSyntaxError);
+    }
+
+    /// <summary>
+    ///     Validates that a disable-file directive gives an empty analysis, a syntax error of the file included.
+    /// </summary>
+    [Fact]
+    public void DocumentLinter_Analyze_DisableFile_GivesEmptyAnalysis()
+    {
+        // Arrange: a disabled file with a syntax error and a trailing space
+        var text = Yaml.Lines("# yamllint disable-file", "a: [1, 2" + Yaml.Spaces(1));
+
+        // Act: analyze
+        var analysis = AnalyzeText(text, Enabling("trailing-spaces"));
+
+        // Assert: no problem, no fix, and no syntax error
+        Assert.Multiple(
+            () => Assert.Empty(analysis.Problems),
+            () => Assert.Empty(analysis.Fixes),
+            () => Assert.False(analysis.HasSyntaxError));
+    }
+
+    /// <summary>
+    ///     Validates that a finding that a directive disables gives neither a problem nor a fix.
+    /// </summary>
+    [Fact]
+    public void DocumentLinter_Analyze_DirectiveDisabledFinding_GivesNoProblemAndNoFix()
+    {
+        // Arrange: a trailing space inside a disabled block and one after it
+        var text = Yaml.Lines(
+            "# yamllint disable rule:trailing-spaces",
+            "a: 1" + Yaml.Spaces(1),
+            "# yamllint enable rule:trailing-spaces",
+            "b: 2" + Yaml.Spaces(1));
+
+        // Act: analyze
+        var analysis = AnalyzeText(text, Enabling("trailing-spaces"));
+
+        // Assert: only the line after the block has a problem and a fix
+        var problem = Assert.Single(analysis.Problems);
+        var fix = Assert.Single(analysis.Fixes);
+        Assert.Multiple(
+            () => Assert.Equal(4, problem.Line),
+            () => Assert.Equal(4, fix.Problem.Line),
+            () => Assert.True(problem.Fixable));
+    }
+
+    /// <summary>
+    ///     Validates that the ignore patterns of a rule remove its problems and its fixes for a path.
+    /// </summary>
+    /// <param name="ignorePath">The path that the ignore patterns are matched against.</param>
+    /// <param name="expectedProblems">The number of problems that remain.</param>
+    [Theory]
+    [InlineData("generated/a.yaml", 0)]
+    [InlineData("src/a.yaml", 1)]
+    [InlineData(null, 1)]
+    public void DocumentLinter_Analyze_RuleIgnorePattern_SkipsRuleAndItsFixes(string? ignorePath, int expectedProblems)
+    {
+        // Arrange: the trailing-spaces rule with an ignore pattern for the folder generated
+        var settings = new YamlLintSettings()
+            .WithRule("trailing-spaces", RuleSettings.Enable() with { Ignore = IgnorePatternSet.Parse("generated/") });
+
+        // Act: analyze a line with a trailing space for the path
+        var analysis = AnalyzeText(Yaml.Lines("a: 1" + Yaml.Spaces(1)), settings, ignorePath);
+
+        // Assert: the problem and its fix are there unless the path is ignored; a file outside the root is never ignored
+        Assert.Multiple(
+            () => Assert.Equal(expectedProblems, analysis.Problems.Count),
+            () => Assert.Equal(expectedProblems, analysis.Fixes.Count));
+    }
+
+    /// <summary>
+    ///     Validates that the fixes come in the order of the rules, not in the order of the problems.
+    /// </summary>
+    [Fact]
+    public void DocumentLinter_Analyze_Fixes_AreInRuleOrder()
+    {
+        // Arrange: a trailing space on the first line and extra spaces after a colon on the second line
+        var text = Yaml.Lines("a: 1" + Yaml.Spaces(2), "b:" + Yaml.Spaces(3) + "2");
+
+        // Act: analyze with both rules
+        var analysis = AnalyzeText(text, Enabling("trailing-spaces", "colons"));
+
+        // Assert: the problems are in line order and the fixes in the order of the rule catalog
+        Assert.Multiple(
+            () => Assert.Equal(["trailing-spaces", "colons"], analysis.Problems.Select(p => p.RuleId)),
+            () => Assert.Equal(["colons", "trailing-spaces"], analysis.Fixes.Select(fix => fix.Rule.Id)));
+    }
+
+    /// <summary>
+    ///     Validates that a document without a problem has an empty analysis.
+    /// </summary>
+    [Fact]
+    public void DocumentLinter_Analyze_CleanDocument_HasNoProblemsAndNoFixes()
+    {
+        // Arrange: a clean document
+        // Act: analyze
+        var analysis = AnalyzeText("a: 1\n", TrailingSpacesAndForbiddenBraces());
+
+        // Assert: nothing is found
+        Assert.Multiple(
+            () => Assert.Empty(analysis.Problems),
+            () => Assert.Empty(analysis.Fixes),
+            () => Assert.False(analysis.HasSyntaxError));
+    }
+
+    /// <summary>
+    ///     Validates that null arguments of the analysis are rejected.
+    /// </summary>
+    [Fact]
+    public void DocumentLinter_Analyze_NullArguments_ThrowArgumentNullException()
+    {
+        // Arrange: a valid document and rules
+        var document = SourceDocument.Create("a: 1\n");
+        var rules = DocumentLinter.Configure(new YamlLintSettings());
+
+        // Act and assert: each null argument is rejected
+        Assert.Multiple(
+            () => Assert.Throws<ArgumentNullException>(() => DocumentLinter.Analyze(null!, "a.yaml", null, rules)),
+            () => Assert.Throws<ArgumentNullException>(() => DocumentLinter.Analyze(document, null!, null, rules)),
+            () => Assert.Throws<ArgumentNullException>(() => DocumentLinter.Analyze(document, "a.yaml", null, null!)));
     }
 }

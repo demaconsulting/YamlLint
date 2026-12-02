@@ -134,9 +134,47 @@ internal sealed class TokenStream
             ? null
             : new TokenFailure(document.GetPosition(Math.Clamp(failureIndex, 0, text.Length)), failureMessage);
 
+        EnforceOrder(document, tokens);
         var checkedCount = CountChecked(tokens.Count, failure is not null);
         var readComments = ReadComments(document, tokens, comments, checkedCount);
         return new TokenStream(tokens.AsReadOnly(), readComments.AsReadOnly(), failure);
+    }
+
+    /// <summary>
+    ///     Makes the start offsets of the tokens non-decreasing.
+    /// </summary>
+    /// <remarks>
+    ///     The scanner can give the empty simple key of a mapping entry that has no key (<c>: value</c>) the position
+    ///     where an earlier simple key was possible, which is before the token that precedes it. Such a key is put at
+    ///     the start of the token that follows it, where the key is in the text.
+    /// </remarks>
+    /// <param name="document">The document that was scanned.</param>
+    /// <param name="tokens">The mapped tokens, replaced in place where a token starts before the one before it.</param>
+    private static void EnforceOrder(SourceDocument document, List<SourceToken> tokens)
+    {
+        for (var i = 1; i < tokens.Count; i++)
+        {
+            var floor = tokens[i - 1].Start.Index;
+            var token = tokens[i];
+            if (token.Start.Index >= floor)
+            {
+                continue;
+            }
+
+            // The next token that starts at or after the floor gives the position; the end of the text is the last resort
+            var index = floor;
+            for (var j = i + 1; j < tokens.Count; j++)
+            {
+                if (tokens[j].Start.Index >= floor)
+                {
+                    index = tokens[j].Start.Index;
+                    break;
+                }
+            }
+
+            var end = Math.Max(index, token.End.Index);
+            tokens[i] = new SourceToken(token.Kind, document.GetPosition(index), document.GetPosition(end), token.ScalarStyle, token.Value);
+        }
     }
 
     /// <summary>
@@ -182,10 +220,10 @@ internal sealed class TokenStream
             failureIndex = (int)exception.Start.Index;
             failureMessage = exception.Message;
         }
-        catch (InvalidOperationException exception)
+        catch (Exception exception) when (TokenFailure.IsParserFailure(exception))
         {
-            // This failure carries no position: the end of the last token that was read is where the text
-            // stopped making sense
+            // This failure carries no position (an InvalidOperationException, or an argument exception for a tag
+            // that is not a URI): the end of the last token that was read is where the text stopped making sense
             failureIndex = scanned.Count == 0 ? 0 : (int)scanned[^1].End.Index;
             failureMessage = exception.Message;
         }
@@ -205,6 +243,7 @@ internal sealed class TokenStream
         var start = Math.Clamp((int)token.Start.Index, 0, length);
         var end = Math.Clamp((int)token.End.Index, start, length);
         var style = TokenScalarStyle.None;
+        var value = string.Empty;
         TokenKind kind;
         switch (token)
         {
@@ -262,24 +301,28 @@ internal sealed class TokenStream
             case Value:
                 kind = TokenKind.Value;
                 break;
-            case AnchorAlias:
+            case AnchorAlias alias:
                 kind = TokenKind.Alias;
+                value = alias.Value.Value;
                 break;
-            case Anchor:
+            case Anchor anchor:
                 kind = TokenKind.Anchor;
+                value = anchor.Value.Value;
                 break;
-            case Tag:
+            case Tag tag:
                 kind = TokenKind.Tag;
+                value = tag.Handle + tag.Suffix;
                 break;
             case YamlDotNet.Core.Tokens.Scalar scalar:
                 kind = TokenKind.Scalar;
                 style = MapStyle(scalar.Style);
+                value = scalar.Value;
                 break;
             default:
                 return null;
         }
 
-        return new SourceToken(kind, document.GetPosition(start), document.GetPosition(end), style);
+        return new SourceToken(kind, document.GetPosition(start), document.GetPosition(end), style, value);
     }
 
     /// <summary>

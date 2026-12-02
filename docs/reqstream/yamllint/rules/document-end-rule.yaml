@@ -145,3 +145,53 @@ sections:
                   the findings are read.
                 tests:
                   - DocumentEndRule_Check_NullDocument_ThrowsArgumentNullException
+
+              - id: YamlLint-DocumentEndRule-FixInsert
+                title: >-
+                  The DocumentEndRule shall give for a document without an end marker one fix that inserts the marker
+                  on a line of its own in front of the next start marker, or at the end of the text after a line break
+                  that it adds when the text lacks one, and no fix for a document that has one.
+                justification: |
+                  The marker belongs at the end of the document, and the content must not move.
+                tests:
+                  - DocumentEndRule_Analyze_MarkerMissingAtEndOfText_AppendsIt
+                  - DocumentEndRule_Analyze_MarkerMissingBeforeNextDocument_InsertsItInFrontOfTheStartMarker
+                  - DocumentEndRule_Analyze_Documents_AreGivenAnEndMarkerOnlyWhenTheyLackOne
+                  - DocumentEndRule_Fix_MarkerMissing_IsAdded
+
+              - id: YamlLint-DocumentEndRule-FixRemove
+                title: >-
+                  The DocumentEndRule shall give for a forbidden end marker one fix that removes the marker, and no fix
+                  for a document without one.
+                justification: |
+                  Removing the marker is all that the rule asks for.
+                tests:
+                  - DocumentEndRule_Analyze_ForbiddenMarker_IsDeleted
+                  - DocumentEndRule_Analyze_ForbiddenAndNoMarker_ReturnsNoFixes
+                  - DocumentEndRule_Fix_ForbiddenMarker_IsRemoved
+
+              - id: YamlLint-DocumentEndRule-FixSeparators
+                title: >-
+                  The DocumentEndRule shall leave a marker alone that ends a document in front of a document without a
+                  start marker, because removing it would change the data.
+                justification: |
+                  A fix must not change what the file loads to, and such a marker is needed.
+                tests:
+                  - DocumentEndRule_Fix_ForbiddenMarkerBeforeBareDocument_IsRefused
+
+              - id: YamlLint-DocumentEndRule-FixFixability
+                title: >-
+                  The DocumentEndRule shall state its fixability as partial.
+                justification: |
+                  A forbidden marker that is needed is left for the user, and the help of the rule says so.
+                tests:
+                  - DocumentEndRule_Analyze_Contract_PhaseRelaxationAndNullArguments
+
+              - id: YamlLint-DocumentEndRule-FixNullArguments
+                title: >-
+                  The DocumentEndRule shall throw an argument null exception when the document or the context given
+                  to its analysis is null, when it is called.
+                justification: |
+                  A missing value is a programming error of the caller, and it must show at the call.
+                tests:
+                  - DocumentEndRule_Analyze_Contract_PhaseRelaxationAndNullArguments

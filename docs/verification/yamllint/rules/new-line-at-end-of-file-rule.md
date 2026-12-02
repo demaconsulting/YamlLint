@@ -20,6 +20,8 @@ N/A - standard test environment.
   line of only spaces and a single line.
 - Columns count code points; a final lone carriage return is not a terminator.
 - An option is reported as unknown; a `null` document is rejected.
+- The fix appends the line terminator that the document uses to a text that lacks a final one, never changes the data,
+  and the rule states the fixability full.
 
 #### Test Scenarios
 
@@ -49,3 +51,22 @@ return without a line feed is not a terminator, and the column counts code point
 **NewLineAtEndOfFileRule_Create_Options_AcceptsNoneAndRejectsAny**: No options create the rule, any option is
 reported as unknown, and a `null` document is rejected. This scenario is tested by
 `NewLineAtEndOfFileRule_Create_Options_AcceptsNoneAndRejectsAny`.
+
+**NewLineAtEndOfFileRule_Analyze_MissingFinalTerminator_AppendsTheContextTerminator**: A text without a final terminator
+has one fix that appends the terminator of the context, the terminator that the document uses is the one that is
+written, and a text with a final terminator has no fix. This scenario is tested by
+`NewLineAtEndOfFileRule_Analyze_MissingFinalTerminator_AppendsTheContextTerminator`,
+`NewLineAtEndOfFileRule_Analyze_ContextOfDocument_UsesTheDocumentsTerminator`,
+`NewLineAtEndOfFileRule_Analyze_FinalTerminatorPresent_ReturnsNoFixes`, and
+`NewLineAtEndOfFileRule_Fix_MissingFinalTerminator_IsAppended`.
+
+**NewLineAtEndOfFileRule_Fix_BlockScalarAtEndOfText_IsWrittenAsQuotedScalar**: A text that ends in a block scalar whose
+value the final line break would change is fixed by writing the scalar as a double-quoted scalar, and one whose value
+does not change keeps its form. This scenario is tested by
+`NewLineAtEndOfFileRule_Fix_BlockScalarAtEndOfText_IsWrittenAsQuotedScalar`,
+`NewLineAtEndOfFileRule_Fix_StrippedBlockScalarAtEndOfText_KeepsItsForm`, and
+`NewLineAtEndOfFileRule_Fix_MultiLineScalarAtEndOfText_KeepsItsForm`.
+
+**NewLineAtEndOfFileRule_Analyze_Contract_PhaseRelaxationAndNullArguments**: The fix is in the layout phase without a
+data relaxation, the descriptor states the fixability full, and a null document or context is rejected by the call. This
+scenario is tested by `NewLineAtEndOfFileRule_Analyze_Contract_PhaseRelaxationAndNullArguments`.

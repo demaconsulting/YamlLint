@@ -36,6 +36,9 @@ N/A - standard test environment.
 - Line feed and carriage return line feed endings, a missing final line break, astral characters, and several
   documents give the expected findings.
 - A syntax error does not stop the rule from checking the text before it, and a `null` document is rejected.
+- The fix replaces a gap inside a flow collection by the allowed spaces where the tokens share a line, honors the
+  options and the limits for an empty collection, reports a forbidden collection without a fix, and leaves collections
+  of the other kind alone.
 
 #### Test Scenarios
 
@@ -164,3 +167,34 @@ with invalid ones, and the message lists the options that the rule has. This sce
 **FlowCollectionRule_Check_NullDocument_ThrowsArgumentNullException**: A null document is rejected when the rule is
 called, not when the findings are read. This scenario is tested by
 `FlowCollectionRule_Check_NullDocument_ThrowsArgumentNullException`.
+
+**FlowCollectionRule_Analyze_SpacesInside_AreDeletedByDefault**: By default the spaces inside a collection are deleted,
+with one fix for each gap. This scenario is tested by `FlowCollectionRule_Analyze_SpacesInside_AreDeletedByDefault` and
+`FlowCollectionRule_Fix_SpacesInside_AreRemoved`.
+
+**FlowCollectionRule_Analyze_Options_SetTheTargetSpaces**: The options decide the width that the fix produces, and the
+limits for an empty collection apply to a collection with nothing inside. This scenario is tested by
+`FlowCollectionRule_Analyze_Options_SetTheTargetSpaces`,
+`FlowCollectionRule_Analyze_EmptyCollection_UsesTheEmptyOptions`, and `FlowCollectionRule_Fix_Options_AreHonored`.
+
+**FlowCollectionRule_Fix_SpacesBehindTrailingComma_RemoveTheCommaToo**: Spaces between a trailing comma and the closing
+token are replaced together with the comma by the allowed spaces, the comma stays when one space is allowed, and a
+trailing comma without spaces or before a line break is not a finding. This scenario is tested by
+`FlowCollectionRule_Fix_SpacesBehindTrailingComma_RemoveTheCommaToo`,
+`FlowCollectionRule_Fix_OneSpaceInsideAllowed_KeepsTheTrailingComma`, and
+`FlowCollectionRule_Fix_TooManySpacesBehindTrailingCommaWithOneAllowed_KeepsOneSpaceAndTheComma`.
+
+**FlowCollectionRule_Analyze_Forbidden_HasNoEdit**: A forbidden collection is reported without an edit, before the
+findings about its spaces, and stays in the text. This scenario is tested by
+`FlowCollectionRule_Analyze_Forbidden_HasNoEdit`,
+`FlowCollectionRule_Analyze_ForbiddenWithSpaces_ReportsTheForbiddenFindingFirstWithoutEdit`, and
+`FlowCollectionRule_Fix_Forbidden_StaysAndRemainsAsUnfixableProblem`.
+
+**FlowCollectionRule_Analyze_MultiLineCollection_IsFixedOnlyWhereTheTokensShareALine**: A collection that spans lines is
+fixed only where two tokens share a line, and a collection of the other kind inside it is not touched. This scenario is
+tested by `FlowCollectionRule_Analyze_MultiLineCollection_IsFixedOnlyWhereTheTokensShareALine` and
+`FlowCollectionRule_Analyze_OtherKindInside_IsNotTouched`.
+
+**FlowCollectionRule_Analyze_Contract_PhaseRelaxationAndNullArguments**: The fixes are in the layout phase without a
+data relaxation, and a null document or context is rejected by the call. This scenario is tested by
+`FlowCollectionRule_Analyze_Contract_PhaseRelaxationAndNullArguments`.

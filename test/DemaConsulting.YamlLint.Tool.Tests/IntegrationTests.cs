@@ -50,6 +50,334 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Test that the help flag lists the fix options.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_HelpFlag_Provided_ListsFixOptions()
+    {
+        // Arrange: (none — constructor initializes _dllPath)
+
+        // Act: run the tool with help flag
+        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "--help");
+
+        // Assert: both options are in the usage text
+        Assert.Equal(0, exitCode);
+        Assert.Contains("--fix", output);
+        Assert.Contains("--dry-run", output);
+    }
+
+    /// <summary>
+    ///     Test that the fix option rewrites a file in a separate process, and the file then lints clean.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_Fix_FileWithProblems_FixesFileAndLintsCleanAfterwards()
+    {
+        // Arrange: a temporary directory with a configuration and a file with a fixable problem
+        var directory = Directory.CreateTempSubdirectory("yamllint-tool-fix-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(directory, ".yamllint.yaml"), "extends: default\n");
+            var file = Path.Combine(directory, "a.yaml");
+            File.WriteAllText(file, LintSandbox.TrailingSpacesYaml);
+
+            // Act: fix the file, then lint it
+            var fixExitCode = Runner.RunInDirectory(out var fixOutput, directory, "dotnet", _dllPath, "--fix", "a.yaml");
+            var lintExitCode = Runner.RunInDirectory(out var lintOutput, directory, "dotnet", _dllPath, "a.yaml");
+
+            // Assert: the fix reports and rewrites the file, and the lint is clean
+            Assert.Equal(0, fixExitCode);
+            Assert.Contains("a.yaml: fixed 1 problem (trailing-spaces 1)", fixOutput);
+            Assert.Contains("Fixed 1 problem in 1 file.", fixOutput);
+            Assert.Equal(LintSandbox.CleanYaml, File.ReadAllText(file));
+            Assert.Equal(0, lintExitCode);
+            Assert.Equal(string.Empty, lintOutput);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///     Test that a dry run in a separate process prints the diff, leaves the file, and exits 1.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_FixDryRun_FileWithProblems_ShowsDiffAndLeavesFile()
+    {
+        // Arrange: a temporary directory with a configuration and a file with a fixable problem
+        var directory = Directory.CreateTempSubdirectory("yamllint-tool-dry-run-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(directory, ".yamllint.yaml"), "extends: default\n");
+            var file = Path.Combine(directory, "a.yaml");
+            File.WriteAllText(file, LintSandbox.TrailingSpacesYaml);
+
+            // Act: run the fix as a dry run
+            var exitCode = Runner.RunInDirectory(
+                out var output, directory, "dotnet", _dllPath, "--fix", "--dry-run", "a.yaml");
+
+            // Assert: the change is shown, nothing is written, and the exit code says that a change is pending
+            Assert.Equal(1, exitCode);
+            Assert.Contains("a.yaml: would fix 1 problem (trailing-spaces 1)", output);
+            Assert.Contains("+key: value", output.ReplaceLineEndings("\n"));
+            Assert.Contains("Would fix 1 problem in 1 file.", output);
+            Assert.Equal(LintSandbox.TrailingSpacesYaml, File.ReadAllText(file));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///     Test that a problem that no fix repairs still fails a fix run in a separate process.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_Fix_RemainingError_ReportsItAndExitsOne()
+    {
+        // Arrange: a temporary directory with a file whose anchor is too long to wrap
+        var directory = Directory.CreateTempSubdirectory("yamllint-tool-fix-rest-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(directory, ".yamllint.yaml"), "extends: default\n");
+            File.WriteAllText(Path.Combine(directory, "a.yaml"), "---\nother: &" + new string('a', 96) + " 1\n");
+
+            // Act: run the fix
+            var exitCode = Runner.RunInDirectory(out var output, directory, "dotnet", _dllPath, "--fix", "a.yaml");
+
+            // Assert: the remaining problem is reported, and nothing was fixed
+            Assert.Equal(1, exitCode);
+            Assert.Contains("(line-length)", output);
+            Assert.DoesNotContain("Fixed", output);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///     Test that a dry run without fix is a usage error in a separate process.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_DryRun_WithoutFix_ReportsErrorAndExitsOne()
+    {
+        // Arrange: (none — constructor initializes _dllPath)
+
+        // Act: run the tool with --dry-run alone
+        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "--dry-run");
+
+        // Assert: the error names the options
+        Assert.Equal(1, exitCode);
+        Assert.Contains("Error: --dry-run can only be used together with --fix", output);
+    }
+
+    /// <summary>
+    ///     Test that fixing and listing files are exclusive in a separate process.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_Fix_WithListFiles_ReportsErrorAndExitsOne()
+    {
+        // Arrange: (none — constructor initializes _dllPath)
+
+        // Act: run the tool with --fix and --list-files
+        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "--fix", "--list-files");
+
+        // Assert: the error names the options
+        Assert.Equal(1, exitCode);
+        Assert.Contains("Error: --fix and --list-files cannot be used together", output);
+    }
+
+    /// <summary>
+    ///     Test that the JSON report of a fix run has the fix object.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_FixJson_FileWithProblems_ReportsFixObject()
+    {
+        // Arrange: a file with a fixable problem
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        sandbox.Write("a.yaml", LintSandbox.TrailingSpacesYaml);
+
+        // Act: run the tool in the sandbox with the fix and the JSON format
+        var exitCode = Program.Main(["--fix", "--dry-run", "-f", "json", "a.yaml"]);
+
+        // Assert: the dry run is reported with its diff
+        Assert.Equal(1, exitCode);
+        using var document = JsonDocument.Parse(sandbox.Output);
+        var fix = document.RootElement.GetProperty("fix");
+        Assert.True(fix.GetProperty("dryRun").GetBoolean());
+        Assert.Equal(1, fix.GetProperty("filesChanged").GetInt32());
+        Assert.Contains("+key: value", fix.GetProperty("files")[0].GetProperty("diff").GetString());
+    }
+
+    /// <summary>
+    ///     Test that a file with a syntax error is not changed by a fix run in a separate process.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_Fix_SyntaxError_LeavesFileAndExitsOne()
+    {
+        // Arrange: a temporary directory with a file that has a syntax error and a trailing space
+        var directory = Directory.CreateTempSubdirectory("yamllint-tool-fix-syntax-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(directory, ".yamllint.yaml"), "extends: default\n");
+            var file = Path.Combine(directory, "a.yaml");
+            const string text = "---\nkey: [unclosed   \n";
+            File.WriteAllText(file, text);
+
+            // Act: run the fix
+            var exitCode = Runner.RunInDirectory(out var output, directory, "dotnet", _dllPath, "--fix", "a.yaml");
+
+            // Assert: the syntax error is reported, and the file is as it was
+            Assert.Equal(1, exitCode);
+            Assert.Contains("(syntax)", output);
+            Assert.Equal(text, File.ReadAllText(file));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///     Test that a missing path is a failure that does not stop the other paths from being fixed.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_Fix_MissingPath_ReportsFailureAndFixesOtherPaths()
+    {
+        // Arrange: a file with a problem, and a path that does not exist, in that order
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        var path = sandbox.Write("a.yaml", LintSandbox.TrailingSpacesYaml);
+
+        // Act: run the tool with the fix on the missing path and then on the file
+        var exitCode = Program.Main(["--fix", "missing.yaml", "a.yaml"]);
+
+        // Assert: the failure is on stderr, the other file is fixed, and the exit code is 1
+        Assert.Equal(1, exitCode);
+        Assert.Contains("missing.yaml", sandbox.Error);
+        Assert.Equal(LintSandbox.CleanYaml, File.ReadAllText(path));
+    }
+
+    /// <summary>
+    ///     Test that a refused fix is a note on stderr and does not change the exit code by itself.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_Fix_RefusedFix_ReportsNoteAndKeepsExitCode()
+    {
+        // Arrange: two documents, where the forbidden marker between them cannot be removed
+        using var sandbox = new LintSandbox();
+        var path = sandbox.Write("a.yaml", "a: 1\n---\nb: 2\n");
+
+        // Act: run the tool with the fix and a configuration that forbids the document start marker
+        var exitCode = Program.Main(
+            ["--fix", "-d", "{extends: default, rules: {document-start: {present: false}}}", "a.yaml"]);
+
+        // Assert: the note names the position and the rule, the warning that remains does not fail the run
+        Assert.Equal(0, exitCode);
+        Assert.Contains("a.yaml:2:1: not fixed (document-start):", sandbox.Error);
+        Assert.Equal("a: 1\n---\nb: 2\n", File.ReadAllText(path));
+    }
+
+    /// <summary>
+    ///     Test that the JSON report states for each problem whether the fix option repairs it.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_FixJson_Problems_StateFixablePerProblem()
+    {
+        // Arrange: a file with a problem that a fix repairs and one that it does not
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        sandbox.Write("a.yaml", "---\nkey: value\u0020\nother: &" + new string('a', 96) + " 1\n");
+
+        // Act: lint the file with the JSON format, without the fix option
+        var exitCode = Program.Main(["-f", "json", "a.yaml"]);
+
+        // Assert: the trailing spaces are fixable and the long anchor is not
+        Assert.Equal(1, exitCode);
+        using var document = JsonDocument.Parse(sandbox.Output);
+        var fixable = document.RootElement.GetProperty("problems").EnumerateArray()
+            .ToDictionary(
+                problem => problem.GetProperty("rule").GetString()!,
+                problem => problem.GetProperty("fixable").GetBoolean());
+        Assert.Equal(2, fixable.Count);
+        Assert.True(fixable["trailing-spaces"]);
+        Assert.False(fixable["line-length"]);
+    }
+
+    /// <summary>
+    ///     Test that a canceled fix run is reported as a failure with exit code 1, through the dispatch of the program.
+    /// </summary>
+    /// <remarks>
+    ///     A process cannot be sent Ctrl+C portably, so the cancellation request of the console handler is
+    ///     raised through the program's own handler logic and the program is run in-process.
+    /// </remarks>
+    [Fact]
+    public void YamlLintTool_FixCancellation_CanceledRun_ReportsFailureAndExitsOne()
+    {
+        // Arrange: a file with a problem, and the cancellation request that Ctrl+C makes
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        var path = sandbox.Write("a.yaml", LintSandbox.TrailingSpacesYaml);
+        using var context = Context.Create(["--fix", "a.yaml"]);
+        using var cancellation = new CancellationTokenSource();
+        Program.RequestCancellation(cancellation, _ => { });
+
+        // Act: run the program with the canceled token
+        Program.RunWithCancellation(context, cancellation.Token);
+
+        // Assert: the cancellation is reported, the run failed, and the file is as it was
+        Assert.Equal(1, context.ExitCode);
+        Assert.Contains("canceled", sandbox.Error);
+        Assert.Equal(LintSandbox.TrailingSpacesYaml, File.ReadAllText(path));
+    }
+
+    /// <summary>
+    ///     Test that the fixing topic of the help explains the fix options and leads to its child topics.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_HelpTopics_FixingTopic_ExplainsFixAndLeadsToChildTopics()
+    {
+        // Arrange: (none — constructor initializes _dllPath)
+
+        // Act: ask for the fixing topic and for one of its child topics
+        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "help", "fixing");
+        var childExitCode = Runner.Run(out var childOutput, "dotnet", _dllPath, "help", "fixing/json");
+
+        // Assert: the topic names the options and its child topics, and the child topic is printed
+        Assert.Equal(0, exitCode);
+        Assert.Contains("--fix", output);
+        Assert.Contains("--dry-run", output);
+        Assert.Contains("yamllint help fixing rules", output);
+        Assert.Contains("yamllint help fixing long-lines", output);
+        Assert.Contains("yamllint help fixing json", output);
+        Assert.Equal(0, childExitCode);
+        Assert.Contains("fixable", childOutput);
+    }
+
+    /// <summary>
+    ///     Test that the card of a rule states whether the fix option repairs the problems of the rule.
+    /// </summary>
+    /// <param name="rule">The rule, or <c>syntax</c>.</param>
+    /// <param name="fixable">The word that the card uses.</param>
+    [Theory]
+    [InlineData("new-lines", "yes")]
+    [InlineData("line-length", "partial")]
+    [InlineData("syntax", "no")]
+    public void YamlLintTool_RuleHelp_RuleCard_StatesFixability(string rule, string fixable)
+    {
+        // Arrange: (none — constructor initializes _dllPath)
+
+        // Act: ask for the card of the rule
+        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "help", rule);
+
+        // Assert: the card has the line that states the fixability
+        Assert.Equal(0, exitCode);
+        Assert.Contains($"**Fixable:** {fixable}.", output);
+    }
+
+    /// <summary>
     ///     Test that version flag outputs version information.
     /// </summary>
     [Fact]
@@ -379,16 +707,20 @@ public class IntegrationTests
     public void YamlLintTool_RuleHelp_ReportedRuleId_HasHelpTopic()
     {
         // Arrange: a file that triggers every reportable problem: a syntax error, a missing document start,
-        // trailing spaces, three blank lines, a long line, spaces around a colon, a comma, and a hyphen, spaces
+        // a nested key that is indented too far, trailing spaces, three blank lines, a long line, spaces around a
+        // colon, a comma, and a hyphen, spaces
         // inside braces and brackets, a close comment without a starting space, a comment that is indented like
-        // neither entry, and no final line feed or document end, with the line break rule set to Windows line
-        // breaks and the document end rule turned on
+        // neither entry, a truthy word, an octal number, an infinite value, an empty value, an undeclared alias, a
+        // repeated key, an unquoted string, and a key out of order, and no final line feed or document end, with the
+        // line break rule set to Windows line breaks and the document end, octal, empty, float, key ordering, and
+        // quoted strings rules turned on
         using var sandbox = new LintSandbox();
-        const string configuration = "{extends: default, rules: {new-lines: {type: dos}, document-end: enable}}";
+        const string configuration =
+            "{extends: default, rules: {new-lines: {type: dos}, document-end: enable, octal-values: enable, empty-values: enable, float-values: {forbid-inf: true}, key-ordering: enable, quoted-strings: enable}}";
         var longLine = "d: " + string.Join(' ', Enumerable.Repeat("word", 25));
         sandbox.Write(
             "all.yaml",
-            "a  :\n  b: 1\u0020\u0020\n c: 2\n\n\n\nf: [x,  y]\ng:\n  -   x\nh: { z: 1}\ni: [ w]\nj: 1 #c\n # k\n" + longLine);
+            "x: *u\nx: v\nw: 1\na  :\n  b:\n     bb: 1\u0020\u0020\n c: 2\n\n\n\nf: [x,  y]\ng:\n  -   x\nh: { z: 1}\ni: [ w]\nj: 1 #c\n # k\nl: yes\nm: 010\nn: .inf\no:\n" + longLine);
 
         // Act: lint with the JSON format, then ask for the help topic of each reported rule
         var exitCode = Program.Main(["-f", "json", "-d", configuration, "all.yaml"]);
@@ -460,11 +792,14 @@ public class IntegrationTests
             _dllPath,
             "--validate");
 
-        // Assert: the three lint self-tests passed, and none failed
+        // Assert: the three lint self-tests and the fix self-test passed, and none failed
         Assert.Equal(0, exitCode);
         Assert.Contains("YamlLintTool_LintDetectsProblems - Passed", output);
         Assert.Contains("YamlLintTool_LintAcceptsCleanFile - Passed", output);
         Assert.Contains("YamlLintTool_LintHonorsConfiguration - Passed", output);
+        Assert.Contains("YamlLintTool_FixRepairsProblems - Passed", output);
+        Assert.Contains("Total Tests: 6", output);
+        Assert.Contains("Passed: 6", output);
         Assert.Contains("Failed: 0", output);
     }
 

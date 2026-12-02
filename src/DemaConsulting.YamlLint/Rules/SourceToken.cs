@@ -45,9 +45,20 @@ internal sealed class SourceToken
     /// <param name="start">The position of the first character of the token.</param>
     /// <param name="end">The position just after the last character of the token.</param>
     /// <param name="scalarStyle">The style of a scalar token; <see cref="TokenScalarStyle.None"/> for any other kind.</param>
+    /// <param name="value">
+    ///     The decoded value of a scalar token, the name of an anchor or alias token (without <c>&amp;</c> or
+    ///     <c>*</c>), or the handle and suffix of a tag token; the empty string for any other kind.
+    /// </param>
     /// <exception cref="ArgumentException">Thrown when <paramref name="end"/> is before <paramref name="start"/>.</exception>
-    public SourceToken(TokenKind kind, SourcePosition start, SourcePosition end, TokenScalarStyle scalarStyle = TokenScalarStyle.None)
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="value"/> is <see langword="null"/>.</exception>
+    public SourceToken(
+        TokenKind kind,
+        SourcePosition start,
+        SourcePosition end,
+        TokenScalarStyle scalarStyle = TokenScalarStyle.None,
+        string value = "")
     {
+        ArgumentNullException.ThrowIfNull(value);
         if (end.Index < start.Index)
         {
             throw new ArgumentException("The end of a token must not be before its start.", nameof(end));
@@ -57,6 +68,7 @@ internal sealed class SourceToken
         Start = start;
         End = end;
         ScalarStyle = scalarStyle;
+        Value = value;
     }
 
     /// <summary>
@@ -79,6 +91,13 @@ internal sealed class SourceToken
     ///     Gets the style of a scalar token, or <see cref="TokenScalarStyle.None"/> for any other kind.
     /// </summary>
     public TokenScalarStyle ScalarStyle { get; }
+
+    /// <summary>
+    ///     Gets the decoded value of a scalar token (escapes resolved, line breaks folded), the name of an
+    ///     anchor or alias token without its <c>&amp;</c> or <c>*</c>, or the handle and suffix of a tag token;
+    ///     the empty string for any other kind.
+    /// </summary>
+    public string Value { get; }
 
     /// <summary>
     ///     Gets a value indicating whether the token is the question mark of an explicit key, as opposed to the

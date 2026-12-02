@@ -139,3 +139,61 @@ sections:
                   when the findings are read.
                 tests:
                   - DocumentStartRule_Check_NullDocument_ThrowsArgumentNullException
+
+              - id: YamlLint-DocumentStartRule-FixInsert
+                title: >-
+                  The DocumentStartRule shall give for a document without a start marker one fix that inserts the marker
+                  on a line of its own in front of the line of the first token, and no fix for a document that has one.
+                justification: |
+                  The marker belongs at the start of the document, and the content must not move.
+                tests:
+                  - DocumentStartRule_Analyze_MarkerMissing_InsertsItBeforeTheLineOfTheFirstToken
+                  - DocumentStartRule_Analyze_Documents_AreGivenAMarkerOnlyWhenTheyLackOne
+                  - DocumentStartRule_Fix_MarkerMissing_IsInserted
+
+              - id: YamlLint-DocumentStartRule-FixTerminator
+                title: >-
+                  The DocumentStartRule shall end the inserted marker with the line terminator that the document uses.
+                justification: |
+                  A fix must not mix the line endings of a file.
+                tests:
+                  - DocumentStartRule_Analyze_MarkerMissing_UsesTheTerminatorOfTheContext
+
+              - id: YamlLint-DocumentStartRule-FixRemove
+                title: >-
+                  The DocumentStartRule shall give for a forbidden marker one fix that deletes the whole line when the
+                  marker is alone on it, and otherwise only the marker and the blanks after it.
+                justification: |
+                  Removing the marker must neither leave an empty line behind nor remove the content that follows it.
+                tests:
+                  - DocumentStartRule_Analyze_ForbiddenMarkerAlone_DeletesTheLine
+                  - DocumentStartRule_Analyze_ForbiddenMarkerWithContent_DeletesOnlyTheMarkerAndBlanks
+                  - DocumentStartRule_Analyze_ForbiddenMarkers_EveryMarkerHasAFix
+                  - DocumentStartRule_Fix_ForbiddenMarker_IsRemoved
+
+              - id: YamlLint-DocumentStartRule-FixSeparators
+                title: >-
+                  The DocumentStartRule shall leave a marker alone that separates two documents or follows a directive,
+                  because removing it would change the data.
+                justification: |
+                  A fix must not change what the file loads to, and such a marker is needed.
+                tests:
+                  - DocumentStartRule_Fix_ForbiddenMarkerSeparatingDocuments_IsRefused
+                  - DocumentStartRule_Fix_ForbiddenMarkerAfterDirective_IsRefused
+
+              - id: YamlLint-DocumentStartRule-FixFixability
+                title: >-
+                  The DocumentStartRule shall state its fixability as partial.
+                justification: |
+                  A forbidden marker that is needed is left for the user, and the help of the rule says so.
+                tests:
+                  - DocumentStartRule_Analyze_Contract_PhaseRelaxationAndNullArguments
+
+              - id: YamlLint-DocumentStartRule-FixNullArguments
+                title: >-
+                  The DocumentStartRule shall throw an argument null exception when the document or the context given to
+                  its analysis is null, when it is called.
+                justification: |
+                  A missing value is a programming error of the caller, and it must show at the call.
+                tests:
+                  - DocumentStartRule_Analyze_Contract_PhaseRelaxationAndNullArguments

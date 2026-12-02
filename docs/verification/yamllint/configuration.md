@@ -92,16 +92,20 @@ inline data that is YAML text, are loaded into settings. This scenario is tested
 gives one error at the `extends` value and no settings. This scenario is tested by
 `ConfigurationSubsystem_ExtendsMissingFile_IsReported`.
 
+**ConfigurationSubsystem_ExtendsInvalidValue_IsReported**: An `extends` value that is a list, a mapping, or empty gives
+one error that says what `extends` must be, and no settings. This scenario is tested by
+`ConfigurationSubsystem_ExtendsInvalidValue_IsReported`.
+
+**ConfigurationSubsystem_ExtendsCycle_IsReported**: Three files that extend each other in a ring, and a file that
+extends itself, each give one error that names the cycle and no settings. This scenario is tested by
+`ConfigurationSubsystem_ExtendsCycle_IsReported`.
+
 **ConfigurationSubsystem_AllRuleNames_AreAccepted**: A configuration that enables each of the 23 rule names loads
 with every rule enabled. This scenario is tested by `ConfigurationSubsystem_AllRuleNames_AreAccepted`.
 
 **ConfigurationSubsystem_UnknownRuleAndInvalidOption_AreReportedWithoutSettings**: A configuration with an unknown
 rule name and an invalid option of an implemented rule gives one error per problem, at its line, and no settings.
 This scenario is tested by `ConfigurationSubsystem_UnknownRuleAndInvalidOption_AreReportedWithoutSettings`.
-
-**ConfigurationSubsystem_UnimplementedRuleOptions_AreAcceptedUnchecked**: Options of a rule that is not implemented
-are accepted with values that no real rule would accept. This scenario is tested by
-`ConfigurationSubsystem_UnimplementedRuleOptions_AreAcceptedUnchecked`.
 
 **ConfigurationSubsystem_InvalidValues_AreReportedTogether**: A configuration with an unknown key, a number for the
 locale, a boolean file pattern, both ignore forms, a bad rule value, and a bad level reports all six together, in

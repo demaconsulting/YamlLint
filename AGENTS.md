@@ -75,10 +75,9 @@ yet cover something.
 - **`.reviewmark.yaml`** - File review definitions and tracking
 - **`nuget.config`** - NuGet package sources (if .NET)
 - **`requirements.yaml`** - Root requirements file with includes
-- **`pip-requirements.txt`** - Python dependencies for yamllint and yamlfix
 - **`docs/sysml2/`** - SysML2 architecture model; authoritative source for software structure
-- **`fix.ps1`** - Applies the auto-fixers (dotnet format, LintMark, YAML); a fixer run always exits 0.
-  Requires a scope; see `pwsh ./fix.ps1 -Help`.
+- **`fix.ps1`** - Applies the auto-fixers (dotnet format, LintMark, `yamllint --fix` built from this repository); a
+  fixer run always exits 0. Requires a scope; see `pwsh ./fix.ps1 -Help`.
 - **`build.ps1`** - Builds the solution and runs the tests. Requires a scope (`-All` is the full build);
   see `pwsh ./build.ps1 -Help`.
 - **`lint.ps1`** - Runs the lint checks (`-All` is the CI merge gate). Requires a scope; see

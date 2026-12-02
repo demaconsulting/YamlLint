@@ -37,8 +37,13 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         that are followed by two more tokens. The rule instance is immutable and safe for concurrent use; it is
 ///         synchronous and cannot be canceled.
 ///     </para>
+///     <para>
+///         The fix removes the surplus spaces. When a nested sequence or a mapping starts behind the hyphen, the
+///         following lines of that block move to the left by the same number of spaces, so that the block keeps
+///         its structure.
+///     </para>
 /// </remarks>
-internal sealed class HyphensRule : ILintRule
+internal sealed class HyphensRule : IFixableRule
 {
     /// <summary>
     ///     The most characters allowed after a hyphen, or <see cref="TokenSpacing.Off"/>.
@@ -60,26 +65,41 @@ internal sealed class HyphensRule : ILintRule
         var reader = new OptionReader(options, "max-spaces-after");
         var maxAfter = reader.ReadInteger("max-spaces-after", 1, minimum: TokenSpacing.Off);
         return RuleCreation.FromReader(reader, () => new HyphensRule(maxAfter));
-    });
+    }, RuleFixability.Full);
 
     /// <inheritdoc/>
     public string Id => "hyphens";
+
+    /// <inheritdoc/>
+    public FixPhase Phase => FixPhase.Layout;
+
+    /// <inheritdoc/>
+    public DataRelaxation Relaxation => DataRelaxation.None;
 
     /// <inheritdoc/>
     public IEnumerable<RuleFinding> Check(SourceDocument document)
     {
         // Validate eagerly: an iterator method would only throw when the sequence is first enumerated
         ArgumentNullException.ThrowIfNull(document);
-        return CheckTokens(document.Tokens);
+        return AnalyzeTokens(document).Select(fix => fix.Finding);
+    }
+
+    /// <inheritdoc/>
+    public IEnumerable<RuleFix> Analyze(SourceDocument document, FixContext context)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(context);
+        return AnalyzeTokens(document);
     }
 
     /// <summary>
-    ///     Finds the hyphens that have too many spaces after them.
+    ///     Finds the hyphens that have too many spaces after them and the edits that remove the surplus spaces.
     /// </summary>
-    /// <param name="stream">The token view of the document.</param>
-    /// <returns>The findings in token order.</returns>
-    private IEnumerable<RuleFinding> CheckTokens(TokenStream stream)
+    /// <param name="document">The document to check.</param>
+    /// <returns>The fixes in token order.</returns>
+    private IEnumerable<RuleFix> AnalyzeTokens(SourceDocument document)
     {
+        var stream = document.Tokens;
         for (var i = 0; i < stream.CheckedCount; i++)
         {
             var token = stream.Tokens[i];
@@ -88,13 +108,14 @@ internal sealed class HyphensRule : ILintRule
                 continue;
             }
 
+            // A block that starts behind the hyphen (a nested sequence or a mapping) moves with the content
             var next = TokenSpacing.Next(stream, i);
             var after = next is null
                 ? null
-                : TokenSpacing.Between(token, next, TokenSpacing.Off, _maxAfter, string.Empty, "too many spaces after hyphen");
+                : TokenSpacing.Evaluate(document, token, next, TokenSpacing.Off, _maxAfter, string.Empty, "too many spaces after hyphen");
             if (after is not null)
             {
-                yield return after.Value;
+                yield return FixEdits.WithReindent(after.Value, document, token, next!);
             }
         }
     }

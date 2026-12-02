@@ -52,8 +52,7 @@ name without one. `SettingsLoader_Parse_ImplementedRuleOptions_AreReadWithKindsA
 and text options and their positions. `SettingsLoader_Parse_InvalidOptionValue_ReportsPositionAtValue` reports a
 wrong type, a wrong choice, and a negative number, each at its value with the rule name and the help pointer.
 `SettingsLoader_Parse_UnknownOptionOfImplementedRule_IsError` reports a misspelled option and an option of a rule
-that has none. `SettingsLoader_Parse_OptionsOfUnimplementedRule_AreAcceptedUnchecked` accepts any option of rules that
-are not implemented. `SettingsLoader_Parse_OptionScalarKinds_FollowQuotingAndSpelling` pins how quoting and spelling
+that has none. `SettingsLoader_Parse_OptionScalarKinds_FollowQuotingAndSpelling` pins how quoting and spelling
 decide boolean, integer, and text. `SettingsLoader_Parse_OptionValueNullOrMapping_IsError` reports null, mapping,
 and nested values. These scenarios are tested by the tests named in them.
 
@@ -103,14 +102,13 @@ the tests named in them.
 `SettingsLoader_LoadFileAsync_NullOrEmptyPath_Throws` rejects null and empty paths. These scenarios are tested by the
 tests named in them.
 
-**Text values and ignore forms.** `SettingsLoader_Parse_TypedScalarWhereTextRequired_IsErrorAtValue` gives an
-unquoted boolean, integer, float, hexadecimal number, or `.inf` where `ignore`, `ignore-from-file`, `yaml-files`, a
-rule's `ignore`, or `locale` need text, and checks one error at the value of each.
-`SettingsLoader_Parse_QuotedOrTextLikeScalars_AreAcceptedAsText` checks that the same spellings are text when they
-are quoted, that text that merely looks like a number (`1.2.3`, `0xZZ`) is text, and that a literal block of digits
-is a pattern. `SettingsLoader_Parse_IgnoreFromFileBeforeIgnore_ReportsIgnoreKey` checks that giving both ignore forms
-is reported at the key that comes second when it is `ignore`.
+**Text values and ignore forms.** `SettingsLoader_Parse_TypedScalarWhereTextRequired_IsErrorAtValue` gives an unquoted
+boolean, integer, float, hexadecimal number, or `.inf` where `ignore`, `ignore-from-file`, `yaml-files`, a rule's
+`ignore`, or `locale` need text, and checks one error at the value of each.
+`SettingsLoader_Parse_QuotedOrTextLikeScalars_AreAcceptedAsText` checks that the same spellings are text when they are
+quoted, that text that merely looks like a number (`1.2.3`, `0xZZ`) is text, and that a literal block of digits is a
+pattern. `SettingsLoader_Parse_IgnoreFromFileBeforeIgnore_ReportsIgnoreKey` checks that giving both ignore forms is
+reported at the key that comes second when it is `ignore`.
 `SettingsLoader_Parse_UnknownRuleAndInvalidOptions_AreReportedTogether` checks that an unknown rule and an unknown,
-mistyped, and out-of-range option are all reported at their lines.
-`SettingsLoader_Parse_UnimplementedRuleWithAnyOptionKinds_IsAccepted` checks that a rule that is not implemented
-accepts options of every kind unchecked. These scenarios are tested by the tests named in them.
+mistyped, and out-of-range option are all reported at their lines. These scenarios are tested by the tests named in
+them.

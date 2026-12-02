@@ -15,6 +15,8 @@ package YamlLint_DirectiveMap {
 
     // The comments are found with the YamlDotNet scanner, so that only real comments count
     dependency DirectiveMap to OtsDependencies::YamlDotNet;
+    // Which exceptions of the YAML library are failures of the text is decided in one place
+    dependency DirectiveMap to YamlLint_TokenStream::TokenStream;
     // The lines of the document hold the text of each comment
     dependency DirectiveMap to YamlLint_SourceDocument::SourceDocument;
     // A directive without a rule list applies to every rule of the catalog

@@ -60,6 +60,15 @@ sections:
                 tests:
                   - TokenSpacing_Between_TokensOnDifferentLines_ReportsNothing
 
+              - id: YamlLint-TokenSpacing-BlockScalar
+                title: >-
+                  The TokenSpacing unit shall report nothing when the first token is a block scalar.
+                justification: |
+                  A block scalar takes the indentation of the line that follows it, so yamllint sees no spaces
+                  between it and a token that starts that line, such as the colon of an explicit value.
+                tests:
+                  - TokenSpacing_Between_BlockScalarBeforeToken_ReportsNothing
+
               - id: YamlLint-TokenSpacing-BothViolated
                 title: >-
                   The TokenSpacing unit shall report the message for too many characters when the gap is outside
@@ -95,3 +104,46 @@ sections:
                   A wrong argument is a programming error of the caller and must show at the call.
                 tests:
                   - TokenSpacing_PreviousAndNext_InvalidArguments_Throw
+
+              - id: YamlLint-TokenSpacing-EvaluateNoFinding
+                title: >-
+                  The TokenSpacing unit shall give neither a finding nor an edit when the gap between two tokens is
+                  within the limits or the tokens are on different lines.
+                justification: |
+                  Only a gap that violates a limit is a problem, and a gap that contains a line break is layout.
+                tests:
+                  - TokenSpacing_Evaluate_GapWithinLimits_ReturnsNull
+                  - TokenSpacing_Evaluate_TokensOnDifferentLines_ReturnsNull
+
+              - id: YamlLint-TokenSpacing-EvaluateEdit
+                title: >-
+                  The TokenSpacing unit shall give for a gap that has too many spaces the finding and an edit that
+                  replaces the gap by the largest allowed number of spaces, and for a gap that has too few spaces the
+                  finding and an edit that widens it to the smallest allowed number, targeting the limit that is
+                  violated.
+                justification: |
+                  The fix of every spacing rule is the edit of its finding, so the report and the fix cannot disagree.
+                tests:
+                  - TokenSpacing_Evaluate_MoreThanMaximum_ReplacesTheGapByTheMaximum
+                  - TokenSpacing_Evaluate_FewerThanMinimum_WidensTheGapToTheMinimum
+                  - TokenSpacing_Evaluate_BothLimits_TargetsTheViolatedLimit
+                  - TokenSpacing_Evaluate_CarriageReturnsAndSurrogatePairs_KeepOffsetsRight
+
+              - id: YamlLint-TokenSpacing-EvaluateNoEdit
+                title: >-
+                  The TokenSpacing unit shall give a finding without an edit when the text between the tokens is not
+                  only spaces and tabs, or the second token is not behind the first.
+                justification: |
+                  An edit of a gap that holds something else would delete it, so the problem is left for the user.
+                tests:
+                  - TokenSpacing_Evaluate_GapThatIsNotBlank_ReturnsFindingWithoutEdits
+                  - TokenSpacing_Evaluate_SecondTokenBeforeFirst_ReturnsFindingWithoutEdits
+
+              - id: YamlLint-TokenSpacing-EvaluateNullArguments
+                title: >-
+                  The TokenSpacing unit shall throw an argument null exception for a null document or token when it
+                  evaluates a gap.
+                justification: |
+                  A wrong argument is a programming error of the caller and must show at the call.
+                tests:
+                  - TokenSpacing_Evaluate_NullArguments_ThrowArgumentNullException

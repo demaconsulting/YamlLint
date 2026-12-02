@@ -23,6 +23,8 @@ does.
 - `platform` expects `Environment.NewLine`.
 - An unknown value, a value of the wrong kind, a different case, and an unknown option are reported together;
   a `null` document is rejected.
+- The fix replaces every wrong terminator by the expected one in one fix, adds no terminator to an unterminated last
+  line, and the rule states the fixability full.
 
 #### Test Scenarios
 
@@ -60,3 +62,19 @@ a wrong kind and an unknown option are reported together. This scenario is teste
 **NewLinesRule_Create_IdentifierCaseAndNullDocument_AreChecked**: The identifier is `new-lines`, a type with another
 case is rejected, and a `null` document is rejected. This scenario is tested by
 `NewLinesRule_Create_IdentifierCaseAndNullDocument_AreChecked`.
+
+**NewLinesRule_Analyze_WrongTerminators_OneFindingWithOneEditEach**: Wrong terminators give one finding and an edit for
+each of them, many wrong terminators give exact edits, and a text that has only expected terminators has no fix. This
+scenario is tested by `NewLinesRule_Analyze_WrongTerminators_OneFindingWithOneEditEach`,
+`NewLinesRule_Analyze_ManyWrongTerminators_OneFindingWithManyExactEdits`,
+`NewLinesRule_Analyze_ExpectedTerminators_ReturnsNoFixes`, `NewLinesRule_Fix_WrongTerminators_AreReplaced`, and
+`NewLinesRule_Fix_ManyWrongTerminators_IsOneAppliedFix`.
+
+**NewLinesRule_Analyze_UnterminatedLastLine_IsNotAdded**: An unterminated last line gets no terminator and a lone
+carriage return is not a terminator; the type platform writes the terminator of the platform. This scenario is tested by
+`NewLinesRule_Analyze_UnterminatedLastLine_IsNotAdded`, `NewLinesRule_Analyze_LoneCarriageReturn_IsNotATerminator`, and
+`NewLinesRule_Analyze_PlatformType_ExpectsTheTerminatorOfThePlatform`.
+
+**NewLinesRule_Analyze_Contract_PhaseRelaxationAndNullArguments**: The fix is in the layout phase without a data
+relaxation, the descriptor states the fixability full, and a null document or context is rejected by the call. This
+scenario is tested by `NewLinesRule_Analyze_Contract_PhaseRelaxationAndNullArguments`.

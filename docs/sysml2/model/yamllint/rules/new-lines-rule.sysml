@@ -17,4 +17,6 @@ package YamlLint_NewLinesRule {
     dependency NewLinesRule to YamlLint_RuleOptions::RuleOptions;
     // The rule compares the terminators of the lines of the document
     dependency NewLinesRule to YamlLint_SourceDocument::SourceDocument;
+    // The fix is built with the fixable rule contract
+    dependency NewLinesRule to YamlLint_FixableRule::FixableRule;
 }

@@ -15,8 +15,8 @@ N/A - standard test environment.
 #### Acceptance Criteria
 
 - All unit tests pass with zero failures.
-- Configuration creates the enabled implemented rules in catalog order with their level and ignore set, skips an
-  enabled rule that is not implemented, and lists every invalid option of every rule in one exception.
+- Configuration creates the enabled rules in catalog order with their level and ignore set, and lists every invalid
+  option of every rule in one exception.
 - A rule reports problems with the file, line, column, level, rule, and message, and a rule that is not enabled does
   not report.
 - A syntax problem is reported at error level without any enabled rule, together with the line-based findings, and is
@@ -36,9 +36,6 @@ scenario is tested by `DocumentLinter_Configure_NoRulesEnabled_ReturnsNoRules`.
 **DocumentLinter_Configure_EnabledRules_ReturnsRulesInCatalogOrderWithLevelAndIgnore**: Two enabled rules come in
 catalog order with their level and ignore set. This scenario is tested by
 `DocumentLinter_Configure_EnabledRules_ReturnsRulesInCatalogOrderWithLevelAndIgnore`.
-
-**DocumentLinter_Configure_EnabledRuleNotImplemented_IsSkipped**: An enabled rule that is not implemented is skipped
-without an error. This scenario is tested by `DocumentLinter_Configure_EnabledRuleNotImplemented_IsSkipped`.
 
 **DocumentLinter_Configure_InvalidOptions_ThrowsListingEveryProblem**: Invalid options of two rules are both named in
 the message of one `ArgumentException`. This scenario is tested by
@@ -114,3 +111,28 @@ rules, so that a new rule fails the test until it has a sample. This scenario is
 **DocumentLinter_Lint_AllImplementedRulesEnabled_EachReportsItsOwnProblem**: A text that breaks every implemented rule
 is linted with all of them enabled; every rule reports. This scenario is tested by
 `DocumentLinter_Lint_AllImplementedRulesEnabled_EachReportsItsOwnProblem`.
+
+**DocumentLinter_Analyze_Problems_AreTheProblemsOfLint**: The problems of the analysis of a document are the problems
+that `Lint` returns, and a clean document has none and no fix. This scenario is tested by
+`DocumentLinter_Analyze_Problems_AreTheProblemsOfLint` and
+`DocumentLinter_Analyze_CleanDocument_HasNoProblemsAndNoFixes`.
+
+**DocumentLinter_Analyze_FixableProblem_IsMarkedAndHasFix**: A problem whose rule has a fix is marked fixable and has a
+planned fix, a finding without a fix is not marked and has none, and the fixes are in the order of the rules. This
+scenario is tested by `DocumentLinter_Analyze_FixableProblem_IsMarkedAndHasFix`,
+`DocumentLinter_Analyze_FindingWithoutFix_IsNotFixableAndHasNoPlannedFix`, and
+`DocumentLinter_Analyze_Fixes_AreInRuleOrder`.
+
+**DocumentLinter_Analyze_SyntaxError_HasNoFixesAndNoFixableProblems**: A document with a syntax error has no fix and no
+fixable problem and says that it has the error; a valid document says that it has none. This scenario is tested by
+`DocumentLinter_Analyze_SyntaxError_HasNoFixesAndNoFixableProblems` and
+`DocumentLinter_Analyze_ValidDocument_HasNoSyntaxError`.
+
+**DocumentLinter_Analyze_DisableFile_GivesEmptyAnalysis**: A disabled file, a finding that a directive disables, and a
+rule that an ignore pattern skips give no problem and no fix. This scenario is tested by
+`DocumentLinter_Analyze_DisableFile_GivesEmptyAnalysis`,
+`DocumentLinter_Analyze_DirectiveDisabledFinding_GivesNoProblemAndNoFix`, and
+`DocumentLinter_Analyze_RuleIgnorePattern_SkipsRuleAndItsFixes`.
+
+**DocumentLinter_Analyze_NullArguments_ThrowArgumentNullException**: Null arguments are rejected. This scenario is
+tested by `DocumentLinter_Analyze_NullArguments_ThrowArgumentNullException`.

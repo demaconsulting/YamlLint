@@ -1,0 +1,49 @@
+---
+# Software Unit Requirements for the ScalarResolver Unit
+#
+# The ScalarResolver unit resolves a plain scalar the way a YAML 1.1 loader does, so that two spellings of one value
+# compare equal and two values that load differently do not. It is what keeps a fix from changing what a file loads to.
+# Each requirement states one observable behavior.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        sections:
+          - title: ScalarResolver Unit Requirements
+            requirements:
+              - id: YamlLint-ScalarResolver-TypedSpellings
+                title: >-
+                  The ScalarResolver shall give a plain scalar that a YAML 1.1 loader reads as null, a boolean, an
+                  integer, a floating point number, a timestamp, or the merge key the canonical form of that type and
+                  value.
+                justification: |
+                  yamllint loads files with YAML 1.1 rules, so `yes` is the boolean true and `010` is the integer 8, and
+                  a fix has to know that to keep what a file loads to.
+                tests:
+                  - ScalarResolver_Canonical_TypedSpelling_ReturnsCanonicalForm
+
+              - id: YamlLint-ScalarResolver-SameValue
+                title: >-
+                  The ScalarResolver shall give the spellings of one number the same canonical form, and different
+                  numbers different forms.
+                justification: |
+                  Two spellings of one value are the same data, and two values are not.
+                tests:
+                  - ScalarResolver_Canonical_SpellingsOfOneNumber_ShareOneForm
+
+              - id: YamlLint-ScalarResolver-Text
+                title: >-
+                  The ScalarResolver shall give any other plain scalar the canonical form of a string with its text.
+                justification: |
+                  A value that no implicit type matches is text, and it differs from a value of a type.
+                tests:
+                  - ScalarResolver_Canonical_UntypedSpelling_ReturnsTextWithMarker
+
+              - id: YamlLint-ScalarResolver-NullArguments
+                title: >-
+                  The ScalarResolver shall reject a null value with an argument null exception.
+                justification: |
+                  A missing value is a caller error that must be reported at the call.
+                tests:
+                  - ScalarResolver_Canonical_NullValue_ThrowsArgumentNullException

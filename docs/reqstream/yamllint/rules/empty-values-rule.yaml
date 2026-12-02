@@ -1,0 +1,213 @@
+---
+# Software Unit Requirements for the EmptyValuesRule Unit
+#
+# The EmptyValuesRule unit implements the empty-values rule: it forbids mapping values and sequence entries that have
+# no content and so load as null.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        sections:
+          - title: EmptyValuesRule Unit Requirements
+            requirements:
+              - id: YamlLint-EmptyValuesRule-BlockMapping
+                title: >-
+                  The EmptyValuesRule shall report the message "empty value in block mapping" for a colon of a block
+                  mapping that is directly followed by the next key or the end of the mapping, on the line of the
+                  colon, at the column just after it, when the option forbid-in-block-mappings is true.
+                justification: |
+                  A key with nothing after its colon loads as null, often because of an indentation mistake, and
+                  yamllint reports the position after the colon.
+                tests:
+                  - EmptyValuesRule_Check_BlockMappingValue_ReportsAfterColon
+                  - EmptyValuesRule_Check_ExplicitKeys_AreChecked
+
+              - id: YamlLint-EmptyValuesRule-FlowMapping
+                title: >-
+                  The EmptyValuesRule shall report the message "empty value in flow mapping" for a colon of a flow
+                  mapping that is directly followed by a comma or the closing brace, including a colon that is directly
+                  before the brace, on the line of the colon, at the column just after it, when the option
+                  forbid-in-flow-mappings is true.
+                justification: |
+                  A flow mapping entry with nothing after its colon loads as null, and yamllint reports the position
+                  after the colon, also for the form {key:}.
+                tests:
+                  - EmptyValuesRule_Check_FlowMappingValue_ReportsAfterColon
+                  - EmptyValuesRule_Check_NestedFlowCollections_ChecksEveryMapping
+
+              - id: YamlLint-EmptyValuesRule-BlockSequence
+                title: >-
+                  The EmptyValuesRule shall report the message "empty value in block sequence" for a hyphen of a block
+                  sequence that is directly followed by another hyphen, the next key, or the end of the sequence, on
+                  the line of the hyphen, at the column just after it, when the option forbid-in-block-sequences is
+                  true.
+                justification: |
+                  An entry with nothing after its hyphen loads as null, and yamllint reports the position after the
+                  hyphen.
+                tests:
+                  - EmptyValuesRule_Check_BlockSequenceEntry_ReportsAfterHyphen
+
+              - id: YamlLint-EmptyValuesRule-WithContent
+                title: >-
+                  The EmptyValuesRule shall report nothing for a value that has content: a scalar, an explicit null,
+                  an anchor or a tag, an indented block, or an indentless sequence.
+                justification: |
+                  These values are not empty, and a rule that reports them makes every file noisy.
+                tests:
+                  - EmptyValuesRule_Check_ValueWithContent_ReportsNothing
+                  - EmptyValuesRule_Check_IndicatorsInScalars_ReportNothing
+
+              - id: YamlLint-EmptyValuesRule-Independent
+                title: >-
+                  The EmptyValuesRule shall check each of its three options independently of the others.
+                justification: |
+                  One option must not switch another on or off.
+                tests:
+                  - EmptyValuesRule_Check_Options_SwitchOffEachCheck
+
+              - id: YamlLint-EmptyValuesRule-Comments
+                title: >-
+                  The EmptyValuesRule shall treat a comment after a colon or hyphen as no content, and report the
+                  empty value before it.
+                justification: |
+                  A comment is not a value, and it must not hide that the value is empty.
+                tests:
+                  - EmptyValuesRule_Check_Comments_AreNotContent
+
+              - id: YamlLint-EmptyValuesRule-LineEndings
+                title: >-
+                  The EmptyValuesRule shall give the same findings for carriage return and line feed line endings as
+                  for line feed line endings, and for text without a final line break.
+                justification: |
+                  The findings must not depend on the line ending of the file.
+                tests:
+                  - EmptyValuesRule_Check_CrlfAndLf_GiveSameFindings
+                  - EmptyValuesRule_Check_NoFinalLineBreak_ReportsLikeWithOne
+
+              - id: YamlLint-EmptyValuesRule-Position
+                title: >-
+                  The EmptyValuesRule shall report columns that are not shifted by a character outside the Basic
+                  Multilingual Plane in the text.
+                justification: |
+                  yamllint counts positions in characters, so such a character must not move a finding.
+                tests:
+                  - EmptyValuesRule_Check_AstralCharacterBefore_ReportsCodePointColumn
+
+              - id: YamlLint-EmptyValuesRule-Documents
+                title: >-
+                  The EmptyValuesRule shall check every document of a text that has several documents, and shall
+                  report nothing for a text without content.
+                justification: |
+                  A file with several documents is checked as a whole, and an empty file is valid.
+                tests:
+                  - EmptyValuesRule_Check_SeveralDocuments_ChecksEachOne
+                  - EmptyValuesRule_Check_NoContent_ReportsNothing
+
+              - id: YamlLint-EmptyValuesRule-SyntaxError
+                title: >-
+                  The EmptyValuesRule shall check the tokens that were read before a syntax error and report nothing
+                  for a text whose scanner failed before its first tokens were settled, without throwing.
+                justification: |
+                  A file with a syntax error is still checked up to the error, and the error must not stop the
+                  linter.
+                tests:
+                  - EmptyValuesRule_Check_TextWithSyntaxError_ChecksTokensBeforeTheError
+                  - EmptyValuesRule_Check_FailureBeforeContent_ReportsNothing
+
+              - id: YamlLint-EmptyValuesRule-Options
+                title: >-
+                  The EmptyValuesRule shall forbid empty values in block mappings, flow mappings, and block
+                  sequences when the options are not set.
+                justification: |
+                  The defaults of yamllint make the rule usable without any option.
+                tests:
+                  - EmptyValuesRule_Create_NoOptions_CreatesRuleWithId
+                  - EmptyValuesRule_Check_NoOptions_ForbidsAllThreeKinds
+
+              - id: YamlLint-EmptyValuesRule-OptionsInvalid
+                title: >-
+                  The EmptyValuesRule shall reject a value of any of its three options that is not a boolean, naming
+                  the option.
+                justification: |
+                  A value that the rule cannot use must be reported where it was made, not replaced by a default.
+                tests:
+                  - EmptyValuesRule_Create_OptionOfWrongKind_ReportsOptionProblem
+
+              - id: YamlLint-EmptyValuesRule-OptionsUnknown
+                title: >-
+                  The EmptyValuesRule shall reject an option that it does not have, and report it together with the
+                  invalid options.
+                justification: |
+                  A misspelled option that is silently ignored makes the rule behave differently from what the
+                  user configured.
+                tests:
+                  - EmptyValuesRule_Create_UnknownAndInvalidOptions_AreReportedTogether
+
+              - id: YamlLint-EmptyValuesRule-NullDocument
+                title: >-
+                  The EmptyValuesRule shall throw an argument null exception when the document given to it is null,
+                  when it is called.
+                justification: |
+                  A missing document is a programming error of the caller, and it must show at the call and not
+                  when the findings are read.
+                tests:
+                  - EmptyValuesRule_Check_NullDocument_ThrowsArgumentNullException
+
+              - id: YamlLint-EmptyValuesRule-Edit
+                title: >-
+                  The EmptyValuesRule shall give, for each finding, the empty span just after the colon or hyphen and
+                  the text " null" that a fix inserts there.
+                justification: |
+                  Writing null gives the value that the entry has now, and inserting it after the indicator leaves
+                  the rest of the line, including a comment, as it is.
+                tests:
+                  - EmptyValuesRule_Analyze_Finding_InsertsNullAfterIndicator
+                  - EmptyValuesRule_Analyze_ApplyingEdits_LeavesNoFinding
+
+              - id: YamlLint-EmptyValuesRule-FixNull
+                title: >-
+                  The EmptyValuesRule shall give for each finding one fix that inserts a space and the word null just
+                  after the colon or hyphen, and no other change to the text.
+                justification: |
+                  Writing null gives the value that the entry has now and leaves the comment and the rest of the line
+                  as they are.
+                tests:
+                  - EmptyValuesRule_Analyze_Finding_HasTheInsertionOfTheNullAsItsEdit
+                  - EmptyValuesRule_Fix_EmptyValues_BecomeExplicitNulls
+
+              - id: YamlLint-EmptyValuesRule-FixOptions
+                title: >-
+                  The EmptyValuesRule shall fix only the places in which its options forbid an empty value.
+                justification: |
+                  A place that the project allows has to stay as it is.
+                tests:
+                  - EmptyValuesRule_Fix_Options_AreHonored
+
+              - id: YamlLint-EmptyValuesRule-FixFlowKeyColon
+                title: >-
+                  The EmptyValuesRule shall give no fix for the empty value of a key that the scanner reads together
+                  with its colon, as in the flow mapping {key:}.
+                justification: |
+                  A loader that reads the key without the colon reads other data than one that does not, so no insertion
+                  keeps the data of both.
+                tests:
+                  - EmptyValuesRule_Fix_ColonAtTheEndOfAFlowMapping_StaysAsAProblem
+
+              - id: YamlLint-EmptyValuesRule-FixFixability
+                title: >-
+                  The EmptyValuesRule shall state its fixability as partial, in the content phase, without a relaxation
+                  of the data.
+                justification: |
+                  Some of the problems that the rule reports have no fix, and the help of the rule says so.
+                tests:
+                  - EmptyValuesRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation
+
+              - id: YamlLint-EmptyValuesRule-FixNullArguments
+                title: >-
+                  The EmptyValuesRule shall throw an argument null exception when the document or the context given to
+                  its analysis is null, when it is called.
+                justification: |
+                  A missing value is a programming error of the caller, and it must show at the call.
+                tests:
+                  - EmptyValuesRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation

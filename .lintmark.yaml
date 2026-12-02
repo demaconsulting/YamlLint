@@ -24,5 +24,7 @@ ignore:
   - '**/generated/**'
   - '**/AGENT_REPORT_*.md'
   - '**/.agent-logs/**'
+  # The git-ignored verification corpus fetched by tools/YamlLint.Verify/fetch-corpus.ps1
+  - '.corpus/**'
   # The ApiMark-generated API reference (regenerated on every build)
   - 'src/**/api/**'

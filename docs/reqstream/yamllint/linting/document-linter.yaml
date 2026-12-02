@@ -33,15 +33,13 @@ sections:
                 tests:
                   - DocumentLinter_Configure_EnabledRules_ReturnsRulesInCatalogOrderWithLevelAndIgnore
 
-              - id: YamlLint-DocumentLinter-NotImplementedRules
+              - id: YamlLint-DocumentLinter-NoRulesEnabled
                 title: >-
-                  The DocumentLinter shall accept an enabled rule that this version does not implement and
-                  shall not check it.
+                  The DocumentLinter shall configure no rule when no rule is enabled.
                 justification: |
-                  Configurations that name rules that are not checked yet must still be accepted.
+                  A run with no enabled rule has nothing to check and must not fail.
                 tests:
                   - DocumentLinter_Configure_NoRulesEnabled_ReturnsNoRules
-                  - DocumentLinter_Configure_EnabledRuleNotImplemented_IsSkipped
 
               - id: YamlLint-DocumentLinter-NullArguments
                 title: >-
@@ -206,3 +204,58 @@ sections:
                   tested.
                 tests:
                   - DocumentLinter_Lint_SeveralProblems_AreOrderedByLineColumnAndRule
+
+              - id: YamlLint-DocumentLinter-AnalyzeProblems
+                title: >-
+                  The DocumentLinter shall give for a document, when it analyzes it for fixing, the same problems
+                  that it gives when it lints it.
+                justification: |
+                  The fix run must act on exactly the problems that a lint run reports, so a problem that the linter
+                  does not report is never fixed.
+                tests:
+                  - DocumentLinter_Analyze_Problems_AreTheProblemsOfLint
+                  - DocumentLinter_Analyze_CleanDocument_HasNoProblemsAndNoFixes
+
+              - id: YamlLint-DocumentLinter-AnalyzeFixable
+                title: >-
+                  The DocumentLinter shall mark a problem as fixable and give its fix, in the order of the rules, when
+                  its rule has a fix for the finding, and shall not mark a problem fixable whose finding has no fix.
+                justification: |
+                  The flag is the promise that a fix run will try to repair the problem, and the fixes are what the run
+                  applies.
+                tests:
+                  - DocumentLinter_Analyze_FixableProblem_IsMarkedAndHasFix
+                  - DocumentLinter_Analyze_FindingWithoutFix_IsNotFixableAndHasNoPlannedFix
+                  - DocumentLinter_Analyze_Fixes_AreInRuleOrder
+
+              - id: YamlLint-DocumentLinter-AnalyzeSyntaxErrors
+                title: >-
+                  The DocumentLinter shall give no fix and mark no problem as fixable for a document that has a syntax
+                  error, and shall tell that the document has one.
+                justification: |
+                  A document that does not parse is never changed, because the data comparison that guards every fix
+                  needs the data.
+                tests:
+                  - DocumentLinter_Analyze_SyntaxError_HasNoFixesAndNoFixableProblems
+                  - DocumentLinter_Analyze_ValidDocument_HasNoSyntaxError
+
+              - id: YamlLint-DocumentLinter-AnalyzeSuppression
+                title: >-
+                  The DocumentLinter shall give no problem and no fix for a finding that a directive disables, for a
+                  rule whose ignore patterns match the file, and for a document whose first line disables the file.
+                justification: |
+                  A fix exists only for a problem that is reported, so a rule that is switched off for a line or a file
+                  does not change it.
+                tests:
+                  - DocumentLinter_Analyze_DisableFile_GivesEmptyAnalysis
+                  - DocumentLinter_Analyze_DirectiveDisabledFinding_GivesNoProblemAndNoFix
+                  - DocumentLinter_Analyze_RuleIgnorePattern_SkipsRuleAndItsFixes
+
+              - id: YamlLint-DocumentLinter-AnalyzeNullArguments
+                title: >-
+                  The DocumentLinter shall reject a null document, display path, or rules when it analyzes a document
+                  with an argument null exception.
+                justification: |
+                  A missing value is a caller error that must be reported at the call.
+                tests:
+                  - DocumentLinter_Analyze_NullArguments_ThrowArgumentNullException

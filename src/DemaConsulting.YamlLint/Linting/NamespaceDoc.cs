@@ -90,8 +90,7 @@ namespace DemaConsulting.YamlLint.Linting;
 ///         followed by <c>rule:name</c> items) switch rules off for a range of lines, as in yamllint; <c>disable-file</c>
 ///         counts only when it is the whole first line of the file, and then skips the file entirely, so that not even
 ///         a <c>syntax</c> problem is reported for it (the other directives never suppress <c>syntax</c>). A rule that is
-///         enabled but not implemented by this version is accepted and silently not checked; the implemented rules are
-///         listed in <c>DemaConsulting.YamlLint.Rules</c>.
+///         enabled is checked; the rules are listed in <c>DemaConsulting.YamlLint.Rules</c>.
 ///     </para>
 ///     <para>
 ///         <b>Key rules.</b> Invalid options of an enabled rule are a caller error: both <c>LintText</c> and

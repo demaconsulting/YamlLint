@@ -24,6 +24,7 @@ using System.Text.Encodings.Web;
 using System.Text.Json;
 using DemaConsulting.YamlLint.Configuration;
 using DemaConsulting.YamlLint.FileSelection;
+using DemaConsulting.YamlLint.Fixing;
 using DemaConsulting.YamlLint.Linting;
 
 namespace DemaConsulting.YamlLint.Tool.Cli;
@@ -54,16 +55,22 @@ internal static class ProblemFormatter
     ///     is a failure.
     /// </param>
     /// <param name="exitCode">The exit code of the run, which the JSON report states.</param>
+    /// <param name="fix">
+    ///     The result of a fix run, which the JSON report describes in its <c>fix</c> object; <see langword="null"/>
+    ///     for a lint run, which has no such object.
+    /// </param>
     /// <remarks>
     ///     A run without problems writes nothing in the text formats and a complete object in the JSON format.
     ///     With <c>--no-warnings</c> the warnings are left out of the report, the summary, and the hints.
+    ///     The JSON report lists, for every problem, whether <c>--fix</c> has a fix for it (<c>fixable</c>).
     /// </remarks>
-    /// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="context"/>, <paramref name="result"/>, or <paramref name="failures"/> is <see langword="null"/>.</exception>
     public static void Write(
         Context context,
         LintResult result,
         IReadOnlyList<ReportedFailure> failures,
-        int exitCode)
+        int exitCode,
+        FixResult? fix = null)
     {
         ArgumentNullException.ThrowIfNull(context);
         ArgumentNullException.ThrowIfNull(result);
@@ -89,7 +96,7 @@ internal static class ProblemFormatter
                 break;
 
             case OutputFormat.Json:
-                WriteJson(context, problems, result.FilesChecked, failures, exitCode);
+                WriteJson(context, problems, result.FilesChecked, failures, exitCode, fix);
                 break;
 
             default:
@@ -251,12 +258,14 @@ internal static class ProblemFormatter
     /// <param name="filesChecked">The number of files that were checked.</param>
     /// <param name="failures">The failures to list.</param>
     /// <param name="exitCode">The exit code of the run.</param>
+    /// <param name="fix">The result of a fix run to describe in the report, or <see langword="null"/>.</param>
     private static void WriteJson(
         Context context,
         List<LintProblem> problems,
         int filesChecked,
         IReadOnlyList<ReportedFailure> failures,
-        int exitCode)
+        int exitCode,
+        FixResult? fix)
     {
         var buffer = new ArrayBufferWriter<byte>();
         using (var writer = CreateJsonWriter(buffer))
@@ -275,6 +284,11 @@ internal static class ProblemFormatter
             writer.WriteNumber("exitCode", exitCode);
             writer.WriteBoolean("strict", context.Strict);
             writer.WriteEndObject();
+
+            if (fix is not null)
+            {
+                WriteJsonFix(writer, fix, context.DryRun);
+            }
 
             WriteJsonProblems(writer, problems);
             WriteJsonFailures(writer, failures);
@@ -307,11 +321,63 @@ internal static class ProblemFormatter
             writer.WriteString("level", LevelName(problem.Level));
             writer.WriteString("rule", problem.RuleId);
             writer.WriteString("message", problem.Message);
+            writer.WriteBoolean("fixable", problem.Fixable);
             writer.WriteString("helpCommand", RuleHelpCommand(problem.RuleId));
             writer.WriteEndObject();
         }
 
         writer.WriteEndArray();
+    }
+
+    /// <summary>
+    ///     Writes the <c>fix</c> object of the JSON report of a fix run: what was fixed, per file.
+    /// </summary>
+    /// <param name="writer">The JSON writer.</param>
+    /// <param name="fix">The result of the fix run.</param>
+    /// <param name="dryRun">Whether the run was a dry run, which writes no file.</param>
+    private static void WriteJsonFix(Utf8JsonWriter writer, FixResult fix, bool dryRun)
+    {
+        writer.WriteStartObject("fix");
+        writer.WriteBoolean("dryRun", dryRun);
+        writer.WriteNumber("filesChanged", fix.FilesChanged);
+        writer.WriteNumber("applied", fix.AppliedCount);
+        writer.WriteStartArray("files");
+
+        // Only the files that something happened to are listed
+        foreach (var file in fix.Files.Where(file => file.IsChanged || file.RefusedFixes.Count > 0))
+        {
+            writer.WriteStartObject();
+            writer.WriteString("file", file.DisplayPath);
+            writer.WriteBoolean("changed", file.IsChanged);
+            writer.WriteBoolean("written", file.WasWritten);
+            writer.WriteNumber("applied", file.AppliedFixes.Count);
+            writer.WriteNumber("passes", file.PassCount);
+            writer.WriteBoolean("reachedPassLimit", file.ReachedPassLimit);
+            writer.WriteStartArray("refused");
+            foreach (var refused in file.RefusedFixes)
+            {
+                writer.WriteStartObject();
+                writer.WriteString("rule", refused.RuleId);
+                writer.WriteNumber("line", refused.Line);
+                writer.WriteNumber("column", refused.Column);
+                writer.WriteString("message", refused.Message);
+                writer.WriteString("reason", refused.Reason);
+                writer.WriteEndObject();
+            }
+
+            writer.WriteEndArray();
+
+            // A dry run shows the change, because the file itself stays as it is
+            if (dryRun && file.IsChanged)
+            {
+                writer.WriteString("diff", file.ToUnifiedDiff());
+            }
+
+            writer.WriteEndObject();
+        }
+
+        writer.WriteEndArray();
+        writer.WriteEndObject();
     }
 
     /// <summary>

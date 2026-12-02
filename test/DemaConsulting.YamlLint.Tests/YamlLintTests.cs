@@ -22,6 +22,7 @@ using System.Reflection;
 using System.Runtime.Versioning;
 using DemaConsulting.YamlLint.Configuration;
 using DemaConsulting.YamlLint.FileSelection;
+using DemaConsulting.YamlLint.Fixing;
 using DemaConsulting.YamlLint.Linting;
 using DemaConsulting.YamlLint.Rules;
 using DemaConsulting.YamlLint.Tests.TestSupport;
@@ -326,8 +327,8 @@ public class YamlLintTests
         Assert.Multiple(
             () => Assert.Equal(
                 [
-                    new LintProblem("dir/a.yaml", 2, 5, RuleLevel.Error, "trailing-spaces", "trailing spaces"),
-                    new LintProblem("dir/a.yaml", 2, 7, RuleLevel.Error, "new-line-at-end-of-file", "no new line character at the end of file")
+                    new LintProblem("dir/a.yaml", 2, 5, RuleLevel.Error, "trailing-spaces", "trailing spaces", true),
+                    new LintProblem("dir/a.yaml", 2, 7, RuleLevel.Error, "new-line-at-end-of-file", "no new line character at the end of file", true)
                 ],
                 first),
             () => Assert.Equal(first, second));
@@ -564,15 +565,15 @@ public class YamlLintTests
 
         // Assert: complete problems, with file, position, level, rule, and message
         Assert.Multiple(
-            () => Assert.Equal([new LintProblem("t.yaml", 2, 5, RuleLevel.Error, "trailing-spaces", "trailing spaces")], trailing),
-            () => Assert.Equal([new LintProblem("l.yaml", 2, 81, RuleLevel.Error, "line-length", "line too long (84 > 80 characters)")], length),
-            () => Assert.Equal([new LintProblem("n.yaml", 2, 5, RuleLevel.Error, "new-line-at-end-of-file", "no new line character at the end of file")], noNewLine),
+            () => Assert.Equal([new LintProblem("t.yaml", 2, 5, RuleLevel.Error, "trailing-spaces", "trailing spaces", true)], trailing),
+            () => Assert.Equal([new LintProblem("l.yaml", 2, 81, RuleLevel.Error, "line-length", "line too long (84 > 80 characters)", true)], length),
+            () => Assert.Equal([new LintProblem("n.yaml", 2, 5, RuleLevel.Error, "new-line-at-end-of-file", "no new line character at the end of file", true)], noNewLine),
             () => Assert.Equal(
-                [new LintProblem("w.yaml", 1, 5, RuleLevel.Error, "new-lines", "wrong new line character: expected \\n")],
+                [new LintProblem("w.yaml", 1, 5, RuleLevel.Error, "new-lines", "wrong new line character: expected \\n", true)],
                 wrongNewLine),
-            () => Assert.Equal([new LintProblem("e.yaml", 4, 1, RuleLevel.Error, "empty-lines", "too many blank lines (3 > 2)")], emptyLines),
-            () => Assert.Equal([new LintProblem("ds.yaml", 1, 1, RuleLevel.Warning, "document-start", "missing document start \"---\"")], noStart),
-            () => Assert.Equal([new LintProblem("de.yaml", 2, 1, RuleLevel.Warning, "document-end", "missing document end \"...\"")], noEnd),
+            () => Assert.Equal([new LintProblem("e.yaml", 4, 1, RuleLevel.Error, "empty-lines", "too many blank lines (3 > 2)", true)], emptyLines),
+            () => Assert.Equal([new LintProblem("ds.yaml", 1, 1, RuleLevel.Warning, "document-start", "missing document start \"---\"", true)], noStart),
+            () => Assert.Equal([new LintProblem("de.yaml", 2, 1, RuleLevel.Warning, "document-end", "missing document end \"...\"", true)], noEnd),
             () => Assert.Equal(("s.yaml", 3, 2, RuleLevel.Error, "syntax"), (syntax[0].FilePath, syntax[0].Line, syntax[0].Column, syntax[0].Level, syntax[0].RuleId)),
             () => Assert.False(string.IsNullOrWhiteSpace(syntax[0].Message)));
     }
@@ -621,17 +622,17 @@ public class YamlLintTests
         Assert.Multiple(
             () => Assert.Equal(
                 [
-                    new LintProblem("m.yaml", 1, 1, RuleLevel.Warning, "document-start", "missing document start \"---\""),
-                    new LintProblem("m.yaml", 2, 1, RuleLevel.Error, "document-end", "missing document end \"...\""),
-                    new LintProblem("m.yaml", 3, 1, RuleLevel.Error, "document-end", "missing document end \"...\"")
+                    new LintProblem("m.yaml", 1, 1, RuleLevel.Warning, "document-start", "missing document start \"---\"", true),
+                    new LintProblem("m.yaml", 2, 1, RuleLevel.Error, "document-end", "missing document end \"...\"", true),
+                    new LintProblem("m.yaml", 3, 1, RuleLevel.Error, "document-end", "missing document end \"...\"", true)
                 ],
                 missingProblems),
             () => Assert.Equal(
                 [
-                    new LintProblem("f.yaml", 1, 1, RuleLevel.Warning, "document-start", "found forbidden document start \"---\""),
-                    new LintProblem("f.yaml", 3, 1, RuleLevel.Error, "document-end", "found forbidden document end \"...\""),
-                    new LintProblem("f.yaml", 4, 1, RuleLevel.Warning, "document-start", "found forbidden document start \"---\""),
-                    new LintProblem("f.yaml", 6, 1, RuleLevel.Error, "document-end", "found forbidden document end \"...\"")
+                    new LintProblem("f.yaml", 1, 1, RuleLevel.Warning, "document-start", "found forbidden document start \"---\"", true),
+                    new LintProblem("f.yaml", 3, 1, RuleLevel.Error, "document-end", "found forbidden document end \"...\"", true),
+                    new LintProblem("f.yaml", 4, 1, RuleLevel.Warning, "document-start", "found forbidden document start \"---\"", true),
+                    new LintProblem("f.yaml", 6, 1, RuleLevel.Error, "document-end", "found forbidden document end \"...\"", true)
                 ],
                 forbiddenProblems));
     }
@@ -718,9 +719,9 @@ public class YamlLintTests
         // Assert: the messages, positions, and levels of yamllint, in order
         Assert.Equal(
             [
-                new LintProblem("s.yaml", 2, 3, RuleLevel.Error, "colons", "too many spaces before colon"),
-                new LintProblem("s.yaml", 3, 7, RuleLevel.Error, "commas", "too few spaces after comma"),
-                new LintProblem("s.yaml", 5, 6, RuleLevel.Error, "hyphens", "too many spaces after hyphen")
+                new LintProblem("s.yaml", 2, 3, RuleLevel.Error, "colons", "too many spaces before colon", true),
+                new LintProblem("s.yaml", 3, 7, RuleLevel.Error, "commas", "too few spaces after comma", true),
+                new LintProblem("s.yaml", 5, 6, RuleLevel.Error, "hyphens", "too many spaces after hyphen", true)
             ],
             problems);
     }
@@ -750,6 +751,113 @@ public class YamlLintTests
     }
 
     /// <summary>
+    ///     Test that the indentation rule reports lines that are not indented like their level with the yamllint
+    ///     message at the yamllint position, at the level of the default settings, and that its options change what
+    ///     is reported.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_IndentationRuleViolations_ReportsProblems()
+    {
+        // Arrange: a nested key that is indented one space too far, and settings that set 4 spaces per level
+        var text = Yaml.Lines("---", "a:", "  b:", "     c: 1");
+        var fourSpaces = YamlLintSettings.Default.WithRule(
+            "indentation",
+            RuleSettings.Enable(RuleLevel.Warning, ("spaces", OptionValue.Integer(4))));
+
+        // Act: lint with the default settings and with the other settings
+        var problems = YamlLinter.LintText(text, "i.yaml", YamlLintSettings.Default).Problems;
+        var fourSpacesProblems = YamlLinter.LintText(text, "i.yaml", fourSpaces).Problems;
+
+        // Assert: the messages, positions, and levels of yamllint
+        Assert.Multiple(
+            () => Assert.Equal(
+                [new LintProblem("i.yaml", 4, 6, RuleLevel.Error, "indentation", "wrong indentation: expected 4 but found 5", true)],
+                problems),
+            () => Assert.Equal(
+                [
+                    new LintProblem("i.yaml", 3, 3, RuleLevel.Warning, "indentation", "wrong indentation: expected 4 but found 2", true),
+                    new LintProblem("i.yaml", 4, 6, RuleLevel.Warning, "indentation", "wrong indentation: expected 6 but found 5", true)
+                ],
+                fourSpacesProblems));
+    }
+
+    /// <summary>
+    ///     Test that the presets follow their definitions for the indentation rule: the default settings report an
+    ///     error and require sequences under keys to be indented, and the relaxed settings report a warning and let the
+    ///     first sequence of the file decide.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_IndentationRulePresets_FollowTheirDefinition()
+    {
+        // Arrange: a document in which every sequence under a key is not indented
+        var text = Yaml.Lines("---", "a:", "- x", "b:", "- y");
+
+        // Act: lint with both presets
+        var byDefault = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Default).Problems;
+        var relaxed = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Relaxed).Problems;
+
+        // Assert: the default settings report both sequences as errors, and the relaxed settings accept them
+        Assert.Multiple(
+            () => Assert.Equal(
+                [
+                    new LintProblem("a.yaml", 3, 1, RuleLevel.Error, "indentation", "wrong indentation: expected at least 1", true),
+                    new LintProblem("a.yaml", 5, 1, RuleLevel.Error, "indentation", "wrong indentation: expected at least 1", true)
+                ],
+                byDefault),
+            () => Assert.Empty(relaxed));
+    }
+
+    /// <summary>
+    ///     Test that the rules for the values of scalars report truthy words, octal numbers, infinite values, and
+    ///     empty values with the yamllint message at the yamllint position, at the level of the settings.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_ValueRuleViolations_ReportsProblems()
+    {
+        // Arrange: a document with a truthy word, an octal number, an infinite value, and an empty value, and
+        // settings that turn on the rules that the default settings leave off
+        var text = Yaml.Lines("---", "a: yes", "b: 010", "c: .inf", "d:");
+        var settings = YamlLintSettings.Default
+            .WithRule("octal-values", RuleSettings.Enable(RuleLevel.Error))
+            .WithRule("float-values", RuleSettings.Enable(RuleLevel.Error, ("forbid-inf", OptionValue.Boolean(true))))
+            .WithRule("empty-values", RuleSettings.Enable(RuleLevel.Error));
+
+        // Act: lint with the settings
+        var problems = YamlLinter.LintText(text, "v.yaml", settings).Problems;
+
+        // Assert: the messages, positions, and levels of yamllint, in order
+        Assert.Equal(
+            [
+                new LintProblem("v.yaml", 2, 4, RuleLevel.Warning, "truthy", "truthy value should be one of [false, true]", Fixable: true),
+                new LintProblem("v.yaml", 3, 7, RuleLevel.Error, "octal-values", "forbidden implicit octal value \"010\"", Fixable: true),
+                new LintProblem("v.yaml", 4, 4, RuleLevel.Error, "float-values", "forbidden infinite value \".inf\""),
+                new LintProblem("v.yaml", 5, 3, RuleLevel.Error, "empty-values", "empty value in block mapping", Fixable: true)
+            ],
+            problems);
+    }
+
+    /// <summary>
+    ///     Test that the presets follow their definitions for the rules for the values of scalars: the default
+    ///     settings report truthy words as warnings and leave the other three rules off, and the relaxed settings
+    ///     leave all four off.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_ValueRulePresets_FollowTheirDefinition()
+    {
+        // Arrange: a document that violates the truthy, octal, and empty values rules once each
+        var text = Yaml.Lines("---", "a: yes", "b: 010", "c:");
+
+        // Act: lint with both presets
+        var byDefault = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Default).Problems;
+        var relaxed = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Relaxed).Problems;
+
+        // Assert: only truthy reports with the default settings, and nothing with the relaxed settings
+        Assert.Multiple(
+            () => Assert.Equal([("truthy", RuleLevel.Warning)], byDefault.Select(p => (p.RuleId, p.Level))),
+            () => Assert.Empty(relaxed));
+    }
+
+    /// <summary>
     ///     Test that the comment rules report comments with the yamllint message at the yamllint position, and that
     ///     the options change what is reported.
     /// </summary>
@@ -771,16 +879,16 @@ public class YamlLintTests
         Assert.Multiple(
             () => Assert.Equal(
                 [
-                    new LintProblem("c.yaml", 2, 6, RuleLevel.Warning, "comments", "too few spaces before comment: expected 2"),
-                    new LintProblem("c.yaml", 2, 7, RuleLevel.Warning, "comments", "missing starting space in comment"),
-                    new LintProblem("c.yaml", 3, 3, RuleLevel.Warning, "comments-indentation", "comment not indented like content")
+                    new LintProblem("c.yaml", 2, 6, RuleLevel.Warning, "comments", "too few spaces before comment: expected 2", true),
+                    new LintProblem("c.yaml", 2, 7, RuleLevel.Warning, "comments", "missing starting space in comment", true),
+                    new LintProblem("c.yaml", 3, 3, RuleLevel.Warning, "comments-indentation", "comment not indented like content", true)
                 ],
                 problems),
             () => Assert.Equal(
                 [
-                    new LintProblem("c.yaml", 2, 6, RuleLevel.Error, "comments", "too few spaces before comment: expected 4"),
-                    new LintProblem("c.yaml", 3, 3, RuleLevel.Warning, "comments-indentation", "comment not indented like content"),
-                    new LintProblem("c.yaml", 4, 7, RuleLevel.Error, "comments", "too few spaces before comment: expected 4")
+                    new LintProblem("c.yaml", 2, 6, RuleLevel.Error, "comments", "too few spaces before comment: expected 4", true),
+                    new LintProblem("c.yaml", 3, 3, RuleLevel.Warning, "comments-indentation", "comment not indented like content", true),
+                    new LintProblem("c.yaml", 4, 7, RuleLevel.Error, "comments", "too few spaces before comment: expected 4", true)
                 ],
                 widerProblems));
     }
@@ -828,14 +936,14 @@ public class YamlLintTests
         Assert.Multiple(
             () => Assert.Equal(
                 [
-                    new LintProblem("f.yaml", 2, 5, RuleLevel.Error, "braces", "too many spaces inside braces"),
-                    new LintProblem("f.yaml", 3, 5, RuleLevel.Error, "brackets", "too many spaces inside brackets")
+                    new LintProblem("f.yaml", 2, 5, RuleLevel.Error, "braces", "too many spaces inside braces", true),
+                    new LintProblem("f.yaml", 3, 5, RuleLevel.Error, "brackets", "too many spaces inside brackets", true)
                 ],
                 problems),
             () => Assert.Equal(
                 [
-                    new LintProblem("f.yaml", 2, 5, RuleLevel.Error, "braces", "too many spaces inside braces"),
-                    new LintProblem("f.yaml", 3, 5, RuleLevel.Warning, "brackets", "forbidden flow sequence")
+                    new LintProblem("f.yaml", 2, 5, RuleLevel.Error, "braces", "too many spaces inside braces", true),
+                    new LintProblem("f.yaml", 3, 5, RuleLevel.Warning, "brackets", "forbidden flow sequence", false)
                 ],
                 forbiddenProblems));
     }
@@ -866,5 +974,415 @@ public class YamlLintTests
             () => Assert.Equal(
                 [("braces", RuleLevel.Warning), ("brackets", RuleLevel.Warning)],
                 twoRelaxed.Select(p => (p.RuleId, p.Level))));
+    }
+
+    /// <summary>
+    ///     Test that a text with problems of several rules is fixed into a text that lints clean with the same settings.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Fix_ProblemsOfSeveralRules_AreFixedAndLintClean()
+    {
+        // Arrange: a text with trailing spaces, spacing, blank lines, a missing start marker, and a missing final line feed
+        var text = Yaml.LinesWithoutFinalNewline(
+            "a:" + Yaml.Spaces(3) + "1" + Yaml.Spaces(3),
+            "b :" + Yaml.Spaces(2) + "[ 1 ,2 ]",
+            "list:",
+            "  -" + Yaml.Spaces(4) + "one",
+            string.Empty,
+            string.Empty,
+            string.Empty,
+            string.Empty,
+            "# a very long comment that goes on and on and on and on and on and on and on and on and on and on",
+            "z: last");
+
+        // Act: fix with the default settings
+        var fixedFile = YamlFixer.FixText(text, "a.yaml", YamlLintSettings.Default);
+
+        // Assert: the text lints clean, nothing was refused, and what changed is what the rules asked for
+        Assert.Multiple(
+            () => Assert.Empty(YamlLinter.LintText(fixedFile.FixedText, "a.yaml", YamlLintSettings.Default).Problems),
+            () => Assert.Empty(fixedFile.RefusedFixes),
+            () => Assert.Empty(fixedFile.RemainingProblems),
+            () => Assert.StartsWith("---\na: 1\nb: [1, 2]\nlist:\n  - one\n\n\n# a very long comment", fixedFile.FixedText, StringComparison.Ordinal),
+            () => Assert.EndsWith("\nz: last\n", fixedFile.FixedText, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Test that a text with truthy words, an octal number, an empty value, a repeated key, repeated anchors, keys out of
+    ///     order, and unquoted strings is fixed into a text that lints clean with the same settings and loads to the same data.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Fix_ValueKeyAndQuoteProblems_AreFixedAndLintClean()
+    {
+        // Arrange: a text with problems of the rules for values, keys, anchors, and quotes, and settings that switch the checks on
+        var text = Yaml.Lines("---", "b: yes", "a: 010", "c:", "dup: 1", "dup: 2", "anchored: &x 1", "other: &x 2", "ref: *x", "q: text");
+        var settings = YamlLintSettings.Default
+            .WithRule("octal-values", RuleSettings.Enable(RuleLevel.Error))
+            .WithRule("empty-values", RuleSettings.Enable(RuleLevel.Error))
+            .WithRule("key-ordering", RuleSettings.Enable(RuleLevel.Error))
+            .WithRule("anchors", RuleSettings.Enable(RuleLevel.Error, ("forbid-duplicated-anchors", OptionValue.Boolean(true))))
+            .WithRule("quoted-strings", RuleSettings.Enable(RuleLevel.Error, ("quote-type", OptionValue.Text("single"))));
+
+        // Act: fix with the settings
+        var fixedFile = YamlFixer.FixText(text, "a.yaml", settings);
+
+        // Assert: every problem is fixed, the later anchor is renamed with its alias, the earlier repeat is gone, and nothing is refused
+        Assert.Multiple(
+            () => Assert.Equal(
+                Yaml.Lines("---", "a: 8", "anchored: &x 1", "b: true", "c: null", "dup: 2", "other: &x_2 2", "q: 'text'", "ref: *x_2"),
+                fixedFile.FixedText),
+            () => Assert.Empty(YamlLinter.LintText(fixedFile.FixedText, "a.yaml", settings).Problems),
+            () => Assert.Empty(fixedFile.RefusedFixes),
+            () => Assert.Empty(fixedFile.RemainingProblems));
+    }
+
+    /// <summary>
+    ///     Test that a fix keeps the data that the YAML loads to: spellings that mean something in YAML 1.1, quoted values,
+    ///     anchors and aliases, and the content of block scalars stay as they are.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Fix_ValuesAndStructure_AreKeptAsTheyAre()
+    {
+        // Arrange: values that YAML 1.1 reads as a boolean and as an octal number, a quoted value, an anchor and its alias, and a
+        // block scalar with a trailing space, in a document with spacing problems around them
+        var text = Yaml.Lines(
+            "---",
+            "flag:" + Yaml.Spaces(3) + "yes",
+            "mode:" + Yaml.Spaces(2) + "010",
+            "quoted: '010'",
+            "base: &b {x: 1}",
+            "copy:" + Yaml.Spaces(2) + "*b",
+            "text: |",
+            "  keep" + Yaml.Spaces(2),
+            "  me");
+
+        // Act: fix with the default settings, in which the truthy rule is off because its problems cannot be fixed yet
+        var settings = YamlLintSettings.Default.WithRule("truthy", RuleSettings.Disable());
+        var fixedFile = YamlFixer.FixText(text, "a.yaml", settings);
+
+        // Assert: only the spacing changed, and the block scalar with the trailing space was written as a quoted scalar
+        // that has the same text
+        Assert.Multiple(
+            () => Assert.Equal(
+                Yaml.Lines("---", "flag: yes", "mode: 010", "quoted: '010'", "base: &b {x: 1}", "copy: *b", "text: \"keep" + Yaml.Spaces(2) + "\\n\\", "  me\\n\""),
+                fixedFile.FixedText),
+            () => Assert.Empty(fixedFile.RemainingProblems));
+    }
+
+    /// <summary>
+    ///     Test that a fix that would change the data is refused and reported, while the other fixes are applied.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Fix_ChangeOfData_IsRefusedAndReported()
+    {
+        // Arrange: two documents with a trailing space, and settings that forbid the marker that separates them
+        var text = Yaml.Lines("a: 1" + Yaml.Spaces(1), "---", "b: 2");
+        var settings = new YamlLintSettings()
+            .WithRule("trailing-spaces", RuleSettings.Enable())
+            .WithRule("document-start", RuleSettings.Enable(RuleLevel.Error, ("present", OptionValue.Boolean(false))));
+
+        // Act: fix
+        var fixedFile = YamlFixer.FixText(text, "a.yaml", settings);
+
+        // Assert: the space is fixed, the separating marker stays, and the refusal is reported with its reason
+        var refused = Assert.Single(fixedFile.RefusedFixes);
+        Assert.Multiple(
+            () => Assert.Equal(Yaml.Lines("a: 1", "---", "b: 2"), fixedFile.FixedText),
+            () => Assert.Equal("document-start", refused.RuleId),
+            () => Assert.False(string.IsNullOrWhiteSpace(refused.Reason)),
+            () => Assert.Equal(["document-start"], fixedFile.RemainingProblems.Select(problem => problem.RuleId)));
+    }
+
+    /// <summary>
+    ///     Test that no malformed text makes linting or fixing throw.
+    /// </summary>
+    [Fact]
+    public void YamlLint_LintAndFix_EdgeInputs_NeverThrow()
+    {
+        // Arrange: the written edge cases, with every rule enabled
+        var texts = EdgeInputs.Written;
+
+        // Act and Assert: lint and fix each one; nothing throws, and the problems that remain are reported
+        Assert.NotEmpty(texts);
+        foreach (var text in texts)
+        {
+            var linted = YamlLinter.LintText(text, "a.yaml", EdgeInputs.AllRules);
+            var fixedFile = YamlFixer.FixText(text, "a.yaml", EdgeInputs.AllRules);
+            Assert.NotNull(linted.Problems);
+            Assert.NotNull(fixedFile.RemainingProblems);
+        }
+    }
+    /// <summary>
+    ///     Test that a file that does not parse is not modified and reports its syntax problem.
+    /// </summary>
+    [Fact]
+    public async Task YamlLint_Fix_FileThatDoesNotParse_IsNotModifiedAndReported()
+    {
+        // Arrange: a file with an unclosed flow sequence and a trailing space
+        using var temp = new TempDirectory();
+        var content = "a: [1" + Yaml.Spaces(1) + "\nb: 2\n";
+        var path = temp.WriteFile("a.yaml", content);
+
+        // Act: fix the folder
+        var result = await YamlFixer.FixFilesAsync(
+            new FixFilesRequest { Settings = YamlLintSettings.Default, WorkingDirectory = temp.Path },
+            TestContext.Current.CancellationToken);
+
+        // Assert: the file is as it was and the syntax problem is reported
+        var file = Assert.Single(result.Files);
+        Assert.Multiple(
+            () => Assert.Equal(content, File.ReadAllText(path)),
+            () => Assert.False(file.WasWritten),
+            () => Assert.Contains(file.RemainingProblems, problem => problem.RuleId == "syntax"));
+    }
+
+    /// <summary>
+    ///     Test that a fixed file keeps its encoding, its byte order mark, and its line endings.
+    /// </summary>
+    [Fact]
+    public async Task YamlLint_Fix_Files_KeepEncodingByteOrderMarkAndLineEndings()
+    {
+        // Arrange: a UTF-16 file with a byte order mark and carriage return and line feed endings, with a trailing space
+        using var temp = new TempDirectory();
+        var encoding = new System.Text.UnicodeEncoding(false, true);
+        await File.WriteAllBytesAsync(
+            temp.Combine("a.yaml"),
+            [.. encoding.GetPreamble(), .. encoding.GetBytes(Yaml.LinesCrlf("---", "a: \u00E9" + Yaml.Spaces(2), "b: 2"))],
+            TestContext.Current.CancellationToken);
+
+        // Act: fix the folder with the settings that do not ask for another line ending
+        var settings = YamlLintSettings.Default.WithRule("new-lines", RuleSettings.Disable());
+        await YamlFixer.FixFilesAsync(
+            new FixFilesRequest { Settings = settings, WorkingDirectory = temp.Path },
+            TestContext.Current.CancellationToken);
+
+        // Assert: the bytes are those of the fixed text in the same encoding, with the mark and the line endings
+        var written = await File.ReadAllBytesAsync(temp.Combine("a.yaml"), TestContext.Current.CancellationToken);
+        byte[] expected = [.. encoding.GetPreamble(), .. encoding.GetBytes(Yaml.LinesCrlf("---", "a: \u00E9", "b: 2"))];
+        Assert.Equal(expected, written);
+    }
+
+    /// <summary>
+    ///     Test that only the files that changed are written.
+    /// </summary>
+    [Fact]
+    public async Task YamlLint_Fix_Files_AreWrittenOnlyWhenChanged()
+    {
+        // Arrange: a clean file with an old time stamp and a file with a problem
+        using var temp = new TempDirectory();
+        var clean = temp.WriteFile("clean.yaml", Yaml.Lines("---", "a: 1"));
+        var stamp = new DateTime(2001, 2, 3, 4, 5, 6, DateTimeKind.Utc);
+        File.SetLastWriteTimeUtc(clean, stamp);
+        var bad = temp.WriteFile("bad.yaml", Yaml.Lines("---", "a: 1" + Yaml.Spaces(1)));
+
+        // Act: fix the folder
+        var result = await YamlFixer.FixFilesAsync(
+            new FixFilesRequest { Settings = YamlLintSettings.Default, WorkingDirectory = temp.Path },
+            TestContext.Current.CancellationToken);
+
+        // Assert: the clean file was not touched, the other was written, and the result counts them
+        Assert.Multiple(
+            () => Assert.Equal(stamp, File.GetLastWriteTimeUtc(clean)),
+            () => Assert.Equal(Yaml.Lines("---", "a: 1"), File.ReadAllText(bad)),
+            () => Assert.Equal((2, 1), (result.FilesChecked, result.FilesChanged)),
+            () => Assert.Equal([true, false], result.Files.OrderBy(file => file.DisplayPath, StringComparer.Ordinal).Select(file => file.WasWritten)));
+    }
+
+    /// <summary>
+    ///     Test that the rule settings, the directive comments, and the ignore patterns of a rule decide what is fixed.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Fix_RuleSettingsDirectivesAndIgnorePatterns_AreHonored()
+    {
+        // Arrange: a text with a trailing space and a wide gap, and a directive that disables the colons rule on its second line
+        var text = Yaml.Lines("a:" + Yaml.Spaces(3) + "1" + Yaml.Spaces(1), "b:" + Yaml.Spaces(3) + "2" + Yaml.Spaces(1) + "# yamllint disable-line rule:colons");
+        var onlyTrailing = new YamlLintSettings().WithRule("trailing-spaces", RuleSettings.Enable());
+        var both = onlyTrailing.WithRule("colons", RuleSettings.Enable());
+        var ignored = onlyTrailing.WithRule("colons", RuleSettings.Enable() with { Ignore = IgnorePatternSet.Parse("generated/") });
+
+        // Act: fix with each set of settings and with an ignored and a not ignored path
+        var withTrailing = YamlFixer.FixText(text, "a.yaml", onlyTrailing);
+        var withBoth = YamlFixer.FixText(text, "a.yaml", both);
+        var inIgnoredPath = YamlFixer.FixText(text, "generated/a.yaml", ignored);
+
+        // Assert: a rule that is not enabled, a line that a directive names, and a path that the ignore patterns match are not fixed
+        Assert.Multiple(
+            () => Assert.Equal(
+                Yaml.Lines("a:" + Yaml.Spaces(3) + "1", "b:" + Yaml.Spaces(3) + "2" + Yaml.Spaces(1) + "# yamllint disable-line rule:colons"),
+                withTrailing.FixedText),
+            () => Assert.Equal(
+                Yaml.Lines("a: 1", "b:" + Yaml.Spaces(3) + "2" + Yaml.Spaces(1) + "# yamllint disable-line rule:colons"),
+                withBoth.FixedText),
+            () => Assert.Equal(withTrailing.FixedText, inIgnoredPath.FixedText));
+    }
+
+    /// <summary>
+    ///     Test that a lint run says for each problem whether a fix run repairs it.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_Problems_ReportWhetherTheyAreFixable()
+    {
+        // Arrange: a trailing space, a forbidden flow mapping, and trailing spaces inside a block scalar
+        var settings = new YamlLintSettings()
+            .WithRule("trailing-spaces", RuleSettings.Enable())
+            .WithRule("braces", RuleSettings.Enable(RuleLevel.Error, ("forbid", OptionValue.Boolean(true))));
+        var text = Yaml.Lines("a: 1" + Yaml.Spaces(1), "b: {c: 1}", "d: |", "  e" + Yaml.Spaces(1));
+
+        // Act: lint the text and a text that does not parse
+        var problems = YamlLinter.LintText(text, "a.yaml", settings).Problems;
+        var invalid = YamlLinter.LintText("a: [1\n", "a.yaml", settings).Problems;
+
+        // Assert: only the first trailing space can be fixed, and no problem of a text that does not parse can
+        Assert.Multiple(
+            () => Assert.Equal(
+                [("trailing-spaces", 1, true), ("braces", 2, false), ("trailing-spaces", 4, true)],
+                problems.Select(problem => (problem.RuleId, problem.Line, problem.Fixable))),
+            () => Assert.NotEmpty(invalid),
+            () => Assert.All(invalid, problem => Assert.False(problem.Fixable)));
+    }
+
+    /// <summary>
+    ///     Test that the problems that a fix leaves are those that a lint of the fixed text reports.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Fix_RemainingProblems_AreThoseOfTheFixedText()
+    {
+        // Arrange: a text with a problem that is fixed and one that cannot be, with the second at warning level
+        var settings = new YamlLintSettings()
+            .WithRule("trailing-spaces", RuleSettings.Enable())
+            .WithRule("braces", RuleSettings.Enable(RuleLevel.Warning, ("forbid", OptionValue.Boolean(true))));
+        var text = Yaml.Lines("a: {b: 1}" + Yaml.Spaces(1));
+
+        // Act: fix, and lint the fixed text
+        var fixedFile = YamlFixer.FixText(text, "a.yaml", settings);
+        var linted = YamlLinter.LintText(fixedFile.FixedText, "a.yaml", settings);
+
+        // Assert: the same problems, with their level and flag, and the counts of the result
+        var result = new FixResult([fixedFile], []);
+        Assert.Multiple(
+            () => Assert.Equal(linted.Problems, fixedFile.RemainingProblems),
+            () => Assert.Equal(["braces"], fixedFile.RemainingProblems.Select(problem => problem.RuleId)),
+            () => Assert.Equal((0, 1), (result.ErrorCount, result.WarningCount)));
+    }
+
+    /// <summary>
+    ///     Test that a dry run leaves the files as they are and reports the fixed text and its diff.
+    /// </summary>
+    [Fact]
+    public async Task YamlLint_Fix_DryRun_WritesNothingAndReportsTheFix()
+    {
+        // Arrange: a file with a problem
+        using var temp = new TempDirectory();
+        var content = Yaml.Lines("---", "a: 1" + Yaml.Spaces(2), "b: 2");
+        var path = temp.WriteFile("a.yaml", content);
+
+        // Act: fix without writing
+        var result = await YamlFixer.FixFilesAsync(
+            new FixFilesRequest { Settings = YamlLintSettings.Default, WorkingDirectory = temp.Path, WriteChanges = false },
+            TestContext.Current.CancellationToken);
+
+        // Assert: the file is as it was, and the result has the fixed text and the unified diff
+        var file = Assert.Single(result.Files);
+        Assert.Multiple(
+            () => Assert.Equal(content, File.ReadAllText(path)),
+            () => Assert.False(file.WasWritten),
+            () => Assert.Equal(Yaml.Lines("---", "a: 1", "b: 2"), file.FixedText),
+            () => Assert.Equal("--- a/a.yaml\n+++ b/a.yaml\n@@ -1,3 +1,3 @@\n ---\n-a: 1  \n+a: 1\n b: 2\n", file.ToUnifiedDiff()),
+            () => Assert.Equal(1, result.FilesChanged));
+    }
+
+    /// <summary>
+    ///     Test that a path that does not exist is a failure of the result while the other files are fixed.
+    /// </summary>
+    [Fact]
+    public async Task YamlLint_FixFiles_MissingPath_IsFailureAndOthersAreFixed()
+    {
+        // Arrange: a path that does not exist and a file with a problem
+        using var temp = new TempDirectory();
+        var path = temp.WriteFile("a.yaml", Yaml.Lines("---", "a: 1" + Yaml.Spaces(1)));
+
+        // Act: fix both paths
+        var result = await YamlFixer.FixFilesAsync(
+            new FixFilesRequest { Settings = YamlLintSettings.Default, WorkingDirectory = temp.Path, Paths = ["missing.yaml", "a.yaml"] },
+            TestContext.Current.CancellationToken);
+
+        // Assert: the missing path is a failure and the file was fixed
+        Assert.Multiple(
+            () => Assert.Equal(["missing.yaml"], result.Failures.Select(failure => failure.Path)),
+            () => Assert.Equal(Yaml.Lines("---", "a: 1"), File.ReadAllText(path)));
+    }
+
+    /// <summary>
+    ///     Test that a canceled token stops the fixing of files.
+    /// </summary>
+    [Fact]
+    public async Task YamlLint_FixFiles_CanceledToken_ThrowsOperationCanceled()
+    {
+        // Arrange: a file and a token that is already canceled
+        using var temp = new TempDirectory();
+        temp.WriteFile("a.yaml", "a: 1\n");
+        using var source = new CancellationTokenSource();
+        await source.CancelAsync();
+
+        // Act and assert: fixing is canceled
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => YamlFixer.FixFilesAsync(
+            new FixFilesRequest { Settings = YamlLintSettings.Default, WorkingDirectory = temp.Path },
+            source.Token));
+    }
+
+    /// <summary>
+    ///     Test that the rules for anchors, repeated keys, key order, and quoted strings report their findings with the
+    ///     yamllint message at the yamllint position, and that the options turn on the checks that are off by default.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_KeyAndStringRuleViolations_ReportsProblems()
+    {
+        // Arrange: an alias that no anchor declares, a repeated key, a key out of order, a plain string, and settings
+        // that turn on the key order and the quoted strings
+        var text = Yaml.Lines("---", "b: v", "a: *x", "b: 2");
+        var all = YamlLintSettings.Default
+            .WithRule("key-ordering", RuleSettings.Enable())
+            .WithRule("quoted-strings", RuleSettings.Enable(RuleLevel.Warning));
+
+        // Act: lint with the default settings and with the settings that turn the rules on
+        var byDefault = YamlLinter.LintText(text, "k.yaml", YamlLintSettings.Default).Problems;
+        var turnedOn = YamlLinter.LintText(text, "k.yaml", all).Problems;
+
+        // Assert: the default settings check the aliases and the repeated keys, and the others check all four rules
+        Assert.Multiple(
+            () => Assert.Equal(
+                [
+                    new LintProblem("k.yaml", 3, 4, RuleLevel.Error, "anchors", "found undeclared alias \"x\""),
+                    new LintProblem("k.yaml", 4, 1, RuleLevel.Error, "key-duplicates", "duplication of key \"b\" in mapping", Fixable: true)
+                ],
+                byDefault),
+            () => Assert.Equal(
+                [
+                    new LintProblem("k.yaml", 2, 4, RuleLevel.Warning, "quoted-strings", "string value is not quoted with any quotes", Fixable: true),
+                    new LintProblem("k.yaml", 3, 1, RuleLevel.Error, "key-ordering", "wrong ordering of key \"a\" in mapping", Fixable: true),
+                    new LintProblem("k.yaml", 3, 4, RuleLevel.Error, "anchors", "found undeclared alias \"x\""),
+                    new LintProblem("k.yaml", 4, 1, RuleLevel.Error, "key-duplicates", "duplication of key \"b\" in mapping", Fixable: true)
+                ],
+                turnedOn));
+    }
+
+    /// <summary>
+    ///     Test that the presets follow their definitions for these rules: the aliases and the repeated keys are errors in
+    ///     both presets, and the key order and the quoted strings are not checked in either.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Lint_KeyAndStringRulePresets_FollowTheirDefinition()
+    {
+        // Arrange: a document that violates all four rules
+        var text = Yaml.Lines("---", "b: v", "a: *x", "b: 2");
+
+        // Act: lint with both presets
+        var byDefault = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Default).Problems;
+        var relaxed = YamlLinter.LintText(text, "a.yaml", YamlLintSettings.Relaxed).Problems;
+
+        // Assert: the same two errors in both presets
+        Assert.Multiple(
+            () => Assert.Equal([("anchors", RuleLevel.Error), ("key-duplicates", RuleLevel.Error)], byDefault.Select(p => (p.RuleId, p.Level))),
+            () => Assert.Equal([("anchors", RuleLevel.Error), ("key-duplicates", RuleLevel.Error)], relaxed.Select(p => (p.RuleId, p.Level))));
     }
 }

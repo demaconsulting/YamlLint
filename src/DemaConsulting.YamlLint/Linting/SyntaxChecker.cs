@@ -55,6 +55,11 @@ internal static partial class SyntaxChecker
     private const string UnknownReason = "syntax error: the text is not valid YAML";
 
     /// <summary>
+    ///     The message of a syntax problem for a tab that separates a block indicator from a block collection.
+    /// </summary>
+    private const string TabAfterIndicatorMessage = "syntax error: found a tab character where an indentation space is expected";
+
+    /// <summary>
     ///     The prefix of a <see cref="YamlException"/> message that holds the start and end marks, which the
     ///     problem reports as line and column instead.
     /// </summary>
@@ -74,7 +79,23 @@ internal static partial class SyntaxChecker
     public static RuleFinding? Check(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
+        return Check(SourceDocument.Create(text));
+    }
 
+    /// <summary>
+    ///     Checks a document for YAML syntax errors.
+    /// </summary>
+    /// <param name="document">The document to check. Must not be <see langword="null"/>.</param>
+    /// <returns>
+    ///     The first syntax error with a message of the form <c>syntax error: ...</c>, or <see langword="null"/>
+    ///     when the text of the document is well-formed YAML.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="document"/> is <see langword="null"/>.</exception>
+    public static RuleFinding? Check(SourceDocument document)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+
+        var text = document.Text;
         var parser = new Parser(new StringReader(text));
         Mark lastEnd = new(0, 1, 1);
 
@@ -92,18 +113,56 @@ internal static partial class SyntaxChecker
                 }
             }
 
-            return null;
+            return TabAfterIndicator(document);
         }
         catch (YamlException exception)
         {
             return At(exception.Start, Describe(exception.Message));
         }
-        catch (InvalidOperationException)
+        catch (Exception exception) when (TokenFailure.IsParserFailure(exception))
         {
-            // The scanner gives no position and no reason: the end of the last event is where the text
-            // stopped making sense, and the open collections say what the parser was in the middle of
+            // The scanner gives no position and no reason (or rejects a tag with an argument exception, or fails
+            // in a way that it does not document): the end of the last event is where the text stopped making
+            // sense, and the open collections say what the parser was in the middle of
             return At(lastEnd, DescribeUnknown(open));
         }
+    }
+
+    /// <summary>
+    ///     Finds a tab that separates a block indicator from a block collection that starts on the same line.
+    /// </summary>
+    /// <remarks>
+    ///     YAML 1.2 allows a tab after a block indicator (<c>-</c>, <c>?</c>, or <c>:</c>) in front of a scalar or a
+    ///     flow collection, but the block collection that an indicator opens on its own line, as in <c>-&lt;tab&gt;- a</c>
+    ///     or <c>?&lt;tab&gt;key: a</c>, is indented by spaces only. The YAML reader accepts such a tab, so the check
+    ///     reports it, as yamllint does.
+    /// </remarks>
+    /// <param name="document">The document that the parser accepted.</param>
+    /// <returns>The finding at the first such tab, or <see langword="null"/> when there is none.</returns>
+    private static RuleFinding? TabAfterIndicator(SourceDocument document)
+    {
+        var tokens = document.Tokens.Tokens;
+        for (var i = 1; i < tokens.Count; i++)
+        {
+            var token = tokens[i];
+            var previous = tokens[i - 1];
+            if (token.Kind is not (TokenKind.BlockSequenceStart or TokenKind.BlockMappingStart)
+                || previous.Kind is not (TokenKind.BlockEntry or TokenKind.Key or TokenKind.Value)
+                || previous.End.Line != token.Start.Line
+                || previous.End.Index >= token.Start.Index)
+            {
+                continue;
+            }
+
+            var tab = document.Text.IndexOf('\t', previous.End.Index, token.Start.Index - previous.End.Index);
+            if (tab >= 0)
+            {
+                var position = document.GetPosition(tab);
+                return new RuleFinding(position.Line, position.Column, TabAfterIndicatorMessage);
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

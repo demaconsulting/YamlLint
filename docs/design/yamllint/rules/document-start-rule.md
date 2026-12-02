@@ -11,10 +11,10 @@ forbids it.
 
 #### Data Model
 
-`DocumentStartRule` is an internal sealed class that implements `ILintRule`. Its only state is the boolean option
-`present` (default `true`), so the instance is immutable. It exposes a static `RuleDescriptor` with the identifier
-`document-start` that the catalog lists. The rule reads the token view of the document (`SourceDocument.Tokens`);
-it does not read lines.
+`DocumentStartRule` is an internal sealed class that implements `IFixableRule` (which extends `ILintRule`). Its only
+state is the boolean option `present` (default `true`), so the instance is immutable. It exposes a static
+`RuleDescriptor` with the identifier `document-start` that the catalog lists. The rule reads the token view of the
+document (`SourceDocument.Tokens`); it does not read lines.
 
 #### Key Methods
 
@@ -38,6 +38,15 @@ no finding. The findings follow the text of yamllint 1.38; the one known differe
 here accepts a document after `...` without a marker, where yamllint also reports a syntax error and drops the
 finding at that position.
 
+**Analyze(document, context)**: Yields one fix for each finding that `Check` reports, which returns the findings of
+`Analyze`. For a missing marker the edit inserts `---` and the terminator of the context at the start of the line of the
+first token of the document, so the marker is on a line of its own and the content does not move. For a forbidden marker
+the edit is `FixEdits.RemoveMarker`: the whole line when the marker is alone on it, otherwise the marker and the blanks
+after it. A marker that separates two documents, or follows a directive, is needed; removing it would change the data,
+so the fixing engine refuses that fix and the problem stays. The fixes are in the layout phase, need no data relaxation,
+and the descriptor states the fixability partial. A `null` document or context throws `ArgumentNullException` when the
+method is called.
+
 #### Error Handling
 
 An invalid option is data returned by `Create`. A `null` document throws `ArgumentNullException` when `Check` is
@@ -50,6 +59,7 @@ the scanner delivered before it stopped.
 - **SourceDocument** — the document and its token view.
 - **TokenStream** — the kinds and positions of the tokens and the limit of the tokens that may be checked.
 - **RuleCatalog** — the `ILintRule`, `RuleFinding`, and `RuleDescriptor` contract.
+- **FixableRule** and **FixEdits** — the fixable rule contract, the edits, and the removal of a marker.
 
 #### Callers
 

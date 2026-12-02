@@ -369,17 +369,6 @@ sections:
                   - SettingsLoader_Parse_UnknownOptionOfImplementedRule_IsError
                   - SettingsLoader_Parse_UnknownRuleAndInvalidOptions_AreReportedTogether
 
-              - id: YamlLint-SettingsLoader-UnimplementedRuleOptions
-                title: >-
-                  The SettingsLoader shall accept the options of a rule that is not implemented without
-                  checking them.
-                justification: |
-                  Accepting the options of rules that are not implemented yet lets existing configurations
-                  load.
-                tests:
-                  - SettingsLoader_Parse_OptionsOfUnimplementedRule_AreAcceptedUnchecked
-                  - SettingsLoader_Parse_UnimplementedRuleWithAnyOptionKinds_IsAccepted
-
               - id: YamlLint-SettingsLoader-OptionValueShape
                 title: >-
                   The SettingsLoader shall report an option value that is null or a mapping as an error at the

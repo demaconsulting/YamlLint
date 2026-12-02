@@ -86,18 +86,20 @@ public class HelpCommandTests
     }
 
     /// <summary>
-    ///     Test that the root cards are the twenty-two topics of the tool, and that the catalog shows exactly them.
+    ///     Test that the root cards are the topics of the tool (the usage topics, the fixing topic, and one card
+    ///     for each rule), and that the catalog shows exactly them.
     /// </summary>
     [Fact]
-    public void HelpCommand_RootCardIds_ShippedCatalog_AreTheTwentyTwoTopics()
+    public void HelpCommand_RootCardIds_ShippedCatalog_AreTheExpectedTopics()
     {
         // Arrange: the topics that the tool must offer and the catalog it ships
         string[] expected =
         [
             "getting-started", "command-line", "configuration", "directives", "output-formats", "rules", "syntax",
-            "self-validation", "line-length", "trailing-spaces", "new-line-at-end-of-file", "new-lines", "empty-lines",
-            "document-start", "document-end", "colons", "commas", "hyphens", "braces", "brackets", "comments",
-            "comments-indentation"
+            "self-validation", "fixing", "line-length", "trailing-spaces", "new-line-at-end-of-file", "new-lines",
+            "empty-lines", "document-start", "document-end", "colons", "commas", "hyphens", "braces", "brackets",
+            "comments", "comments-indentation", "indentation", "truthy", "octal-values", "float-values",
+            "empty-values", "anchors", "key-duplicates", "key-ordering", "quoted-strings"
         ];
         var catalog = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration());
 
@@ -201,15 +203,179 @@ public class HelpCommandTests
             .Select(id => (Id: id, Row: rows.SingleOrDefault(row => row.StartsWith($"| `{id}` |", StringComparison.Ordinal))))
             .ToList();
 
-        // Assert: every rule has one row, and the last column says "yes" only for the implemented rules
+        // Assert: every rule has one row, the "Checked now" column says "yes" only for the implemented rules, and
+        // the "Fixable" column says what the library reports
         Assert.Equal(23, found.Count);
         Assert.All(found, entry =>
         {
             Assert.NotNull(entry.Row);
-            var status = entry.Row.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)[^1];
+            var cells = entry.Row.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+            var status = cells[3];
             Assert.Equal(RuleCatalog.IsImplemented(entry.Id), status.StartsWith("yes", StringComparison.Ordinal));
             Assert.Equal(!RuleCatalog.IsImplemented(entry.Id), status.StartsWith("not yet", StringComparison.Ordinal));
+            Assert.Equal(FixableWord(RuleCatalog.GetFixability(entry.Id)), cells[4]);
         });
+    }
+
+    /// <summary>
+    ///     Gets the word that the help cards use for a fixability.
+    /// </summary>
+    /// <param name="fixability">The fixability that the library reports for a rule.</param>
+    /// <returns><c>yes</c> for full, <c>partial</c>, or <c>no</c>.</returns>
+    private static string FixableWord(RuleFixability fixability) => fixability switch
+    {
+        RuleFixability.Full => "yes",
+        RuleFixability.Partial => "partial",
+        _ => "no"
+    };
+
+    /// <summary>
+    ///     Test that every rule card states, right after the paragraph that says how the problem is reported,
+    ///     whether <c>--fix</c> fixes it, with the value that the library reports for the rule; the library is the
+    ///     source of truth, so a rule that gains or loses fixes fails here until its card says so.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_CreateOptions_EveryImplementedRule_CardStatesFixabilityOfTheLibrary()
+    {
+        // Arrange: the catalog the tool ships
+        var catalog = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration());
+
+        // Act: read the Fixable line of the card of each implemented rule
+        var lines = RuleCatalog.ImplementedRuleIds
+            .Select(id => (Id: id, Body: catalog.Find(id)!.Body.ReplaceLineEndings("\n")))
+            .Select(card => (card.Id, card.Body, Start: card.Body.IndexOf("**Fixable:** ", StringComparison.Ordinal)))
+            .ToList();
+
+        // Assert: each card has the line once, after the "Reported as" paragraph, with the word of the library,
+        // and mentions yamllint --fix in the line and in the "How to fix" list
+        Assert.All(lines, entry =>
+        {
+            var expected = $"**Fixable:** {FixableWord(RuleCatalog.GetFixability(entry.Id))}.";
+            Assert.True(entry.Start >= 0, $"Card '{entry.Id}' has no Fixable line.");
+            Assert.StartsWith(expected, entry.Body[entry.Start..], StringComparison.Ordinal);
+            Assert.True(
+                entry.Start > entry.Body.IndexOf("**Reported as**", StringComparison.Ordinal),
+                $"The Fixable line of '{entry.Id}' is not after the Reported as paragraph.");
+            Assert.Equal(entry.Start, entry.Body.LastIndexOf("**Fixable:** ", StringComparison.Ordinal));
+
+            var fixLine = entry.Body[entry.Start..entry.Body.IndexOf("\n\n", entry.Start, StringComparison.Ordinal)];
+            Assert.Contains("yamllint --fix", fixLine.ReplaceLineEndings(" "), StringComparison.Ordinal);
+            var howToFix = entry.Body[entry.Body.IndexOf("**How to fix", StringComparison.Ordinal)..];
+
+            // A rule that has no fix yet does not tell the reader to run the fixer
+            if (RuleCatalog.GetFixability(entry.Id) != RuleFixability.None)
+            {
+                Assert.Contains("yamllint --fix", howToFix, StringComparison.Ordinal);
+            }
+        });
+    }
+
+    /// <summary>
+    ///     Test that the card of the <c>syntax</c> problem says that a syntax error is never fixed.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_CreateOptions_SyntaxCard_StatesThatSyntaxErrorsAreNeverFixed()
+    {
+        // Arrange: the card as one line of text
+        var catalog = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration());
+        var text = string.Join(' ', catalog.Find("syntax")!.Body.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+        // Assert: the card says no, and that the file is not changed
+        Assert.Contains("**Fixable:** no.", text, StringComparison.Ordinal);
+        Assert.Contains("Syntax errors are never fixed", text, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Test that the fixing card is a root card with the tags and the aliases that lead to it, and that the
+    ///     help search finds it.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_TryRun_FixingCard_IsRootCardFoundByAliasesAndSearch()
+    {
+        // Arrange: the shipped catalog
+        var catalog = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration());
+        var card = catalog.Find("fixing");
+
+        // Assert: a root card for tutorials and reference, with the aliases a user may try
+        Assert.NotNull(card);
+        Assert.Null(card.ParentId);
+        Assert.Contains("tutorial", card.Tags);
+        Assert.Contains("reference", card.Tags);
+        Assert.Contains("fix", card.Aliases);
+        Assert.Contains("autofix", card.Aliases);
+
+        // Act: ask for the card by its aliases, and search for it
+        foreach (var name in new[] { "fix", "autofix" })
+        {
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+            var answered = HelpCommand.Create(output, error).TryRun(["help", name], out var exitCode);
+
+            // Assert: the card was printed
+            Assert.True(answered);
+            Assert.Equal(0, exitCode);
+            Assert.StartsWith($"# {card.Title}", output.ToString());
+        }
+
+        using var searchOutput = new StringWriter();
+        using var searchError = new StringWriter();
+        var searched = HelpCommand.Create(searchOutput, searchError).TryRun(["help", "--search", "fix"], out var searchExitCode);
+        Assert.True(searched);
+        Assert.Equal(0, searchExitCode);
+        Assert.Contains($"{HelpCommand.ToolName} help fixing", searchOutput.ToString());
+    }
+
+    /// <summary>
+    ///     Test that the fixing card has child cards for the fixable rules, the long lines, and the JSON fields, and
+    ///     that the help command prints each of them.
+    /// </summary>
+    /// <param name="child">The id of the child card.</param>
+    [Theory]
+    [InlineData("fixing/rules")]
+    [InlineData("fixing/long-lines")]
+    [InlineData("fixing/json")]
+    public void HelpCommand_TryRun_FixingChildCard_IsPrintedAndBelongsToFixing(string child)
+    {
+        // Arrange: the shipped catalog and a help command that writes to memory
+        var catalog = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration());
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        // Act: print the child card
+        var answered = HelpCommand.Create(output, error).TryRun(["help", child], out var exitCode);
+
+        // Assert: the card exists below the fixing card and was printed
+        Assert.True(answered);
+        Assert.Equal(0, exitCode);
+        Assert.Equal("fixing", catalog.Find(child)?.ParentId);
+        Assert.NotEqual(string.Empty, output.ToString().Trim());
+    }
+
+    /// <summary>
+    ///     Test that every example of the fixing card can be printed with <c>help fixing --example</c>.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_TryRun_FixingCardExamples_ArePrintedByExampleOption()
+    {
+        // Arrange: the examples of the shipped fixing card
+        var catalog = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration());
+        var examples = catalog.Find("fixing")!.Examples;
+        Assert.Contains(examples, example => example.Name == "messy");
+        Assert.Contains(examples, example => example.Name == "apply");
+
+        foreach (var example in examples)
+        {
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+
+            // Act: print the example
+            var answered = HelpCommand.Create(output, error).TryRun(["help", "fixing", "--example", example.Name], out var exitCode);
+
+            // Assert: the example was printed
+            Assert.True(answered);
+            Assert.Equal(0, exitCode);
+            Assert.NotEqual(string.Empty, output.ToString().Trim());
+        }
     }
 
     /// <summary>

@@ -101,3 +101,51 @@ sections:
                   - SourceReader_TryDecode_InvalidUtf8_ReportsError
                   - SourceReader_TryDecode_TruncatedUtf16_ReportsError
                   - SourceReader_TryDecode_InvalidBytesBehindMark_ReportsErrorNamingEncoding
+
+              - id: YamlLint-SourceReader-Encode
+                title: >-
+                  The SourceReader shall encode a text in the encoding of the bytes that it was decoded from, with the
+                  byte order mark of those bytes, and as UTF-8 without a mark when the bytes had none.
+                justification: |
+                  A file that is fixed must keep its encoding and its mark, so that the tools that read it still can.
+                tests:
+                  - SourceReader_TryEncode_OriginalUtf8WithoutMark_EncodesUtf8WithoutMark
+                  - SourceReader_TryEncode_OriginalWithByteOrderMark_KeepsEncodingAndMark
+                  - SourceReader_TryEncode_OriginalWithInvalidBytesAndNoMark_EncodesUtf8
+
+              - id: YamlLint-SourceReader-EncodeEmpty
+                title: >-
+                  The SourceReader shall encode the empty text as UTF-8 without a mark when the original bytes were
+                  empty, and as only the byte order mark of the original otherwise.
+                justification: |
+                  Fixing a file must never add or drop a mark, also for an empty file.
+                tests:
+                  - SourceReader_TryEncode_EmptyOriginal_EncodesUtf8WithoutMark
+                  - SourceReader_TryEncode_EmptyText_KeepsOnlyTheMark
+
+              - id: YamlLint-SourceReader-EncodeDoubledMark
+                title: >-
+                  The SourceReader shall write one byte order mark for original bytes that start with a doubled mark.
+                justification: |
+                  The decoder removes both marks, and the encoder writes the one that the encoding needs.
+                tests:
+                  - SourceReader_TryEncode_OriginalWithDoubledMark_WritesOneMark
+
+              - id: YamlLint-SourceReader-EncodeUnpairedSurrogate
+                title: >-
+                  The SourceReader shall report a text with an unpaired surrogate as an encoding failure whose
+                  message names the encoding, return no bytes, and not throw.
+                justification: |
+                  A character that cannot be encoded must not be replaced, because that would change the file.
+                tests:
+                  - SourceReader_TryEncode_UnpairedSurrogate_ReportsErrorNamingEncoding
+                  - SourceReader_TryEncode_SurrogatePair_Succeeds
+
+              - id: YamlLint-SourceReader-EncodeNullArguments
+                title: >-
+                  The SourceReader shall reject a null text or null original bytes when it encodes with an argument null
+                  exception.
+                justification: |
+                  A missing value is a caller error that must be reported at the call.
+                tests:
+                  - SourceReader_TryEncode_NullArguments_ThrowArgumentNullException

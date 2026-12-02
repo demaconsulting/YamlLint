@@ -32,8 +32,12 @@ namespace DemaConsulting.YamlLint.Rules;
 ///     reported. The carriage return of a carriage return and line feed terminator is not part of the line
 ///     and is never reported. The rule has no options. It is stateless, so the one instance is immutable and
 ///     safe for concurrent use; it is synchronous and cannot be canceled.
+///     The fix deletes the run of whitespace that ends the line. On a line of block scalar content the whitespace
+///     is part of the loaded data, so the fix deletes it only on an empty line of the scalar (a line of spaces that
+///     is not longer than the indentation of the scalar), and otherwise writes the whole scalar as a double-quoted
+///     scalar whose escapes keep the value, with one line of the scalar on each line of the text.
 /// </remarks>
-internal sealed class TrailingSpacesRule : ILintRule
+internal sealed class TrailingSpacesRule : IFixableRule
 {
     /// <summary>
     ///     The characters that Python's <c>string.whitespace</c> contains, which yamllint treats as whitespace
@@ -60,41 +64,112 @@ internal sealed class TrailingSpacesRule : ILintRule
     {
         var reader = new OptionReader(options);
         return RuleCreation.FromReader(reader, () => Instance);
-    });
+    }, RuleFixability.Full);
 
     /// <inheritdoc/>
     public string Id => "trailing-spaces";
+
+    /// <inheritdoc/>
+    public FixPhase Phase => FixPhase.Layout;
+
+    /// <inheritdoc/>
+    public DataRelaxation Relaxation => DataRelaxation.None;
 
     /// <inheritdoc/>
     public IEnumerable<RuleFinding> Check(SourceDocument document)
     {
         // Validate eagerly: an iterator method would only throw when the sequence is first enumerated
         ArgumentNullException.ThrowIfNull(document);
-        return CheckLines(document);
+        return AnalyzeLines(document, null).Select(fix => fix.Finding);
+    }
+
+    /// <inheritdoc/>
+    public IEnumerable<RuleFix> Analyze(SourceDocument document, FixContext context)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(context);
+        return AnalyzeLines(document, context);
     }
 
     /// <summary>
-    ///     Finds the lines that end with spaces or tabs.
+    ///     Finds the lines that end with spaces or tabs and the edits that remove the spaces.
     /// </summary>
     /// <param name="document">The document to check.</param>
-    /// <returns>One finding per line with trailing spaces, in line order.</returns>
-    private static IEnumerable<RuleFinding> CheckLines(SourceDocument document)
+    /// <param name="context">The context of the fix, or <see langword="null"/> when only the findings are needed.</param>
+    /// <returns>One fix per line with trailing spaces, in line order.</returns>
+    private static IEnumerable<RuleFix> AnalyzeLines(SourceDocument document, FixContext? context)
     {
+        // The scalars that span lines are only looked at when a finding is inside one
+        ScalarTextFixer? fixer = null;
+        var rewrites = new Dictionary<int, IReadOnlyList<TextEdit>?>();
         foreach (var line in document.Lines)
         {
-            // Walk back over the whitespace that ends the line; the run only counts as trailing spaces when it
-            // starts with a space or a tab (a lone form feed, for example, does not)
-            var text = line.Text;
-            var start = text.Length;
-            while (start > 0 && Whitespace.Contains(text[start - 1]))
+            var start = TrailingStart(line.Text);
+            if (start < 0)
             {
-                start--;
+                continue;
             }
 
-            if (start != text.Length && text[start] is ' ' or '\t')
+            var finding = new RuleFinding(line.Number, line.ColumnOf(start), "trailing spaces");
+            var delete = TextEdit.Delete(line.StartIndex + start, line.StartIndex + line.Text.Length);
+            var scalar = context is null ? null : (fixer ??= new ScalarTextFixer(document, context)).ScalarAt(delete.Start);
+            if (scalar is null)
             {
-                yield return new RuleFinding(line.Number, line.ColumnOf(start), "trailing spaces");
+                yield return RuleFix.Of(finding, delete);
+                continue;
+            }
+
+            // Inside a scalar that spans lines the spaces can be part of its value: either all of them can go
+            // without changing the value, or the scalar is written another way
+            if (!rewrites.TryGetValue(scalar.Start.Index, out var rewrite))
+            {
+                var deletes = TrailingDeletes(document, scalar);
+                var fixedEdits = fixer!.Fix(scalar, deletes);
+                rewrite = ReferenceEquals(fixedEdits, deletes) ? null : fixedEdits;
+                rewrites[scalar.Start.Index] = rewrite;
+            }
+
+            yield return rewrite is null ? RuleFix.Of(finding, delete) : new RuleFix(finding, rewrite);
+        }
+    }
+
+    /// <summary>
+    ///     Finds where the run of whitespace that ends a line starts, when the rule reports it.
+    /// </summary>
+    /// <param name="text">The text of the line.</param>
+    /// <returns>The index of the first character of the run; -1 when the line has no trailing spaces to report.</returns>
+    private static int TrailingStart(string text)
+    {
+        // Walk back over the whitespace that ends the line; the run only counts as trailing spaces when it
+        // starts with a space or a tab (a lone form feed, for example, does not)
+        var start = text.Length;
+        while (start > 0 && Whitespace.Contains(text[start - 1]))
+        {
+            start--;
+        }
+
+        return start != text.Length && text[start] is ' ' or '\t' ? start : -1;
+    }
+
+    /// <summary>
+    ///     Gets the edits that delete the trailing spaces of every line that is inside a scalar.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <param name="scalar">The scalar token.</param>
+    /// <returns>One deletion for each line of the scalar that has trailing spaces inside the scalar.</returns>
+    private static List<TextEdit> TrailingDeletes(SourceDocument document, SourceToken scalar)
+    {
+        var deletes = new List<TextEdit>();
+        for (var number = scalar.Start.Line; number <= scalar.End.Line && number <= document.Lines.Count; number++)
+        {
+            var line = document.Lines[number - 1];
+            var start = TrailingStart(line.Text);
+            if (start >= 0 && line.StartIndex + start > scalar.Start.Index && line.StartIndex + start < scalar.End.Index)
+            {
+                deletes.Add(TextEdit.Delete(line.StartIndex + start, line.StartIndex + line.Text.Length));
             }
         }
+
+        return deletes;
     }
 }

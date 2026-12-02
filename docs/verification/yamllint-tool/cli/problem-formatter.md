@@ -22,6 +22,8 @@ sequential test collection.
 - The JSON output always parses and states the summary, the problems, the failures, and the help
   commands.
 - `--no-warnings` leaves warnings out of every format, including the counts.
+- The JSON output states `fixable` for every problem and, for a fix run, the `fix` object, with the diff of each
+  changed file for a dry run only.
 
 #### Test Scenarios
 
@@ -111,3 +113,24 @@ This scenario is tested by `ProblemFormatter_Write_NullArguments_ThrowsArgumentN
 `RuleHelpCommand` and null text given to `EscapeData` and `EscapeProperty` throw an
 `ArgumentNullException`, instead of producing a malformed command or a `NullReferenceException`. This
 scenario is tested by `ProblemFormatter_Helpers_NullText_ThrowsArgumentNullException`.
+
+**ProblemFormatter_Write_JsonFormat_StatesFixablePerProblem**: Problems that have a fix and problems that have
+none are written with `fixable` true and false. This scenario is tested by
+`ProblemFormatter_Write_JsonFormat_StatesFixablePerProblem`.
+
+**ProblemFormatter_Write_JsonFormatWithoutFixResult_HasNoFixObject**: The JSON report of a lint run has no `fix`
+object. This scenario is tested by `ProblemFormatter_Write_JsonFormatWithoutFixResult_HasNoFixObject`.
+
+**ProblemFormatter_Write_JsonFormatWithFixResult_WritesFixObjectWithChangedAndRefusedFiles**: A fix result with a
+changed file and a file with a refused fix is written as the `fix` object: `dryRun` false, the counts, only the two
+files, for the changed file its `changed`, `written`, `applied`, `passes`, and `reachedPassLimit` and no diff, and
+for the other file the refused fix with rule, line, column, message, and reason. This scenario is tested by
+`ProblemFormatter_Write_JsonFormatWithFixResult_WritesFixObjectWithChangedAndRefusedFiles`.
+
+**ProblemFormatter_Write_JsonFormatWithDryRunFixResult_WritesDiffOfChangedFiles**: For a dry run, `dryRun` is true,
+`written` is false, and the unified diff of the file is in `diff`, escaped as JSON. This scenario is tested by
+`ProblemFormatter_Write_JsonFormatWithDryRunFixResult_WritesDiffOfChangedFiles`.
+
+**ProblemFormatter_Write_TextFormatWithFixResult_PrintsSameAsWithout**: The standard, parsable, and GitHub formats
+print the same text with and without a fix result. This scenario is tested by
+`ProblemFormatter_Write_TextFormatWithFixResult_PrintsSameAsWithout`.

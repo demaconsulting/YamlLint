@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 using DemaConsulting.YamlLint.Linting;
+using DemaConsulting.YamlLint.Rules;
 using DemaConsulting.YamlLint.Tests.TestSupport;
 
 namespace DemaConsulting.YamlLint.Tests.Linting;
@@ -29,8 +30,9 @@ namespace DemaConsulting.YamlLint.Tests.Linting;
 public class SyntaxCheckerTests
 {
     /// <summary>
-    ///     Validates that well-formed YAML, including text with no content and YAML that other rules will
-    ///     check (duplicate keys, undefined aliases), has no syntax error.
+    ///     Validates that well-formed YAML, including text with no content, YAML that other rules will check
+    ///     (duplicate keys, undefined aliases), and a tab that separates an indicator from a scalar, a flow collection,
+    ///     or a comment, has no syntax error.
     /// </summary>
     [Theory]
     [InlineData("")]
@@ -41,6 +43,16 @@ public class SyntaxCheckerTests
     [InlineData("a: |\n  literal # not a comment\n  text\n")]
     [InlineData("a: 1\na: 2\n")]
     [InlineData("a: *undefined\n")]
+    [InlineData("a:\tb\n")]
+    [InlineData("-\tb\n")]
+    [InlineData("-\t-1\n")]
+    [InlineData("-\t[a, b]\n")]
+    [InlineData("-\t{a: b}\n")]
+    [InlineData("-\t# comment\n  - a\n")]
+    [InlineData("?\ta\n:\tb\n")]
+    [InlineData("a:\t\n  b: c\n")]
+    [InlineData("- a\t\n- b\n")]
+    [InlineData("a: b\t# c\n")]
     public void SyntaxChecker_Check_WellFormedYaml_ReturnsNull(string text)
     {
         // Arrange: well-formed text from the test case
@@ -138,6 +150,29 @@ public class SyntaxCheckerTests
     }
 
     /// <summary>
+    ///     Validates that a tab between a block indicator and a block collection that starts on the same line is a
+    ///     syntax error at the tab.
+    /// </summary>
+    [Theory]
+    [InlineData("-\t-\n", 1, 2)]
+    [InlineData("- \t-\n", 1, 3)]
+    [InlineData("?\t-\n", 1, 2)]
+    [InlineData("?\tkey: a\n", 1, 2)]
+    [InlineData("? key:\n:\tkey: a\n", 2, 2)]
+    [InlineData("-\tkey: v\n", 1, 2)]
+    [InlineData("a:\n  -\t- b\n", 2, 4)]
+    public void SyntaxChecker_Check_TabBeforeBlockCollection_ReportsTheTab(string text, int line, int column)
+    {
+        // Arrange: the text under test
+
+        // Act: check
+        var finding = SyntaxChecker.Check(text);
+
+        // Assert: a syntax error at the tab
+        Assert.Equal(new RuleFinding(line, column, "syntax error: found a tab character where an indentation space is expected"), finding);
+    }
+
+    /// <summary>
     ///     Validates that a failure without a position or reason falls back to the end of the last event read
     ///     and names the flow collection that was left open.
     /// </summary>
@@ -161,6 +196,26 @@ public class SyntaxCheckerTests
     }
 
     /// <summary>
+    ///     Validates that a tag that the scanner rejects with an argument exception is reported as a syntax error and does
+    ///     not stop the checker.
+    /// </summary>
+    [Fact]
+    public void SyntaxChecker_Check_TagRejectedByScanner_ReportsSyntaxProblem()
+    {
+        // Arrange: a tag whose handle is not a valid URI
+        var text = Yaml.Lines("!!str] a: 1");
+
+        // Act: check
+        var finding = SyntaxChecker.Check(text);
+
+        // Assert: a syntax error is reported on line 1, and nothing is thrown
+        Assert.NotNull(finding);
+        Assert.Multiple(
+            () => Assert.Equal(1, finding.Value.Line),
+            () => Assert.StartsWith("syntax error: ", finding.Value.Message));
+    }
+
+    /// <summary>
     ///     Validates that a null text is rejected.
     /// </summary>
     [Fact]
@@ -168,7 +223,8 @@ public class SyntaxCheckerTests
     {
         // Arrange: no setup required
 
-        // Act and assert: a null text is rejected
-        Assert.Throws<ArgumentNullException>(() => SyntaxChecker.Check(null!));
+        // Act and assert: a null text and a null document are rejected
+        Assert.Throws<ArgumentNullException>(() => SyntaxChecker.Check((string)null!));
+        Assert.Throws<ArgumentNullException>(() => SyntaxChecker.Check((SourceDocument)null!));
     }
 }

@@ -2,7 +2,7 @@
 
 This document provides the verification design for YamlLint, which is delivered as the
 `DemaConsulting.YamlLint` .NET library and the `DemaConsulting.YamlLint.Tool` .NET command-line
-tool, and lints YAML files using yamllint-compatible configuration (fixing is added later).
+tool, and lints and fixes YAML files using yamllint-compatible configuration.
 
 ## Purpose
 
@@ -49,17 +49,32 @@ This document covers the verification design for the following software items:
     - **ColonsRule** — the colons rule
     - **CommasRule** — the commas rule
     - **HyphensRule** — the hyphens rule
+    - **IndentationRule** — the indentation rule
     - **FlowCollectionRule** — the shared check of flow collections for the braces and brackets rules
     - **BracesRule** — the braces rule
     - **BracketsRule** — the brackets rule
     - **CommentsRule** — the comments rule
     - **CommentsIndentationRule** — the comments-indentation rule
+    - **PlainScalarScanner** — the plain scalars of a document with the context that the value rules share
+    - **TruthyRule** — the truthy rule
+    - **OctalValuesRule** — the octal-values rule
+    - **FloatValuesRule** — the float-values rule
+    - **EmptyValuesRule** — the empty-values rule
+    - **MappingKeyReader** — the shared reading of the mappings and keys of a document
+    - **MappingEntryLayout** — the text that each entry of a mapping occupies, and the edits that remove or reorder
+      entries
+    - **KeyDuplicatesRule** — the key-duplicates rule
+    - **KeyOrderingRule** — the key-ordering rule
+    - **AnchorsRule** — the anchors rule, with the map of anchors and aliases
+    - **ScalarQuoting** — the decision whether a string needs quotes
+    - **QuotedStringsRule** — the quoted-strings rule
 - **YamlLintTool** — system, subsystem, and unit verification:
   - **Program** — entry point and execution orchestrator
   - **Cli** subsystem
     - **Context** — argument parser and I/O owner
     - **HelpCommand** — built-in help command
     - **LintCommand** — lint command glue (configuration, library calls, exit codes)
+    - **FixCommand** — fix command glue (library calls, report of the fixes, exit codes)
     - **ProblemFormatter** — standard, parsable, GitHub, and JSON output formats
   - **SelfTest** subsystem
     - **Validation** — self-validation test runner
@@ -91,6 +106,37 @@ The following topics are out of scope:
 - Build pipeline CI configuration is excluded
 - The internal implementation of OTS software items is excluded; only integration and usage
   are verified
+- The development tool `tools/YamlLint.Verify` and its tests are not software items of the system and have no
+  verification document of their own. Its role is described below and in the system verification design.
+
+### Verification against Python yamllint and of the fixer
+
+YamlLint does not compare itself with Python yamllint, and does not check its own fixes, at run time. Both are
+verified at development time by the corpus verifier `tools/YamlLint.Verify`, a non-shipping development tool that is
+not part of the system, the package, or the review structure. It has two modes:
+
+- **lint-diff** lints every file of a curated corpus with the library and with `python -m yamllint -f parsable`
+  under the same configurations (the presets `default` and `relaxed`, and the repository `.yamllint.yaml`) and reports,
+  for each rule the library checks, the problems both report, the problems only the library reports, and the
+  problems only yamllint reports. Files that either side calls invalid YAML are bucketed separately, because the two
+  parsers recover differently; a file that only one side calls invalid is a failure. Crashes and timeouts are
+  failures. Known intended differences are listed with their reasons in `tools/YamlLint.Verify/suppressions.json`.
+- **fix-check** fixes every file in memory (nothing is ever written to an input) and checks that the loaded data is
+  unchanged, once in the YamlDotNet event model with YAML 1.1 scalar resolution and once by loading both texts with
+  Python PyYAML; that the words of the comments are unchanged; that a second fix changes nothing; and that the fixed
+  text lints clean. Invalid YAML is only checked for crashes. The fixer is reached through one adapter,
+  `YamlFixerAdapter`, which is the single place to update when the fix engine changes.
+
+The corpus is fetched by `tools/YamlLint.Verify/fetch-corpus.ps1` from the manifest `corpus-sources.json` into the
+git-ignored folder `.corpus`, with a cap per source and the commit SHA of every source recorded: the YAML test suite and
+the YAML 1.2 specification examples, real-world YAML of the major ecosystems (GitHub Actions, Kubernetes, Docker
+Compose, Ansible, OpenAPI, CloudFormation, Helm, Argo, tool configuration), and the DEMA Consulting repositories, which
+are verified in place with `--dema`. A run is started with
+`dotnet run --project tools/YamlLint.Verify -- <lint-diff|fix-check> .corpus --dema`, writes a Markdown report with
+`--report`, and exits with 0 when there is no unexpected difference. The verifier has its own tests
+(`tools/YamlLint.Verify.Tests`) that run in CI with `dotnet test` and need neither network access nor Python. Its
+results are interpreted as follows: any unexpected difference is a defect of the product (or a documented, deliberate
+difference to be listed with its reason), never a reason to weaken a check.
 
 ## Folder Layout
 
@@ -102,6 +148,8 @@ test/
 ├── DemaConsulting.YamlLint.Tool.Tests/  — tool unit and integration tests
 └── OtsSoftwareTests/                    — integration tests of the runtime OTS items
 ```
+
+The development tool and its own tests are in `tools/YamlLint.Verify` and `tools/YamlLint.Verify.Tests`.
 
 ## Companion Artifact Structure
 

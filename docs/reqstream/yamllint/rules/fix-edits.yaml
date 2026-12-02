@@ -1,0 +1,114 @@
+---
+# Software Unit Requirements for the FixEdits Unit
+#
+# The FixEdits unit builds the edits that more than one fixable rule needs: removing a document marker, moving the lines
+# of a block to the left when the indicator in front of it loses spaces, and finding the lines that are the content of a
+# block scalar, which a fix must not touch because every character of them is data. Each requirement states one
+# observable behavior.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        sections:
+          - title: FixEdits Unit Requirements
+            requirements:
+              - id: YamlLint-FixEdits-RemoveMarkerLine
+                title: >-
+                  The FixEdits shall create for a document marker that is alone on its line an edit that deletes the
+                  whole line with its terminator.
+                justification: |
+                  Removing a marker must not leave an empty line behind.
+                tests:
+                  - FixEdits_RemoveMarker_MarkerAloneOnLine_DeletesTheWholeLine
+                  - FixEdits_RemoveMarker_DocumentEndMarker_DeletesTheWholeLine
+
+              - id: YamlLint-FixEdits-RemoveMarkerInline
+                title: >-
+                  The FixEdits shall create for a document marker that has content or a comment on its line an edit
+                  that deletes the marker and the blanks after it, and nothing else.
+                justification: |
+                  The content that follows a marker is not part of the marker and must stay.
+                tests:
+                  - FixEdits_RemoveMarker_MarkerWithContentOnLine_DeletesMarkerAndBlanks
+
+              - id: YamlLint-FixEdits-Reindent
+                title: >-
+                  The FixEdits shall create one edit for each line of the block that follows an indicator, up to the
+                  first line of content that is not indented deeper than the indicator, that removes the given number
+                  of leading spaces and never more than the line has, and none for an amount that is not positive.
+                justification: |
+                  The lines of a block are indented relative to its first entry, so they have to move by the number of
+                  characters that the first entry moved.
+                tests:
+                  - FixEdits_Reindent_DeeperLines_LoseTheAmountAndTheBlockEndsAtShallowerContent
+                  - FixEdits_Reindent_AmountNotPositive_ProducesNoEdits
+                  - FixEdits_Reindent_AmountLargerThanIndentation_RemovesOnlyWhatIsThere
+                  - FixEdits_Reindent_BlankLinesInside_DoNotEndTheBlock
+                  - FixEdits_Reindent_NestedIndicator_StopsAtLineAsShallowAsTheIndicator
+                  - FixEdits_Reindent_BlockToEndOfDocument_CoversTheLastLine
+
+              - id: YamlLint-FixEdits-WithReindent
+                title: >-
+                  The FixEdits shall add the edits that move the block to a fix that shortens the gap behind an
+                  indicator when a block collection starts there, and shall return every other fix unchanged.
+                justification: |
+                  A gap that is shortened in front of a block collection must not change the structure of the
+                  collection, which the indentation of its lines defines.
+                tests:
+                  - FixEdits_WithReindent_ShrinkingGapBeforeBlock_AddsTheReindentEdits
+                  - FixEdits_WithReindent_GrowingGap_ReturnsTheFixUnchanged
+                  - FixEdits_WithReindent_SameSizeGap_ReturnsTheFixUnchanged
+                  - FixEdits_WithReindent_UnfixableFix_ReturnsTheFixUnchanged
+                  - FixEdits_WithReindent_NextIsNotBlockCollection_ReturnsTheFixUnchanged
+
+              - id: YamlLint-FixEdits-NullArguments
+                title: >-
+                  The FixEdits shall reject null arguments with an argument null exception.
+                justification: |
+                  A missing value is a caller error that must be reported at the call.
+                tests:
+                  - FixEdits_RemoveMarker_NullArguments_ThrowArgumentNullException
+                  - FixEdits_Reindent_NullArguments_ThrowArgumentNullException
+                  - FixEdits_WithReindent_NullArguments_ThrowArgumentNullException
+
+              - id: YamlLint-FixEdits-BlockScalarLines
+                title: >-
+                  The FixEdits shall find the lines that are the content of a literal or folded block scalar: the lines
+                  after its header up to the end of the scalar, the blank lines of a keep-chomped scalar included, and
+                  not the header.
+                justification: |
+                  Every character of such a line, trailing spaces and blank lines included, is part of the data, so a
+                  fix of whitespace must leave it alone.
+                tests:
+                  - BlockScalarContent_Lines_LiteralScalar_ReturnsTheLinesAfterTheHeader
+                  - BlockScalarContent_Lines_FoldedScalar_ReturnsTheLinesAfterTheHeader
+                  - BlockScalarContent_Lines_NoBlockScalar_ReturnsNothing
+                  - BlockScalarContent_Lines_ScalarAtEndOfTextWithoutLineFeed_ReturnsTheLastLine
+                  - BlockScalarContent_Lines_KeepChompedScalarWithTrailingBlankLines_IncludesTheBlankLines
+                  - BlockScalarContent_Lines_BlankLineInside_IsContent
+                  - BlockScalarContent_Lines_NestedAndSeveralScalars_ReturnsAllContentLines
+                  - BlockScalarContent_Lines_HeaderWithIndicatorAndComment_IsNotContent
+
+              - id: YamlLint-FixEdits-BlockScalarOfLine
+                title: >-
+                  The FixEdits shall find the block scalar whose content contains a given line, and none for a line that
+                  is not content of a block scalar.
+                justification: |
+                  The line-length fix has to know which scalar a long line belongs to.
+                tests:
+                  - BlockScalarContent_TokenOf_ContentLine_ReturnsTheScalar
+                  - BlockScalarContent_TokenOf_NotContentLine_ReturnsNull
+                  - BlockScalarContent_TokenOf_SecondScalar_ReturnsThatScalar
+                  - BlockScalarContent_TokenOf_TrailingBlankLineOfKeepChompedScalar_ReturnsTheScalar
+                  - BlockScalarContent_TokenOf_NoBlockScalar_ReturnsNull
+
+              - id: YamlLint-FixEdits-BlockScalarNullArguments
+                title: >-
+                  The FixEdits shall reject a null document when it looks for block scalar content with an argument
+                  null exception.
+                justification: |
+                  A missing value is a caller error that must be reported at the call.
+                tests:
+                  - BlockScalarContent_Lines_NullDocument_ThrowsArgumentNullException
+                  - BlockScalarContent_TokenOf_NullDocument_ThrowsArgumentNullException

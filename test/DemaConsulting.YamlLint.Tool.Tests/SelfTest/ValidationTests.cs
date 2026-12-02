@@ -61,7 +61,7 @@ public class ValidationTests
 
             // Assert: verify the summary lines are written to the log file with the counts of the self-tests
             var logContent = File.ReadAllText(logFile).ReplaceLineEndings("\n");
-            Assert.Contains("\nTotal Tests: 5\nPassed: 5\nFailed: 0\n", logContent);
+            Assert.Contains("\nTotal Tests: 6\nPassed: 6\nFailed: 0\n", logContent);
 
             // Assert: every row of the header table (including the Time Stamp row) has the same width
             var rows = logContent.Split('\n').Where(line => line.StartsWith("| ", StringComparison.Ordinal)).ToList();
@@ -231,6 +231,24 @@ public class ValidationTests
     }
 
     /// <summary>
+    ///     Test that Run reports the test that fixes problems and lints the result as passed.
+    /// </summary>
+    [Fact]
+    public void Validation_Run_FixRepairsProblems_ReportsPassed()
+    {
+        // Arrange: a silent context that logs the validation output
+        using var log = new TemporaryLog();
+        using (var context = Context.Create(["--silent", "--log", log.Path]))
+        {
+            // Act: run the validation suite
+            Validation.Run(context);
+        }
+
+        // Assert: the test that fixes a file and lints it again passed
+        Assert.Contains("✓ YamlLintTool_FixRepairsProblems - Passed", log.Read());
+    }
+
+    /// <summary>
     ///     Test that Run writes the lint tests, with their names and outcomes, into the TRX results file.
     /// </summary>
     [Fact]
@@ -251,6 +269,7 @@ public class ValidationTests
             Assert.Contains("YamlLintTool_LintDetectsProblems", content);
             Assert.Contains("YamlLintTool_LintAcceptsCleanFile", content);
             Assert.Contains("YamlLintTool_LintHonorsConfiguration", content);
+            Assert.Contains("YamlLintTool_FixRepairsProblems", content);
             Assert.DoesNotContain("outcome=\"Failed\"", content);
         }
         finally

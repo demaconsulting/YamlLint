@@ -73,3 +73,27 @@ sections:
                   Each of the two rules for flow collections can be configured on its own.
                 tests:
                   - BracesRule_Check_OtherCollections_AreNotChecked
+
+              - id: YamlLint-BracesRule-FixSpaces
+                title: >-
+                  The BracesRule shall fix the spaces inside the braces of a flow mapping and nothing else.
+                justification: |
+                  Each of the two rules for flow collections owns its own collections.
+                tests:
+                  - BracesRule_Fix_SpacesInsideBracesOnly_OnlyBracesAreChanged
+
+              - id: YamlLint-BracesRule-FixForbidden
+                title: >-
+                  The BracesRule shall report a forbidden flow mapping without a fix.
+                justification: |
+                  Rewriting a flow mapping as a block mapping is more than a fix of spacing, so it is left to the user.
+                tests:
+                  - BracesRule_Fix_ForbiddenFlowMapping_IsReportedWithoutFix
+
+              - id: YamlLint-BracesRule-FixFixability
+                title: >-
+                  The BracesRule shall state its fixability as partial.
+                justification: |
+                  A forbidden flow mapping is left for the user, and the help of the rule says so.
+                tests:
+                  - BracesRule_Fix_Fixability_IsPartial

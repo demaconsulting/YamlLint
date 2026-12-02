@@ -19,4 +19,6 @@ package YamlLint_CommentsIndentationRule {
     dependency CommentsIndentationRule to YamlLint_SourceDocument::SourceDocument;
     // The rule reads the comments and the tokens around them
     dependency CommentsIndentationRule to YamlLint_TokenStream::TokenStream;
+    // The fix is built with the fixable rule contract
+    dependency CommentsIndentationRule to YamlLint_FixableRule::FixableRule;
 }

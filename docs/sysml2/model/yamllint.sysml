@@ -3,6 +3,7 @@ package YamlLint {
     public import YamlLint_FileSelectionSubsystem::*;
     public import YamlLint_LintingSubsystem::*;
     public import YamlLint_RulesSubsystem::*;
+    public import YamlLint_FixingSubsystem::*;
     private import SoftwareItemMetadata::*;
     private import OtsDependencies::*;
 
@@ -29,6 +30,7 @@ package YamlLint {
         part fileSelection : FileSelectionSubsystem;
         part linting : LintingSubsystem;
         part rules : RulesSubsystem;
+        part fixing : FixingSubsystem;
         part yamlDotNet : YamlDotNet;
     }
 }

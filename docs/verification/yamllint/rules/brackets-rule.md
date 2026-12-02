@@ -21,6 +21,8 @@ N/A - standard test environment.
   and too many and too few spaces inside an empty collection.
 - The rule neither checks nor forbids flow mappings.
 - All the tests of the shared algorithm pass for this rule.
+- The fix changes only the spaces inside brackets, a forbidden flow sequence is reported without a fix, and the rule
+  states the fixability partial.
 
 #### Test Scenarios
 
@@ -48,3 +50,13 @@ with the message `too few spaces inside empty brackets`. This scenario is tested
 
 **BracketsRule_Check_OtherCollections_AreNotChecked**: The rule neither checks nor forbids flow mappings. This
 scenario is tested by `BracketsRule_Check_OtherCollections_AreNotChecked`.
+
+**BracketsRule_Fix_SpacesInsideBracketsOnly_OnlyBracketsAreChanged**: A text with spaces inside braces and brackets is
+fixed only inside the brackets. This scenario is tested by
+`BracketsRule_Fix_SpacesInsideBracketsOnly_OnlyBracketsAreChanged`.
+
+**BracketsRule_Fix_ForbiddenFlowSequence_IsReportedWithoutFix**: A forbidden flow sequence is reported without a fix.
+This scenario is tested by `BracketsRule_Fix_ForbiddenFlowSequence_IsReportedWithoutFix`.
+
+**BracketsRule_Fix_Fixability_IsPartial**: The descriptor states the fixability partial. This scenario is tested by
+`BracketsRule_Fix_Fixability_IsPartial`.

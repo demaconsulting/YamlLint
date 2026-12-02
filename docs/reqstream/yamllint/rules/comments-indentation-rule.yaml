@@ -159,3 +159,72 @@ sections:
                   when the findings are read.
                 tests:
                   - CommentsIndentationRule_Check_NullDocument_ThrowsArgumentNullException
+
+              - id: YamlLint-CommentsIndentationRule-FixIndent
+                title: >-
+                  The CommentsIndentationRule shall give for a comment that is not indented like the content around
+                  it one fix that changes its indentation to the nearer of the two accepted indentations, and the
+                  indentation of the next content when both are equally near, and no fix for a comment that is
+                  accepted.
+                justification: |
+                  The comment is clean when it is indented like the content before or after it, and a minimal change
+                  keeps the comment close to where its author put it.
+                tests:
+                  - CommentsIndentationRule_Analyze_MisindentedComment_MovesToTheNearerAcceptedIndentation
+                  - CommentsIndentationRule_Analyze_Tie_TakesTheIndentationOfTheNextContent
+                  - CommentsIndentationRule_Analyze_NearerPreviousContent_ReplacesTheIndentationByThePreviousOne
+                  - CommentsIndentationRule_Analyze_AcceptedComment_ReturnsNoFixes
+                  - CommentsIndentationRule_Fix_Comments_AreReindented
+
+              - id: YamlLint-CommentsIndentationRule-FixConsecutive
+                title: >-
+                  The CommentsIndentationRule shall indent a run of consecutive comments like the first of them, and
+                  shall check the second comment after a block scalar.
+                justification: |
+                  The comments of one block belong together, and the first comment after a block scalar is exempt but
+                  the following ones are not.
+                tests:
+                  - CommentsIndentationRule_Analyze_ConsecutiveComments_FollowTheFirstOne
+                  - CommentsIndentationRule_Analyze_SecondCommentAfterBlockScalar_IsChecked
+
+              - id: YamlLint-CommentsIndentationRule-FixRunInOnePass
+                title: >-
+                  The CommentsIndentationRule shall move the comments that follow a comment that moves along with it, in
+                  the fix of that comment, without reporting them, and shall give a comment that is reported but
+                  already stands where its predecessor goes a fix that changes nothing.
+                justification: |
+                  A run of comments depends on its first comment, so fixing it one comment per pass would need as many
+                  passes as the run has comments, and a long run would exhaust the passes of the fixing loop.
+                tests:
+                  - CommentsIndentationRule_Analyze_CommentsThatFollowAMovedComment_MoveWithIt
+                  - CommentsIndentationRule_Analyze_CommentAlreadyWhereTheFirstGoes_IsReportedAndStays
+                  - FixStability_CommentsOfWrongIndentation_AreFixedInOnePass
+                  - FixStability_CommentsBeforeDeeperContent_MoveTogether
+
+              - id: YamlLint-CommentsIndentationRule-FixEndOfText
+                title: >-
+                  The CommentsIndentationRule shall add the line break at the end of a text that does not end with one
+                  in the fix of a comment at the end of that text, and indent the comment as it would be indented with
+                  the line break.
+                justification: |
+                  The content after such a comment is the end of the text, which moves with the comment, so no
+                  indentation of the comment would ever be accepted without the line break.
+                tests:
+                  - CommentsIndentationRule_Analyze_CommentAtEndWithoutFinalLineBreak_AddsTheLineBreak
+
+              - id: YamlLint-CommentsIndentationRule-FixFixability
+                title: >-
+                  The CommentsIndentationRule shall state its fixability as full.
+                justification: |
+                  Every problem that the rule reports has a fix, and the help of the rule says so.
+                tests:
+                  - CommentsIndentationRule_Analyze_Contract_PhaseRelaxationAndNullArguments
+
+              - id: YamlLint-CommentsIndentationRule-FixNullArguments
+                title: >-
+                  The CommentsIndentationRule shall throw an argument null exception when the document or the context
+                  given to its analysis is null, when it is called.
+                justification: |
+                  A missing value is a programming error of the caller, and it must show at the call.
+                tests:
+                  - CommentsIndentationRule_Analyze_Contract_PhaseRelaxationAndNullArguments

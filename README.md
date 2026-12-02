@@ -14,14 +14,16 @@ YamlLint is a YAML linter and fixer for .NET, delivered as the `DemaConsulting.Y
 library.
 
 YamlLint is being developed as a .NET equivalent of Python's yamllint and yamlfix: it lints YAML files, reading
-yamllint-compatible `.yamllint.yaml` configuration, so a project can lint its YAML without installing Python.
+yamllint-compatible `.yamllint.yaml` configuration, so a project can lint its YAML without installing Python, and
+`yamllint --fix` fixes what it can without changing what the YAML loads to.
 
-**Status**: under active development. This version lints with 14 of yamllint's 23 rules: the line rules
-(`line-length`, `trailing-spaces`, `new-line-at-end-of-file`, `new-lines`, and `empty-lines`) and the rules for
-document markers, spacing, flow collections, and comments (`document-start`, `document-end`, `colons`, `commas`,
-`hyphens`, `braces`, `brackets`, `comments`, and `comments-indentation`). It also reports YAML that does not parse.
-All 23 rule names are accepted in the configuration, with their options; the other 9 rules do not report anything
-yet. More rules and the `--fix` capability (the yamlfix equivalent) are coming.
+**Status**: under active development. This version lints with all 23 of yamllint's rules: the line rules
+(`line-length`, `trailing-spaces`, `new-line-at-end-of-file`, `new-lines`, and `empty-lines`), the rules for
+document markers, spacing, indentation, flow collections, and comments (`document-start`, `document-end`, `colons`,
+`commas`, `hyphens`, `indentation`, `braces`, `brackets`, `comments`, and `comments-indentation`), and the rules for
+anchors, keys, and values (`anchors`, `key-duplicates`, `key-ordering`, `quoted-strings`, `truthy`, `octal-values`,
+`float-values`, and `empty-values`). It also reports YAML that does not parse. All 23 of them have a fix (`--fix`), some
+partly; YAML that does not parse is never changed. More fixes are coming.
 
 The diagram below shows the workflow: prepare the YAML files and an optional `.yamllint.yaml`, run `yamllint`
 locally, in CI, or from an AI agent, read the problems in one of four formats together with the exit code, and use
@@ -35,11 +37,16 @@ agents read the rule help][workflow]
 
 The project currently provides:
 
-- **YAML Linting**: Lints files and folders with 14 yamllint rules (lines, document markers, spacing around
-  colons, commas, and hyphens, flow collections, and comments), yamllint-compatible configuration (presets,
+- **YAML Linting**: Lints files and folders with all 23 yamllint rules (lines, document markers, spacing around
+  colons, commas, and hyphens, indentation, flow collections, comments, anchors, keys, and values),
+  yamllint-compatible configuration (presets,
   `extends`, `ignore`, `yaml-files`, per-rule levels and options), and `# yamllint` directive comments
 - **Four Report Formats**: `standard`, `parsable`, `github` (workflow annotations), and `json`, with exit codes
   for CI (`--strict`, `--no-warnings`)
+- **YAML Fixing**: `yamllint --fix` repairs the problems that have a fix (spacing, trailing spaces, line endings,
+  document markers, comments, and long lines, which it re-wraps), verifies after every pass that the YAML still
+  loads to the same data, refuses and reports a fix that would change it, never touches a file that does not parse,
+  keeps encoding and line endings, and writes only the files that changed; `--dry-run` shows the diff instead
 - **Embeddable Library**: `DemaConsulting.YamlLint` offers the same engine to applications, safe to use from
   many threads and supporting cancellation
 - **API Reference**: A generated Markdown API reference in the library package's `api/` folder, organized for
@@ -112,6 +119,10 @@ yamllint --no-warnings .
 # List the files that would be linted, without linting them
 yamllint --list-files .
 
+# Fix the problems that have a fix, or show the changes as a diff without writing (exit 1 if any file would change)
+yamllint --fix .
+yamllint --fix --dry-run .
+
 # Display version and help
 yamllint --version
 yamllint --help
@@ -144,6 +155,8 @@ yamllint --silent --log output.log
 | `-s`, `--strict` | Exit with code 2 when only warnings are found |
 | `--no-warnings` | Do not report warnings |
 | `--list-files` | List the files that would be linted, and exit |
+| `--fix` | Fix the problems that have a fix, and report the others; the exit code follows the remaining problems |
+| `--dry-run` | With `--fix`: show the changes as a unified diff and write nothing; exit 1 when any file would change |
 | `-v`, `--version` | Display version information |
 | `-?`, `-h`, `--help` | Display help message |
 | `--silent` | Suppress console output |
@@ -187,7 +200,7 @@ for a line, `# yamllint disable` and `# yamllint enable` (optionally with `rule:
 
 ## Supported Rules
 
-These 14 rules report problems in this version, and each has a help topic (`yamllint help <rule>`):
+These 23 rules report problems in this version, and each has a help topic (`yamllint help <rule>`):
 
 | Rule | Checks | Level in `default` |
 | --- | --- | --- |
@@ -201,20 +214,66 @@ These 14 rules report problems in this version, and each has a help topic (`yaml
 | `colons` | Too many spaces before or after a colon, or after a question mark | error |
 | `commas` | Too many spaces before a comma, too few or too many after it | error |
 | `hyphens` | Too many spaces after the hyphen of a list entry | error |
+| `indentation` | Lines that are not indented consistently (options `spaces`, `indent-sequences`) | error |
 | `braces` | Forbidden flow mappings, or spaces inside `{` and `}` | error |
 | `brackets` | Forbidden flow sequences, or spaces inside `[` and `]` | error |
 | `comments` | A comment without a space after `#`, or too close to its content | warning |
 | `comments-indentation` | A comment that is not indented like the content around it | warning |
+| `truthy` | Plain `yes`, `no`, `on`, `off`, and other spellings of booleans that are not allowed | warning |
+| `octal-values` | Plain numbers such as `010` and `0o10` that a loader may read as octal | disabled |
+| `float-values` | Floats such as `.5`, `10e-6`, `.nan`, and `.inf`, when an option forbids them | disabled |
+| `empty-values` | Mapping values and list entries with no content | disabled |
+| `anchors` | Aliases of undeclared anchors, repeated anchors, and (with an option) unused anchors | error |
+| `key-duplicates` | A key that a mapping has more than once | error |
+| `key-ordering` | Mapping keys that are not in alphabetical order | disabled |
+| `quoted-strings` | Strings that are not quoted (or not quoted as the options require) | disabled |
 
 In addition, the always-on `syntax` problem reports YAML that cannot be parsed.
 
-The other 9 yamllint rules are accepted in the configuration, with their options, so a configuration written for
-Python's yamllint loads; they do not report anything yet: `anchors`, `empty-values`, `float-values`,
-`indentation`, `key-duplicates`, `key-ordering`, `octal-values`, `quoted-strings`, and `truthy`. More rules and the
-`--fix` capability are coming; `yamllint help rules` always shows what the installed version checks.
+Every rule has a fix, some of them partly: see the table below for what stays.
+`yamllint help rules` always shows what the installed version checks and fixes.
 
 The rules read the same YAML tokens as yamllint, with a few known differences, such as files that do not parse,
 which are checked only up to the error; see the user guide.
+
+## Fixing
+
+`yamllint --fix` fixes the problems that have a fix, so that no manual cleanup is needed for them, and reports the
+rest. It loops: lint, apply the fixes of the pass at once, check that the YAML loads to the same data as before
+(YAML 1.1, like yamllint's loader: `yes` and `true` are the same value, a plain `8` and a quoted `"8"` are not),
+and repeat until no fixable problem is left. A pass that would change the data is not applied; its fixes are
+listed as `not fixed`. A file that does not parse is never changed. Encoding, byte order mark, and line endings are
+kept, a file is written (through a temporary file in its folder) only when its text changed, and a rule that is
+disabled, ignored for the file, or switched off by a `# yamllint` directive does not change anything.
+
+| Rule | Fixable | What is fixed, and what is left |
+| --- | --- | --- |
+| `trailing-spaces` | yes | Trailing whitespace is removed; a block scalar is rewritten with the same value |
+| `new-line-at-end-of-file`, `new-lines` | yes | The line break is added; every line gets the expected terminator |
+| `empty-lines` | yes | Surplus blank lines are removed; a multi-line scalar is rewritten with the same value |
+| `document-start`, `document-end` | partial | Markers are added or removed; a marker that separates documents stays |
+| `colons`, `commas`, `hyphens` | yes | Gaps are set to the allowed number of spaces; nested blocks move with a hyphen |
+| `braces`, `brackets` | partial | Spaces inside are fixed; `forbid` findings are left |
+| `comments`, `comments-indentation` | yes | Missing spaces are added; comments are re-indented |
+| `line-length` | partial | Wraps comments, scalars, and flow collections; see the details below |
+| `indentation` | partial | Lines are re-indented with their blocks; block scalar lines with other indentation stay |
+| `truthy` | yes | `yes`, `On`, and `off` become `true`, `true`, and `false` (the first allowed word) |
+| `octal-values` | partial | `010` becomes `8`, `0o10` becomes `'0o10'`; `%YAML 1.2` documents are left |
+| `float-values` | partial | `.5` becomes `0.5`, `1.0e-3` becomes `0.001`; `.nan` and `.inf` are left |
+| `empty-values` | partial | `null` is written after the colon or hyphen; the key of `{key:}` is left |
+| `key-duplicates` | partial | The last entry of a repeated key is kept, earlier ones are removed; merge keys are left |
+| `key-ordering` | partial | Entries are sorted with their comments; only the order of the keys changes |
+| `quoted-strings` | partial | Quotes are added, changed, or removed, keeping the value; some values are left |
+| `anchors` | partial | Repeated anchors are renamed with their aliases, unused ones removed; undeclared aliases stay |
+
+For `line-length`, comments are re-wrapped, scalars are wrapped at spaces, flow collections are split after commas,
+and a value that cannot be wrapped is rewritten as a double-quoted scalar; a long key becomes an explicit key; aliases,
+anchors, tags, and directives are left.
+
+`yamllint --fix --dry-run` shows the changes as a unified diff, writes nothing, and exits 1 when any file would
+change, so it can gate a pipeline. With `--format json`, every problem has a `fixable` field and a fix run adds a
+`fix` object. See `yamllint help fixing`, and the library entry point `YamlFixer` in the
+`DemaConsulting.YamlLint.Fixing` namespace.
 
 ## Output Formats and Exit Codes
 
@@ -295,6 +354,20 @@ throwing `OperationCanceledException` (it may be a `TaskCanceledException`); a t
 the run before any file is checked. Files are linted in a deterministic order: the paths in the order given, and the
 files below a folder in ordinal order of their relative path.
 
+`YamlFixer` (namespace `DemaConsulting.YamlLint.Fixing`) fixes with the same settings: `FixText` fixes a string and
+gives a `FixedFile` (the text before and after, the applied and refused fixes, the remaining problems, and
+`ToUnifiedDiff()`), and `FixFilesAsync` fixes the files of a `FixFilesRequest` and writes the ones that changed
+(`WriteChanges = false` is a dry run). `LintProblem.Fixable` tells for every problem of a lint run whether the fixer
+has a fix for it:
+
+```csharp
+using DemaConsulting.YamlLint.Configuration;
+using DemaConsulting.YamlLint.Fixing;
+
+FixedFile fixedFile = YamlFixer.FixText("key:   value   \n", "config/app.yaml", YamlLintSettings.Default);
+Console.Write(fixedFile.FixedText); // key: value
+```
+
 ### API Reference
 
 The API reference ships **inside the `DemaConsulting.YamlLint` NuGet package**, in the package's `api/` folder, as
@@ -340,9 +413,10 @@ Running self-validation produces a report containing the following information:
 ✓ YamlLintTool_LintDetectsProblems - Passed
 ✓ YamlLintTool_LintAcceptsCleanFile - Passed
 ✓ YamlLintTool_LintHonorsConfiguration - Passed
+✓ YamlLintTool_FixRepairsProblems - Passed
 
-Total Tests: 5
-Passed: 5
+Total Tests: 6
+Passed: 6
 Failed: 0
 ```
 
@@ -355,6 +429,8 @@ Each test in the report proves:
 - **`YamlLintTool_LintAcceptsCleanFile`** - linting a clean file reports nothing and exits with code 0.
 - **`YamlLintTool_LintHonorsConfiguration`** - a configuration file that makes `line-length` a warning and
   disables `trailing-spaces`, with `--strict`, reports only the warning and exits with code 2.
+- **`YamlLintTool_FixRepairsProblems`** - `--fix` removes the trailing spaces from a file and wraps its long line,
+  exits with code 0, and the fixed file lints clean.
 
 Use `--depth <#>` to control the heading level of the validation output (default: `1`).
 This is useful when embedding validation output into a larger markdown document:
@@ -378,6 +454,10 @@ Generated documentation includes:
 - **Requirements**: Functional and non-functional requirements
 - **Requirements Justifications**: Detailed requirement rationale
 - **Trace Matrix**: Requirements to test traceability
+
+The development tool `tools/YamlLint.Verify` (not shipped) compares the library with Python yamllint over a corpus of
+real-world YAML and checks that fixes keep the data and comments; see
+[CONTRIBUTING.md](https://github.com/demaconsulting/YamlLint/blob/main/CONTRIBUTING.md) for how to run it.
 
 ## Contributing
 

@@ -47,6 +47,12 @@ argument after `--`; empty when the current directory is to be linted.
 
 **ListFiles**: `bool` — `true` when `--list-files` was present.
 
+**Fix**: `bool` — `true` when `--fix` was present: the problems that have a fix are fixed instead of only
+reported.
+
+**DryRun**: `bool` — `true` when `--dry-run` was present; only valid together with `--fix`, and then the fix
+shows what it would change and writes no file.
+
 **_requestedExitCode**: `int` — the highest code passed to `RequestExitCode`; 0 by default.
 
 **ExitCode**: `int` (derived) — the larger of 1 when `_hasErrors` is true (0 otherwise) and
@@ -62,17 +68,16 @@ argument after `--`; empty when the current directory is to be linted.
 - *Postconditions*: All flag properties reflect the parsed argument state; the log file is open
   if `--log` was supplied.
 
-Delegates to the private `ArgumentParser` helper to parse flags, then opens the log file by
-calling `OpenLogFile` if `--log` was present. An argument that starts with `-` is an option; any
-other argument, and every argument after `--`, is a path. A lone `-` is not supported. The value
-of an option that takes a value (`--log`, `--results`, `--result`, `--depth`, `-c`, `--config`,
-`-d`, `--config-data`, `-f`, `--format`) is the next argument, unless that argument is itself a
-recognized option (including `--`): `--results --validate` is an error, not a results file named
-`--validate`. Any other argument, including text that merely starts with a dash such as the YAML
-`--- {extends: default}`, is accepted as the value. Throws
-`ArgumentException` for unknown or malformed arguments, for a format name other than the four
-formats, and when `--config` and `--config-data` are both present; throws `InvalidOperationException`
-if the log file cannot be opened.
+Delegates to the private `ArgumentParser` helper to parse flags, then opens the log file by calling `OpenLogFile` if
+`--log` was present. An argument that starts with `-` is an option; any other argument, and every argument after `--`,
+is a path. A lone `-` is not supported. The value of an option that takes a value (`--log`, `--results`, `--result`,
+`--depth`, `-c`, `--config`, `-d`, `--config-data`, `-f`, `--format`) is the next argument, unless that argument is
+itself a recognized option (including `--`, `--fix`, and `--dry-run`): `--results --validate` is an error, not a results
+file named `--validate`. Any other argument, including text that merely starts with a dash such as the YAML
+`--- {extends: default}`, is accepted as the value. Throws `ArgumentException` for unknown or malformed arguments, for a
+format name other than the four formats, when `--config` and `--config-data` are both present, when `--dry-run` is
+present without `--fix`, and when `--fix` and `--list-files` are both present; throws `InvalidOperationException` if the
+log file cannot be opened.
 
 **UseLogStream**: Internal; writes the log to a stream, flushing every entry. `OpenLogFile` passes
 the log file stream; tests pass a failing stream to verify the handling of log write failures.
@@ -104,7 +109,8 @@ the log file stream; tests pass a failing stream to verify the handling of log w
 
 - *Parameters*: `int exitCode` — the code to request.
 - *Returns*: `void`.
-- *Preconditions*: None.
+- *Preconditions*: `exitCode` is 0, 1, or 2, the exit codes the tool documents; any other value
+  throws `ArgumentOutOfRangeException` and leaves the state unchanged.
 - *Postconditions*: `ExitCode` is at least `exitCode`. Used for the exit code 2 of warnings with
   `--strict`.
 
@@ -121,13 +127,17 @@ the log file stream; tests pass a failing stream to verify the handling of log w
 `Create` throws `ArgumentException` ("Unsupported argument '{arg}'") for any unrecognized flag
 or missing required value, a message that names the option that was found in place of a value
 (`{arg} requires {description}, but the next argument is the option '{value}'`), a message that
-names the four formats for an unknown format, and a
-message that the two configuration options cannot be used together. It throws
+names the four formats for an unknown format, a
+message that the two configuration options cannot be used together, and the messages
+`--dry-run can only be used together with --fix` and `--fix and --list-files cannot be used together`.
 `InvalidOperationException`
 ("Failed to open log file '{path}': {detail}") when the `--log` file cannot be opened. Both
 exceptions propagate to `Program.Main`.
 
-`WriteLine`, `WriteError`, `WriteNote`, and `RequestExitCode` do not throw; they write to
+`RequestExitCode` throws `ArgumentOutOfRangeException` for a code other than 0, 1, or 2, so that
+`ExitCode` can never leave the documented range.
+
+`WriteLine`, `WriteError`, and `WriteNote` do not throw; they write to
 whichever output channels are available. A log write that fails with an I/O, access, disposed-object,
 or encoding error does not escape: the log writer is dropped and disposed, `_hasErrors` is set so that
 `ExitCode` is 1, and the loss is reported once on stderr (`Error: writing the log file failed, so the
@@ -145,7 +155,9 @@ because the exit code has been read by then.
 #### Callers
 
 - **Program** — creates `Context` via `Context.Create` and calls `WriteLine` and `WriteError`.
-- **LintCommand** — reads the lint options and calls `WriteError`, `WriteNote`, and
+- **LintCommand** — reads the lint options, including `Fix`, and calls `WriteError`, `WriteNote`, and
   `RequestExitCode`.
+- **FixCommand** — reads `Paths`, `DryRun`, `Strict`, `NoWarnings`, and `Format` and calls
+  `WriteLine`, `WriteError`, `WriteNote`, and `RequestExitCode`.
 - **ProblemFormatter** — reads `Format`, `NoWarnings`, and `Strict` and calls `WriteLine`.
 - **Validation** — receives `Context` from `Program` and calls `WriteLine` and `WriteError`.

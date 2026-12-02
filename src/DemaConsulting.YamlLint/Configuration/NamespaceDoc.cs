@@ -67,15 +67,15 @@ namespace DemaConsulting.YamlLint.Configuration;
 ///         <b>What the presets enable.</b> <c>YamlLintSettings.Default</c> is yamllint's <c>default</c> configuration
 ///         and <c>YamlLintSettings.Relaxed</c> is <c>relaxed</c>, which is <c>default</c> with some rules softened or
 ///         off, as <c>extends: relaxed</c> does in a configuration file. A new <c>YamlLintSettings</c> enables no rule.
-///         The levels of the 14 rules that this version checks are these; the options that a preset sets are in the
+///         The levels of the 23 rules that this version checks are these; the options that a preset sets are in the
 ///         last column, and every option that is not listed has the default of the rule (see
-///         <c>DemaConsulting.YamlLint.Rules</c>). Rules that this version does not check are accepted but report
-///         nothing, whatever the preset says; <c>default</c> enables <c>anchors</c>, <c>indentation</c>,
+///         <c>DemaConsulting.YamlLint.Rules</c>). <c>default</c> enables <c>anchors</c>, <c>indentation</c>,
 ///         <c>key-duplicates</c>, and <c>truthy</c> (the last as a warning), and <c>relaxed</c> disables
 ///         <c>truthy</c>.
 ///     </para>
 ///     <list type="table">
 ///         <listheader><term>Rule id</term><description><c>default</c> / <c>relaxed</c> (options that <c>relaxed</c> sets)</description></listheader>
+///         <item><term><c>anchors</c></term><description>error / error</description></item>
 ///         <item><term><c>braces</c></term><description>error / warning (<c>max-spaces-inside</c> 1)</description></item>
 ///         <item><term><c>brackets</c></term><description>error / warning (<c>max-spaces-inside</c> 1)</description></item>
 ///         <item><term><c>colons</c></term><description>error / warning</description></item>
@@ -85,11 +85,19 @@ namespace DemaConsulting.YamlLint.Configuration;
 ///         <item><term><c>document-end</c></term><description>off / off</description></item>
 ///         <item><term><c>document-start</c></term><description>warning / off</description></item>
 ///         <item><term><c>empty-lines</c></term><description>error / warning</description></item>
+///         <item><term><c>empty-values</c></term><description>off / off</description></item>
+///         <item><term><c>float-values</c></term><description>off / off</description></item>
 ///         <item><term><c>hyphens</c></term><description>error / warning</description></item>
+///         <item><term><c>indentation</c></term><description>error / warning (<c>indent-sequences</c> consistent)</description></item>
+///         <item><term><c>key-duplicates</c></term><description>error / error</description></item>
+///         <item><term><c>key-ordering</c></term><description>off / off</description></item>
 ///         <item><term><c>line-length</c></term><description>error / warning (<c>allow-non-breakable-inline-mappings</c> true)</description></item>
 ///         <item><term><c>new-line-at-end-of-file</c></term><description>error / error</description></item>
 ///         <item><term><c>new-lines</c></term><description>error / error</description></item>
+///         <item><term><c>octal-values</c></term><description>off / off</description></item>
+///         <item><term><c>quoted-strings</c></term><description>off / off</description></item>
 ///         <item><term><c>trailing-spaces</c></term><description>error / error</description></item>
+///         <item><term><c>truthy</c></term><description>warning / off</description></item>
 ///     </list>
 ///     <para>
 ///         <b>Errors are data, not exceptions.</b> A configuration problem (invalid YAML, an unknown key or rule name,
@@ -110,8 +118,8 @@ namespace DemaConsulting.YamlLint.Configuration;
 ///         mapping with <c>level</c> of <c>error</c> or <c>warning</c>, <c>ignore</c> or <c>ignore-from-file</c>, and the
 ///         rule's options), <c>ignore</c> or <c>ignore-from-file</c> (gitignore-style patterns for the whole run),
 ///         <c>yaml-files</c> (the patterns that decide which files a directory search lints; by default
-///         <c>*.yaml</c>, <c>*.yml</c>, and <c>.yamllint</c>), and <c>locale</c>. Any other key is an error. The rules
-///         that this version does not check yet are still accepted, with their options, so existing yamllint
+///         <c>*.yaml</c>, <c>*.yml</c>, and <c>.yamllint</c>), and <c>locale</c>. Any other key is an error. Every rule
+///         name of yamllint is accepted, with its options, so existing yamllint
 ///         configurations load.
 ///     </para>
 ///     <para>

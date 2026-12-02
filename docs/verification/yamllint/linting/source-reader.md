@@ -58,3 +58,25 @@ scenario is tested by `SourceReader_TryDecode_DoubledUtf8Mark_RemovesBoth`.
 
 **SourceReader_TryDecode_NullBytes_ThrowsArgumentNullException**: A `null` array is rejected. This scenario is tested
 by `SourceReader_TryDecode_NullBytes_ThrowsArgumentNullException`.
+
+**SourceReader_TryEncode_OriginalUtf8WithoutMark_EncodesUtf8WithoutMark**: A text is encoded as UTF-8 without a mark
+when the original had none, also when the original held invalid bytes, and in the encoding with the mark of the original
+when it had one. This scenario is tested by `SourceReader_TryEncode_OriginalUtf8WithoutMark_EncodesUtf8WithoutMark`,
+`SourceReader_TryEncode_OriginalWithByteOrderMark_KeepsEncodingAndMark`, and
+`SourceReader_TryEncode_OriginalWithInvalidBytesAndNoMark_EncodesUtf8`.
+
+**SourceReader_TryEncode_EmptyOriginal_EncodesUtf8WithoutMark**: The empty original gives UTF-8 without a mark, and the
+empty text keeps only the mark of the original. This scenario is tested by
+`SourceReader_TryEncode_EmptyOriginal_EncodesUtf8WithoutMark` and `SourceReader_TryEncode_EmptyText_KeepsOnlyTheMark`.
+
+**SourceReader_TryEncode_OriginalWithDoubledMark_WritesOneMark**: An original with a doubled mark gets one mark. This
+scenario is tested by `SourceReader_TryEncode_OriginalWithDoubledMark_WritesOneMark`.
+
+**SourceReader_TryEncode_UnpairedSurrogate_ReportsErrorNamingEncoding**: A text with a lone high or low surrogate gives
+`false`, no bytes, and the message `the text cannot be encoded as <encoding>` for every encoding, and does not throw;
+a valid pair of surrogates is encoded. This scenario is tested by
+`SourceReader_TryEncode_UnpairedSurrogate_ReportsErrorNamingEncoding` and
+`SourceReader_TryEncode_SurrogatePair_Succeeds`.
+
+**SourceReader_TryEncode_NullArguments_ThrowArgumentNullException**: Null arguments are rejected. This scenario is
+tested by `SourceReader_TryEncode_NullArguments_ThrowArgumentNullException`.

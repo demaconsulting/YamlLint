@@ -31,10 +31,74 @@ sections:
 
               - id: YamlLint-NewLineAtEndOfFileRule-Options
                 title: >-
-                  The NewLineAtEndOfFileRule shall accept no options and shall report any option as unknown,
-                  and shall reject a missing document.
+                  The NewLineAtEndOfFileRule shall accept no options and shall report any option as unknown.
                 justification: |
                   The rule has no options, and a misspelled or invented option must be reported instead of
                   silently ignored.
                 tests:
                   - NewLineAtEndOfFileRule_Create_Options_AcceptsNoneAndRejectsAny
+
+              - id: YamlLint-NewLineAtEndOfFileRule-NullDocument
+                title: >-
+                  The NewLineAtEndOfFileRule shall throw an argument null exception when the document given to its
+                  check is null.
+                justification: |
+                  A missing document is a programming error of the caller, and it must show at the call.
+                tests:
+                  - NewLineAtEndOfFileRule_Check_NullDocument_ThrowsArgumentNullException
+
+              - id: YamlLint-NewLineAtEndOfFileRule-FixAppend
+                title: >-
+                  The NewLineAtEndOfFileRule shall give for a text that does not end with a line terminator one fix that
+                  appends a terminator, and no fix for a text that does.
+                justification: |
+                  The file is clean when it ends with a line break, and nothing else has to change.
+                tests:
+                  - NewLineAtEndOfFileRule_Analyze_MissingFinalTerminator_AppendsTheContextTerminator
+                  - NewLineAtEndOfFileRule_Analyze_FinalTerminatorPresent_ReturnsNoFixes
+                  - NewLineAtEndOfFileRule_Fix_MissingFinalTerminator_IsAppended
+
+              - id: YamlLint-NewLineAtEndOfFileRule-FixTerminator
+                title: >-
+                  The NewLineAtEndOfFileRule shall append the line terminator that the document already uses.
+                justification: |
+                  A fix must not mix the line endings of a file.
+                tests:
+                  - NewLineAtEndOfFileRule_Analyze_ContextOfDocument_UsesTheDocumentsTerminator
+
+              - id: YamlLint-NewLineAtEndOfFileRule-FixData
+                title: >-
+                  The NewLineAtEndOfFileRule shall write a block scalar that ends the text as a double-quoted scalar
+                  with the same value when the line break after its last line would change the value.
+                justification: |
+                  The line break after the last line of a block scalar can be part of its value, so the scalar is
+                  spelled with escapes to keep the data.
+                tests:
+                  - NewLineAtEndOfFileRule_Fix_BlockScalarAtEndOfText_IsWrittenAsQuotedScalar
+
+              - id: YamlLint-NewLineAtEndOfFileRule-FixDataKeepsForm
+                title: >-
+                  The NewLineAtEndOfFileRule shall keep the form of a block scalar or of a multi-line scalar that
+                  ends the text when the line break after its last line does not change the value.
+                justification: |
+                  A scalar whose value stays the same needs no rewrite, and a minimal change is easier to review.
+                tests:
+                  - NewLineAtEndOfFileRule_Fix_StrippedBlockScalarAtEndOfText_KeepsItsForm
+                  - NewLineAtEndOfFileRule_Fix_MultiLineScalarAtEndOfText_KeepsItsForm
+
+              - id: YamlLint-NewLineAtEndOfFileRule-FixFixability
+                title: >-
+                  The NewLineAtEndOfFileRule shall state its fixability as full.
+                justification: |
+                  Every problem that the rule reports has a fix, and the help of the rule says so.
+                tests:
+                  - NewLineAtEndOfFileRule_Analyze_Contract_PhaseRelaxationAndNullArguments
+
+              - id: YamlLint-NewLineAtEndOfFileRule-FixNullArguments
+                title: >-
+                  The NewLineAtEndOfFileRule shall throw an argument null exception when the document or the context
+                  given to its analysis is null, when it is called.
+                justification: |
+                  A missing value is a programming error of the caller, and it must show at the call.
+                tests:
+                  - NewLineAtEndOfFileRule_Analyze_Contract_PhaseRelaxationAndNullArguments

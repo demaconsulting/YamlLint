@@ -4,6 +4,11 @@
 # These requirements specify the platforms and runtimes the tool must support.
 # They ensure the tool works across the required execution environments.
 #
+# Each platform or runtime requirement is a parent whose children are atomic: one child per
+# self-validation test (version display, help display, lint detects problems, lint accepts a clean
+# file, lint honors a configuration, fix repairs problems). The parent is satisfied when all of
+# its children are.
+#
 # Test links can include a source filter prefix (e.g. "windows@", "ubuntu@", "dotnet10.x@") to restrict
 # which test results count as evidence for a requirement. This is critical for platform and runtime
 # requirements - removing these filters invalidates the evidence-based proof.
@@ -18,66 +23,255 @@ sections:
   - title: YamlLint Requirements
     requirements:
       - id: YamlLintTool-Platform-Windows
-        title: >-
-          The tool shall pass its five self-validation tests (version display, help display, lint detects
-          problems, lint accepts a clean file, lint honors a configuration) on Windows platforms.
+        title: The tool shall support Windows platforms.
         tags: [system]
         justification: |
           DEMA Consulting tools must support Windows as a major development platform. Support is defined by
-          the self-validation tests passing on that platform, which cover the version and help output and
-          the three lint behaviors that make up the tool's function.
+          the self-validation tests passing on that platform, each of which is an atomic child requirement.
+        children:
+          - YamlLintTool-Platform-Windows-VersionDisplay
+          - YamlLintTool-Platform-Windows-HelpDisplay
+          - YamlLintTool-Platform-Windows-LintDetectsProblems
+          - YamlLintTool-Platform-Windows-LintAcceptsCleanFile
+          - YamlLintTool-Platform-Windows-LintHonorsConfiguration
+          - YamlLintTool-Platform-Windows-FixRepairsProblems
+
+      - id: YamlLintTool-Platform-Windows-VersionDisplay
+        title: The tool shall display its version on Windows platforms.
+        tags: [system]
+        justification: |
+          The version output identifies the installed tool and is the simplest proof that it runs.
         tests:
           # Tests link to "windows" to ensure results come from Windows platform
           - "windows@YamlLintTool_VersionDisplay"
+
+      - id: YamlLintTool-Platform-Windows-HelpDisplay
+        title: The tool shall display its help on Windows platforms.
+        tags: [system]
+        justification: |
+          Users must be able to learn the command line from the installed tool.
+        tests:
           - "windows@YamlLintTool_HelpDisplay"
+
+      - id: YamlLintTool-Platform-Windows-LintDetectsProblems
+        title: The tool shall report the problems of a file with problems on Windows platforms.
+        tags: [system]
+        justification: |
+          Detecting problems is the main function of the tool.
+        tests:
           - "windows@YamlLintTool_LintDetectsProblems"
+
+      - id: YamlLintTool-Platform-Windows-LintAcceptsCleanFile
+        title: The tool shall accept a clean file without a report on Windows platforms.
+        tags: [system]
+        justification: |
+          A clean file must pass, so that the tool can gate a build.
+        tests:
           - "windows@YamlLintTool_LintAcceptsCleanFile"
+
+      - id: YamlLintTool-Platform-Windows-LintHonorsConfiguration
+        title: The tool shall honor the configuration it is given when linting on Windows platforms.
+        tags: [system]
+        justification: |
+          A configuration that disables a rule must stop that rule from reporting.
+        tests:
           - "windows@YamlLintTool_LintHonorsConfiguration"
 
+      - id: YamlLintTool-Platform-Windows-FixRepairsProblems
+        title: The tool shall repair the fixable problems of a file on Windows platforms.
+        tags: [system]
+        justification: |
+          The automatic repair is a main function of the tool.
+        tests:
+          - "windows@YamlLintTool_FixRepairsProblems"
+
       - id: YamlLintTool-Platform-Linux
-        title: >-
-          The tool shall pass its five self-validation tests (version display, help display, lint detects
-          problems, lint accepts a clean file, lint honors a configuration) on Linux platforms.
+        title: The tool shall support Linux platforms.
         tags: [system]
         justification: |
           DEMA Consulting tools must support Linux for CI/CD and containerized environments. Support is
-          defined by the self-validation tests passing on that platform.
+          defined by the self-validation tests passing on that platform, each of which is an atomic child
+          requirement.
+        children:
+          - YamlLintTool-Platform-Linux-VersionDisplay
+          - YamlLintTool-Platform-Linux-HelpDisplay
+          - YamlLintTool-Platform-Linux-LintDetectsProblems
+          - YamlLintTool-Platform-Linux-LintAcceptsCleanFile
+          - YamlLintTool-Platform-Linux-LintHonorsConfiguration
+          - YamlLintTool-Platform-Linux-FixRepairsProblems
+
+      - id: YamlLintTool-Platform-Linux-VersionDisplay
+        title: The tool shall display its version on Linux platforms.
+        tags: [system]
+        justification: |
+          The version output identifies the installed tool and is the simplest proof that it runs.
         tests:
           # Tests link to "ubuntu" to ensure results come from Linux platform
           - "ubuntu@YamlLintTool_VersionDisplay"
+
+      - id: YamlLintTool-Platform-Linux-HelpDisplay
+        title: The tool shall display its help on Linux platforms.
+        tags: [system]
+        justification: |
+          Users must be able to learn the command line from the installed tool.
+        tests:
           - "ubuntu@YamlLintTool_HelpDisplay"
+
+      - id: YamlLintTool-Platform-Linux-LintDetectsProblems
+        title: The tool shall report the problems of a file with problems on Linux platforms.
+        tags: [system]
+        justification: |
+          Detecting problems is the main function of the tool.
+        tests:
           - "ubuntu@YamlLintTool_LintDetectsProblems"
+
+      - id: YamlLintTool-Platform-Linux-LintAcceptsCleanFile
+        title: The tool shall accept a clean file without a report on Linux platforms.
+        tags: [system]
+        justification: |
+          A clean file must pass, so that the tool can gate a build.
+        tests:
           - "ubuntu@YamlLintTool_LintAcceptsCleanFile"
+
+      - id: YamlLintTool-Platform-Linux-LintHonorsConfiguration
+        title: The tool shall honor the configuration it is given when linting on Linux platforms.
+        tags: [system]
+        justification: |
+          A configuration that disables a rule must stop that rule from reporting.
+        tests:
           - "ubuntu@YamlLintTool_LintHonorsConfiguration"
 
+      - id: YamlLintTool-Platform-Linux-FixRepairsProblems
+        title: The tool shall repair the fixable problems of a file on Linux platforms.
+        tags: [system]
+        justification: |
+          The automatic repair is a main function of the tool.
+        tests:
+          - "ubuntu@YamlLintTool_FixRepairsProblems"
+
       - id: YamlLintTool-Platform-MacOS
-        title: >-
-          The tool shall pass its five self-validation tests (version display, help display, lint detects
-          problems, lint accepts a clean file, lint honors a configuration) on macOS platforms.
+        title: The tool shall support macOS platforms.
         tags: [system]
         justification: |
           DEMA Consulting tools must support macOS for developers using Apple platforms. Support is
-          defined by the self-validation tests passing on that platform.
+          defined by the self-validation tests passing on that platform, each of which is an atomic child
+          requirement.
+        children:
+          - YamlLintTool-Platform-MacOS-VersionDisplay
+          - YamlLintTool-Platform-MacOS-HelpDisplay
+          - YamlLintTool-Platform-MacOS-LintDetectsProblems
+          - YamlLintTool-Platform-MacOS-LintAcceptsCleanFile
+          - YamlLintTool-Platform-MacOS-LintHonorsConfiguration
+          - YamlLintTool-Platform-MacOS-FixRepairsProblems
+
+      - id: YamlLintTool-Platform-MacOS-VersionDisplay
+        title: The tool shall display its version on macOS platforms.
+        tags: [system]
+        justification: |
+          The version output identifies the installed tool and is the simplest proof that it runs.
         tests:
           # Tests link to "macos" to ensure results come from macOS platform
           - "macos@YamlLintTool_VersionDisplay"
+
+      - id: YamlLintTool-Platform-MacOS-HelpDisplay
+        title: The tool shall display its help on macOS platforms.
+        tags: [system]
+        justification: |
+          Users must be able to learn the command line from the installed tool.
+        tests:
           - "macos@YamlLintTool_HelpDisplay"
+
+      - id: YamlLintTool-Platform-MacOS-LintDetectsProblems
+        title: The tool shall report the problems of a file with problems on macOS platforms.
+        tags: [system]
+        justification: |
+          Detecting problems is the main function of the tool.
+        tests:
           - "macos@YamlLintTool_LintDetectsProblems"
+
+      - id: YamlLintTool-Platform-MacOS-LintAcceptsCleanFile
+        title: The tool shall accept a clean file without a report on macOS platforms.
+        tags: [system]
+        justification: |
+          A clean file must pass, so that the tool can gate a build.
+        tests:
           - "macos@YamlLintTool_LintAcceptsCleanFile"
+
+      - id: YamlLintTool-Platform-MacOS-LintHonorsConfiguration
+        title: The tool shall honor the configuration it is given when linting on macOS platforms.
+        tags: [system]
+        justification: |
+          A configuration that disables a rule must stop that rule from reporting.
+        tests:
           - "macos@YamlLintTool_LintHonorsConfiguration"
 
+      - id: YamlLintTool-Platform-MacOS-FixRepairsProblems
+        title: The tool shall repair the fixable problems of a file on macOS platforms.
+        tags: [system]
+        justification: |
+          The automatic repair is a main function of the tool.
+        tests:
+          - "macos@YamlLintTool_FixRepairsProblems"
+
       - id: YamlLintTool-Platform-Net10
-        title: >-
-          The tool shall pass its five self-validation tests (version display, help display, lint detects
-          problems, lint accepts a clean file, lint honors a configuration) when run on the .NET 10 runtime.
+        title: The tool shall support the .NET 10 runtime.
         tags: [system]
         justification: |
           .NET 10 is a Long-Term Support (LTS) release and the oldest supported .NET runtime,
           providing long-term stability for enterprise users. Support is defined by the self-validation
-          tests passing on that runtime.
+          tests passing on that runtime, each of which is an atomic child requirement.
+        children:
+          - YamlLintTool-Platform-Net10-VersionDisplay
+          - YamlLintTool-Platform-Net10-HelpDisplay
+          - YamlLintTool-Platform-Net10-LintDetectsProblems
+          - YamlLintTool-Platform-Net10-LintAcceptsCleanFile
+          - YamlLintTool-Platform-Net10-LintHonorsConfiguration
+          - YamlLintTool-Platform-Net10-FixRepairsProblems
+
+      - id: YamlLintTool-Platform-Net10-VersionDisplay
+        title: The tool shall display its version when run on the .NET 10 runtime.
+        tags: [system]
+        justification: |
+          The version output identifies the installed tool and is the simplest proof that it runs.
         tests:
           - "dotnet10.x@YamlLintTool_VersionDisplay"
+
+      - id: YamlLintTool-Platform-Net10-HelpDisplay
+        title: The tool shall display its help when run on the .NET 10 runtime.
+        tags: [system]
+        justification: |
+          Users must be able to learn the command line from the installed tool.
+        tests:
           - "dotnet10.x@YamlLintTool_HelpDisplay"
+
+      - id: YamlLintTool-Platform-Net10-LintDetectsProblems
+        title: The tool shall report the problems of a file with problems when run on the .NET 10 runtime.
+        tags: [system]
+        justification: |
+          Detecting problems is the main function of the tool.
+        tests:
           - "dotnet10.x@YamlLintTool_LintDetectsProblems"
+
+      - id: YamlLintTool-Platform-Net10-LintAcceptsCleanFile
+        title: The tool shall accept a clean file without a report when run on the .NET 10 runtime.
+        tags: [system]
+        justification: |
+          A clean file must pass, so that the tool can gate a build.
+        tests:
           - "dotnet10.x@YamlLintTool_LintAcceptsCleanFile"
+
+      - id: YamlLintTool-Platform-Net10-LintHonorsConfiguration
+        title: The tool shall honor the configuration it is given when linting on the .NET 10 runtime.
+        tags: [system]
+        justification: |
+          A configuration that disables a rule must stop that rule from reporting.
+        tests:
           - "dotnet10.x@YamlLintTool_LintHonorsConfiguration"
+
+      - id: YamlLintTool-Platform-Net10-FixRepairsProblems
+        title: The tool shall repair the fixable problems of a file when run on the .NET 10 runtime.
+        tags: [system]
+        justification: |
+          The automatic repair is a main function of the tool.
+        tests:
+          - "dotnet10.x@YamlLintTool_FixRepairsProblems"

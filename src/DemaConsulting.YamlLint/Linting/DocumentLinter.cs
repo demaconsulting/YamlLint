@@ -59,9 +59,7 @@ internal static class DocumentLinter
     /// </summary>
     /// <param name="settings">The settings. Must not be <see langword="null"/>.</param>
     /// <returns>
-    ///     One configured rule for each enabled rule that this version implements, in the order of
-    ///     <see cref="RuleCatalog.RuleIds"/>. A rule that is enabled but not implemented is accepted and
-    ///     skipped.
+    ///     One configured rule for each enabled rule, in the order of <see cref="RuleCatalog.RuleIds"/>.
     /// </returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="settings"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
@@ -82,13 +80,16 @@ internal static class DocumentLinter
                 continue;
             }
 
-            // Creation reports every invalid option of the rule at once
+            // Creation reports every invalid option of the rule at once; every rule of the catalog is implemented, so
+            // a creation without a rule always has problems
             var creation = RuleCatalog.Create(id, ruleSettings.Options);
-            problems.AddRange(creation.Problems.Select(problem => Describe(id, problem)));
-            if (creation.Rule is not null)
+            if (creation.Rule is null)
             {
-                rules.Add(new ConfiguredRule(creation.Rule, ruleSettings.Level, ruleSettings.Ignore));
+                problems.AddRange(creation.Problems.Select(problem => Describe(id, problem)));
+                continue;
             }
+
+            rules.Add(new ConfiguredRule(creation.Rule, ruleSettings.Level, ruleSettings.Ignore));
         }
 
         if (problems.Count > 0)
@@ -118,6 +119,31 @@ internal static class DocumentLinter
         SourceDocument document,
         string displayPath,
         string? ignorePath,
+        IReadOnlyList<ConfiguredRule> rules) =>
+        Analyze(document, displayPath, ignorePath, rules).Problems;
+
+    /// <summary>
+    ///     Checks a document and collects the fixes of the problems that have one.
+    /// </summary>
+    /// <param name="document">The document to check. Must not be <see langword="null"/>.</param>
+    /// <param name="displayPath">The path to report in the problems. Must not be <see langword="null"/>.</param>
+    /// <param name="ignorePath">
+    ///     The path of the file relative to the root of the settings, with <c>/</c> as separator, which the
+    ///     ignore patterns of the rules are matched against; <see langword="null"/> when the file is outside
+    ///     the root, so that no rule ignores it.
+    /// </param>
+    /// <param name="rules">The rules to run. Must not be <see langword="null"/>.</param>
+    /// <returns>
+    ///     The problems, exactly as <see cref="Lint"/> returns them, with <see cref="LintProblem.Fixable"/> set
+    ///     for the problems that have a fix, and the fixes in the order of the rules. A document with a syntax
+    ///     problem has no fixes and no fixable problems, because the fixing engine does not change a document
+    ///     that does not parse.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">Thrown when an argument other than <paramref name="ignorePath"/> is <see langword="null"/>.</exception>
+    public static DocumentAnalysis Analyze(
+        SourceDocument document,
+        string displayPath,
+        string? ignorePath,
         IReadOnlyList<ConfiguredRule> rules)
     {
         ArgumentNullException.ThrowIfNull(document);
@@ -129,14 +155,15 @@ internal static class DocumentLinter
         var directives = DirectiveMap.Create(document);
         if (directives.FileDisabled)
         {
-            return [];
+            return new DocumentAnalysis([], [], false);
         }
 
         var problems = new List<LintProblem>();
+        var fixes = new List<PlannedFix>();
 
         // The syntax problem is not a rule: the rule directives and the ignore patterns do not apply to it
         (int Line, int Column)? syntaxPosition = null;
-        if (SyntaxChecker.Check(document.Text) is { } syntax)
+        if (SyntaxChecker.Check(document) is { } syntax)
         {
             problems.Add(new LintProblem(displayPath, syntax.Line, syntax.Column, RuleLevel.Error, SyntaxRuleId, syntax.Message));
             syntaxPosition = (syntax.Line, syntax.Column);
@@ -144,6 +171,9 @@ internal static class DocumentLinter
 
         // The rules run on the lines and on the tokens that were read before the syntax error, whether or not
         // the text is well-formed YAML
+        var context = FixContext.For(
+            document,
+            rules.Select(configured => configured.Rule).OfType<LineLengthRule>().FirstOrDefault()?.MaxLength ?? FixContext.Unlimited);
         foreach (var configured in rules)
         {
             if (ignorePath is not null && configured.Ignore is { } ignore && ignore.IsIgnored(ignorePath))
@@ -152,6 +182,24 @@ internal static class DocumentLinter
             }
 
             var id = configured.Rule.Id;
+            if (configured.Rule is IFixableRule fixable)
+            {
+                // A fixable rule reports its findings together with their fixes, so that a problem knows
+                // whether it can be fixed
+                foreach (var fix in fixable.Analyze(document, context).Where(f => !directives.IsDisabled(id, f.Finding.Line)))
+                {
+                    var problem = new LintProblem(
+                        displayPath, fix.Finding.Line, fix.Finding.Column, configured.Level, id, fix.Finding.Message, fix.IsFixable);
+                    problems.Add(problem);
+                    if (fix.IsFixable)
+                    {
+                        fixes.Add(new PlannedFix(fixable, fix, problem));
+                    }
+                }
+
+                continue;
+            }
+
             problems.AddRange(configured.Rule.Check(document)
                 .Where(finding => !directives.IsDisabled(id, finding.Line))
                 .Select(finding => new LintProblem(displayPath, finding.Line, finding.Column, configured.Level, id, finding.Message)));
@@ -169,9 +217,12 @@ internal static class DocumentLinter
             {
                 problems.RemoveAt(duplicate);
             }
+
+            // The fixing engine leaves a document that does not parse alone
+            return new DocumentAnalysis([.. problems.Select(p => p with { Fixable = false })], [], true);
         }
 
-        return problems;
+        return new DocumentAnalysis(problems, fixes, false);
     }
 
     /// <summary>

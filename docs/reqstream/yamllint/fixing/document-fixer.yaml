@@ -1,0 +1,204 @@
+---
+# Software Unit Requirements for the DocumentFixer Unit
+#
+# The DocumentFixer unit is the fixing loop for one document: it checks the text, collects the fixes of the problems
+# that have one, applies them in phases, verifies that the data that the text loads to is unchanged, refuses the
+# fixes that change it, and repeats until nothing more can be fixed. Each requirement states one observable behavior.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Fixing Subsystem Requirements
+        sections:
+          - title: DocumentFixer Unit Requirements
+            requirements:
+              - id: YamlLint-DocumentFixer-NothingToFix
+                title: >-
+                  The DocumentFixer shall return a document that has no problem, and the empty document, unchanged
+                  without a pass.
+                justification: |
+                  A clean document must not be touched, and a run on it must cost no pass.
+                tests:
+                  - DocumentFixer_Fix_NoProblem_ReturnsTextUnchangedWithoutPasses
+                  - DocumentFixer_Fix_EmptyText_ReturnsEmptyText
+
+              - id: YamlLint-DocumentFixer-OnePass
+                title: >-
+                  The DocumentFixer shall apply all fixes of one phase that do not overlap in a single pass.
+                justification: |
+                  Most files need one pass, and the work must not grow with the number of problems.
+                tests:
+                  - DocumentFixer_Fix_SeveralFixableProblems_AreFixedInOnePass
+                  - DocumentFixer_Fix_FixesOfOnePhase_AreAppliedInOnePass
+
+              - id: YamlLint-DocumentFixer-AppliedFixes
+                title: >-
+                  The DocumentFixer shall report each applied fix with the rule, the line, the column, and the message
+                  of its problem and the number of the pass that applied it.
+                justification: |
+                  The user needs to know what was changed and why.
+                tests:
+                  - DocumentFixer_Fix_AppliedFix_CarriesRulePositionMessageAndPass
+
+              - id: YamlLint-DocumentFixer-NoOpFixes
+                title: >-
+                  The DocumentFixer shall not count or apply a fix whose edits would not change the text.
+                justification: |
+                  A fix that changes nothing is no progress and would only make the pass count wrong.
+                tests:
+                  - DocumentFixer_Fix_FixWithOnlyNoOpEdits_IsDroppedWithoutPass
+                  - DocumentFixer_Fix_FixWithNoOpAndRealEdit_IsApplied
+
+              - id: YamlLint-DocumentFixer-Unfixable
+                title: >-
+                  The DocumentFixer shall leave a problem that has no fix in the remaining problems, and shall
+                  report as remaining problems exactly the problems of the fixed text.
+                justification: |
+                  What is not fixed must be reported, and the list must be the one that a lint of the result gives.
+                tests:
+                  - DocumentFixer_Fix_ProblemWithoutFix_IsRemainingAndUnfixable
+                  - DocumentFixer_Fix_Remaining_EqualsLintOfFixedText
+
+              - id: YamlLint-DocumentFixer-Phases
+                title: >-
+                  The DocumentFixer shall apply the fixes of the first phase that has an applicable fix, in the order
+                  content, layout, wrapping, and check the document again before it applies those of the next phase.
+                justification: |
+                  Fixes that move content to other lines have to decide on text that the other fixes have already
+                  cleaned up, so that they do not wrap lines that the other fixes make short enough.
+                tests:
+                  - DocumentFixer_Fix_FixesOfDifferentPhases_AreAppliedInPhaseOrder
+
+              - id: YamlLint-DocumentFixer-OverlappingFixes
+                title: >-
+                  The DocumentFixer shall let a fix whose edits overlap an earlier fix of the pass wait for a later
+                  pass, and shall apply it there.
+                justification: |
+                  Two fixes of the same text cannot be applied together, and neither may be lost.
+                tests:
+                  - DocumentFixer_Fix_OverlappingFix_WaitsForNextPass
+                  - DocumentFixer_Fix_FixWaitingBehindRefusedFix_IsAppliedInSamePass
+
+              - id: YamlLint-DocumentFixer-Refusal
+                title: >-
+                  The DocumentFixer shall refuse a fix whose result does not load to the same data, shall leave the
+                  text of that fix unchanged, and shall report the fix with its problem and a reason.
+                justification: |
+                  A fix must never change what the YAML means.
+                tests:
+                  - DocumentFixer_Fix_FixChangesData_IsRefusedAndTextUnchanged
+                  - DocumentFixer_Fix_SeveralRefusedFixes_AreAllListed
+
+              - id: YamlLint-DocumentFixer-RefusalIsolated
+                title: >-
+                  The DocumentFixer shall apply the fixes of a pass that keep the data when other fixes of the pass
+                  are refused, and shall not refuse a fix because of another fix.
+                justification: |
+                  One fix that cannot be made safely must not stop the others, and it must be the guilty fix that is
+                  named.
+                tests:
+                  - DocumentFixer_Fix_RefusedFixAmongGoodFixes_OthersAreApplied
+                  - DocumentFixer_Fix_RefusedFixInEarlierPhase_LaterPhaseIsStillFixed
+
+              - id: YamlLint-DocumentFixer-RefuseSyntaxBreak
+                title: >-
+                  The DocumentFixer shall refuse a fix whose result does not parse.
+                justification: |
+                  A fix must never produce invalid YAML.
+                tests:
+                  - DocumentFixer_Fix_FixBreaksSyntax_IsRefused
+
+              - id: YamlLint-DocumentFixer-Relaxations
+                title: >-
+                  The DocumentFixer shall accept a change of the order of keys, or of the removal of an earlier
+                  duplicate key, only for fixes of a rule that declares that difference, and shall still refuse a
+                  fix that keeps the first value of a duplicate key, and a reordering of keys under the duplicate
+                  keys relaxation alone.
+                justification: |
+                  Some fixes rewrite the data on purpose in a way that a loader does not notice, and the engine must
+                  allow exactly that and nothing more.
+                tests:
+                  - DocumentFixer_Fix_KeyReordering_NeedsKeyOrderRelaxation
+                  - DocumentFixer_Fix_DuplicateKeyRemoval_NeedsDuplicateKeysRelaxation
+                  - DocumentFixer_Fix_DuplicateKeyRemovalKeepingFirstValue_IsRefusedEvenWithRelaxation
+
+              - id: YamlLint-DocumentFixer-RelaxationsPerRule
+                title: >-
+                  The DocumentFixer shall apply the data relaxation that a rule declares only to the fixes of that
+                  rule, so that the fix of a rule that declares a different relaxation, or none, never changes the
+                  data in that way.
+                justification: |
+                  A relaxation is a permission of one rule; letting it cover the fixes of other rules that happen to
+                  run in the same pass would allow them to change the data unnoticed.
+                tests:
+                  - DocumentFixer_Fix_MixedRelaxedAndStrictFixes_OnlyRelaxedFixMayChangeTheData
+                  - DocumentFixer_Fix_FixesOfRulesWithOtherRelaxations_EachNeedTheirOwnRelaxation
+                  - DocumentFixer_Fix_FixesOfRulesWithTheirOwnRelaxations_AreAppliedTogether
+
+              - id: YamlLint-DocumentFixer-CycleStop
+                title: >-
+                  The DocumentFixer shall stop when a pass would produce a text that an earlier pass produced.
+                justification: |
+                  Rules that undo each other would make the run endless, and the engine must end without an error.
+                tests:
+                  - DocumentFixer_Fix_RulesThatUndoEachOther_StopAtTheCycle
+                  - DocumentFixer_Fix_RuleThatTogglesText_StopsAtTheCycle
+
+              - id: YamlLint-DocumentFixer-PassLimit
+                title: >-
+                  The DocumentFixer shall stop after the number of passes that the options allow and report that the
+                  limit was reached when a fix was left.
+                justification: |
+                  A bound on the work guarantees that fixing ends.
+                tests:
+                  - DocumentFixer_Fix_RuleThatNeedsFourPasses_HonorsPassLimit
+
+              - id: YamlLint-DocumentFixer-SyntaxErrors
+                title: >-
+                  The DocumentFixer shall never change a document that does not parse.
+                justification: |
+                  The data of such a document is not known, so no fix could be checked.
+                tests:
+                  - DocumentFixer_Fix_SyntaxError_IsNeverChanged
+
+              - id: YamlLint-DocumentFixer-Directives
+                title: >-
+                  The DocumentFixer shall not fix a problem that a `# yamllint` directive disables, for the line, the
+                  range, or the whole file that the directive names.
+                justification: |
+                  A project that silences a rule on purpose does not want the lines changed.
+                tests:
+                  - DocumentFixer_Fix_DisableLineDirective_SkipsThatLine
+                  - DocumentFixer_Fix_DisableBlockForRule_SkipsOnlyThatRule
+                  - DocumentFixer_Fix_DisableBlockForAllRules_SkipsEveryRule
+                  - DocumentFixer_Fix_DisabledFindingOfFakeRule_GivesNoProblemAndNoFix
+                  - DocumentFixer_Fix_DisableFileDirective_LeavesFileAlone
+
+              - id: YamlLint-DocumentFixer-RuleIgnore
+                title: >-
+                  The DocumentFixer shall not fix the problems of a rule for a path that the ignore patterns of that
+                  rule match, and shall fix the problems of the other rules.
+                justification: |
+                  A rule that does not apply to a path must not change it.
+                tests:
+                  - DocumentFixer_Fix_RuleIgnorePattern_SkipsMatchingPaths
+                  - DocumentFixer_Fix_OneRuleIgnored_OtherRulesStillFix
+
+              - id: YamlLint-DocumentFixer-Cancellation
+                title: >-
+                  The DocumentFixer shall stop with an operation canceled exception when the cancellation token is
+                  canceled, before the first pass and between passes.
+                justification: |
+                  A run that is interrupted must stop at the next safe point.
+                tests:
+                  - DocumentFixer_Fix_CanceledToken_ThrowsOperationCanceledException
+                  - DocumentFixer_Fix_CanceledBetweenPasses_ThrowsOperationCanceledException
+
+              - id: YamlLint-DocumentFixer-NullArguments
+                title: >-
+                  The DocumentFixer shall reject a null display path, text, rules, or options with an argument null
+                  exception.
+                justification: |
+                  A missing value is a caller error that must be reported at the call.
+                tests:
+                  - DocumentFixer_Fix_NullArguments_ThrowArgumentNullException

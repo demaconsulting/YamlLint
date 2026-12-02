@@ -16,10 +16,10 @@ N/A - standard test environment.
 
 - All unit tests pass with zero failures.
 - `Validation.Run` throws `ArgumentNullException` for a null context argument.
-- The validation summary output contains the exact lines "Total Tests: 5", "Passed: 5", and "Failed: 0".
+- The validation summary output contains the exact lines "Total Tests: 6", "Passed: 6", and "Failed: 0".
 - `context.ExitCode` is 0 when all sub-tests pass.
 - TRX and JUnit XML result files are created, parse as XML with the correct root elements, and hold a
-  passed result for each self-test, including the lint self-tests.
+  passed result for each self-test, including the lint and fix self-tests.
 - The three lint self-tests report `Passed`: problems are detected, a clean file is accepted, and a
   configuration with `--strict` is honored.
 - An unsupported result file extension produces no file and an error message on the context.
@@ -33,7 +33,7 @@ unit boundary. This scenario is tested by
 `Validation_Run_NullContext_ThrowsArgumentNullException`.
 
 **Validation_Run_WithSilentContext_PrintsSummary**: `Validation.Run` is called with a silent
-context that logs its output; the log contains the exact summary lines `Total Tests: 5`, `Passed: 5`, and
+context that logs its output; the log contains the exact summary lines `Total Tests: 6`, `Passed: 6`, and
 `Failed: 0`, confirming the summary is always produced. This scenario is tested by
 `Validation_Run_WithSilentContext_PrintsSummary`.
 
@@ -43,12 +43,12 @@ environment. This scenario is tested by `Validation_Run_WithSilentContext_ExitCo
 
 **Validation_Run_WithTrxResultsFile_WritesTrxFile**: `Validation.Run` is called with a context
 whose `ResultsFile` points to a temporary `.trx` path; a file is created at the specified path,
-parses as XML with a `TestRun` root, and holds a `Passed` result for each of the five self-tests. This
+parses as XML with a `TestRun` root, and holds a `Passed` result for each of the six self-tests. This
 scenario is tested by `Validation_Run_WithTrxResultsFile_WritesTrxFile`.
 
 **Validation_Run_WithXmlResultsFile_WritesXmlFile**: `Validation.Run` is called with a context
 whose `ResultsFile` points to a temporary `.xml` path; a file is created at the specified path,
-parses as XML with a `testsuites` root, and holds a test case without failure for each of the five
+parses as XML with a `testsuites` root, and holds a test case without failure for each of the six
 self-tests. This scenario is tested by
 `Validation_Run_WithXmlResultsFile_WritesXmlFile`.
 
@@ -79,5 +79,10 @@ configuration that makes `line-length` a warning and disables `trailing-spaces`,
 `Validation_Run_LintHonorsConfiguration_ReportsPassed`.
 
 **Validation_Run_WithTrxResultsFile_IncludesLintTests**: `Validation.Run` is called with a `.trx`
-results path; the file names the three lint tests and records no failed outcome. This scenario is
+results path; the file names the three lint tests and the fix test and records no failed outcome. This scenario is
 tested by `Validation_Run_WithTrxResultsFile_IncludesLintTests`.
+
+**Validation_Run_FixRepairsProblems_ReportsPassed**: The log of a validation run reports
+`YamlLintTool_FixRepairsProblems` as passed, which means that `--fix` repaired a file with trailing spaces and
+a long line, exit code 0, no line with trailing spaces or over 80 characters is left, and the lint of the
+fixed file is clean. This scenario is tested by `Validation_Run_FixRepairsProblems_ReportsPassed`.

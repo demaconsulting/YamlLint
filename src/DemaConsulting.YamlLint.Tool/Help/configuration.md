@@ -143,9 +143,15 @@ name is an error. A whole number must be unquoted and in range (for example
 `type: unix` must be one of the listed words. The card of each rule has a
 "Valid values" paragraph, or says that the rule has no options.
 
-**Rules not checked yet.** The names of all 23 rules are accepted, and so
-are their options, but only the rules that [[rules]] marks as checked report
-problems now. The others are enabled and do nothing until a later version.
+**All 23 rules are checked.** The names of all 23 rules are accepted, with their
+options, and every one reports problems; [[rules]] lists them with the
+levels of the presets and whether `--fix` fixes them. An option of a rule is
+validated against what that rule accepts.
+
+**Fixing.** `yamllint --fix` uses the configuration in the same way: it fixes
+only the rules that are enabled, honors the options of each rule and the
+`ignore` patterns, and fixes the configuration file too, unless you ignore it.
+See [[fixing]].
 
 **Errors.** Every problem of a configuration is listed as
 `file(line,column): error: message`, with a 1-based position, on the error

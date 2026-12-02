@@ -15,7 +15,8 @@ N/A - standard test environment.
 
 - All unit tests pass with zero failures.
 - All flag properties are correctly set for each recognized argument.
-- `ArgumentException` is thrown for all unknown or malformed arguments.
+- `ArgumentException` is thrown for all unknown or malformed arguments, for `--dry-run` without `--fix`, and for `--fix`
+  with `--list-files`.
 - `ExitCode` is 1 after `WriteError` is called, 2 after `RequestExitCode(2)` without an error, and
   0 otherwise.
 - Silent mode suppresses console output but does not affect the log file.
@@ -201,6 +202,14 @@ of the same names.
 **Context_RequestExitCode_Two_ExitCodeIsTwo**: After `RequestExitCode(2)` on a context without
 errors, `ExitCode` is 2. This scenario is tested by `Context_RequestExitCode_Two_ExitCodeIsTwo`.
 
+**Context_RequestExitCode_LowerBoundaryCodes_AreAccepted**: Requests of 0 and 1 are accepted and
+`ExitCode` equals the request. This scenario is tested by
+`Context_RequestExitCode_LowerBoundaryCodes_AreAccepted`.
+
+**Context_RequestExitCode_OutOfRange_ThrowsAndKeepsExitCode**: Requests of -1, 3, `int.MinValue`,
+and `int.MaxValue` throw `ArgumentOutOfRangeException` for `exitCode` and leave `ExitCode` at 0.
+This scenario is tested by `Context_RequestExitCode_OutOfRange_ThrowsAndKeepsExitCode`.
+
 **Context_RequestExitCode_LowerAfterHigher_KeepsHighest**: A request of 1 after a request of 2
 leaves `ExitCode` at 2. This scenario is tested by
 `Context_RequestExitCode_LowerAfterHigher_KeepsHighest`.
@@ -216,3 +225,25 @@ stdout, and `ExitCode` stays 0. This scenario is tested by
 **Context_WriteNote_SilentWithLog_WritesOnlyToLogFile**: With `--silent` and `--log`, `WriteNote`
 writes nothing to the console and the note to the log file. This scenario is tested by
 `Context_WriteNote_SilentWithLog_WritesOnlyToLogFile`.
+
+**Context_Create_FixFlag_SetsFixOnly**: `--fix` sets `Fix` and leaves `DryRun` false. This scenario is tested by
+`Context_Create_FixFlag_SetsFixOnly`.
+
+**Context_Create_FixAndDryRunFlags_SetsBoth**: `--fix` and `--dry-run`, in either order, set both. This scenario is
+tested by `Context_Create_FixAndDryRunFlags_SetsBoth`.
+
+**Context_Create_FixAndDryRunWithOtherOptions_ParsesAllOfThem**: The two flags are mixed with the format, strict,
+no-warnings, configuration, and path options; every option is kept. This scenario is tested by
+`Context_Create_FixAndDryRunWithOtherOptions_ParsesAllOfThem`.
+
+**Context_Create_FixAfterDoubleDash_IsTreatedAsPath**: `--fix` after `--` is a path and does not request a fix.
+This scenario is tested by `Context_Create_FixAfterDoubleDash_IsTreatedAsPath`.
+
+**Context_Create_DryRunWithoutFix_ThrowsArgumentException**: `--dry-run` without `--fix` throws an
+`ArgumentException` that says it can only be used together with `--fix`. This scenario is tested by
+`Context_Create_DryRunWithoutFix_ThrowsArgumentException`.
+
+**Context_Create_FixWithListFiles_ThrowsArgumentException** and
+**Context_Create_FixDryRunWithListFiles_ThrowsArgumentException**: `--fix` with `--list-files`, in either order,
+and with `--dry-run` as well, throws an `ArgumentException` that says they cannot be used together. These
+scenarios are tested by the tests of the same names.

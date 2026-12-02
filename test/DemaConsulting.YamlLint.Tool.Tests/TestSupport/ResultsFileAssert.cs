@@ -36,7 +36,8 @@ internal static class ResultsFileAssert
         "YamlLintTool_HelpDisplay",
         "YamlLintTool_LintDetectsProblems",
         "YamlLintTool_LintAcceptsCleanFile",
-        "YamlLintTool_LintHonorsConfiguration"
+        "YamlLintTool_LintHonorsConfiguration",
+        "YamlLintTool_FixRepairsProblems"
     ];
 
     /// <summary>

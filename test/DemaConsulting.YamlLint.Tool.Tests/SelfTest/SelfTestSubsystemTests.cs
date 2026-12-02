@@ -57,7 +57,7 @@ public class SelfTestSubsystemTests
                 Assert.Contains($"✓ {name} - Passed", log);
             }
 
-            Assert.Contains("\nTotal Tests: 5\nPassed: 5\nFailed: 0\n", log);
+            Assert.Contains("\nTotal Tests: 6\nPassed: 6\nFailed: 0\n", log);
         }
         finally
         {
@@ -91,7 +91,8 @@ public class SelfTestSubsystemTests
                      {
                          "YamlLintTool_LintDetectsProblems",
                          "YamlLintTool_LintAcceptsCleanFile",
-                         "YamlLintTool_LintHonorsConfiguration"
+                         "YamlLintTool_LintHonorsConfiguration",
+                         "YamlLintTool_FixRepairsProblems"
                      })
             {
                 Assert.Contains($"✓ {name} - Passed", log);

@@ -19,4 +19,7 @@ package YamlLint_DocumentStartRule {
     dependency DocumentStartRule to YamlLint_SourceDocument::SourceDocument;
     // The rule reads the kinds and positions of the tokens
     dependency DocumentStartRule to YamlLint_TokenStream::TokenStream;
+    // The fix is built with the fixable rule contract, and a forbidden marker is removed with the shared edit
+    dependency DocumentStartRule to YamlLint_FixableRule::FixableRule;
+    dependency DocumentStartRule to YamlLint_FixEdits::FixEdits;
 }

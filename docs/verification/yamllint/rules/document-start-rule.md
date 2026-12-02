@@ -27,6 +27,8 @@ N/A - standard test environment.
 - Line feed and carriage return line feed endings, a missing final line break, and astral characters do not change
   the findings.
 - A syntax error does not stop the rule from checking the text before it, and a `null` document is rejected.
+- The fix inserts a missing start marker on a line of its own in front of the first token with the terminator of the
+  document, removes a forbidden marker, leaves a needed separator alone, and the rule states the fixability partial.
 
 #### Test Scenarios
 
@@ -102,3 +104,26 @@ are both reported, and the unknown one lists the allowed option. This scenario i
 **DocumentStartRule_Check_NullDocument_ThrowsArgumentNullException**: A `null` document is rejected when the rule is
 called, naming the argument. This scenario is tested by
 `DocumentStartRule_Check_NullDocument_ThrowsArgumentNullException`.
+
+**DocumentStartRule_Analyze_MarkerMissing_InsertsItBeforeTheLineOfTheFirstToken**: A document without a start marker has
+one fix that inserts the marker in front of the line of its first token, with the terminator of the context, and only
+documents that lack a marker get one. This scenario is tested by
+`DocumentStartRule_Analyze_MarkerMissing_InsertsItBeforeTheLineOfTheFirstToken`,
+`DocumentStartRule_Analyze_MarkerMissing_UsesTheTerminatorOfTheContext`,
+`DocumentStartRule_Analyze_Documents_AreGivenAMarkerOnlyWhenTheyLackOne`, and
+`DocumentStartRule_Fix_MarkerMissing_IsInserted`.
+
+**DocumentStartRule_Analyze_ForbiddenMarkerAlone_DeletesTheLine**: A forbidden marker alone on its line is deleted with
+the line, a marker with content is deleted with the blanks after it, and every marker has a fix. This scenario is tested
+by `DocumentStartRule_Analyze_ForbiddenMarkerAlone_DeletesTheLine`,
+`DocumentStartRule_Analyze_ForbiddenMarkerWithContent_DeletesOnlyTheMarkerAndBlanks`,
+`DocumentStartRule_Analyze_ForbiddenMarkers_EveryMarkerHasAFix`, and `DocumentStartRule_Fix_ForbiddenMarker_IsRemoved`.
+
+**DocumentStartRule_Fix_ForbiddenMarkerSeparatingDocuments_IsRefused**: A marker that separates documents, or that
+follows a directive, is not removed. This scenario is tested by
+`DocumentStartRule_Fix_ForbiddenMarkerSeparatingDocuments_IsRefused` and
+`DocumentStartRule_Fix_ForbiddenMarkerAfterDirective_IsRefused`.
+
+**DocumentStartRule_Analyze_Contract_PhaseRelaxationAndNullArguments**: The fixes are in the layout phase without a data
+relaxation, the descriptor states the fixability partial, and a null document or context is rejected by the call. This
+scenario is tested by `DocumentStartRule_Analyze_Contract_PhaseRelaxationAndNullArguments`.

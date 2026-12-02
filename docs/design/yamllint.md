@@ -8,23 +8,34 @@ YamlLint is the `DemaConsulting.YamlLint` .NET class library. It is the reusable
 YamlLint product: the `yamllint` command-line tool (see the *YamlLintTool* design) consumes it,
 and any other .NET application may reference it directly.
 
-The library is built from four subsystems:
+The library is built from five subsystems:
 
 - **Rules**: the lint rule contract and catalog, the typed rule options, the line, token, and comment views of a
-  document, and one unit for each of the 14 implemented rules: the line rules (`trailing-spaces`, `line-length`,
-  `new-line-at-end-of-file`, `new-lines`, and `empty-lines`) and the rules that read the tokens and comments of the YAML
-  text (`document-start`, `document-end`, `colons`, `commas`, `hyphens`, `braces`, `brackets`, `comments`, and
-  `comments-indentation`). The other 9 rule names that yamllint defines are accepted in configuration but not checked.
+  document, the contract that lets a rule fix its findings with the helpers that fixes share, and one unit for each of
+  the 23 implemented rules: the line rules (`trailing-spaces`, `line-length`,
+  `new-line-at-end-of-file`, `new-lines`, and `empty-lines`), the rules that read the tokens and comments of the YAML
+  text (`document-start`, `document-end`, `colons`, `commas`, `hyphens`, `indentation`, `braces`, `brackets`,
+  `comments`, and `comments-indentation`), the rules for the values of scalars (`truthy`, `octal-values`,
+  `float-values`, and `empty-values`), and the rules for anchors, keys, and strings (`anchors`, `key-duplicates`,
+  `key-ordering`, and `quoted-strings`). Every rule name that yamllint defines is implemented.
 - **FileSelection**: the gitignore-style pattern matcher and the selection of the files to lint from the paths that
   a user names.
 - **Configuration**: the yamllint-format configuration loader with the built-in `default` and `relaxed`
   configurations, the search for the configuration file, and the immutable settings model.
 - **Linting**: the engine. It reads and decodes files, reports YAML syntax errors, runs the rules that the settings
   enable, honors the `# yamllint` directive comments, the levels, and the per-rule ignore patterns, and returns the
-  problems of all files in a deterministic order.
+  problems of all files in a deterministic order, each with the information whether a fix exists for it.
+- **Fixing**: the fixer. It fixes a text or the files of a request with the enabled rules, applies the fixes in passes,
+  verifies after every pass that the data that the YAML loads to is unchanged, refuses a fix that would change it, keeps
+  the encoding and line endings of a file, writes only the files that changed, and returns what was fixed, what was
+  refused, and what remains.
 
 ```mermaid
 flowchart TD
+    Fixing --> Linting
+    Fixing --> Rules
+    Fixing --> Configuration
+    Fixing --> FileSelection
     Linting --> Configuration
     Linting --> FileSelection
     Linting --> Rules
@@ -33,8 +44,10 @@ flowchart TD
 ```
 
 `Rules` and `FileSelection` are leaves. `Configuration` uses the rule catalog to validate rule names and options and
-the ignore pattern set for the ignore lists. `Linting` combines the other three behind the two entry points of the
-library. Fixing, the second half of the product, is added later as a further subsystem.
+the ignore pattern set for the ignore lists. `Linting` combines the other three behind the two entry points of linting.
+`Fixing` is the second half of the product: it uses the analysis of `Linting` (the problems and the fixes of the rules),
+the fixable rule contract of `Rules`, the settings of `Configuration`, and the file selection, behind two entry points
+that mirror those of linting, and the rules never depend on it.
 
 **Layering.** The library owns **all linting and fixing logic**: loading of the yamllint-compatible
 `.yamllint.yaml` configuration, file discovery, YAML parsing, the lint rules, the fixes, and the results. The
@@ -63,10 +76,27 @@ of its own.
   `LintResult`: the `LintProblem` list (file, line, column, level, rule identifier, message) in a deterministic
   order, the files that could not be checked as `FileFailure` values, the number of files checked, and the counts of
   errors and warnings. A rule identifier is one of `RuleCatalog.ImplementedRuleIds` or `syntax`, the problem for YAML
-  that does not parse.
+  that does not parse. A problem also says whether a fix run has a fix for it (`Fixable`).
 - *Constraints*: Stateless and safe for concurrent use, also with shared settings. `LintText` is synchronous and
   not cancelable; `LintFilesAsync` observes its cancellation token before each file and while reading, and
   throws `OperationCanceledException`. Invalid rule options throw `ArgumentException` from the call.
+
+**Fixing API**: The programmatic interface for fixing.
+
+- *Type*: .NET assembly, namespace `DemaConsulting.YamlLint.Fixing`.
+- *Role*: Provider.
+- *Contract*: `YamlFixer.FixText(text, displayPath, settings, options)` fixes a text and
+  `YamlFixer.FixFilesAsync(request, cancellationToken)` selects, reads, fixes, and writes files. Both use the rules,
+  options, levels, directives, and ignore patterns that linting uses. They return a `FixedFile` for a text, and a
+  `FixResult` of `FixedFile` values and `FileFailure` values for files: the fixed text, the applied fixes, the refused
+  fixes with their reasons, the remaining problems, the passes made, and, for files, whether the file was written. A
+  request with `WriteChanges` false is a dry run, and `FixedFile.ToUnifiedDiff` shows the change. `FixOptions.MaxPasses`
+  bounds the passes (default 10, from 1 to 1000).
+- *Constraints*: Stateless and safe for concurrent use for different files. `FixText` is synchronous and not cancelable;
+  `FixFilesAsync` observes its cancellation token before each file, while reading, and between passes. The data that a
+  text loads to never changes, a file that does not parse is never changed, and a changed file is replaced in one step
+  and keeps its encoding, byte order mark, and line endings. Invalid rule options throw `ArgumentException` from the
+  call.
 
 **Configuration API**: The programmatic interface for settings.
 
@@ -97,8 +127,9 @@ of its own.
 - *Type*: .NET assembly, namespace `DemaConsulting.YamlLint.Rules`.
 - *Role*: Provider.
 - *Contract*: `RuleCatalog` lists the 23 rule names that yamllint defines and the ones this version implements, and
-  `OptionValue` with `OptionKind` is the typed value of a rule option.
-- *Constraints*: Immutable and safe for concurrent use. Within this namespace only these three types are public;
+  `GetFixability` states for each implemented rule how much of what it reports can be fixed (`RuleFixability`: none,
+  partial, or full); `OptionValue` with `OptionKind` is the typed value of a rule option.
+- *Constraints*: Immutable and safe for concurrent use. Within this namespace only these types are public;
   the rule contract, the rule implementations, and the source line model are internal. Across the library, the public
   types are exactly those named in the interface descriptions above; every other type is internal. Every public type
   must be trim and AOT safe, so that applications can be published with trimming or Native AOT.
@@ -134,6 +165,15 @@ The two entry points of the library share one flow, with the file steps only for
 5. The problems are ordered by line, column, and rule, and the result carries them, the failures, and the counts
    back to the caller, which decides how to show them and which exit status to use.
 
+The two entry points of fixing add a loop to this flow. For each document, the `Fixing` subsystem asks the `Linting`
+subsystem for the problems and for the fixes of the problems that have one; a document that does not parse ends the
+loop. It applies the fixes of the first stage that has any (content, then layout, then wrapping) that do not overlap,
+parses the result and compares the data with the data before, refuses the fixes that would change it, and checks the
+document again, until nothing more can be fixed, a pass changes nothing, a text repeats, or the limit of passes is
+reached. For files, the fixed text is encoded in the encoding of the file and replaces the file through a temporary
+file, only when it changed and only when the request asks to write. The result carries what was applied, what was
+refused, what remains, and the failures.
+
 ## Design Constraints
 
 - Platform: multi-targets net10.0 and net11.0; the platform requirements apply on Windows, Linux,
@@ -153,4 +193,8 @@ The two entry points of the library share one flow, with the file steps only for
 - Concurrency: the public API is stateless and the settings, requests, and results are immutable, so every public
   type is safe for concurrent use. Files are linted one after another so that results are deterministic.
 - Adding a rule: a new rule is one class that implements the rule contract plus one entry in the rule catalog; the
-  configuration loader, the engine, and the other rules do not change.
+  configuration loader, the engine, and the other rules do not change. A rule becomes fixable by also implementing
+  the fixable rule contract; the fixing engine does not change.
+- Data safety: a fix must never change the data that the YAML loads to; the engine checks that after every pass, under
+  the rules of YAML 1.1 that yamllint loads with, and a rule that rewrites the data on purpose has to declare the
+  difference.

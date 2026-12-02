@@ -66,8 +66,12 @@ them as the tests that prove the tool works in its environment:
 | `YamlLintTool_LintDetectsProblems` | A file with trailing spaces and a long line gives both problems, exit 1. |
 | `YamlLintTool_LintAcceptsCleanFile` | A clean file gives no output, exit 0. |
 | `YamlLintTool_LintHonorsConfiguration` | A configuration makes one rule a warning and disables another. |
+| `YamlLintTool_FixRepairsProblems` | `--fix` repairs a file with two problems, and it then lints clean. |
 
-The three lint tests use the built-in `default` preset or their own
+The four lint and fix tests use the built-in `default` preset or their own
 configuration file, so the folder where you run `--validate` never changes
-the result. The last one runs with `--strict` and expects exit code 2.
-See `yamllint help configuration` and `yamllint help output-formats`.
+the result. The `LintHonorsConfiguration` test runs with `--strict` and
+expects exit code 2. The fix test works on its own copy of the file in the
+temporary folder.
+See `yamllint help configuration`, `yamllint help output-formats`, and
+`yamllint help fixing`.

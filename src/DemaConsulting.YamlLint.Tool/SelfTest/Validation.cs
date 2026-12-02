@@ -83,6 +83,7 @@ internal static class Validation
         RunLintDetectsProblemsTest(context, testResults);
         RunLintAcceptsCleanFileTest(context, testResults);
         RunLintHonorsConfigurationTest(context, testResults);
+        RunFixRepairsProblemsTest(context, testResults);
 
         // Calculate totals
         var totalTests = testResults.Results.Count;
@@ -359,6 +360,37 @@ internal static class Validation
             }
 
             return string.IsNullOrWhiteSpace(log) ? null : "Unexpected output for a clean file";
+        });
+
+    /// <summary>
+    ///     Runs a test that fixes the problem file with the default preset and expects exit code 0, a file
+    ///     without trailing spaces and without a line over the limit, and a clean lint of the fixed file.
+    /// </summary>
+    /// <param name="context">The context for output.</param>
+    /// <param name="testResults">The test results collection.</param>
+    private static void RunFixRepairsProblemsTest(Context context, DemaConsulting.TestResults.TestResults testResults) =>
+        RunLintTest(context, testResults, "YamlLintTool_FixRepairsProblems", directory =>
+        {
+            // Fix a file with two kinds of problems using the built-in default preset
+            var file = WriteFile(directory, "bad.yaml", ProblemYaml);
+            var (exitCode, _) = RunLint(directory, "--fix", "--format", "parsable", "--config-data", "default", file);
+
+            // Every problem has a fix, so nothing remains and the exit code is 0
+            if (exitCode != 0)
+            {
+                return $"Exit code {exitCode}, expected 0";
+            }
+
+            // The file changed in the way the fixes promise: no trailing spaces and no long line
+            var lines = File.ReadAllText(file).Split('\n');
+            if (lines.Any(line => line.EndsWith(' ')) || lines.Any(line => line.Length > 80))
+            {
+                return "The fixed file still has trailing spaces or a long line";
+            }
+
+            // The fixed file lints clean
+            var (lintExit, lintLog) = RunLint(directory, "--format", "parsable", "--config-data", "default", file);
+            return lintExit == 0 && string.IsNullOrWhiteSpace(lintLog) ? null : "The fixed file still has problems";
         });
 
     /// <summary>

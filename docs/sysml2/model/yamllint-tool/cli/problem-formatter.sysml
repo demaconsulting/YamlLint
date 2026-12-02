@@ -2,7 +2,7 @@ package YamlLintTool_ProblemFormatter {
     private import SoftwareItemMetadata::*;
 
     part def ProblemFormatter {
-        doc /* Writes the problems of a lint run, and the list of selected files, in the standard, parsable, GitHub, or JSON format. Formats only. */
+        doc /* Writes the problems of a lint run, or the problems that remain after a fix run with the fix object of the JSON report, and the list of selected files, in the standard, parsable, GitHub, or JSON format. Formats only. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (
@@ -18,6 +18,8 @@ package YamlLintTool_ProblemFormatter {
 
     // The problems and the problem model come from the linter result
     dependency ProblemFormatter to YamlLint_YamlLinter::YamlLinter;
+    // The fix object of the JSON report describes the result of the fixer
+    dependency ProblemFormatter to YamlLint_YamlFixer::YamlFixer;
     // The format, options, and output channel belong to the context
     dependency ProblemFormatter to YamlLintTool_Context::Context;
 }

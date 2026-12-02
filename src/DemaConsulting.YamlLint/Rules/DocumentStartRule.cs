@@ -40,8 +40,13 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         that are followed by two more tokens. The rule instance is immutable and safe for concurrent use; it is
 ///         synchronous and cannot be canceled.
 ///     </para>
+///     <para>
+///         The fix adds the marker on a line of its own in front of the first line of the document, or removes
+///         the forbidden marker. A marker that separates two documents is needed, so removing it would change
+///         the loaded data and the fixing engine refuses that pass.
+///     </para>
 /// </remarks>
-internal sealed class DocumentStartRule : ILintRule
+internal sealed class DocumentStartRule : IFixableRule
 {
     /// <summary>
     ///     Whether the marker must be present (otherwise it must be absent).
@@ -63,26 +68,42 @@ internal sealed class DocumentStartRule : ILintRule
         var reader = new OptionReader(options, "present");
         var present = reader.ReadBoolean("present", true);
         return RuleCreation.FromReader(reader, () => new DocumentStartRule(present));
-    });
+    }, RuleFixability.Partial);
 
     /// <inheritdoc/>
     public string Id => "document-start";
+
+    /// <inheritdoc/>
+    public FixPhase Phase => FixPhase.Layout;
+
+    /// <inheritdoc/>
+    public DataRelaxation Relaxation => DataRelaxation.None;
 
     /// <inheritdoc/>
     public IEnumerable<RuleFinding> Check(SourceDocument document)
     {
         // Validate eagerly: an iterator method would only throw when the sequence is first enumerated
         ArgumentNullException.ThrowIfNull(document);
-        return CheckTokens(document.Tokens);
+        return AnalyzeTokens(document, FixContext.Default).Select(fix => fix.Finding);
+    }
+
+    /// <inheritdoc/>
+    public IEnumerable<RuleFix> Analyze(SourceDocument document, FixContext context)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(context);
+        return AnalyzeTokens(document, context);
     }
 
     /// <summary>
-    ///     Finds the documents that violate the rule.
+    ///     Finds the documents that violate the rule and the edits that add or remove the marker.
     /// </summary>
-    /// <param name="stream">The token view of the document.</param>
-    /// <returns>The findings in token order.</returns>
-    private IEnumerable<RuleFinding> CheckTokens(TokenStream stream)
+    /// <param name="document">The document to check.</param>
+    /// <param name="context">The context that gives the terminator to write after an added marker.</param>
+    /// <returns>The fixes in token order.</returns>
+    private IEnumerable<RuleFix> AnalyzeTokens(SourceDocument document, FixContext context)
     {
+        var stream = document.Tokens;
         for (var i = 0; i < stream.CheckedCount; i++)
         {
             var token = stream.Tokens[i];
@@ -93,12 +114,16 @@ internal sealed class DocumentStartRule : ILintRule
                 if (previous is TokenKind.StreamStart or TokenKind.DocumentEnd
                     && token.Kind is not (TokenKind.StreamEnd or TokenKind.DocumentStart or TokenKind.Directive))
                 {
-                    yield return new RuleFinding(token.Start.Line, 1, "missing document start \"---\"");
+                    // The marker goes on a line of its own in front of the line of the first token
+                    var finding = new RuleFinding(token.Start.Line, 1, "missing document start \"---\"");
+                    var lineStart = document.Lines[token.Start.Line - 1].StartIndex;
+                    yield return RuleFix.Of(finding, TextEdit.Insert(lineStart, "---" + context.NewLine));
                 }
             }
             else if (token.Kind == TokenKind.DocumentStart)
             {
-                yield return new RuleFinding(token.Start.Line, token.Start.Column, "found forbidden document start \"---\"");
+                var finding = new RuleFinding(token.Start.Line, token.Start.Column, "found forbidden document start \"---\"");
+                yield return RuleFix.Of(finding, FixEdits.RemoveMarker(document, token));
             }
         }
     }

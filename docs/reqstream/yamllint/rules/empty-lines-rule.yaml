@@ -109,3 +109,68 @@ sections:
                 tests:
                   - EmptyLinesRule_Create_InvalidOptions_ReportsEveryProblem
                   - EmptyLinesRule_Create_SingleInvalidOption_ReportsThatOption
+
+              - id: YamlLint-EmptyLinesRule-FixSurplus
+                title: >-
+                  The EmptyLinesRule shall give for each run of blank lines that is too long one fix that deletes the
+                  surplus line terminators, so that the allowed number of blank lines is left, and no fix for a run that
+                  is allowed.
+                justification: |
+                  The run is clean when it has the allowed length, and the lines before and after it must not change.
+                tests:
+                  - EmptyLinesRule_Analyze_RunTooLong_DeletesTheSurplusTerminatorsAtTheEnd
+                  - EmptyLinesRule_Analyze_MaxBoundary_LeavesExactlyTheLimit
+                  - EmptyLinesRule_Analyze_NoRunTooLong_ReturnsNoFixes
+                  - EmptyLinesRule_Analyze_SeveralRuns_HaveOneFixEach
+                  - EmptyLinesRule_Fix_SurplusBlankLines_AreRemoved
+
+              - id: YamlLint-EmptyLinesRule-FixLimits
+                title: >-
+                  The EmptyLinesRule shall cut a run at the start of the text to the limit of max-start, a run at the
+                  end to the limit of max-end, a text of only blank lines to the limit of max-end, and any other run
+                  to the limit of max.
+                justification: |
+                  The fix has to leave exactly the number of blank lines that the options allow in each place.
+                tests:
+                  - EmptyLinesRule_Analyze_StartRun_IsCutToMaxStart
+                  - EmptyLinesRule_Analyze_EndRun_IsCutToMaxEnd
+                  - EmptyLinesRule_Analyze_OnlyBlankLines_AreCutToTheEndLimit
+                  - EmptyLinesRule_Fix_Options_AreHonored
+
+              - id: YamlLint-EmptyLinesRule-FixTerminators
+                title: >-
+                  The EmptyLinesRule shall delete the surplus terminators of a run whose lines end differently, counted
+                  from the end of the run.
+                justification: |
+                  Files with mixed line endings must be repaired without breaking a line terminator in two.
+                tests:
+                  - EmptyLinesRule_Analyze_MixedTerminatorsInRun_AreCutFromTheEnd
+
+              - id: YamlLint-EmptyLinesRule-FixScalars
+                title: >-
+                  The EmptyLinesRule shall write a block scalar, or a plain or quoted scalar that spans lines, as a
+                  double-quoted scalar with the same value when the blank lines of a run inside it are part of the
+                  value, and shall delete the blank lines after a scalar whose value does not include them.
+                justification: |
+                  A fix must not change what the file loads to, and in many scalars every blank line counts, so the only
+                  way to shorten the run is to spell the lines as escapes.
+                tests:
+                  - EmptyLinesRule_Fix_BlankLinesInsideScalar_AreWrittenAsEscapes
+                  - EmptyLinesRule_Fix_BlankLinesBetweenBlockScalarAndNextKey_AreRemoved
+
+              - id: YamlLint-EmptyLinesRule-FixFixability
+                title: >-
+                  The EmptyLinesRule shall state its fixability as full.
+                justification: |
+                  Every problem that the rule reports has a fix, and the help of the rule says so.
+                tests:
+                  - EmptyLinesRule_Analyze_Contract_PhaseRelaxationAndNullArguments
+
+              - id: YamlLint-EmptyLinesRule-FixNullArguments
+                title: >-
+                  The EmptyLinesRule shall throw an argument null exception when the document or the context given to
+                  its analysis is null, when it is called.
+                justification: |
+                  A missing value is a programming error of the caller, and it must show at the call.
+                tests:
+                  - EmptyLinesRule_Analyze_Contract_PhaseRelaxationAndNullArguments

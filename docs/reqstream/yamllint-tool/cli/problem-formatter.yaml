@@ -146,3 +146,64 @@ sections:
                 tests:
                   - ProblemFormatter_Write_NullArguments_ThrowsArgumentNullException
                   - ProblemFormatter_Helpers_NullText_ThrowsArgumentNullException
+
+              - id: YamlLintTool-ProblemFormatter-JsonFixable
+                title: >-
+                  The ProblemFormatter class shall state for every problem of the JSON format whether `--fix` has
+                  a fix for it, in the boolean field `fixable`.
+                justification: |
+                  A program or an AI agent decides from this field whether to run the fix or to repair the problem
+                  itself, so the field must be present for every problem, in a lint run as well as in a fix run.
+                tests:
+                  - ProblemFormatter_Write_JsonFormat_StatesFixablePerProblem
+
+              - id: YamlLintTool-ProblemFormatter-JsonFix
+                title: >-
+                  The ProblemFormatter class shall write the result of a fix run in the `fix` object of the JSON
+                  format, with whether it was a dry run, the number of files changed and problems fixed, and for each
+                  file that changed or had a refused fix whether it changed and was written, the number of fixes and
+                  passes, and whether the pass limit was reached.
+                justification: |
+                  A program that drives the fix needs the outcome as data: what was changed, in which files, and
+                  whether the run stopped early.
+                tests:
+                  - ProblemFormatter_Write_JsonFormatWithFixResult_WritesFixObjectWithChangedAndRefusedFiles
+
+              - id: YamlLintTool-ProblemFormatter-JsonFixRefused
+                title: >-
+                  The ProblemFormatter class shall list each refused fix in the `fix` object of the JSON format with
+                  its rule, line, column, message, and reason.
+                justification: |
+                  A refused fix leaves its problem in the report; the program must be able to tell why, and where,
+                  without parsing the text on stderr.
+                tests:
+                  - ProblemFormatter_Write_JsonFormatWithFixResult_WritesFixObjectWithChangedAndRefusedFiles
+
+              - id: YamlLintTool-ProblemFormatter-JsonFixDiff
+                title: >-
+                  The ProblemFormatter class shall write the unified diff of each file that would change in the `fix`
+                  object of the JSON format for a dry run, and no diff otherwise.
+                justification: |
+                  A dry run writes nothing, so the diff is the only place where a program can see the change, while
+                  the files of a real run hold the change itself.
+                tests:
+                  - ProblemFormatter_Write_JsonFormatWithDryRunFixResult_WritesDiffOfChangedFiles
+                  - ProblemFormatter_Write_JsonFormatWithFixResult_WritesFixObjectWithChangedAndRefusedFiles
+
+              - id: YamlLintTool-ProblemFormatter-JsonNoFix
+                title: The ProblemFormatter class shall leave the `fix` object out of the JSON format of a lint run.
+                justification: |
+                  A lint run fixes nothing; an object that describes a fix would suggest that files had been
+                  changed.
+                tests:
+                  - ProblemFormatter_Write_JsonFormatWithoutFixResult_HasNoFixObject
+
+              - id: YamlLintTool-ProblemFormatter-FixTextFormats
+                title: >-
+                  The ProblemFormatter class shall write the standard, parsable, and GitHub formats of a fix run
+                  from the remaining problems only, as it writes a lint run.
+                justification: |
+                  Editors and GitHub Actions read the remaining problems of a fix run as they read a lint run; the
+                  lines about the fixed files are written by the fix command, not by these formats.
+                tests:
+                  - ProblemFormatter_Write_TextFormatWithFixResult_PrintsSameAsWithout

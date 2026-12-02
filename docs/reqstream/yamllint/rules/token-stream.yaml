@@ -229,6 +229,19 @@ sections:
                 tests:
                   - TokenStream_Read_UnclosedFlowSequence_ReportsFailureAtEndOfLastToken
 
+              - id: YamlLint-TokenStream-FailureOfAnyKind
+                title: >-
+                  The TokenStream shall decide that every exception that the YAML library throws for a text, whatever
+                  its type, is a failure of the text, and that only the exceptions that say the process is in trouble
+                  are not, so that the units that read text with the library report or refuse the text and never
+                  throw.
+                justification: |
+                  The library signals some bad texts with an argument exception (a tag that is not a URI) or another
+                  type that carries no position, and no text may make the linter or the fixer throw.
+                tests:
+                  - TokenFailure_IsParserFailure_ExceptionType_DecidesWhetherItIsATextFailure
+                  - TokenFailure_IsParserFailure_NullException_ThrowsArgumentNullException
+
               - id: YamlLint-TokenStream-FailureRepeated
                 title: >-
                   The TokenStream shall stop at the first error token of the scanner.
@@ -263,6 +276,7 @@ sections:
                   Comments are placed between tokens by their offset, which needs ordered start offsets.
                 tests:
                   - TokenStream_Read_RepositoryYamlFiles_StartOffsetsNeverDecrease
+                  - TokenStream_Read_EntriesWithoutKey_KeepStartOffsetsOrdered
 
               - id: YamlLint-TokenStream-ReadOnly
                 title: >-
@@ -298,6 +312,24 @@ sections:
                   An extent whose end is before its start would give a negative number of spaces between tokens.
                 tests:
                   - SourceToken_Constructor_EndBeforeStart_ThrowsArgumentException
+
+              - id: YamlLint-TokenStream-TokenValues
+                title: >-
+                  The TokenStream shall give each scalar token its decoded value and each anchor, alias, and tag token
+                  its name.
+                justification: |
+                  The rules that compare keys, names of anchors, and the text of strings need the content of a token
+                  and not only where it is, and a fixer that renames or rewrites a token must know what it holds.
+                tests:
+                  - TokenStream_Read_ScalarAnchorAliasAndTag_CarryTheirValue
+
+              - id: YamlLint-TokenStream-TokenValueArguments
+                title: >-
+                  The TokenStream shall throw an argument null exception when the value of a token is null.
+                justification: |
+                  A missing value is a programming error of the caller and would hide the content of the token.
+                tests:
+                  - SourceToken_Constructor_NullValue_ThrowsArgumentNullException
 
               - id: YamlLint-TokenStream-CommentArguments
                 title: >-

@@ -35,6 +35,14 @@ includes:
   - docs/reqstream/yamllint/rules/colons-rule.yaml
   - docs/reqstream/yamllint/rules/commas-rule.yaml
   - docs/reqstream/yamllint/rules/hyphens-rule.yaml
+  - docs/reqstream/yamllint/rules/indentation-rule.yaml
+  - docs/reqstream/yamllint/rules/mapping-key-reader.yaml
+  - docs/reqstream/yamllint/rules/mapping-entry-layout.yaml
+  - docs/reqstream/yamllint/rules/scalar-quoting.yaml
+  - docs/reqstream/yamllint/rules/anchors-rule.yaml
+  - docs/reqstream/yamllint/rules/key-duplicates-rule.yaml
+  - docs/reqstream/yamllint/rules/key-ordering-rule.yaml
+  - docs/reqstream/yamllint/rules/quoted-strings-rule.yaml
   - docs/reqstream/yamllint/rules/flow-collection-rule.yaml
   - docs/reqstream/yamllint/rules/braces-rule.yaml
   - docs/reqstream/yamllint/rules/brackets-rule.yaml
@@ -45,10 +53,26 @@ includes:
   - docs/reqstream/yamllint/rules/new-lines-rule.yaml
   - docs/reqstream/yamllint/rules/line-length-rule.yaml
   - docs/reqstream/yamllint/rules/empty-lines-rule.yaml
+  - docs/reqstream/yamllint/rules/fixable-rule.yaml
+  - docs/reqstream/yamllint/rules/fix-edits.yaml
+  - docs/reqstream/yamllint/rules/scalar-resolver.yaml
+  - docs/reqstream/yamllint/rules/line-wrapper.yaml
+  - docs/reqstream/yamllint/fixing.yaml
+  - docs/reqstream/yamllint/fixing/yaml-fixer.yaml
+  - docs/reqstream/yamllint/fixing/document-fixer.yaml
+  - docs/reqstream/yamllint/fixing/text-editor.yaml
+  - docs/reqstream/yamllint/fixing/data-snapshot.yaml
+  - docs/reqstream/yamllint/fixing/unified-diff.yaml
+  - docs/reqstream/yamllint/rules/plain-scalar-scanner.yaml
+  - docs/reqstream/yamllint/rules/truthy-rule.yaml
+  - docs/reqstream/yamllint/rules/octal-values-rule.yaml
+  - docs/reqstream/yamllint/rules/float-values-rule.yaml
+  - docs/reqstream/yamllint/rules/empty-values-rule.yaml
   - docs/reqstream/yamllint-tool.yaml
   - docs/reqstream/yamllint-tool/program.yaml
   - docs/reqstream/yamllint-tool/cli.yaml
   - docs/reqstream/yamllint-tool/cli/context.yaml
+  - docs/reqstream/yamllint-tool/cli/fix-command.yaml
   - docs/reqstream/yamllint-tool/cli/help-command.yaml
   - docs/reqstream/yamllint-tool/cli/lint-command.yaml
   - docs/reqstream/yamllint-tool/cli/problem-formatter.yaml

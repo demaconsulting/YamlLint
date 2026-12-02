@@ -7,7 +7,9 @@ package YamlLint_DocumentLinter {
         metadata info : SoftwareInfo {
             sourceFiles = (
                 "src/DemaConsulting.YamlLint/Linting/DocumentLinter.cs",
-                "src/DemaConsulting.YamlLint/Linting/ConfiguredRule.cs"
+                "src/DemaConsulting.YamlLint/Linting/ConfiguredRule.cs",
+                "src/DemaConsulting.YamlLint/Linting/DocumentAnalysis.cs",
+                "src/DemaConsulting.YamlLint/Linting/PlannedFix.cs"
             );
             testFiles = ("test/DemaConsulting.YamlLint.Tests/Linting/DocumentLinterTests.cs");
             designFiles = ("docs/design/yamllint/linting/document-linter.md");
@@ -24,6 +26,8 @@ package YamlLint_DocumentLinter {
     dependency DocumentLinter to YamlLint_RuleCatalog::RuleCatalog;
     // The rules check the line view of the document
     dependency DocumentLinter to YamlLint_SourceDocument::SourceDocument;
+    // A rule that can fix its findings gives the edits together with each finding, and the problem is marked fixable
+    dependency DocumentLinter to YamlLint_FixableRule::FixableRule;
     // The per-rule ignore patterns are matched with the pattern set
     dependency DocumentLinter to YamlLint_IgnorePatternSet::IgnorePatternSet;
     // The settings say which rules to run and at which level

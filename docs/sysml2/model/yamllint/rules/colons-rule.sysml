@@ -21,4 +21,7 @@ package YamlLint_ColonsRule {
     dependency ColonsRule to YamlLint_TokenStream::TokenStream;
     // The rule measures the spaces between two tokens
     dependency ColonsRule to YamlLint_TokenSpacing::TokenSpacing;
+    // The fix is built with the fixable rule contract, and the lines of a block move with a shortened gap
+    dependency ColonsRule to YamlLint_FixableRule::FixableRule;
+    dependency ColonsRule to YamlLint_FixEdits::FixEdits;
 }

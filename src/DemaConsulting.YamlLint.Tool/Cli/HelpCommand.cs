@@ -45,9 +45,10 @@ internal sealed class HelpCommand
     internal static readonly string[] RootCardIds =
     [
         "getting-started", "command-line", "configuration", "directives", "output-formats", "rules", "syntax",
-        "self-validation", "line-length", "trailing-spaces", "new-line-at-end-of-file", "new-lines", "empty-lines",
-        "document-start", "document-end", "colons", "commas", "hyphens", "braces", "brackets",
-        "comments", "comments-indentation"
+        "self-validation", "fixing", "line-length", "trailing-spaces", "new-line-at-end-of-file", "new-lines",
+        "empty-lines", "document-start", "document-end", "colons", "commas", "hyphens", "braces", "brackets",
+        "comments", "comments-indentation", "indentation", "truthy", "octal-values", "float-values", "empty-values",
+        "anchors", "key-duplicates", "key-ordering", "quoted-strings"
     ];
 
     /// <summary>

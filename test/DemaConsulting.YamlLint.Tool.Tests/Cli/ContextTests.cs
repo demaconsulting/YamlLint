@@ -52,6 +52,8 @@ public class ContextTests
         Assert.False(context.Strict);
         Assert.False(context.NoWarnings);
         Assert.False(context.ListFiles);
+        Assert.False(context.Fix);
+        Assert.False(context.DryRun);
         Assert.Equal(0, context.ExitCode);
     }
 
@@ -705,6 +707,122 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test that the fix flag is parsed and does not imply a dry run.
+    /// </summary>
+    [Fact]
+    public void Context_Create_FixFlag_SetsFixOnly()
+    {
+        // Act: execute the operation being tested
+        using var context = Context.Create(["--fix"]);
+
+        // Assert: fixing is requested, writing is not switched off
+        Assert.True(context.Fix);
+        Assert.False(context.DryRun);
+    }
+
+    /// <summary>
+    ///     Test that the dry-run flag is parsed together with the fix flag, whatever the order.
+    /// </summary>
+    /// <param name="first">The first argument.</param>
+    /// <param name="second">The second argument.</param>
+    [Theory]
+    [InlineData("--fix", "--dry-run")]
+    [InlineData("--dry-run", "--fix")]
+    public void Context_Create_FixAndDryRunFlags_SetsBoth(string first, string second)
+    {
+        // Act: execute the operation being tested
+        using var context = Context.Create([first, second]);
+
+        // Assert: both are set
+        Assert.True(context.Fix);
+        Assert.True(context.DryRun);
+    }
+
+    /// <summary>
+    ///     Test that a dry run without fix is a usage error.
+    /// </summary>
+    [Fact]
+    public void Context_Create_DryRunWithoutFix_ThrowsArgumentException()
+    {
+        // Act & Assert: the message names both options
+        var exception = Assert.Throws<ArgumentException>(() => Context.Create(["--dry-run", "a.yaml"]));
+        Assert.Contains("--dry-run can only be used together with --fix", exception.Message);
+    }
+
+    /// <summary>
+    ///     Test that fixing and listing files are exclusive, whatever the order.
+    /// </summary>
+    /// <param name="first">The first argument.</param>
+    /// <param name="second">The second argument.</param>
+    [Theory]
+    [InlineData("--fix", "--list-files")]
+    [InlineData("--list-files", "--fix")]
+    public void Context_Create_FixWithListFiles_ThrowsArgumentException(string first, string second)
+    {
+        // Act & Assert: the message names both options
+        var exception = Assert.Throws<ArgumentException>(() => Context.Create([first, second]));
+        Assert.Contains("--fix and --list-files cannot be used together", exception.Message);
+    }
+
+    /// <summary>
+    ///     Test that a dry run with listing is a usage error even when fix is given.
+    /// </summary>
+    [Fact]
+    public void Context_Create_FixDryRunWithListFiles_ThrowsArgumentException()
+    {
+        // Act & Assert: listing never combines with fixing
+        Assert.Throws<ArgumentException>(() => Context.Create(["--fix", "--dry-run", "--list-files"]));
+    }
+
+    /// <summary>
+    ///     Test that the fix and dry-run flags combine with the format, severity, configuration, and path options.
+    /// </summary>
+    [Fact]
+    public void Context_Create_FixAndDryRunWithOtherOptions_ParsesAllOfThem()
+    {
+        // Act: the flags are mixed with every option that a lint run takes
+        using var context = Context.Create(
+            ["--fix", "-f", "json", "--dry-run", "--strict", "--no-warnings", "--config", "c.yaml", "a.yaml", "dir"]);
+
+        // Assert: every option is kept
+        Assert.True(context.Fix);
+        Assert.True(context.DryRun);
+        Assert.Equal(OutputFormat.Json, context.Format);
+        Assert.True(context.Strict);
+        Assert.True(context.NoWarnings);
+        Assert.Equal("c.yaml", context.ConfigFile);
+        Assert.Equal(["a.yaml", "dir"], context.Paths);
+    }
+
+    /// <summary>
+    ///     Test that the fix and dry-run flags combine with configuration data.
+    /// </summary>
+    [Fact]
+    public void Context_Create_FixWithConfigData_ParsesBoth()
+    {
+        // Act: execute the operation being tested
+        using var context = Context.Create(["-d", "relaxed", "--fix"]);
+
+        // Assert: the data and the flag are kept
+        Assert.Equal("relaxed", context.ConfigData);
+        Assert.True(context.Fix);
+    }
+
+    /// <summary>
+    ///     Test that an argument after the double dash is a path even when it is spelled like the fix option.
+    /// </summary>
+    [Fact]
+    public void Context_Create_FixAfterDoubleDash_IsTreatedAsPath()
+    {
+        // Act: execute the operation being tested
+        using var context = Context.Create(["--", "--fix"]);
+
+        // Assert: the argument is a path, so fixing is not requested
+        Assert.False(context.Fix);
+        Assert.Equal(["--fix"], context.Paths);
+    }
+
+    /// <summary>
     ///     Test that a requested exit code of 2 is the exit code when there are no errors.
     /// </summary>
     [Fact]
@@ -718,6 +836,45 @@ public class ContextTests
 
         // Assert: the requested code is the exit code
         Assert.Equal(2, context.ExitCode);
+    }
+
+    /// <summary>
+    ///     Test that the boundary exit codes 0 and 1 are accepted.
+    /// </summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void Context_RequestExitCode_LowerBoundaryCodes_AreAccepted(int requested)
+    {
+        // Arrange: a context without errors
+        using var context = Context.Create([]);
+
+        // Act: request a documented exit code
+        context.RequestExitCode(requested);
+
+        // Assert: the requested code is the exit code
+        Assert.Equal(requested, context.ExitCode);
+    }
+
+    /// <summary>
+    ///     Test that an exit code outside 0, 1, and 2 is rejected and leaves the exit code unchanged.
+    /// </summary>
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(3)]
+    [InlineData(int.MinValue)]
+    [InlineData(int.MaxValue)]
+    public void Context_RequestExitCode_OutOfRange_ThrowsAndKeepsExitCode(int requested)
+    {
+        // Arrange: a context without errors
+        using var context = Context.Create([]);
+
+        // Act: request an undocumented exit code
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() => context.RequestExitCode(requested));
+
+        // Assert: the parameter is named and the exit code is still success
+        Assert.Equal("exitCode", exception.ParamName);
+        Assert.Equal(0, context.ExitCode);
     }
 
     /// <summary>
@@ -843,6 +1000,14 @@ public class ContextTests
     [InlineData("-f", "--format")]
     [InlineData("--format", "-v")]
     [InlineData("--log", "--")]
+    [InlineData("-c", "--fix")]
+    [InlineData("--config", "--dry-run")]
+    [InlineData("-d", "--fix")]
+    [InlineData("--config-data", "--dry-run")]
+    [InlineData("-f", "--fix")]
+    [InlineData("--format", "--dry-run")]
+    [InlineData("--log", "--fix")]
+    [InlineData("--results", "--dry-run")]
     public void Context_Create_OptionWithValue_FollowedByOption_ThrowsArgumentException(string option, string next)
     {
         // Act & Assert: the following option is not accepted as the value, and the message names both

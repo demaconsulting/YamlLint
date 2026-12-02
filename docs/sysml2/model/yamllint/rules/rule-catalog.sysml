@@ -23,6 +23,8 @@ package YamlLint_RuleCatalog {
     dependency RuleCatalog to YamlLint_RuleOptions::RuleOptions;
     // The rule contract takes the document that the rules check
     dependency RuleCatalog to YamlLint_SourceDocument::SourceDocument;
+    // The descriptor states the fixability of a rule, and a rule can implement the fixable rule contract
+    dependency RuleCatalog to YamlLint_FixableRule::FixableRule;
     // The catalog lists and creates each implemented rule
     dependency RuleCatalog to YamlLint_TrailingSpacesRule::TrailingSpacesRule;
     dependency RuleCatalog to YamlLint_NewLineAtEndOfFileRule::NewLineAtEndOfFileRule;
@@ -38,4 +40,13 @@ package YamlLint_RuleCatalog {
     dependency RuleCatalog to YamlLint_CommentsRule::CommentsRule;
     dependency RuleCatalog to YamlLint_CommentsIndentationRule::CommentsIndentationRule;
     dependency RuleCatalog to YamlLint_HyphensRule::HyphensRule;
+    dependency RuleCatalog to YamlLint_IndentationRule::IndentationRule;
+    dependency RuleCatalog to YamlLint_TruthyRule::TruthyRule;
+    dependency RuleCatalog to YamlLint_OctalValuesRule::OctalValuesRule;
+    dependency RuleCatalog to YamlLint_FloatValuesRule::FloatValuesRule;
+    dependency RuleCatalog to YamlLint_EmptyValuesRule::EmptyValuesRule;
+    dependency RuleCatalog to YamlLint_AnchorsRule::AnchorsRule;
+    dependency RuleCatalog to YamlLint_KeyDuplicatesRule::KeyDuplicatesRule;
+    dependency RuleCatalog to YamlLint_KeyOrderingRule::KeyOrderingRule;
+    dependency RuleCatalog to YamlLint_QuotedStringsRule::QuotedStringsRule;
 }

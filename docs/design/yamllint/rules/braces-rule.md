@@ -25,6 +25,10 @@ rule or every problem.
 `too few spaces inside braces`, `too many spaces inside empty braces`, and `too few spaces inside empty braces`. The
 tokens of the other kind of collection are neither checked nor forbidden.
 
+**Analyze(document, context)**: Inherited from `FlowCollectionRule`. It yields the fix of each finding, so that the
+spaces inside braces are replaced by the allowed number of spaces; a forbidden flow mapping is reported without a fix.
+The descriptor states the fixability partial. The tokens of the other kind of collection are not touched.
+
 #### Error Handling
 
 As for `FlowCollectionRule`: an invalid option is data returned by `Create`, a `null` document throws

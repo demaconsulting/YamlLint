@@ -23,6 +23,7 @@ ignore: |
   **/3rd-party/**
   **/generated/**
   **/.agent-logs/**
+  **/.corpus/**
 
 rules:
   # Allow 'on:' in GitHub Actions workflows (not a boolean value)

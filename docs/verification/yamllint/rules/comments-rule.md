@@ -35,6 +35,8 @@ N/A - standard test environment.
 - Line feed and carriage return line feed endings, a missing final line break, astral characters, and several
   documents give the expected findings.
 - A syntax error does not stop the rule from checking the comments before it, and a `null` document is rejected.
+- The fix inserts the missing space after the number signs and the missing spaces before an inline comment, honors the
+  options, and the rule states the fixability full.
 
 #### Test Scenarios
 
@@ -133,3 +135,24 @@ invalid one. This scenario is tested by `CommentsRule_Create_UnknownAndInvalidOp
 **CommentsRule_Check_NullDocument_ThrowsArgumentNullException**: A null document is rejected when the rule is called,
 not when the findings are read. This scenario is tested by
 `CommentsRule_Check_NullDocument_ThrowsArgumentNullException`.
+
+**CommentsRule_Analyze_MissingStartingSpace_InsertsItAfterTheNumberSigns**: A comment without a space after its number
+signs has one fix that inserts it, a compliant comment has none, a shebang is fixed only when it is not exempt, and a
+surrogate pair before the comment does not shift the edit. This scenario is tested by
+`CommentsRule_Analyze_MissingStartingSpace_InsertsItAfterTheNumberSigns`,
+`CommentsRule_Analyze_Compliant_ReturnsNoFixes`, `CommentsRule_Analyze_Shebang_IsFixedOnlyWhenNotExempt`,
+`CommentsRule_Analyze_SurrogatePairBeforeComment_UsesUtf16Offsets`, and `CommentsRule_Fix_Comments_AreRepaired`.
+
+**CommentsRule_Analyze_MinSpacesFromContent_AddsExactlyTheMissingSpaces**: A comment that follows content too closely
+gets exactly the missing spaces, and a comment on its own line has no distance fix. This scenario is tested by
+`CommentsRule_Analyze_MinSpacesFromContent_AddsExactlyTheMissingSpaces` and
+`CommentsRule_Analyze_OwnLineComment_HasNoDistanceFix`.
+
+**CommentsRule_Analyze_BothProblemsInOneComment_HaveTwoFixes**: A comment with both problems has two fixes, and with
+require-starting-space off no space is inserted after the signs. This scenario is tested by
+`CommentsRule_Analyze_BothProblemsInOneComment_HaveTwoFixes`,
+`CommentsRule_Analyze_RequireStartingSpaceOff_InsertsNoSpaceAfterTheSigns`, and `CommentsRule_Fix_Options_AreHonored`.
+
+**CommentsRule_Analyze_Contract_PhaseRelaxationAndNullArguments**: The fixes are in the layout phase without a data
+relaxation, the descriptor states the fixability full, and a null document or context is rejected by the call. This
+scenario is tested by `CommentsRule_Analyze_Contract_PhaseRelaxationAndNullArguments`.

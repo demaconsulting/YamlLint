@@ -25,6 +25,8 @@ N/A - standard test environment.
 - A mapping entry with a scalar value without spaces is accepted only with the inline mapping option, which also
   allows words; flow collections, anchors, tags, comments, quoted values with spaces, and unclosed quotes are reported.
 - Invalid values and unknown options are reported together; a `null` document is rejected.
+- The fix shortens each long line that can be shortened, in the wrapping phase, to the limit of the option, changes no
+  other line, and the rule states the fixability partial; the wrapping policy is verified in *LineWrapper*.
 
 #### Test Scenarios
 
@@ -90,3 +92,20 @@ are reported together. This scenario is tested by `LineLengthRule_Create_Invalid
 
 **LineLengthRule_Check_NullDocument_ThrowsArgumentNullException**: A `null` document and a `null` line are rejected.
 This scenario is tested by `LineLengthRule_Check_NullDocument_ThrowsArgumentNullException`.
+
+**LineLengthRule_Analyze_LongLine_IsFixableOrReportedOnly**: A long line has a fix when it can be shortened and is
+reported without one otherwise, and a text in which no line is too long has no fix. This scenario is tested by
+`LineLengthRule_Analyze_LongLine_IsFixableOrReportedOnly`, `LineLengthRule_Analyze_NothingTooLong_ReturnsNoFixes`, and
+`LineLengthRule_Fix_NothingToDo_LeavesTheTextUnchanged`.
+
+**LineLengthRule_Fix_MaxOption_SetsTheWidth**: The option max decides the width to which lines are shortened, and the
+default is 80. This scenario is tested by `LineLengthRule_Fix_MaxOption_SetsTheWidth` and
+`LineLengthRule_Fix_DefaultMax_BreaksAtEighty`.
+
+**LineLengthRule_Fix_NonBreakableInlineMappingsAllowed_AcceptsTheLineAndChangesNothing**: A line that the options accept
+although it is long is not changed. This scenario is tested by
+`LineLengthRule_Fix_NonBreakableInlineMappingsAllowed_AcceptsTheLineAndChangesNothing`.
+
+**LineLengthRule_Analyze_Contract_PhaseRelaxationAndNullArguments**: The fixes are in the wrapping phase without a data
+relaxation, the descriptor states the fixability partial, and a null document or context is rejected by the call. This
+scenario is tested by `LineLengthRule_Analyze_Contract_PhaseRelaxationAndNullArguments`.

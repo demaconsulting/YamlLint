@@ -51,8 +51,17 @@ public class LintingSubsystemTests
         ["comments-indentation"] = "---\na: 1\n  # c\n...\n",
         ["commas"] = "---\na: [b,  c]\n...\n",
         ["hyphens"] = "---\n-   a\n...\n",
+        ["indentation"] = "---\na:\n  b:\n     c: 1\n...\n",
         ["document-start"] = "a: 1\n...\n",
-        ["document-end"] = "---\na: 1\n"
+        ["document-end"] = "---\na: 1\n",
+        ["truthy"] = "---\na: yes\n...\n",
+        ["octal-values"] = "---\na: 010\n...\n",
+        ["float-values"] = "---\na: .inf\n...\n",
+        ["empty-values"] = "---\na:\n...\n",
+        ["anchors"] = "---\n- *a\n...\n",
+        ["key-duplicates"] = "---\na: 1\na: 2\n...\n",
+        ["key-ordering"] = "---\nb: 1\na: 2\n...\n",
+        ["quoted-strings"] = "---\na: QUOTE\n...\n"
     };
 
     /// <summary>
@@ -61,10 +70,22 @@ public class LintingSubsystemTests
     [Fact]
     public void LintingSubsystem_ImplementedRules_EachReportsThroughEngine()
     {
-        // Arrange: a sample for every implemented rule, and the default settings with document-end turned on,
-        // which the default settings leave off
+        // Arrange: a sample for every implemented rule, and the default settings with the rules that the default
+        // settings leave off turned on (float-values with its option that forbids infinite values); quoted-strings
+        // only asks for strings that match QUOTE to be quoted, so that the samples of the other rules stay clean
         var implemented = RuleCatalog.ImplementedRuleIds;
-        var settings = YamlLintSettings.Default.WithRule("document-end", RuleSettings.Enable(RuleLevel.Error));
+        var settings = YamlLintSettings.Default
+            .WithRule("document-end", RuleSettings.Enable(RuleLevel.Error))
+            .WithRule("octal-values", RuleSettings.Enable(RuleLevel.Error))
+            .WithRule("empty-values", RuleSettings.Enable(RuleLevel.Error))
+            .WithRule("float-values", RuleSettings.Enable(RuleLevel.Error, ("forbid-inf", OptionValue.Boolean(true))))
+            .WithRule("key-ordering", RuleSettings.Enable(RuleLevel.Error))
+            .WithRule(
+                "quoted-strings",
+                RuleSettings.Enable(
+                    RuleLevel.Error,
+                    ("required", OptionValue.Boolean(false)),
+                    ("extra-required", OptionValue.List(["QUOTE"]))));
 
         // Act: lint each sample
         var reported = implemented.ToDictionary(
@@ -95,6 +116,47 @@ public class LintingSubsystemTests
             problems.Select(p => (p.Line, p.RuleId)));
     }
 
+    /// <summary>
+    ///     Validates that no text, however malformed, makes the linter throw, and that every problem lies inside the
+    ///     text and has a rule.
+    /// </summary>
+    [Fact]
+    public void LintingSubsystem_EdgeInputs_NeverThrow()
+    {
+        // Arrange: the edge cases, every prefix of a rich document, and that document with one character inserted
+        // at every position, with every rule enabled
+        var texts = EdgeInputs.All;
+
+        // Act and Assert: lint each text; no exception, and every problem is positioned and named
+        Assert.NotEmpty(texts);
+        foreach (var text in texts)
+        {
+            var problems = YamlLinter.LintText(text, "a.yaml", EdgeInputs.AllRules).Problems;
+            Assert.All(problems, problem =>
+            {
+                Assert.True(problem.Line >= 1 && problem.Column >= 1, $"{problem.RuleId} at {problem.Line}:{problem.Column} in: {text}");
+                Assert.False(string.IsNullOrEmpty(problem.RuleId));
+            });
+        }
+    }
+
+    /// <summary>
+    ///     Validates that a verbatim tag that is not a valid URI is a syntax problem and that the line rules still run.
+    /// </summary>
+    [Fact]
+    public void LintingSubsystem_TagThatIsNotAUri_ReportsSyntaxProblem()
+    {
+        // Arrange: a verbatim tag from the YAML specification examples that is not a valid URI, and a trailing space
+        var text = "- !<$:?> foo\n- bar" + Yaml.Spaces(1) + "\n";
+
+        // Act: lint
+        var problems = YamlLinter.LintText(text, "a.yaml", TestSettings.LineRules).Problems;
+
+        // Assert: the syntax problem is reported together with the trailing space found by the line rules
+        Assert.Multiple(
+            () => Assert.Single(problems, p => p.RuleId == "syntax"),
+            () => Assert.Single(problems, p => p.RuleId == "trailing-spaces"));
+    }
     /// <summary>
     ///     Validates that the token-based rules report on the text before a syntax error, together with the syntax
     ///     problem and the line rules.
@@ -330,7 +392,7 @@ public class LintingSubsystemTests
             () => Assert.Equal(2, result.ErrorCount),
             () => Assert.Equal(2, result.WarningCount),
             () => Assert.Equal(
-                new LintProblem("a.yaml", 1, 5, RuleLevel.Error, "trailing-spaces", "trailing spaces"),
+                new LintProblem("a.yaml", 1, 5, RuleLevel.Error, "trailing-spaces", "trailing spaces", true),
                 result.Problems[0]));
     }
 
@@ -417,11 +479,15 @@ public class LintingSubsystemTests
     [Fact]
     public async Task LintingSubsystem_UnreadableFile_IsFailureAndDoesNotStopRun()
     {
-        // Arrange: a file that another stream holds open exclusively, and a file with a problem
+        // Arrange: a file that cannot be read (held open exclusively on Windows, without permissions elsewhere)
+        // and a file with a problem
         using var temp = new TempDirectory();
         var lockedPath = temp.WriteFile("locked.yaml", "a: 1\n");
         temp.WriteFile("bad.yaml", "a: 1 \n");
-        using var hold = new FileStream(lockedPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        using var release = MakeUnreadable(lockedPath);
+
+        // The set-up must really prevent reading, which a user with all permissions (such as root) defeats
+        Assert.SkipWhen(CanRead(lockedPath), "The file cannot be made unreadable on this machine, or the user may read it anyway.");
 
         // Act: lint the directory
         var result = await YamlLinter.LintFilesAsync(
@@ -435,6 +501,60 @@ public class LintingSubsystemTests
             () => Assert.StartsWith("cannot read the file", failure.Message, StringComparison.Ordinal),
             () => Assert.Equal(1, result.FilesChecked),
             () => Assert.Equal(["bad.yaml"], result.Problems.Select(p => p.FilePath)));
+    }
+
+    /// <summary>
+    ///     Makes a file unreadable for the current user in the way that the operating system supports: an
+    ///     exclusive lock on Windows, which ignores permissions of the owner, and no permissions elsewhere, because
+    ///     the other systems ignore sharing modes.
+    /// </summary>
+    /// <param name="path">The full path of the file.</param>
+    /// <returns>An object that makes the file readable again when it is disposed.</returns>
+    private static IDisposable MakeUnreadable(string path)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        }
+
+        var original = File.GetUnixFileMode(path);
+        File.SetUnixFileMode(path, UnixFileMode.None);
+        return new RestoreMode(path, original);
+    }
+
+    /// <summary>
+    ///     Determines whether a file can be read right now.
+    /// </summary>
+    /// <param name="path">The full path of the file.</param>
+    /// <returns><see langword="true"/> when the file can be opened for reading.</returns>
+    private static bool CanRead(string path)
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    ///     Restores the permissions of a file when disposed, so that the temporary folder can be deleted.
+    /// </summary>
+    /// <param name="path">The full path of the file.</param>
+    /// <param name="mode">The permissions to restore.</param>
+    private sealed class RestoreMode(string path, UnixFileMode mode) : IDisposable
+    {
+        /// <inheritdoc />
+        public void Dispose()
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(path, mode);
+            }
+        }
     }
 
     /// <summary>
@@ -523,7 +643,7 @@ public class LintingSubsystemTests
             () => Assert.Empty(result.Failures),
             () => Assert.Equal(1, result.FilesChecked),
             () => Assert.Equal(
-                [new LintProblem("a.yaml", 2, 5, RuleLevel.Error, "trailing-spaces", "trailing spaces")],
+                [new LintProblem("a.yaml", 2, 5, RuleLevel.Error, "trailing-spaces", "trailing spaces", true)],
                 result.Problems));
     }
 
@@ -539,6 +659,76 @@ public class LintingSubsystemTests
         new UTF32Encoding(false, true),
         new UTF32Encoding(true, true)
     ];
+
+    /// <summary>
+    ///     Validates that a text that was decoded from a file is encoded back to the bytes of the file, with its encoding and
+    ///     byte order mark.
+    /// </summary>
+    /// <param name="encoding">The encoding of the file.</param>
+    [Theory]
+    [MemberData(nameof(EncodingsWithMark))]
+    public void LintingSubsystem_EncodedFile_EncodesBackToTheSameEncodingAndMark(Encoding encoding)
+    {
+        // Arrange: the bytes of a file in the encoding, behind its byte order mark
+        var bytes = (byte[])[.. encoding.GetPreamble(), .. encoding.GetBytes("a: \u00E9\n")];
+
+        // Act: decode the file and encode the text again
+        var decoded = SourceReader.TryDecode(bytes, out var text, out var error);
+        var encoded = SourceReader.TryEncode(text, bytes, out var written, out var encodeError);
+
+        // Assert: the bytes are the same, so a file that is fixed keeps its encoding and mark
+        Assert.Multiple(
+            () => Assert.True(decoded, error),
+            () => Assert.True(encoded, encodeError),
+            () => Assert.Equal("a: \u00E9\n", text),
+            () => Assert.Equal(bytes, written));
+    }
+
+    /// <summary>
+    ///     Validates that a text that cannot be encoded is reported as a failure and does not throw.
+    /// </summary>
+    [Fact]
+    public void LintingSubsystem_TextThatCannotBeEncoded_IsReportedNotThrown()
+    {
+        // Arrange: the bytes of a UTF-16 file, and a text with an unpaired surrogate
+        var encoding = new UnicodeEncoding(false, true);
+        var bytes = (byte[])[.. encoding.GetPreamble(), .. encoding.GetBytes("a: 1\n")];
+
+        // Act: encode the text back
+        var encoded = SourceReader.TryEncode("a: \uD800\n", bytes, out var written, out var error);
+
+        // Assert: a failure that names the encoding, with no bytes
+        Assert.Multiple(
+            () => Assert.False(encoded),
+            () => Assert.Empty(written),
+            () => Assert.Equal("the text cannot be encoded as UTF-16", error));
+    }
+
+    /// <summary>
+    ///     Validates that a problem is marked fixable when its rule has a fix and not when it has none, and that the
+    ///     problem of a syntax error is never fixable.
+    /// </summary>
+    [Fact]
+    public void LintingSubsystem_Problems_AreMarkedFixableOnlyWhenARuleCanFixThem()
+    {
+        // Arrange: a trailing space, a trailing space inside a block scalar, a forbidden flow mapping, and later a syntax error
+        var settings = TestSettings.LineRules
+            .WithRule("braces", RuleSettings.Enable(RuleLevel.Error, ("forbid", OptionValue.Boolean(true))));
+        var text = Yaml.Lines("a: 1" + Yaml.Spaces(1), "b: {c: 1}", "d: |", "  e" + Yaml.Spaces(1));
+        var invalid = Yaml.Lines("a: 1" + Yaml.Spaces(1), "b: [1");
+
+        // Act: lint both texts
+        var problems = YamlLinter.LintText(text, "a.yaml", settings).Problems;
+        var invalidProblems = YamlLinter.LintText(invalid, "a.yaml", settings).Problems;
+
+        // Assert: only the first trailing space has a fix, and nothing in a text with a syntax error has one
+        Assert.Multiple(
+            () => Assert.Equal(
+                [("trailing-spaces", 1, true), ("braces", 2, false), ("trailing-spaces", 4, true)],
+                problems.Select(problem => (problem.RuleId, problem.Line, problem.Fixable))),
+            () => Assert.Contains(invalidProblems, problem => problem.RuleId == "syntax"),
+            () => Assert.All(invalidProblems, problem => Assert.False(problem.Fixable)));
+    }
 
     /// <summary>
     ///     Validates that one settings instance can be used by many concurrent runs, of text and of files,
@@ -625,11 +815,11 @@ public class LintingSubsystemTests
         // Assert: files in ordinal order; line-length before trailing-spaces at the same line and column
         Assert.Equal(
             [
-                new LintProblem("a.yaml", 1, 81, RuleLevel.Error, "line-length", "line too long (81 > 80 characters)"),
-                new LintProblem("a.yaml", 1, 81, RuleLevel.Error, "trailing-spaces", "trailing spaces"),
-                new LintProblem("b.yaml", 1, 81, RuleLevel.Error, "line-length", "line too long (81 > 80 characters)"),
-                new LintProblem("b.yaml", 1, 81, RuleLevel.Error, "trailing-spaces", "trailing spaces"),
-                new LintProblem("c.yaml", 1, 5, RuleLevel.Error, "trailing-spaces", "trailing spaces")
+                new LintProblem("a.yaml", 1, 81, RuleLevel.Error, "line-length", "line too long (81 > 80 characters)", false),
+                new LintProblem("a.yaml", 1, 81, RuleLevel.Error, "trailing-spaces", "trailing spaces", true),
+                new LintProblem("b.yaml", 1, 81, RuleLevel.Error, "line-length", "line too long (81 > 80 characters)", false),
+                new LintProblem("b.yaml", 1, 81, RuleLevel.Error, "trailing-spaces", "trailing spaces", true),
+                new LintProblem("c.yaml", 1, 5, RuleLevel.Error, "trailing-spaces", "trailing spaces", true)
             ],
             result.Problems);
     }

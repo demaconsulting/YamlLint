@@ -14,12 +14,21 @@ and the rule identifier.
 The subsystem contains the units `RuleCatalog` (the catalog, the rule contract, and the creation of rules from options),
 `RuleOptions` (the option values and the option reader), `SourceDocument` (the line view of a text, and the conversion
 of an offset into a position), `TokenStream` (the token view of a text), `TokenSpacing` (the measurement of the space
-between two tokens that several rules share), `FlowCollectionRule` (the algorithm and the options that the rules for
-braces and brackets share), and one unit for each implemented rule: `TrailingSpacesRule`, `NewLineAtEndOfFileRule`,
-`NewLinesRule`, `LineLengthRule`, `EmptyLinesRule`, `DocumentStartRule`, `DocumentEndRule`, `ColonsRule`, `CommasRule`,
-`HyphensRule`, `BracesRule`, `BracketsRule`, `CommentsRule`, and `CommentsIndentationRule`. Each rule is a class
-that implements the rule contract plus one entry in the catalog, so adding a rule is a local change. The first five
-rules read lines, and the last nine read the tokens and comments of the document.
+between two tokens that several rules share, with the edit that fixes it), `FlowCollectionRule` (the algorithm and the
+options that the rules for braces and brackets share), `FixableRule` (the contract that lets a rule fix its findings:
+the fix, the edit, the context, the phase, the data relaxation, and the fixability), `FixEdits` (the edits that several
+fixes share and the lines of block scalar content), `ScalarResolver` (the YAML 1.1 value of a plain scalar),
+`LineWrapper` (the wrapping policy of the fix of long lines), `PlainScalarScanner` (the plain scalars of a document,
+with the context that the rules for truthy, octal, and float values share), `MappingKeyReader` (the mappings of a
+document and the keys of their entries, which the rules for repeated and unordered keys share), `MappingEntryLayout`
+(the text that each entry of a mapping occupies, and the edits that remove or reorder entries), `ScalarQuoting` (the
+decision whether a string needs quotes to keep its value), and one unit for each implemented rule: `TrailingSpacesRule`,
+`NewLineAtEndOfFileRule`, `NewLinesRule`, `LineLengthRule`, `EmptyLinesRule`, `DocumentStartRule`, `DocumentEndRule`,
+`ColonsRule`, `CommasRule`, `HyphensRule`, `IndentationRule`, `BracesRule`, `BracketsRule`, `CommentsRule`,
+`CommentsIndentationRule`, `TruthyRule`, `OctalValuesRule`, `FloatValuesRule`, `EmptyValuesRule`, `AnchorsRule`,
+`KeyDuplicatesRule`, `KeyOrderingRule`, and `QuotedStringsRule`. Each rule is a class that implements the rule contract
+plus one entry in the catalog, so adding a rule is a local change. The first five rules read lines, and the last
+eighteen read the tokens and comments of the document.
 
 ### Interfaces
 
@@ -55,6 +64,25 @@ configuration loader and the linting engine.
 - *Constraints*: `Create` throws `ArgumentException` for a name that is not a rule name that yamllint defines;
   callers validate names first.
 
+**RuleCatalog.GetFixability, RuleFixability**: The public statement of how much of what a rule reports can be fixed.
+
+- *Type*: In-process .NET public static method of `RuleCatalog` and the public enumeration `RuleFixability`.
+- *Role*: Provider.
+- *Contract*: `GetFixability(id)` returns `None`, `Partial`, or `Full` for an implemented rule, as its descriptor states
+  it, and `None` for any other name, for `null`, and for a rule that is not implemented.
+- *Constraints*: Stateless and safe for concurrent use.
+
+**IFixableRule, RuleFix, TextEdit, FixContext, FixPhase, DataRelaxation**: The internal contract of a rule that can fix
+its findings.
+
+- *Type*: In-process .NET internal interface, records, and enumerations.
+- *Role*: Provider (to the rules) and consumer (the linting and fixing engines).
+- *Contract*: `Analyze(document, context)` yields one `RuleFix` for each finding that `Check` reports, with the edits
+  that remove it against the text that was checked; a finding that cannot be fixed has no edits. `Phase` orders the
+  fixes (content, layout, wrapping) and `Relaxation` declares the differences of the loaded data that the fixes may
+  cause on purpose.
+- *Constraints*: Implementations are immutable and safe for concurrent use and perform no I/O.
+
 **SourceDocument.Create, Tokens, GetPosition**: The internal views of a text.
 
 - *Type*: In-process .NET internal static factory and members.
@@ -87,6 +115,15 @@ flowchart TD
     RuleCatalog --> ColonsRule
     RuleCatalog --> CommasRule
     RuleCatalog --> HyphensRule
+    RuleCatalog --> IndentationRule
+    RuleCatalog --> TruthyRule
+    RuleCatalog --> OctalValuesRule
+    RuleCatalog --> FloatValuesRule
+    RuleCatalog --> EmptyValuesRule
+    RuleCatalog --> AnchorsRule
+    RuleCatalog --> KeyDuplicatesRule
+    RuleCatalog --> KeyOrderingRule
+    RuleCatalog --> QuotedStringsRule
     SourceDocument --> TokenStream
     TokenStream --> SourceDocument
     TokenStream --> YamlDotNet
@@ -118,6 +155,9 @@ flowchart TD
     HyphensRule --> SourceDocument
     HyphensRule --> TokenStream
     HyphensRule --> TokenSpacing
+    IndentationRule --> RuleOptions
+    IndentationRule --> SourceDocument
+    IndentationRule --> TokenStream
     TokenSpacing --> TokenStream
     BracesRule --> FlowCollectionRule
     BracesRule --> TokenStream
@@ -134,26 +174,105 @@ flowchart TD
     CommentsIndentationRule --> RuleOptions
     CommentsIndentationRule --> SourceDocument
     CommentsIndentationRule --> TokenStream
+    RuleCatalog --> FixableRule
+    FixableRule --> SourceDocument
+    TrailingSpacesRule --> FixEdits
+    DocumentStartRule --> FixEdits
+    DocumentEndRule --> FixEdits
+    ColonsRule --> FixEdits
+    HyphensRule --> FixEdits
+    FixEdits --> FixableRule
+    TokenSpacing --> FixableRule
+    LineLengthRule --> LineWrapper
+    LineWrapper --> FixableRule
+    LineWrapper --> ScalarResolver
+    LineWrapper --> TokenStream
+    LineWrapper --> YamlDotNet
+    PlainScalarScanner --> SourceDocument
+    PlainScalarScanner --> TokenStream
+    TruthyRule --> RuleOptions
+    TruthyRule --> SourceDocument
+    TruthyRule --> PlainScalarScanner
+    OctalValuesRule --> RuleOptions
+    OctalValuesRule --> SourceDocument
+    OctalValuesRule --> PlainScalarScanner
+    FloatValuesRule --> RuleOptions
+    FloatValuesRule --> SourceDocument
+    FloatValuesRule --> PlainScalarScanner
+    EmptyValuesRule --> RuleOptions
+    EmptyValuesRule --> SourceDocument
+    EmptyValuesRule --> TokenStream
+    MappingKeyReader --> TokenStream
+    MappingEntryLayout --> MappingKeyReader
+    MappingEntryLayout --> SourceDocument
+    AnchorsRule --> RuleOptions
+    AnchorsRule --> SourceDocument
+    AnchorsRule --> TokenStream
+    KeyDuplicatesRule --> RuleOptions
+    KeyDuplicatesRule --> SourceDocument
+    KeyDuplicatesRule --> TokenStream
+    KeyDuplicatesRule --> MappingKeyReader
+    KeyDuplicatesRule --> MappingEntryLayout
+    KeyDuplicatesRule --> ScalarResolver
+    KeyOrderingRule --> RuleOptions
+    KeyOrderingRule --> SourceDocument
+    KeyOrderingRule --> TokenStream
+    KeyOrderingRule --> MappingKeyReader
+    KeyOrderingRule --> MappingEntryLayout
+    QuotedStringsRule --> RuleOptions
+    QuotedStringsRule --> SourceDocument
+    QuotedStringsRule --> TokenStream
+    QuotedStringsRule --> ScalarQuoting
+    QuotedStringsRule --> LineWrapper
+    ScalarQuoting --> YamlDotNet
 ```
 
-`RuleCatalog` is the only unit that other subsystems use to obtain rules. It depends on `RuleOptions` (the
-creation result carries option problems, and rules are created from option values), on `SourceDocument` (the
-rule contract takes a document), and on the descriptor of each implemented rule. `RuleOptions` does not depend on any
-other unit of the subsystem. `SourceDocument` and `TokenStream` depend on each other: the document owns its token
-view and creates it on first use, and the token view uses the text and the position conversion of the document. Each
-rule unit implements the contract of `RuleCatalog`, reads its options through `RuleOptions`, and checks a
-`SourceDocument`; the rules for colons, commas, and hyphens, and `FlowCollectionRule`, measure the space between tokens
-with `TokenSpacing`, which depends on `TokenStream` for the tokens. `BracesRule` and `BracketsRule` derive from
-`FlowCollectionRule`, which holds their algorithm and options. The comment rules read the comment view of
-`TokenStream` and the tokens around each comment; `CommentsIndentationRule` also reads the lines of `SourceDocument`.
+`RuleCatalog` is the only unit that other subsystems use to obtain rules. It depends on `RuleOptions` (the creation
+result carries option problems, and rules are created from option values), on `SourceDocument` (the rule contract takes
+a document), and on the descriptor of each implemented rule. `RuleOptions` does not depend on any other unit of the
+subsystem. `SourceDocument` and `TokenStream` depend on each other: the document owns its token view and creates it on
+first use, and the token view uses the text and the position conversion of the document. Each rule unit implements the
+contract of `RuleCatalog`, reads its options through `RuleOptions`, and checks a `SourceDocument`; the rules for colons,
+commas, and hyphens, and `FlowCollectionRule`, measure the space between tokens with `TokenSpacing`, which depends on
+`TokenStream` for the tokens. `IndentationRule` reads the tokens and the text of the document, and also gives the
+indentation that it expects for every line to the library, for a fix. `BracesRule` and `BracketsRule` derive from
+`FlowCollectionRule`, which holds their algorithm and options. The comment rules read the comment view of `TokenStream`
+and the tokens around each comment; `CommentsIndentationRule` also reads the lines of `SourceDocument`. `TruthyRule`,
+`OctalValuesRule`, and `FloatValuesRule` read the plain scalars through `PlainScalarScanner`, which reads the text and
+the tokens, and `EmptyValuesRule` reads the kinds of neighboring tokens from `TokenStream`. The four value rules also
+give, through an internal `FindValues` method, the exact span of the text of each finding and the canonical replacement
+text that a fix writes there (`ValueEdit`, `ValueFinding`), and their fix is that replacement: `TruthyRule` writes
+`true` or `false` (or the first allowed word of the same meaning, or the tagged boolean), `OctalValuesRule` writes the
+value that YAML 1.1 loads and has no fix for a number in a `%YAML 1.2` document, `FloatValuesRule` writes the decimal
+with a zero or without an exponent only when `ScalarResolver` says that YAML 1.1 loads the same value, and
+`EmptyValuesRule` inserts ` null` except for the key of `{key:}`, which the scanner reads with its colon.
+`KeyDuplicatesRule` and `KeyOrderingRule` read the mappings and keys of the token view through `MappingKeyReader`, and
+build their edits with `MappingEntryLayout`: the first removes the entry before a repeated key (and declares the
+relaxation of duplicate keys; it compares what a loader reads as the key with `ScalarResolver`, and leaves repeated
+merge keys), the second sorts the entries of a mapping with their comments (and declares the relaxation of the key
+order, in the layout phase). `AnchorsRule` reads the anchors and aliases itself and renames a duplicated anchor with its
+aliases or removes an unused one, and `QuotedStringsRule` decides with `ScalarQuoting` whether a string needs quotes and
+writes the new spelling with the one-line writers of `LineWrapper`; `ScalarQuoting` scans a candidate text with the YAML
+scanner, so it uses YamlDotNet too. `IndentationRule` re-indents lines with `IndentationLineMover` and
+`IndentationShifts`, leaving the lines of block scalars to `BlockScalarLines`. Every rule states `Full` when every
+finding has a fix and `Partial` when some kinds of finding stay without one.
+
+A rule becomes fixable by implementing `IFixableRule`, which extends `ILintRule`: its one analysis yields every finding
+together with the edits that remove it, and its `Check` returns the findings of that analysis, so the report and the fix
+cannot disagree. The edits refer to the text that was checked, so the fixes of many rules can be collected and applied
+together by the `Fixing` subsystem, which also decides by the data that the text loads to whether a fix may stay. The
+helpers that fixes share are in `TokenSpacing` (the edit of a gap), `FixEdits` (the removal of a marker, the move of a
+block, and the lines of block scalar content), and `LineWrapper` (the shortening of long lines, with `ScalarResolver` to
+keep the type of a plain scalar). A rule states in its descriptor how much of what it reports it can fix; a rule that
+has no fix states none, and the design of the `Fixing` subsystem lists what making such a rule fixable takes.
 
 A rule is created once for a set of options and then checks many documents, so rule instances are immutable. All
 units of the subsystem are stateless or immutable and safe for concurrent use. The rules are synchronous, CPU
 bound, and perform no I/O; they cannot be canceled, and the linting engine observes cancellation between files.
 
-The subsystem uses .NET base class library types, and YamlDotNet inside `TokenStream` only; no type of YamlDotNet
-appears in another unit or in a public signature. Its public types are `RuleCatalog`, `OptionValue`, and
-`OptionKind`; everything else is internal to the library.
+The subsystem uses .NET base class library types, and YamlDotNet inside `TokenStream` and `ScalarQuoting` only; no type
+of YamlDotNet appears in another unit or in a public signature. Its public types are `RuleCatalog`, `OptionValue`,
+`OptionKind`, and `RuleFixability`; everything else is internal to the library.
 
 #### Known Differences from yamllint
 
@@ -165,8 +284,9 @@ differences that are known, and accepted, are these, each with its cause.
   does not, or the reverse. The library stops at the first failure of the YAML scanner and checks only the tokens that
   are followed by two more tokens, because the scanner can still hold back tokens that depend on later text. yamllint
   holds back tokens in a similar way, but not at the same place, and the YAML scanner of YamlDotNet is stricter in a few
-  places (for example a comment that follows a plain scalar and is followed by more text, or a comment glued to a
-  closing bracket), so it stops earlier.
+  places (for example a comment that follows a plain scalar and is followed by more text, a comment glued to a
+  closing bracket, or the lines of a flow collection that start at the column of the block collection around it), so
+  it stops earlier.
 - **Text that YamlDotNet accepts.** The YAML parser accepts a bare document after the marker `...`, a tab after a value
   (`a:<tab>1`, `a: 1<tab># c`), and a line that starts with `: value`, where yamllint reports a syntax error. YamlDotNet
   follows YAML 1.2 where PyYAML follows YAML 1.1. The rules check such files and no `syntax` problem is reported, so a
@@ -178,7 +298,46 @@ differences that are known, and accepted, are these, each with its cause.
   from the text, so the missing line break makes no difference.
 - **A carriage return at the end of a file that is not followed by a line feed.** It is not a line break for the line
   rules, while the YAML scanner reads it as one, so the lines and the tokens can disagree at the end of such a file.
-- **A value below -1 for an option that counts spaces** is a configuration error; yamllint accepts it and then reports
-  every line.
+- **A value below -1 for an option that counts spaces**, and a `spaces` of `indentation` below 1, is a configuration
+  error; yamllint accepts it and then reports every line.
+- **A blank line with a carriage return inside a scalar**, which `indentation` does not check as a continuation line
+  with `check-multi-line-strings`; yamllint reports it in a file with carriage return line feed endings.
+- **A colon without a key** (`: value`), for which yamllint reports `cannot infer indentation: unexpected token`; the
+  scanner of YamlDotNet reads an empty key, so `indentation` has nothing to report.
 - **Several findings at the position of the syntax problem.** The library drops the first in the sorted order, and
   yamllint the first it generated; the number of findings is the same.
+- **The words in `truthy: allowed-values`.** yamllint reads an unquoted `[true, false]` as booleans and rejects the
+  configuration, because only the 18 words as text are valid. This library reads the text of each item whether it is
+  quoted or not, so an unquoted list is accepted. A word that is not one of the 18 is an error in both, with different
+  wording of the message.
+- **`{key:}` and `[key:]`.** The YAML scanner of YamlDotNet reads the colon directly before the closing brace or bracket
+  as the last character of a plain key, where PyYAML reads the value indicator. `PlainScalarScanner` gives such a key
+  without the colon, so the rules for truthy, octal, and float values check the key itself, and `EmptyValuesRule` treats
+  `{key:}` as a key with an empty value, as yamllint does; the other rules still see the plain scalar `key:`. The same
+  text before a comma (`{key:, other: 1}`) is read correctly by the scanner.
+- **The edits of the value rules.** yamllint only reports. The four value rules also expose the exact span and the
+  canonical replacement text of each finding for a fix. The replacements keep the data that the file has under YAML 1.1,
+  with these exceptions that a fix must guard: a number with an exponent that YAML 1.1 reads as text (`1e3`, or `1.5e3`
+  without a sign in the exponent) is written out as a decimal, and `0o10`, which YAML 1.1 reads as text, is quoted so
+  that it stays text.
+- **Order of keys.** `key-ordering` compares keys by Unicode code point, as yamllint documents. Python on Windows
+  compares characters outside the Basic Multilingual Plane by UTF-16 unit, so it can order such keys differently. The
+  option `locale` of yamllint is not supported.
+- **Quotes that a flow collection needs.** With `required: only-when-needed`, `quoted-strings` does not report as
+  redundant the quotes of a string in a flow collection that has a question mark, starts or ends with a colon, or, for
+  a key, has a colon, where yamllint does: PyYAML ends a plain scalar of a flow collection at a question mark and reads
+  a trailing colon as a key, so removing the quotes would change what it loads, and a report that no fix can settle
+  would stay forever.
+- **Regular expressions.** The patterns of `ignored-keys`, `extra-required`, and `extra-allowed` are .NET regular
+  expressions, searched anywhere in the text, with a time limit of two seconds. A pattern with syntax that only Python
+  knows, such as `(?P<name>...)`, is a configuration error, where yamllint accepts it; yamllint stops with an exception
+  for an invalid pattern, where this library reports the option.
+- **Scanner differences that the anchor, key, and quoting rules see.** The YAML scanner of YamlDotNet accepts more
+  characters in the name of an anchor or alias than PyYAML (for example `:` and `.`), accepts a tab after the colon
+  of a flow mapping, rejects a lone `!` tag and a stray `]` that PyYAML scans, and treats a raw U+0085 inside a quoted
+  scalar as a character where PyYAML folds it as a line break. The rules for anchors, keys, and quoted strings read
+  the tokens of the scanner, so in such text their findings can differ from those of yamllint.
+- **Unused anchors after a scanner failure.** An anchor is reported as unused when its document ends in the text that
+  the scanner read, as in yamllint; after a failure of the scanner the last document is not complete, so its anchors are
+  not reported. yamllint reads past a parser error that is not a scanner error, where this library stops at the first
+  failure of its scanner.

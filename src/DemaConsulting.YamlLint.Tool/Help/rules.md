@@ -1,6 +1,6 @@
 ---
 title: Rules
-summary: All 23 yamllint rules, which ones are checked now, and how to turn rules off.
+summary: All 23 yamllint rules, whether --fix fixes them, and how to turn rules off.
 aliases:
   - rule-list
   - checks
@@ -11,6 +11,7 @@ see-also:
   - configuration
   - directives
   - syntax
+  - fixing
 examples:
   - name: list
     kind: command
@@ -54,50 +55,50 @@ a name; the report names the rule of each problem in parentheses, and
 `warning`, and some rules have options. The presets `default` and `relaxed`
 set them; see [[configuration]].
 
-**Checked now.** These fourteen rules report problems, and each has a card:
+**Checked now.** All 23 rules report problems, and each has a card:
 
-- `braces`, `brackets`, `colons`, `commas`, `comments`, `comments-indentation`,
-  `hyphens`, `document-start`, `document-end`, `line-length`,
-  `trailing-spaces`, `new-line-at-end-of-file`, `new-lines`, and
-  `empty-lines`.
+- `anchors`, `braces`, `brackets`, `colons`, `commas`, `comments`,
+  `comments-indentation`, `document-end`, `document-start`, `empty-lines`,
+  `empty-values`, `float-values`, `hyphens`, `indentation`, `key-duplicates`,
+  `key-ordering`, `line-length`, `new-line-at-end-of-file`, `new-lines`,
+  `octal-values`, `quoted-strings`, `trailing-spaces`, and `truthy`.
 - `syntax` is not one of the 23 rules. It reports YAML that cannot be
   parsed, and it is always on; see [[syntax]].
 
 **Levels in the presets.** `extends: default` enables the rules of the table
 at the level in the column `default`, and `extends: relaxed` at the level in
-the column `relaxed`; `disabled` means that the preset leaves the rule off. A
-rule that is not checked yet is listed too, because a configuration may name it.
+the column `relaxed`; `disabled` means that the preset leaves the rule off.
 
-**Accepted, not checked yet.** The other 9 rules are accepted in the
-configuration, with their options, so a configuration written for the Python
-yamllint loads. They report nothing until a later version checks them. More
-rules are coming; run `yamllint help rules` after an update.
+| Rule | Level in `default` | Level in `relaxed` | Checked now | Fixable |
+| --- | --- | --- | --- | --- |
+| `anchors` | error | error | yes: [[anchors]] | partial |
+| `braces` | error | warning | yes: [[braces]] | partial |
+| `brackets` | error | warning | yes: [[brackets]] | partial |
+| `colons` | error | warning | yes: [[colons]] | yes |
+| `commas` | error | warning | yes: [[commas]] | yes |
+| `comments` | warning | disabled | yes: [[comments]] | yes |
+| `comments-indentation` | warning | disabled | yes: [[comments-indentation]] | yes |
+| `document-end` | disabled | disabled | yes: [[document-end]] | partial |
+| `document-start` | warning | disabled | yes: [[document-start]] | partial |
+| `empty-lines` | error | warning | yes: [[empty-lines]] | yes |
+| `empty-values` | disabled | disabled | yes: [[empty-values]] | partial |
+| `float-values` | disabled | disabled | yes: [[float-values]] | partial |
+| `hyphens` | error | warning | yes: [[hyphens]] | yes |
+| `indentation` | error | warning | yes: [[indentation]] | partial |
+| `key-duplicates` | error | error | yes: [[key-duplicates]] | partial |
+| `key-ordering` | disabled | disabled | yes: [[key-ordering]] | partial |
+| `line-length` | error | warning | yes: [[line-length]] | partial |
+| `new-line-at-end-of-file` | error | error | yes: [[new-line-at-end-of-file]] | yes |
+| `new-lines` | error | error | yes: [[new-lines]] | yes |
+| `octal-values` | disabled | disabled | yes: [[octal-values]] | partial |
+| `quoted-strings` | disabled | disabled | yes: [[quoted-strings]] | partial |
+| `trailing-spaces` | error | error | yes: [[trailing-spaces]] | yes |
+| `truthy` | warning | disabled | yes: [[truthy]] | yes |
 
-| Rule | Level in `default` | Level in `relaxed` | Checked now |
-| --- | --- | --- | --- |
-| `anchors` | error | error | not yet |
-| `braces` | error | warning | yes: [[braces]] |
-| `brackets` | error | warning | yes: [[brackets]] |
-| `colons` | error | warning | yes: [[colons]] |
-| `commas` | error | warning | yes: [[commas]] |
-| `comments` | warning | disabled | yes: [[comments]] |
-| `comments-indentation` | warning | disabled | yes: [[comments-indentation]] |
-| `document-end` | disabled | disabled | yes: [[document-end]] |
-| `document-start` | warning | disabled | yes: [[document-start]] |
-| `empty-lines` | error | warning | yes: [[empty-lines]] |
-| `empty-values` | disabled | disabled | not yet |
-| `float-values` | disabled | disabled | not yet |
-| `hyphens` | error | warning | yes: [[hyphens]] |
-| `indentation` | error | warning | not yet |
-| `key-duplicates` | error | error | not yet |
-| `key-ordering` | disabled | disabled | not yet |
-| `line-length` | error | warning | yes: [[line-length]] |
-| `new-line-at-end-of-file` | error | error | yes: [[new-line-at-end-of-file]] |
-| `new-lines` | error | error | yes: [[new-lines]] |
-| `octal-values` | disabled | disabled | not yet |
-| `quoted-strings` | disabled | disabled | not yet |
-| `trailing-spaces` | error | error | yes: [[trailing-spaces]] |
-| `truthy` | warning | disabled | not yet |
+**Fixable.** `yamllint --fix` repairs the problems of a rule when the column
+says `yes`, and repairs most of them when it says `partial`; each rule card
+says what is left. The rule `indentation` says `partial`: it re-indents the
+lines it can move safely and leaves the rest reported. See [[fixing]].
 
 **How to change a rule.**
 

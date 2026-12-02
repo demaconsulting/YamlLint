@@ -35,6 +35,10 @@ carries the trim-compatibility marker. These checks verify analyzer configuratio
 linked to a requirement, because Native AOT support is a design constraint in this release and no
 Native AOT consumer is published or run.
 
+Correctness against Python yamllint and of the fixer is verified at development time by the corpus verifier
+`tools/YamlLint.Verify`, a non-shipping development tool that is not part of this system; see the verification
+introduction.
+
 ## Test Environment
 
 Package and project checks run in the build job on Windows, Linux, and macOS, against the package
@@ -72,9 +76,10 @@ temporary folder for each test. No services or special configuration are require
 - Settings built in code control which rules run and at which level.
 - Settings shared by 16 threads give every one of 200 concurrent runs the problems of a sequential run.
 - Linting a directory selects the YAML files, including those in hidden folders, and honors the ignore patterns.
-- All 14 implemented rules report through the public API (the five line rules, and the rules for document markers,
-  spacing, flow collections, and comments, each with its own system test); invalid YAML is a `syntax` problem with a
-  position; directive comments suppress problems; levels and disabled rules are honored.
+- All 23 implemented rules report through the public API (the five line rules, and the rules for document markers,
+  spacing, indentation, flow collections, comments, the values of scalars, anchors, keys, and quoted strings, each with
+  its own system test); invalid YAML is a `syntax`
+  problem with a position; directive comments suppress problems; levels and disabled rules are honored.
 - A file with a syntax error and a line-rule violation reports both problems.
 - A first-line `disable-file` directive suppresses the problems of the rules; this system test does not assert
   how syntax problems are treated.
@@ -85,6 +90,17 @@ temporary folder for each test. No services or special configuration are require
   gives the same problems.
 - A missing path and a file that is not text are failures and the other files are still linted.
 - A canceled token stops linting.
+- A text with problems of several rules is fixed into a text that lints clean with the same settings; values that YAML
+  1.1 reads as a boolean or an octal number, quoted values, anchors and aliases, and block scalar content stay as they
+  are.
+- A fix that would change the data is refused and reported with a reason while the other fixes are applied; a file that
+  does not parse is not modified and reports its syntax problem.
+- Fixed files keep their encoding, byte order mark, and line endings, only the files that changed are written, and a dry
+  run writes nothing and reports the fixed text and its unified diff.
+- The rule settings, the directive comments, and the ignore patterns of a rule decide what is fixed.
+- A lint run says for each problem whether it is fixable, and the problems that remain after a fix are those that a lint
+  of the fixed text reports.
+- A missing path is a failure of a fix run while the other files are fixed, and a canceled token stops fixing.
 
 ## Test Scenarios
 
@@ -184,6 +200,15 @@ gives exactly one error-level problem with the full yamllint message at the yaml
 is linted with the marker rules required, and a text with both markers is linted with them forbidden; each reports its
 message at the position of yamllint. This scenario is tested by `YamlLint_Lint_TokenRuleViolations_ReportsProblems`.
 
+**YamlLint_Lint_IndentationRuleViolations_ReportsProblems**: A nested key that is indented one space too far is linted
+with the default settings and with settings that set four spaces and the level of a warning; the findings have the
+message and position of yamllint and the level of the settings. This scenario is tested by
+`YamlLint_Lint_IndentationRuleViolations_ReportsProblems`.
+
+**YamlLint_Lint_IndentationRulePresets_FollowTheirDefinition**: A document in which no sequence under a key is indented
+gives two errors with the default settings, which require indented sequences, and nothing with the relaxed settings,
+whose first sequence decides. This scenario is tested by `YamlLint_Lint_IndentationRulePresets_FollowTheirDefinition`.
+
 **YamlLint_Lint_TokenRulePresets_FollowTheirDefinition**: The default settings require the start marker as a warning and
 leave the end marker off, and the relaxed settings leave both off. This scenario is tested by
 `YamlLint_Lint_TokenRulePresets_FollowTheirDefinition`.
@@ -211,6 +236,25 @@ reported. This scenario is tested by `YamlLint_Lint_CommentRuleViolations_Report
 **YamlLint_Lint_CommentRulePresets_FollowTheirDefinition**: The default settings report the comment rules as warnings,
 and the relaxed settings do not check comments. This scenario is tested by
 `YamlLint_Lint_CommentRulePresets_FollowTheirDefinition`.
+
+**YamlLint_Lint_ValueRuleViolations_ReportsProblems**: A document with a truthy word, an octal number, an infinite
+value, and an empty value is linted with the default settings plus the three rules that the default settings leave off;
+the four problems are reported with the message and position of yamllint, the truthy problem as a warning and the others
+as errors. This scenario is tested by `YamlLint_Lint_ValueRuleViolations_ReportsProblems`.
+
+**YamlLint_Lint_ValueRulePresets_FollowTheirDefinition**: The default settings report truthy words as warnings and leave
+the octal, float, and empty values rules off, and the relaxed settings leave all four off. This scenario is tested by
+`YamlLint_Lint_ValueRulePresets_FollowTheirDefinition`.
+
+**YamlLint_Lint_KeyAndStringRuleViolations_ReportsProblems**: A document with an alias that no anchor declares, a
+repeated key, a key out of order, and a plain string is linted with the default settings, which report the alias and the
+repeated key as errors, and with settings that turn on the key order and the quoted strings, which add the other two;
+each is reported with the message and position of yamllint. This scenario is tested by
+`YamlLint_Lint_KeyAndStringRuleViolations_ReportsProblems`.
+
+**YamlLint_Lint_KeyAndStringRulePresets_FollowTheirDefinition**: The default and the relaxed settings report the alias
+and the repeated key as errors and do not check the key order or the quoted strings. This scenario is tested by
+`YamlLint_Lint_KeyAndStringRulePresets_FollowTheirDefinition`.
 
 **YamlLint_Lint_TokenRulesOnInvalidYaml_ReportsSyntaxAndEarlierProblems**: A document without a start marker whose last
 line has a quoted scalar that is never closed gives the missing-marker warning before the error and the `syntax`
@@ -249,3 +293,60 @@ failures with messages, and the third file is linted and counted. This scenario 
 
 **YamlLint_LintFiles_CanceledToken_ThrowsOperationCanceled**: A token that is already canceled stops the run. This
 scenario is tested by `YamlLint_LintFiles_CanceledToken_ThrowsOperationCanceled`.
+
+**YamlLint_Fix_ProblemsOfSeveralRules_AreFixedAndLintClean**: A text with trailing spaces, spacing problems, blank
+lines, a long comment, a missing start marker, and a missing final line feed is fixed with the default settings; the
+result lints clean, nothing is refused, and nothing remains. This scenario is tested by
+`YamlLint_Fix_ProblemsOfSeveralRules_AreFixedAndLintClean`.
+
+**YamlLint_Fix_ValueKeyAndQuoteProblems_AreFixedAndLintClean**: A text with a truthy word, an octal number, an empty
+value, a repeated key, repeated anchors with an alias, keys out of order, and an unquoted string is fixed with the
+settings that switch those checks on; the result is the sorted text with canonical values, the later anchor is renamed
+with its alias, the result lints clean, nothing is refused, and nothing remains. This scenario is tested by
+`YamlLint_Fix_ValueKeyAndQuoteProblems_AreFixedAndLintClean`.
+
+**YamlLint_Fix_ValuesAndStructure_AreKeptAsTheyAre**: A document with `yes`, `010`, a quoted `'010'`, an anchor and its
+alias, and a block scalar with a trailing space is fixed; the spacing is fixed, the values, the anchor, and the alias
+are not changed, and the block scalar is rewritten as a double-quoted scalar that keeps its value, trailing space
+included, so no problem remains. This scenario is tested by
+`YamlLint_Fix_ValuesAndStructure_AreKeptAsTheyAre`.
+
+**YamlLint_Fix_ChangeOfData_IsRefusedAndReported**: With settings that forbid the marker that separates two documents,
+the trailing space is fixed, the marker stays, and the refusal is reported with its reason. This scenario is tested by
+`YamlLint_Fix_ChangeOfData_IsRefusedAndReported`.
+
+**YamlLint_Fix_FileThatDoesNotParse_IsNotModifiedAndReported**: A file with an unclosed flow sequence is as it was after
+the run and reports its syntax problem. This scenario is tested by
+`YamlLint_Fix_FileThatDoesNotParse_IsNotModifiedAndReported`.
+
+**YamlLint_LintAndFix_EdgeInputs_NeverThrow**: Every written edge case (the tricky and malformed texts that crashed or
+confused a YAML reader before) is linted and fixed through the public API with every rule enabled; nothing throws. This
+scenario is tested by `YamlLint_LintAndFix_EdgeInputs_NeverThrow`.
+**YamlLint_Fix_Files_KeepEncodingByteOrderMarkAndLineEndings**: A UTF-16 file with a byte order mark and carriage return
+and line feed endings is fixed and written with the same encoding, mark, and endings. This scenario is tested by
+`YamlLint_Fix_Files_KeepEncodingByteOrderMarkAndLineEndings`.
+
+**YamlLint_Fix_Files_AreWrittenOnlyWhenChanged**: A clean file keeps its time stamp, the other file is written, and the
+result counts both. This scenario is tested by `YamlLint_Fix_Files_AreWrittenOnlyWhenChanged`.
+
+**YamlLint_Fix_RuleSettingsDirectivesAndIgnorePatterns_AreHonored**: A rule that is not enabled, a line that a directive
+names, and a path that the ignore patterns of a rule match are not fixed. This scenario is tested by
+`YamlLint_Fix_RuleSettingsDirectivesAndIgnorePatterns_AreHonored`.
+
+**YamlLint_Lint_Problems_ReportWhetherTheyAreFixable**: A trailing space is fixable; a forbidden flow mapping and
+trailing spaces inside a block scalar are not; no problem of a text that does not parse is. This scenario is tested by
+`YamlLint_Lint_Problems_ReportWhetherTheyAreFixable`.
+
+**YamlLint_Fix_RemainingProblems_AreThoseOfTheFixedText**: The remaining problems of a fix equal the problems of a lint
+of the fixed text, with their levels, and the result counts them by level. This scenario is tested by
+`YamlLint_Fix_RemainingProblems_AreThoseOfTheFixedText`.
+
+**YamlLint_Fix_DryRun_WritesNothingAndReportsTheFix**: A request that does not write leaves the file as it is and
+reports the fixed text and its unified diff. This scenario is tested by
+`YamlLint_Fix_DryRun_WritesNothingAndReportsTheFix`.
+
+**YamlLint_FixFiles_MissingPath_IsFailureAndOthersAreFixed**: A missing path is a failure and the file after it is
+fixed. This scenario is tested by `YamlLint_FixFiles_MissingPath_IsFailureAndOthersAreFixed`.
+
+**YamlLint_FixFiles_CanceledToken_ThrowsOperationCanceled**: A token that is already canceled stops fixing. This
+scenario is tested by `YamlLint_FixFiles_CanceledToken_ThrowsOperationCanceled`.

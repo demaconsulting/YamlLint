@@ -39,8 +39,16 @@ results on all supported platforms. Temporary files and directories are created 
 - The `help` command lists the topics with exit code 0, and exits with code 2 for an unknown
   topic.
 - Every command example in the help cards gives the exit code and output that its card states.
-- On each supported platform and runtime, the five self-validation tests (version display, help
-  display, lint detects problems, lint accepts a clean file, lint honors a configuration) pass; this is
+- A fix run rewrites the files that have fixable problems and only those, reports the changed files and the total,
+  reports the problems that remain with the exit code of a lint run, never changes a file with a syntax error,
+  reports a refused fix without changing the exit code, and, with `--dry-run`, writes nothing, shows the diff,
+  and exits with at least 1 when a file would change. The JSON report states `fixable` for each problem and has
+  the `fix` object for a fix run. A canceled fix run exits with code 1.
+- The usage text lists the fix options, the `fixing` help topic explains them, and the card of each rule states
+  whether `--fix` fixes it.
+- On each supported platform and runtime, the six self-validation tests (version display, help
+  display, lint detects problems, lint accepts a clean file, lint honors a configuration, fix repairs problems)
+  pass; this is
   the acceptance criterion of the platform requirements.
 
 ## Test Scenarios
@@ -61,18 +69,19 @@ confirming the self-validation suite runs and completes successfully. This scena
 
 **YamlLintTool_ValidateFlag_Provided_RunsLintSelfTests**: The `--validate` flag is passed as the
 sole argument; the combined output reports `YamlLintTool_LintDetectsProblems`,
-`YamlLintTool_LintAcceptsCleanFile`, and `YamlLintTool_LintHonorsConfiguration` as passed, shows
+`YamlLintTool_LintAcceptsCleanFile`, `YamlLintTool_LintHonorsConfiguration`, and
+`YamlLintTool_FixRepairsProblems` as passed, shows `Total Tests: 6`, `Passed: 6`, and
 `Failed: 0`, and the tool exits with code 0. This scenario is tested by
 `YamlLintTool_ValidateFlag_Provided_RunsLintSelfTests`.
 
 **YamlLintTool_ValidateWithTrxResults_Requested_GeneratesTrxFile**: The `--validate` flag
 is combined with `--results <path>.trx`; a TRX file is created at the specified path, parses as XML
-with a `TestRun` root, and holds a `Passed` result for each of the five self-tests; the tool exits with
+with a `TestRun` root, and holds a `Passed` result for each of the six self-tests; the tool exits with
 code 0. This scenario is tested by `YamlLintTool_ValidateWithTrxResults_Requested_GeneratesTrxFile`.
 
 **YamlLintTool_ValidateWithXmlResults_Requested_GeneratesJUnitFile**: The `--validate` flag
 is combined with `--results <path>.xml`; a JUnit XML file is created at the specified path, parses as
-XML with a `testsuites` root, and holds a test case without failure for each of the five self-tests; the
+XML with a `testsuites` root, and holds a test case without failure for each of the six self-tests; the
 tool exits with code 0. This scenario is tested by
 `YamlLintTool_ValidateWithXmlResults_Requested_GeneratesJUnitFile`.
 
@@ -210,13 +219,15 @@ is linted in the standard format; the output names `yamllint help` for each repo
 help command. This scenario is tested by
 `YamlLintTool_Lint_Problems_StandardOutputPointsToRuleHelp`.
 
-**YamlLintTool_RuleHelp_ReportedRuleId_HasHelpTopic**: A file that triggers every reportable problem is linted
-in the JSON format, with the line break rule set to Windows line breaks and the document end rule turned on. The
-file has a syntax error, no document start marker, trailing spaces, three blank lines, a long line, spaces before
-a colon, after a comma, and after a hyphen, spaces inside a flow mapping and a flow sequence, a comment without a
-starting space, a comment that is indented like neither entry, and no final line feed and no document end marker.
-Together these cover all 14 implemented rules and `syntax`. Each distinct rule id of the report is one of the
-implemented rules or `syntax`, every one of the 15 ids is reported, and the `helpCommand` of each problem, run as a
+**YamlLintTool_RuleHelp_ReportedRuleId_HasHelpTopic**: A file that triggers every reportable problem is linted in the
+JSON format, with the line break rule set to Windows line breaks and the document end, octal values, empty values,
+float values, key ordering, and quoted strings rules turned on. The file has a syntax error, no document start marker,
+a nested key that is indented too far, trailing spaces, three blank lines, a long line, spaces before a colon, after a
+comma, and after a hyphen, spaces inside a flow mapping and a flow sequence, a comment without a starting space, a
+comment that is indented like neither entry, a truthy word, an octal number, an infinite value, an empty value, an
+undeclared alias, a repeated key, an unquoted string, a key out of order, and no final line feed and no document end
+marker. Together these cover all 23 implemented rules and `syntax`. Each distinct rule id of the report is one of
+the implemented rules or `syntax`, every one of the 24 ids is reported, and the `helpCommand` of each problem, run as a
 process, exits with code 0 and prints a card that has a *How to fix* section. This scenario is tested by
 `YamlLintTool_RuleHelp_ReportedRuleId_HasHelpTopic`.
 
@@ -250,3 +261,59 @@ tool ships is built, and every command example of every card is run against the 
 scratch folder; each run gives the exit code and output fragment that its card states, and at
 least one command example exists. This scenario is tested by
 `YamlLintTool_HelpExamples_AllCommandExamples_GiveStatedResults`.
+
+**YamlLintTool_HelpFlag_Provided_ListsFixOptions**: The `--help` flag is passed as the sole argument; the usage
+text lists `--fix` and `--dry-run` and the tool exits with code 0. This scenario is tested by
+`YamlLintTool_HelpFlag_Provided_ListsFixOptions`.
+
+**YamlLintTool_Fix_FileWithProblems_FixesFileAndLintsCleanAfterwards**: In a temporary directory, `--fix` is run as a
+process on a file with trailing spaces; the output has the line of the changed file and the total, the file holds
+the fixed text, the exit code is 0, and a lint of the file afterwards prints nothing. This scenario is tested by
+`YamlLintTool_Fix_FileWithProblems_FixesFileAndLintsCleanAfterwards`.
+
+**YamlLintTool_FixDryRun_FileWithProblems_ShowsDiffAndLeavesFile**: `--fix --dry-run` is run as a process; the output
+has `would fix`, the diff, and `Would fix 1 problem in 1 file.`, the file is unchanged, and the exit code is 1. This
+scenario is tested by `YamlLintTool_FixDryRun_FileWithProblems_ShowsDiffAndLeavesFile`.
+
+**YamlLintTool_Fix_RemainingError_ReportsItAndExitsOne**: `--fix` is run as a process on a file whose only problem is
+a key too long to wrap; the problem is reported, nothing is fixed, and the exit code is 1. This scenario is tested by
+`YamlLintTool_Fix_RemainingError_ReportsItAndExitsOne`.
+
+**YamlLintTool_Fix_SyntaxError_LeavesFileAndExitsOne**: `--fix` is run as a process on a file with a syntax error and a
+trailing space; the `syntax` problem is reported, the file is unchanged, and the exit code is 1. This scenario is
+tested by `YamlLintTool_Fix_SyntaxError_LeavesFileAndExitsOne`.
+
+**YamlLintTool_Fix_MissingPath_ReportsFailureAndFixesOtherPaths**: `--fix` is given a missing path and a file with a
+problem; the failure is on stderr, the file is fixed, and the exit code is 1. This scenario is tested by
+`YamlLintTool_Fix_MissingPath_ReportsFailureAndFixesOtherPaths`.
+
+**YamlLintTool_Fix_RefusedFix_ReportsNoteAndKeepsExitCode**: A forbidden document start marker between two documents
+cannot be removed without changing the data; stderr has the note with position and rule, the file is as it was, and
+the exit code of the remaining warning is 0. This scenario is tested by
+`YamlLintTool_Fix_RefusedFix_ReportsNoteAndKeepsExitCode`.
+
+**YamlLintTool_DryRun_WithoutFix_ReportsErrorAndExitsOne** and
+**YamlLintTool_Fix_WithListFiles_ReportsErrorAndExitsOne**: `--dry-run` without `--fix`, and `--fix` with
+`--list-files`, are run as processes; each prints an error that names both options and exits with code 1. These
+scenarios are tested by the tests of the same names.
+
+**YamlLintTool_FixJson_FileWithProblems_ReportsFixObject**: `--fix --dry-run -f json` is run; the report has the
+`fix` object with `dryRun` true, `filesChanged` 1, and the diff of the file, and the exit code is 1. This scenario
+is tested by `YamlLintTool_FixJson_FileWithProblems_ReportsFixObject`.
+
+**YamlLintTool_FixJson_Problems_StateFixablePerProblem**: A file with trailing spaces and a key too long to wrap is
+linted with `-f json`; the trailing-spaces problem is `fixable` true and the line-length problem false. This scenario
+is tested by `YamlLintTool_FixJson_Problems_StateFixablePerProblem`.
+
+**YamlLintTool_FixCancellation_CanceledRun_ReportsFailureAndExitsOne**: The cancellation request of Ctrl+C is raised
+through the handler logic of the program, which is run in this process with `--fix`; the process is kept alive, the
+cancellation is reported, the exit code is 1, and the file is unchanged. This scenario is tested by
+`YamlLintTool_FixCancellation_CanceledRun_ReportsFailureAndExitsOne`.
+
+**YamlLintTool_HelpTopics_FixingTopic_ExplainsFixAndLeadsToChildTopics**: `help fixing` prints a card that names
+`--fix` and `--dry-run` and the commands of its three child topics, and `help fixing/json` prints the child card with
+exit code 0. This scenario is tested by `YamlLintTool_HelpTopics_FixingTopic_ExplainsFixAndLeadsToChildTopics`.
+
+**YamlLintTool_RuleHelp_RuleCard_StatesFixability**: `help new-lines`, `help line-length`, and `help syntax` print the
+line `Fixable:` with `yes`, `partial`, and `no`. This scenario is tested by
+`YamlLintTool_RuleHelp_RuleCard_StatesFixability`.

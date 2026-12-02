@@ -48,6 +48,9 @@ sections:
           - YamlLintTool-Program-HelpFooter
           - YamlLintTool-Program-HelpInstall
           - YamlLintTool-Cli-HelpTopics
+          - YamlLintTool-Cli-HelpIndex
+          - YamlLintTool-Cli-HelpAliases
+          - YamlLintTool-Cli-HelpFixingTopic
         tests:
           - YamlLintTool_HelpTopics_HelpVerb_ListsTopics
           - YamlLintTool_HelpTopics_InstallGuidance_NamesToolPackage
@@ -60,6 +63,7 @@ sections:
           and from the exit code 1 of a failed tool run.
         children:
           - YamlLintTool-Program-HelpCommand
+          - YamlLintTool-Cli-HelpUnknownTopic
         tests:
           - YamlLintTool_HelpTopics_UnknownTopic_ReturnsUsageError
 
@@ -379,6 +383,19 @@ sections:
           - YamlLintTool_LintFile_Clean_ExitsZero
           - YamlLintTool_Strict_WarningsOnly_ExitsTwo
 
+      - id: YamlLintTool-System-ExitCodeRange
+        title: The tool shall exit only with code 0, 1, or 2.
+        tags: [system]
+        justification: |
+          Build pipelines and scripts rely on the three documented exit codes; any other value would
+          be a contract break they cannot interpret.
+        children:
+          - YamlLintTool-Cli-ExitCodeRange
+        tests:
+          - YamlLintTool_LintFile_Clean_ExitsZero
+          - YamlLintTool_LintFile_WithProblem_ReportsAndExitsOne
+          - YamlLintTool_Strict_WarningsOnly_ExitsTwo
+
       - id: YamlLintTool-System-ExitCodeErrors
         title: >-
           The tool shall exit with code 1 when an error-level problem or a failure was found, also when
@@ -449,3 +466,227 @@ sections:
           - YamlLintTool-Cli-ResultAlias
         tests:
           - YamlLintTool_ResultAlias_LegacyFlag_WritesResultsFile
+
+      - id: YamlLintTool-System-Fix
+        title: >-
+          The tool shall fix the problems that have a fix in the files that it lints, and write the files that
+          changed, when `--fix` is set.
+        tags: [system]
+        justification: |
+          Reported problems that a person or an AI agent has to repair by hand cost time and invite mistakes.
+          Most of them have one correct repair, so the tool repairs them itself, in the files that the
+          configuration selects, honoring the rules, ignore patterns, and directives of the project.
+        children:
+          - YamlLintTool-Cli-Fix
+          - YamlLintTool-Cli-FixConfiguration
+          - YamlLintTool-Program-Fix
+        tests:
+          - YamlLintTool_Fix_FileWithProblems_FixesFileAndLintsCleanAfterwards
+
+      - id: YamlLintTool-System-FixReport
+        title: >-
+          The tool shall report each file that a fix changed, with the number of problems fixed, and the total of
+          the run.
+        tags: [system]
+        justification: |
+          A tool that rewrites files must say which files it changed and how much, so that the change can be
+          reviewed in the version control system.
+        children:
+          - YamlLintTool-Cli-FixReport
+        tests:
+          - YamlLintTool_Fix_FileWithProblems_FixesFileAndLintsCleanAfterwards
+
+      - id: YamlLintTool-System-FixRemaining
+        title: >-
+          The tool shall report the problems that no fix repaired, in the format that `--format` selects, after a
+          fix.
+        tags: [system]
+        justification: |
+          Not every problem has a fix, and the user must learn which problems are left to repair by hand.
+        children:
+          - YamlLintTool-Cli-FixRemaining
+        tests:
+          - YamlLintTool_Fix_RemainingError_ReportsItAndExitsOne
+
+      - id: YamlLintTool-System-FixExitCodes
+        title: >-
+          The tool shall exit after a fix with the exit code of the problems that remain, as a lint run does.
+        tags: [system]
+        justification: |
+          Build pipelines decide by the exit code: a fix that repaired everything must pass, and one that left an
+          error must fail.
+        children:
+          - YamlLintTool-Cli-FixExitCodes
+        tests:
+          - YamlLintTool_Fix_FileWithProblems_FixesFileAndLintsCleanAfterwards
+          - YamlLintTool_Fix_RemainingError_ReportsItAndExitsOne
+
+      - id: YamlLintTool-System-FixSyntaxErrors
+        title: The tool shall leave a file with a syntax error unchanged when `--fix` is set, and report the error.
+        tags: [system]
+        justification: |
+          A file that does not parse cannot be repaired without guessing what the author meant, and a wrong guess
+          could change the meaning of the file.
+        children:
+          - YamlLintTool-Cli-FixSyntaxErrors
+        tests:
+          - YamlLintTool_Fix_SyntaxError_LeavesFileAndExitsOne
+
+      - id: YamlLintTool-System-FixFailures
+        title: >-
+          The tool shall report a path or file that cannot be read or written during a fix as a failure with exit
+          code 1, and still fix the other files.
+        tags: [system]
+        justification: |
+          A file that could not be repaired must not pass silently, and it must not stop the repair of the others.
+        children:
+          - YamlLintTool-Cli-FixFailures
+        tests:
+          - YamlLintTool_Fix_MissingPath_ReportsFailureAndFixesOtherPaths
+
+      - id: YamlLintTool-System-FixRefused
+        title: >-
+          The tool shall report a fix that it refused because it would change the data of the file on stderr,
+          without changing the exit code by itself.
+        tags: [system]
+        justification: |
+          The tool promises never to change what a YAML file loads to. When a fix would break the promise it is
+          not applied, and the user learns why the problem is still there.
+        children:
+          - YamlLintTool-Cli-FixRefused
+        tests:
+          - YamlLintTool_Fix_RefusedFix_ReportsNoteAndKeepsExitCode
+
+      - id: YamlLintTool-System-FixDryRun
+        title: >-
+          The tool shall show what `--fix` would change as a unified diff, and write no file, when `--dry-run` is
+          set.
+        tags: [system]
+        justification: |
+          Users and reviewers want to see a change before it is made, especially in a repository with many files.
+        children:
+          - YamlLintTool-Cli-FixDryRun
+        tests:
+          - YamlLintTool_FixDryRun_FileWithProblems_ShowsDiffAndLeavesFile
+
+      - id: YamlLintTool-System-FixDryRunExitCode
+        title: The tool shall exit with at least code 1 when `--dry-run` is set and a file would change.
+        tags: [system]
+        justification: |
+          A dry run can gate a build, as a formatter check does: it fails when the files are not fixed.
+        children:
+          - YamlLintTool-Cli-FixDryRunExitCode
+        tests:
+          - YamlLintTool_FixDryRun_FileWithProblems_ShowsDiffAndLeavesFile
+
+      - id: YamlLintTool-System-DryRunNeedsFix
+        title: The tool shall reject `--dry-run` given without `--fix` with an error and exit code 1.
+        tags: [system]
+        justification: |
+          A dry run of nothing is a mistake of the command line; it must not pass as a lint run that the user
+          believes has previewed a fix.
+        children:
+          - YamlLintTool-Cli-DryRunNeedsFix
+        tests:
+          - YamlLintTool_DryRun_WithoutFix_ReportsErrorAndExitsOne
+
+      - id: YamlLintTool-System-FixListFilesExclusive
+        title: The tool shall reject `--fix` and `--list-files` given together with an error and exit code 1.
+        tags: [system]
+        justification: |
+          Listing the selected files and fixing them are different actions; running both would leave it open
+          which one the user meant.
+        children:
+          - YamlLintTool-Cli-FixListFilesExclusive
+        tests:
+          - YamlLintTool_Fix_WithListFiles_ReportsErrorAndExitsOne
+
+      - id: YamlLintTool-System-FixJson
+        title: >-
+          The tool shall describe a fix run in the `fix` object of the JSON report, with the diff of each file for
+          a dry run.
+        tags: [system]
+        justification: |
+          Programs and AI agents drive the fix and need its outcome as data: what changed, what was refused, and
+          what is left.
+        children:
+          - YamlLintTool-Cli-FixJson
+        tests:
+          - YamlLintTool_FixJson_FileWithProblems_ReportsFixObject
+
+      - id: YamlLintTool-System-FixableProblems
+        title: The tool shall state for every problem of the JSON report whether `--fix` has a fix for it.
+        tags: [system]
+        justification: |
+          A program or an AI agent that reads the report decides from this field whether to run the fix or to
+          repair the problem itself.
+        children:
+          - YamlLintTool-Cli-FixableProblems
+        tests:
+          - YamlLintTool_FixJson_Problems_StateFixablePerProblem
+
+      - id: YamlLintTool-System-FixCancellation
+        title: The tool shall report a canceled fix run as a failure with exit code 1.
+        tags: [system]
+        justification: |
+          Ctrl+C in a long fix run must end the tool with a clear message and a non-zero exit code rather than an
+          unhandled exception. A console cannot be sent Ctrl+C portably, so the system test runs the program
+          in-process and raises the cancellation request through the program's own handler logic.
+        children:
+          - YamlLintTool-Cli-FixCancellation
+          - YamlLintTool-Program-Cancellation
+        tests:
+          - YamlLintTool_FixCancellation_CanceledRun_ReportsFailureAndExitsOne
+
+      - id: YamlLintTool-System-ValidateFix
+        title: The tool shall include a test that fixes a file in its self-validation.
+        tags: [system]
+        justification: |
+          Qualifying a tool that rewrites files means showing, in the environment where it is used, that it
+          repairs a file and leaves a file that lints clean.
+        children:
+          - YamlLintTool-SelfTest-FixValidation
+        tests:
+          - YamlLintTool_ValidateFlag_Provided_RunsLintSelfTests
+
+      - id: YamlLintTool-System-FixUsage
+        title: The tool shall list `--fix` and `--dry-run` in its usage text.
+        tags: [system]
+        justification: |
+          The usage text is the first thing that a person or an AI agent reads; the options that rewrite files
+          must be visible there.
+        children:
+          - YamlLintTool-Program-Help
+        tests:
+          - YamlLintTool_HelpFlag_Provided_ListsFixOptions
+
+      - id: YamlLintTool-System-FixHelp
+        title: >-
+          The tool shall explain `--fix` and `--dry-run` in the help topic `fixing` and its child topics, with
+          examples that give the result they state.
+        tags: [system]
+        justification: |
+          A person or an AI agent that has only the installed tool must learn from it how to repair files, how
+          to preview the repair, what the tool promises, and what it does not fix.
+        children:
+          - YamlLintTool-HelpCommand-FixingTopic
+          - YamlLintTool-HelpCommand-FixingChildTopics
+          - YamlLintTool-HelpCommand-FixingExamples
+        tests:
+          - YamlLintTool_HelpTopics_FixingTopic_ExplainsFixAndLeadsToChildTopics
+          - YamlLintTool_HelpExamples_AllCommandExamples_GiveStatedResults
+
+      - id: YamlLintTool-System-FixableRuleHelp
+        title: >-
+          The tool shall state in the help of each rule, and in the list of the rules, whether `--fix` fixes the
+          problems of the rule.
+        tags: [system]
+        justification: |
+          A person or an AI agent that sees a problem must know whether the fix can repair it or whether to
+          repair it by hand, without trying.
+        children:
+          - YamlLintTool-HelpCommand-RuleFixability
+          - YamlLintTool-HelpCommand-SyntaxNeverFixed
+          - YamlLintTool-HelpCommand-RulesFixable
+        tests:
+          - YamlLintTool_RuleHelp_RuleCard_StatesFixability

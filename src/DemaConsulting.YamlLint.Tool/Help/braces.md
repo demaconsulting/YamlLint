@@ -101,6 +101,10 @@ mapping` at the column after its opening brace, and its opening brace is then
 not checked for spaces. Nothing is reported when the brace and its neighbor are
 on different lines. Columns count characters (Unicode code points).
 
+**Fixable:** partial. `yamllint --fix` fixes the spaces inside the braces. A
+mapping that `forbid` rejects is not fixed; rewrite it as a block mapping. See
+[[fixing]].
+
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `forbid` | `false` | `true` forbids every flow mapping, `non-empty` all but `{}`, `false` none. |
@@ -139,7 +143,8 @@ empty: {}
 
 **How to fix.**
 
-1. Remove the spaces after the opening brace and before the closing brace.
+1. Run `yamllint --fix`, or remove the spaces after the opening brace and
+   before the closing brace by hand.
 2. If your files put one space inside the braces, require it for the whole
    project (the configuration of `config-one`), or allow up to one:
 

@@ -16,6 +16,8 @@ working directory explicitly, so the tests do not depend on the current director
 ### Acceptance Criteria
 
 - All subsystem tests pass with zero failures.
+- A problem is marked fixable exactly when its rule has a fix for it, never for a text with a syntax error, and a text
+  that was decoded from a file is encoded back to the bytes of the file.
 - Every implemented rule has a sample text that makes it report through the engine, and the sample reports exactly
   that rule; a rule that is added to the catalog fails the test until its sample is added.
 - A syntax error is reported as an error-level `syntax` problem, together with the problems of the line-based rules
@@ -39,18 +41,27 @@ working directory explicitly, so the tests do not depend on the current director
 
 ### Test Scenarios
 
-**LintingSubsystem_ImplementedRules_EachReportsThroughEngine**: A violating sample for each implemented rule is
-linted with the default settings; each reports exactly its own rule, and the set of samples equals the set of
-implemented rules. This scenario is tested by `LintingSubsystem_ImplementedRules_EachReportsThroughEngine`.
+**LintingSubsystem_ImplementedRules_EachReportsThroughEngine**: A violating sample for each implemented rule is linted
+with the default settings and the rules that the default settings leave off turned on (the document end, the key order,
+and the quoted strings, the last for strings that match `QUOTE` only); each reports exactly its own rule, and the set of
+samples equals the set of implemented rules. This scenario is tested by
+`LintingSubsystem_ImplementedRules_EachReportsThroughEngine`.
 
 **LintingSubsystem_InvalidYaml_ReportsSyntaxProblemAndLineRulesStillRun**: A text with a bad indentation, a
 trailing space, and no final line feed gives the trailing-spaces problem, the syntax problem, and the
 new-line-at-end-of-file problem, in position order. This scenario is tested by
 `LintingSubsystem_InvalidYaml_ReportsSyntaxProblemAndLineRulesStillRun`.
 
-**LintingSubsystem_Directives_SuppressByRuleLineAndFile**: A rule list, a disable-line comment, and a disable-file
-comment each suppress what they name, and a disable-all comment does not suppress a syntax problem. This scenario is
-tested by `LintingSubsystem_Directives_SuppressByRuleLineAndFile`.
+**LintingSubsystem_EdgeInputs_NeverThrow**: Every written edge case, every prefix of a document that uses many features
+of YAML, and that document with one extra character inserted at every position are linted with every rule enabled; no
+text throws, and every problem has a position and a rule. This scenario is tested by
+`LintingSubsystem_EdgeInputs_NeverThrow`.
+
+**LintingSubsystem_TagThatIsNotAUri_ReportsSyntaxProblem**: A verbatim tag that is not a valid URI gives a syntax
+problem and the line rules still report. This scenario is tested by
+`LintingSubsystem_TagThatIsNotAUri_ReportsSyntaxProblem`. **LintingSubsystem_Directives_SuppressByRuleLineAndFile**: A
+rule list, a disable-line comment, and a disable-file comment each suppress what they name, and a disable-all comment
+does not suppress a syntax problem. This scenario is tested by `LintingSubsystem_Directives_SuppressByRuleLineAndFile`.
 
 **LintingSubsystem_LevelsDisabledRulesAndRuleIgnore_AreHonored**: Settings loaded from text with a warning level, a
 disabled rule, and a per-rule ignore block are used on a path that is ignored by the block and on one that is not.
@@ -70,9 +81,10 @@ problem are linted together; two failures, one checked file, and one problem res
 invalid bytes names the encoding (UTF-8). This scenario is tested by
 `LintingSubsystem_MissingAndInvalidFiles_DoNotStopRun`.
 
-**LintingSubsystem_UnreadableFile_IsFailureAndDoesNotStopRun**: A file that another stream holds open exclusively and
-a file with a problem are linted together; the held file is a failure whose message starts with "cannot read the file",
-and the other file is checked. This scenario is tested by `LintingSubsystem_UnreadableFile_IsFailureAndDoesNotStopRun`.
+**LintingSubsystem_UnreadableFile_IsFailureAndDoesNotStopRun**: A file that cannot be read (held open exclusively on
+Windows, with all permissions removed on other systems, and skipped where the user can read it anyway) and a file with a
+problem are linted together; the unreadable file is a failure whose message starts with "cannot read the file", and the
+other file is checked. This scenario is tested by `LintingSubsystem_UnreadableFile_IsFailureAndDoesNotStopRun`.
 
 **LintingSubsystem_InvalidOptions_AreReportedTogetherBeforeAnyFileIsChecked**: Settings with invalid options for
 three rules are given to `LintText` and `LintFilesAsync`; both throw an exception whose message names all three
@@ -138,3 +150,15 @@ another rule does not suppress a finding of `braces`. This scenario is tested by
 `comments`, a disable and enable pair suppresses a finding of `comments-indentation` inside the range only, and a
 directive for the other comment rule does not suppress a finding of `comments`. This scenario is tested by
 `LintingSubsystem_Directives_SuppressCommentRuleFindings`.
+
+**LintingSubsystem_Problems_AreMarkedFixableOnlyWhenARuleCanFixThem**: A trailing space is marked fixable, a forbidden
+flow mapping and trailing spaces inside a block scalar are not, and no problem of a text with a syntax error is. This
+scenario is tested by `LintingSubsystem_Problems_AreMarkedFixableOnlyWhenARuleCanFixThem`.
+
+**LintingSubsystem_EncodedFile_EncodesBackToTheSameEncodingAndMark**: A file in each encoding with a byte order mark is
+decoded and its text encoded again, which gives the bytes of the file. This scenario is tested by
+`LintingSubsystem_EncodedFile_EncodesBackToTheSameEncodingAndMark`.
+
+**LintingSubsystem_TextThatCannotBeEncoded_IsReportedNotThrown**: A text with an unpaired surrogate is not encoded: the
+call reports a failure that names the encoding, returns no bytes, and does not throw. This scenario is tested by
+`LintingSubsystem_TextThatCannotBeEncoded_IsReportedNotThrown`.

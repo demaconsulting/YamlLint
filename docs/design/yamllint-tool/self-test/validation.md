@@ -12,7 +12,7 @@ tool's requirements; it verifies that the tool behaves correctly in the deployme
 #### Data Model
 
 `Validation` holds no instance state. The class is `internal static`; all state is local to
-`Run` and the private test methods. Three constants hold the text of the files that the lint
+`Run` and the private test methods. Three constants hold the text of the files that the lint-based
 tests write: `ProblemYaml` (a document start marker on line 1, which the default preset requires so that
 the file has no other problem, trailing spaces on line 2, and a line of more than 80 characters on line 3,
 written with `\u0020` escapes so that no tool trims them), `CleanYaml` (it too starts with the marker),
@@ -29,7 +29,7 @@ and `ConfigurationYaml` (`line-length` as a warning, `trailing-spaces` disabled,
   file has been written or an error has been recorded for an unsupported extension.
 
 Calls `PrintValidationHeader`, constructs a `TestResults` object named
-`"YamlLint Tool Self-Validation"`, calls `RunVersionTest`, `RunHelpTest`, and the three lint
+`"YamlLint Tool Self-Validation"`, calls `RunVersionTest`, `RunHelpTest`, and the four lint-based
 test runners, prints totals (using `WriteError` if any tests failed), and calls
 `WriteResultsFile` if `context.ResultsFile` is set.
 
@@ -65,7 +65,12 @@ with `--format parsable --strict --config <file>`, where the file holds `Configu
 passes when the exit code is 2 (only a warning, and `--strict`) and the log contains
 `(line-length)` but not `(trailing-spaces)`.
 
-**RunLintTest**: Runs one lint test in a `TemporaryDirectory`.
+**RunFixRepairsProblemsTest** (`YamlLintTool_FixRepairsProblems`): Fixes `ProblemYaml` with
+`--fix --format parsable --config-data default`. It passes when the exit code is 0 (every problem has a fix, so
+nothing remains), the fixed file has no line that ends with a space and no line over 80 characters, and
+linting the fixed file with the same configuration gives exit code 0 and an empty log.
+
+**RunLintTest**: Runs one lint-based test in a `TemporaryDirectory`.
 
 - *Parameters*: `Context context`, `TestResults testResults`, `string testName`,
   `Func<string, string?> check` — the check receives the directory and returns `null` for a pass,
@@ -73,7 +78,7 @@ passes when the exit code is 2 (only a warning, and `--strict`) and the log cont
 - *Returns*: `void`.
 
 Records a pass or a failure with the reason, and records an exception through
-`HandleTestException`, like the other test runners; it removes the repetition of the three lint
+`HandleTestException`, like the other test runners; it removes the repetition of the four lint-based
 tests.
 
 **RunLint**: Runs the tool silently with `--silent --log <file>` and the given arguments through

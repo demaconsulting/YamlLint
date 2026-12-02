@@ -210,7 +210,7 @@ public class ProgramTests
         // Assert: the usage names paths and every lint option, and the banner is printed
         Assert.Equal(0, exitCode);
         Assert.Contains("[options] [paths...]", sandbox.Output);
-        foreach (var option in new[] { "--config", "--config-data", "--format", "--strict", "--no-warnings", "--list-files" })
+        foreach (var option in new[] { "--config", "--config-data", "--format", "--strict", "--no-warnings", "--list-files", "--fix", "--dry-run" })
         {
             Assert.Contains(option, sandbox.Output);
         }
@@ -244,6 +244,75 @@ public class ProgramTests
 
         // Assert: the exit code is the one of the lint outcome
         Assert.Equal(expected, exitCode);
+    }
+
+    /// <summary>
+    ///     Test that Main returns the fix exit codes: 0 when nothing remains, 1 for a dry run that would change a
+    ///     file or for a problem that remains, 2 for warnings that remain with strict mode.
+    /// </summary>
+    /// <param name="content">The text of the file to fix.</param>
+    /// <param name="args">The extra arguments.</param>
+    /// <param name="expected">The expected exit code.</param>
+    /// <param name="expectedContent">The text of the file after the run.</param>
+    [Theory]
+    [InlineData(LintSandbox.CleanYaml, "", 0, LintSandbox.CleanYaml)]
+    [InlineData(LintSandbox.TrailingSpacesYaml, "", 0, LintSandbox.CleanYaml)]
+    [InlineData(LintSandbox.TrailingSpacesYaml, "--dry-run", 1, LintSandbox.TrailingSpacesYaml)]
+    public void Program_Main_FixFile_ReturnsFixExitCode(string content, string args, int expected, string expectedContent)
+    {
+        // Arrange: a file and a configuration
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        var path = sandbox.Write("a.yaml", content);
+        string[] arguments = args.Length == 0 ? ["--fix", "a.yaml"] : ["--fix", args, "a.yaml"];
+
+        // Act: execute the operation being tested
+        var exitCode = Program.Main(arguments);
+
+        // Assert: the exit code is the one of the fix outcome, and the file is as the mode requires
+        Assert.Equal(expected, exitCode);
+        Assert.Equal(expectedContent, File.ReadAllText(path));
+    }
+
+    /// <summary>
+    ///     Test that Main returns 1 after a fix when a problem remains that no fix repairs.
+    /// </summary>
+    [Fact]
+    public void Program_Main_FixFileWithRemainingError_ReturnsOne()
+    {
+        // Arrange: an anchor that is too long to wrap, and a problem that a fix repairs
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\n");
+        var path = sandbox.Write("a.yaml", "---\nkey: value\u0020\nother: &" + new string('a', 96) + " 1\n");
+
+        // Act: execute the operation being tested
+        var exitCode = Program.Main(["--fix", "a.yaml"]);
+
+        // Assert: the long line remains and fails the run, and the fixable problem is fixed
+        Assert.Equal(1, exitCode);
+        Assert.Equal("---\nkey: value\nother: &" + new string('a', 96) + " 1\n", File.ReadAllText(path));
+    }
+
+    /// <summary>
+    ///     Test that a fix run with a canceled token reports the cancellation and does not change the file.
+    /// </summary>
+    [Fact]
+    public void Program_RunWithCancellation_CanceledFixRun_ReportsFixCancellationAndKeepsFile()
+    {
+        // Arrange: a file with a problem, and a token canceled the way Ctrl+C cancels it
+        using var sandbox = new LintSandbox();
+        var path = sandbox.Write("a.yaml", LintSandbox.TrailingSpacesYaml);
+        using var context = Context.Create(["--fix", "a.yaml"]);
+        using var cancellation = new CancellationTokenSource();
+        Program.RequestCancellation(cancellation, _ => { });
+
+        // Act: run the program with that token
+        Program.RunWithCancellation(context, cancellation.Token);
+
+        // Assert: the cancellation is reported as the fix run's, the run failed, and the file is as it was
+        Assert.Equal(1, context.ExitCode);
+        Assert.Contains("The fix run was canceled.", sandbox.Error);
+        Assert.Equal(LintSandbox.TrailingSpacesYaml, File.ReadAllText(path));
     }
 
     /// <summary>
