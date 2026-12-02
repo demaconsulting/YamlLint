@@ -257,14 +257,14 @@ disabled, ignored for the file, or switched off by a `# yamllint` directive does
 | `comments`, `comments-indentation` | yes | Missing spaces are added; comments are re-indented |
 | `line-length` | partial | Wraps comments, scalars, and flow collections; see the details below |
 | `indentation` | no | Not yet fixable; the problems are reported and left |
-| `truthy` | yes | `yes`, `On`, and `off` become `true`, `true`, and `false` (the first allowed word with the same meaning) |
-| `octal-values` | partial | `010` becomes `8`, and `0o10` becomes `'0o10'`, the values that YAML 1.1 loads; not in a `%YAML 1.2` document |
-| `float-values` | partial | `.5` becomes `0.5` and `1.0e-3` becomes `0.001`; `.nan`, `.inf`, and numbers that YAML 1.1 reads as text are left |
+| `truthy` | yes | `yes`, `On`, and `off` become `true`, `true`, and `false` (the first allowed word) |
+| `octal-values` | partial | `010` becomes `8`, `0o10` becomes `'0o10'`; `%YAML 1.2` documents are left |
+| `float-values` | partial | `.5` becomes `0.5`, `1.0e-3` becomes `0.001`; `.nan` and `.inf` are left |
 | `empty-values` | partial | `null` is written after the colon or hyphen; the key of `{key:}` is left |
-| `key-duplicates` | partial | The last entry of a repeated key is kept and the entries before it are removed; merge keys are left |
-| `key-ordering` | partial | The entries of a mapping are sorted with their comments; the order of keys is the one change to the data |
-| `quoted-strings` | partial | Quotes are added, changed, or removed with the value kept; values that the allowed quotes cannot hold are left |
-| `anchors` | partial | A repeated anchor is renamed with its aliases and an unused anchor is removed; undeclared aliases are left |
+| `key-duplicates` | partial | The last entry of a repeated key is kept, earlier ones are removed; merge keys are left |
+| `key-ordering` | partial | Entries are sorted with their comments; only the order of the keys changes |
+| `quoted-strings` | partial | Quotes are added, changed, or removed, keeping the value; some values are left |
+| `anchors` | partial | Repeated anchors are renamed with their aliases, unused ones removed; undeclared aliases stay |
 
 For `line-length`, comments are re-wrapped, scalars are wrapped at spaces, flow collections are split after commas,
 and a value that cannot be wrapped is rewritten as a double-quoted scalar; long keys, aliases, and comments that are

@@ -636,7 +636,7 @@ public class AnchorsRuleTests
     [Theory]
     [InlineData("a: *x\n", "forbid-undeclared-aliases")]
     [InlineData("a: &é 1\n", "forbid-unused-anchors")]
-    [InlineData("a: &an:chor 1\n", "forbid-unused-anchors")]
+    [InlineData("a: &a:b 1\n", "forbid-unused-anchors")]
     [InlineData("a: &é 1\nb: &é 2\n", "forbid-duplicated-anchors")]
     [InlineData("&x : a\n", "forbid-unused-anchors")]
     public void AnchorsRule_Fix_ProblemWithoutFix_StaysReported(string text, string option)

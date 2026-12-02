@@ -181,14 +181,14 @@ These rules have a fix (the help card of each rule says exactly what is left):
 | `comments` | yes | Adds the space after `#` and the spaces in front of a comment |
 | `comments-indentation` | yes | Indents the comment like the content after it, or before it when that is nearer |
 | `line-length` | partial | See below |
-| `truthy` | yes | Writes `true` or `false` for `yes`, `On`, `off`, and the like (or the first allowed word with that meaning) |
-| `octal-values` | partial | Writes `010` as `8` and `0o10` as `'0o10'`, the values that YAML 1.1 loads; not in a `%YAML 1.2` document |
-| `float-values` | partial | Writes `.5` as `0.5` and `1.0e-3` as `0.001`; `.nan`, `.inf`, and numbers that YAML 1.1 reads as text stay |
+| `truthy` | yes | Writes `true` or `false` for `yes`, `On`, `off`, and the like (the first allowed word) |
+| `octal-values` | partial | Writes `010` as `8` and `0o10` as `'0o10'`; `%YAML 1.2` documents stay |
+| `float-values` | partial | Writes `.5` as `0.5` and `1.0e-3` as `0.001`; `.nan` and `.inf` stay |
 | `empty-values` | partial | Writes `null` after the colon or hyphen; the key of `{key:}` stays |
-| `key-duplicates` | partial | Keeps the last entry of a repeated key and removes the entries before it, with their comments; merge keys stay |
-| `key-ordering` | partial | Sorts the entries of a mapping and keeps each comment with its entry; this changes the order of keys, which a loader does not notice |
-| `quoted-strings` | partial | Adds, changes, or removes quotes and keeps the value; a value that the allowed quotes cannot hold stays |
-| `anchors` | partial | Renames a repeated anchor with its aliases and removes an unused anchor; an undeclared alias stays |
+| `key-duplicates` | partial | Keeps the last entry of a repeated key and removes earlier ones; merge keys stay |
+| `key-ordering` | partial | Sorts the entries of a mapping with their comments; only the key order changes |
+| `quoted-strings` | partial | Adds, changes, or removes quotes and keeps the value; some values stay |
+| `anchors` | partial | Renames a repeated anchor and its aliases, removes an unused one; undeclared aliases stay |
 
 For `line-length` only the lines over the limit change. A comment on a line of its own is re-wrapped (its
 indentation and number signs stay, a bare `#` ends a paragraph, and lists, URLs, directives, and commented-out YAML
