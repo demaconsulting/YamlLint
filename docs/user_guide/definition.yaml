@@ -6,6 +6,16 @@ resource-path:
 input-files:
   - docs/user_guide/title.txt
   - docs/user_guide/introduction.md
+  - docs/user_guide/installation.md
+  - docs/user_guide/usage.md
+  - docs/user_guide/configuration.md
+  - docs/user_guide/rules.md
+  - docs/user_guide/fixing.md
+  - docs/user_guide/library.md
+  - docs/user_guide/ai-agents.md
+  - docs/user_guide/migrating-from-python-yamllint.md
+  - docs/user_guide/examples.md
+  - docs/user_guide/continuous-compliance.md
 template: template.html
 table-of-contents: true
 number-sections: true

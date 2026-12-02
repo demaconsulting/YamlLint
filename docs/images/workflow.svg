@@ -30,7 +30,7 @@
     <rect x="260" y="0" width="230" height="306" rx="12" fill="#fef3c7" stroke="#d97706" stroke-width="2"/>
     <text x="375" y="30" font-size="16" font-weight="600" fill="#92400e" text-anchor="middle">2. Run yamllint</text>
     <rect x="274" y="46" width="202" height="54" rx="6" fill="#ffffff" stroke="#d97706"/>
-    <text x="375" y="68" font-size="14" font-weight="600" font-family="Consolas, monospace" fill="#92400e" text-anchor="middle">yamllint [paths]</text>
+    <text x="375" y="68" font-size="14" font-weight="600" font-family="Consolas, monospace" fill="#92400e" text-anchor="middle">yamllint [--fix] [paths]</text>
     <text x="375" y="88" font-size="12" fill="#92400e" text-anchor="middle">files and folders; default .</text>
     <rect x="274" y="110" width="202" height="54" rx="6" fill="#ffffff" stroke="#d97706"/>
     <text x="375" y="132" font-size="14" font-weight="600" font-family="Consolas, monospace" fill="#92400e" text-anchor="middle">-c, -d</text>
@@ -65,7 +65,7 @@
     <text x="895" y="30" font-size="16" font-weight="600" fill="#14532d" text-anchor="middle">4. Use them</text>
     <rect x="794" y="46" width="202" height="54" rx="6" fill="#ffffff" stroke="#16a34a"/>
     <text x="895" y="68" font-size="14" font-weight="600" fill="#14532d" text-anchor="middle">Fix the files</text>
-    <text x="895" y="88" font-size="12" fill="#166534" text-anchor="middle">edit by hand or disable a rule</text>
+    <text x="895" y="88" font-size="12" fill="#166534" text-anchor="middle">yamllint --fix, or edit by hand</text>
     <rect x="794" y="110" width="202" height="54" rx="6" fill="#ffffff" stroke="#16a34a"/>
     <text x="895" y="132" font-size="14" font-weight="600" fill="#14532d" text-anchor="middle">CI quality gate</text>
     <text x="895" y="152" font-size="12" fill="#166534" text-anchor="middle">a non-zero exit fails the job</text>
