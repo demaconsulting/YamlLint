@@ -50,7 +50,8 @@ internal static class CommentWords
         var words = new List<string>();
         try
         {
-            var scanner = new Scanner(new StringReader(text), skipComments: false);
+            using var reader = new StringReader(text);
+            var scanner = new Scanner(reader, skipComments: false);
             while (scanner.MoveNext())
             {
                 if (scanner.Current is Comment comment)

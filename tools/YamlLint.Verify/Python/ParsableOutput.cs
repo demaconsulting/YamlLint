@@ -70,9 +70,8 @@ internal static partial class ParsableOutput
         ArgumentNullException.ThrowIfNull(output);
         var problems = new List<TheirProblem>();
         var stray = new List<string>();
-        foreach (var raw in output.Split('\n'))
+        foreach (var line in output.Split('\n').Select(raw => raw.TrimEnd('\r')))
         {
-            var line = raw.TrimEnd('\r');
             if (line.Length == 0)
             {
                 continue;
