@@ -49,14 +49,17 @@ extended file is loaded the same way, with its own errors collected separately a
 extending file.
 
 **Rules**: `rules` must be a mapping (an empty `rules:` is accepted). Each key must be one of the 23 rule names; an
-unknown name is an error at the key whose message suggests the closest name within an edit distance of two and
-points to `yamllint help rules`. A value is `enable`, `disable`, or a mapping; anything else is an error at the
-value. In a mapping, `level` must be `error` or `warning`, `ignore` and `ignore-from-file` are the rule's ignored
-paths (never both), and every other key is an option. An option value is converted by style and spelling: a
-quoted scalar is text; an unquoted `true` or `false` is a boolean; an unquoted whole number is an integer
-(a number outside the range of an integer stays text, so the rule reports it); another unquoted scalar is text; a
-sequence of scalars is a list; null, a mapping, and a sequence with a non-scalar are errors. Each converted value
-records the line and column where it was written.
+unknown name is an error at the key whose message suggests the closest name within an edit distance of two and points to
+`yamllint help rules`. A value is `enable`, `disable`, or a mapping; anything else is an error at the value. In a
+mapping, `level` must be `error` or `warning`, `ignore` and `ignore-from-file` are the rule's ignored paths (never
+both), and every other key is an option. An option value is converted by style and spelling: a quoted scalar is text; an
+unquoted word that YAML 1.1 reads as a boolean (`true`, `false`, `yes`, `no`, `on`, `off`, each in lower case, with a
+capital letter, or in upper case) is a boolean, as in yamllint, which loads its configuration with YAML 1.1; an unquoted
+whole number is an integer (a number outside the range of an integer stays text, so the rule reports it); another
+unquoted scalar is text; a sequence of scalars is a list; null, a mapping, and a sequence with a non-scalar are errors.
+Every list option of yamllint holds text, so an item of a list that is an unquoted boolean word or number is an error at
+the item that names the option and shows the quoted spelling (`'on'`). Each converted value records the line and column
+where it was written.
 
 **Option validation**: after the mapping of a rule is read, `RuleCatalog.Create(id, options)` is called. For an
 implemented rule it returns every option problem (unknown option, wrong type, out of range, wrong choice), and the
@@ -69,12 +72,12 @@ path or a list of paths, read relative to the base directory of the file, each f
 unreadable file is reported at its own item. A mapping that gives both forms is an error at the key that comes
 second in the file, whichever form that is. `yaml-files` must be a list of strings. `locale` must be text.
 
-**Text values**: wherever a setting needs text (an ignore pattern or block, an ignore file path, a `yaml-files`
-pattern, and `locale`), the node must be a scalar that is text: a quoted, literal, or folded scalar always is, and an
-unquoted scalar is text unless YAML would read it as null, a boolean (`true` or `false`), or a number (an integer, a
-floating-point number, `.inf`, `.nan`, or a hexadecimal or octal integer). An unquoted `locale: true` or a
-`yaml-files` item `1` is therefore a shape error at the node, with the message of the setting, instead of being
-read as the text `true` or `1`. Quote the value to use such text.
+**Text values**: wherever a setting needs text (an ignore pattern or block, an ignore file path, a `yaml-files` pattern,
+and `locale`), the node must be a scalar that is text: a quoted, literal, or folded scalar always is, and an unquoted
+scalar is text unless YAML would read it as null, a YAML 1.1 boolean (`true`, `on`, `no`, and the like), or a number (an
+integer, a floating-point number, `.inf`, `.nan`, or a hexadecimal or octal integer). An unquoted `locale: true` or a
+`yaml-files` item `1` is therefore a shape error at the node, with the message of the setting, instead of being read as
+the text `true` or `1`. Quote the value to use such text.
 
 **Error order**: the errors of a file are sorted by line and column (stably), followed by the errors of the files
 that it extends in the order in which they were reached. A configuration with any error returns no settings.

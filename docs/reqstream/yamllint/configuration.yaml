@@ -235,6 +235,7 @@ sections:
               - YamlLint-SettingsLoader-IgnoreFileUnreadable
               - YamlLint-SettingsLoader-YamlFilesShape
               - YamlLint-SettingsLoader-TextValuesOnly
+              - YamlLint-SettingsLoader-QuotedListItems
               - YamlLint-SettingsLoader-OptionValueShape
             tests:
               - ConfigurationSubsystem_InvalidValues_AreReportedTogether

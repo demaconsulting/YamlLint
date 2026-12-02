@@ -202,9 +202,12 @@ public static partial class SettingsLoader
     ///     Converts the YAML value of an option to an option value.
     /// </summary>
     /// <remarks>
-    ///     An unquoted <c>true</c> or <c>false</c> is a boolean, an unquoted whole number is an integer, a
-    ///     sequence of scalars is a list, and everything else that is a scalar is text; the rule that owns the
-    ///     option decides whether the kind is acceptable. A quoted scalar is always text.
+    ///     An unquoted word that YAML 1.1 reads as a boolean (<c>true</c>, <c>false</c>, <c>yes</c>, <c>no</c>,
+    ///     <c>on</c>, <c>off</c>, in three spellings of case) is a boolean, an unquoted whole number is an
+    ///     integer, a sequence of scalars is a list, and everything else that is a scalar is text; the rule that
+    ///     owns the option decides whether the kind is acceptable. A quoted scalar is always text. Every list
+    ///     option holds text, so an unquoted boolean or number in a list is an error that asks for quotes, as in
+    ///     yamllint, which loads its configuration with YAML 1.1.
     /// </remarks>
     /// <param name="id">The rule name.</param>
     /// <param name="name">The option name.</param>
@@ -214,6 +217,12 @@ public static partial class SettingsLoader
     /// <returns>The value with its position, or <see langword="null"/> when the YAML value cannot be an option value.</returns>
     private static OptionValue? TryReadOption(string id, string name, YamlNode value, LoadContext context, List<SettingsDiagnostic> own)
     {
+        if (value is YamlSequenceNode items && FirstTypedItem(items) is { } typed)
+        {
+            own.Add(At(TypedListItemMessage(id, name, typed), typed.Start, context.SourceName));
+            return null;
+        }
+
         var converted = value switch
         {
             YamlScalarNode scalar when !IsNull(scalar) => ConvertScalar(scalar),
@@ -232,6 +241,29 @@ public static partial class SettingsLoader
     }
 
     /// <summary>
+    ///     Finds the first item of a list option that is an unquoted boolean or number.
+    /// </summary>
+    /// <param name="items">The sequence.</param>
+    /// <returns>The scalar, or <see langword="null"/> when every item is text or not a scalar.</returns>
+    private static YamlScalarNode? FirstTypedItem(YamlSequenceNode items) =>
+        items.Children.OfType<YamlScalarNode>().FirstOrDefault(item => !IsNull(item) && !IsText(item));
+
+    /// <summary>
+    ///     Builds the message about an unquoted boolean or number in a list option.
+    /// </summary>
+    /// <param name="id">The rule name.</param>
+    /// <param name="name">The option name.</param>
+    /// <param name="item">The scalar.</param>
+    /// <returns>The message that tells the user to quote the value.</returns>
+    private static string TypedListItemMessage(string id, string name, YamlScalarNode item)
+    {
+        var text = item.Value ?? string.Empty;
+        var kind = IsYaml11Boolean(text) ? "a boolean in YAML 1.1" : "a number or other non-text value";
+        return $"option \"{name}\" of rule \"{id}\" must be a list of text values, but unquoted {text} is {kind}; " +
+               $"write it quoted, as '{text}'";
+    }
+
+    /// <summary>
     ///     Converts a scalar to a boolean, integer, or text option value by its style and spelling.
     /// </summary>
     /// <param name="scalar">The scalar; not YAML null.</param>
@@ -246,8 +278,7 @@ public static partial class SettingsLoader
 
         return text switch
         {
-            "true" or "True" or "TRUE" => OptionValue.Boolean(true),
-            "false" or "False" or "FALSE" => OptionValue.Boolean(false),
+            _ when TryReadYaml11Boolean(text, out var flag) => OptionValue.Boolean(flag),
             _ when int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var number) => OptionValue.Integer(number),
             _ => OptionValue.Text(text)
         };

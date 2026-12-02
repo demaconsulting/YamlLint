@@ -306,10 +306,10 @@ differences that are known, and accepted, are these, each with its cause.
   scanner of YamlDotNet reads an empty key, so `indentation` has nothing to report.
 - **Several findings at the position of the syntax problem.** The library drops the first in the sorted order, and
   yamllint the first it generated; the number of findings is the same.
-- **The words in `truthy: allowed-values`.** yamllint reads an unquoted `[true, false]` as booleans and rejects the
-  configuration, because only the 18 words as text are valid. This library reads the text of each item whether it is
-  quoted or not, so an unquoted list is accepted. A word that is not one of the 18 is an error in both, with different
-  wording of the message.
+- **The words in `truthy: allowed-values`.** An unquoted `[true, false]` or `[on, off]` is a configuration error, as in
+  yamllint, because the YAML 1.1 loader of yamllint reads the words as booleans and only the 18 words as text are
+  valid. The message of this library names the item and asks for quotes. A word that is not one of the 18 is an error
+  in both, with different wording of the message.
 - **`{key:}` and `[key:]`.** The YAML scanner of YamlDotNet reads the colon directly before the closing brace or bracket
   as the last character of a plain key, where PyYAML reads the value indicator. `PlainScalarScanner` gives such a key
   without the colon, so the rules for truthy, octal, and float values check the key itself, and `EmptyValuesRule` treats
