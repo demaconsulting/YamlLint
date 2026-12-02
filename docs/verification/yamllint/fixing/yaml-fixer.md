@@ -68,7 +68,7 @@ paragraph of long comments, and scalars whose whitespace or blank lines are part
 `FixStability_CommentsOfWrongIndentation_AreFixedInOnePass`,
 `FixStability_TrailingCommaInFlowCollection_ConvergesAndStays`, `FixStability_LongCommentParagraph_IsWrappedOnce`,
 `FixStability_CommentsWithUrlsListsAndCode_AreWrappedAndStable`,
-`FixStability_BlockScalarsWithSpacesAndBlankLines_AreWrittenOnceAndStay`, and
+`FixStability_BlockScalarsWithSpacesAndBlankLines_AreLeftAndStay`, and
 `YamlFixer_FixText_BlankLinesInsideBlockScalar_AreWrittenAsEscapes`.
 
 **Refused fixes**: A fix that changes the data is refused with a reason, and the other fixes of the text are applied.

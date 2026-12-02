@@ -137,7 +137,7 @@ sections:
                   - FixStability_TrailingCommaInFlowCollection_ConvergesAndStays
                   - FixStability_LongCommentParagraph_IsWrappedOnce
                   - FixStability_CommentsWithUrlsListsAndCode_AreWrappedAndStable
-                  - FixStability_BlockScalarsWithSpacesAndBlankLines_AreWrittenOnceAndStay
+                  - FixStability_BlockScalarsWithSpacesAndBlankLines_AreLeftAndStay
                   - YamlFixer_FixText_BlankLinesInsideBlockScalar_AreWrittenAsEscapes
 
               - id: YamlLint-YamlFixer-TextRefusedOthers
