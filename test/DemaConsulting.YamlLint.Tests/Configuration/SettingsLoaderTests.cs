@@ -563,6 +563,22 @@ public class SettingsLoaderTests
     }
 
     /// <summary>
+    ///     Validates that an unquoted number in a list for an option that is not a list option gets the type error
+    ///     of its rule and not the request to quote the item.
+    /// </summary>
+    [Fact]
+    public void SettingsLoader_Parse_ListForANonListOption_GetsTheTypeErrorNotTheQuotingError()
+    {
+        // Arrange and act: a list with an unquoted number for an integer option
+        var diagnostic = Assert.Single(Fail("rules:\n  colons:\n    max-spaces-after: [1]\n"));
+
+        // Assert: the rule reports the kind that it expects, and nothing asks for quotes
+        Assert.Multiple(
+            () => Assert.Contains("max-spaces-after", diagnostic.Message, StringComparison.Ordinal),
+            () => Assert.DoesNotContain("write it quoted", diagnostic.Message, StringComparison.Ordinal));
+    }
+
+    /// <summary>
     ///     Validates that the same words are accepted in a list option when they are quoted.
     /// </summary>
     [Fact]

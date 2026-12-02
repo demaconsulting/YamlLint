@@ -53,6 +53,12 @@ public static partial class SettingsLoader
     private const int MaxSuggestionDistance = 2;
 
     /// <summary>
+    ///     The names of the options that hold a list of text values, whose unquoted booleans and numbers are errors.
+    /// </summary>
+    private static readonly HashSet<string> ListOptionNames =
+        new(["allowed-values", "ignored-keys", "extra-required", "extra-allowed"], StringComparer.Ordinal);
+
+    /// <summary>
     ///     Reads the value of the <c>rules</c> key.
     /// </summary>
     /// <param name="value">The value node.</param>
@@ -205,9 +211,11 @@ public static partial class SettingsLoader
     ///     An unquoted word that YAML 1.1 reads as a boolean (<c>true</c>, <c>false</c>, <c>yes</c>, <c>no</c>,
     ///     <c>on</c>, <c>off</c>, in three spellings of case) is a boolean, an unquoted whole number is an
     ///     integer, a sequence of scalars is a list, and everything else that is a scalar is text; the rule that
-    ///     owns the option decides whether the kind is acceptable. A quoted scalar is always text. Every list
-    ///     option holds text, so an unquoted boolean or number in a list is an error that asks for quotes, as in
-    ///     yamllint, which loads its configuration with YAML 1.1.
+    ///     owns the option decides whether the kind is acceptable. A quoted scalar is always text. The options that
+    ///     hold a list of text (<c>allowed-values</c>, <c>ignored-keys</c>, <c>extra-required</c>, and
+    ///     <c>extra-allowed</c>) ask for quotes around an unquoted boolean or number in the list, as yamllint does,
+    ///     which loads its configuration with YAML 1.1; any other option with a list is left to its rule, which
+    ///     reports the kind that it expects.
     /// </remarks>
     /// <param name="id">The rule name.</param>
     /// <param name="name">The option name.</param>
@@ -217,7 +225,7 @@ public static partial class SettingsLoader
     /// <returns>The value with its position, or <see langword="null"/> when the YAML value cannot be an option value.</returns>
     private static OptionValue? TryReadOption(string id, string name, YamlNode value, LoadContext context, List<SettingsDiagnostic> own)
     {
-        if (value is YamlSequenceNode items && FirstTypedItem(items) is { } typed)
+        if (value is YamlSequenceNode items && ListOptionNames.Contains(name) && FirstTypedItem(items) is { } typed)
         {
             own.Add(At(TypedListItemMessage(id, name, typed), typed.Start, context.SourceName));
             return null;

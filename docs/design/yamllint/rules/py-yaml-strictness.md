@@ -51,7 +51,9 @@ the earliest problem (the first one wins a tie, the more specific checks run fir
 
 **FindParserFailure(document)**: Returns the first failure that the parser of PyYAML reports for the tokens of the
 document, or `null`. The parser works on the tokens and does not stop the token view of the rules, because yamllint
-runs its token rules over the scanner tokens only. The checks:
+runs its token rules over the scanner tokens only. After a failure of the scanner, when the last token of the cut stream
+starts a possible key (a scalar, an alias, an anchor, a tag, or a flow collection start), a failure at or after that key
+is dropped, because PyYAML holds the key back and meets the failure of its scanner first. The checks:
 
 - *Document markers.* A document end marker as the first token has no content (`expected the node content, but found
   '<document end>'`). Content after a document end marker, or after a directive (a token, or one that the reader skips,
@@ -60,7 +62,9 @@ runs its token rules over the scanner tokens only. The checks:
 - *Top-level block scalar.* A block scalar that is the whole document (only tags and anchors with valid names before it)
   and whose first content line starts in column 1 is a failure at that line (the first line that is not a comment when
   the content starts with comment lines in column 1), because PyYAML ends the scalar before it. A scalar with an
-  indentation indicator, a line that is a document marker, and an indented first line are left alone.
+  indentation indicator (a digit right after the `|` or `>`, before or after a chomping sign), a line that is a
+  document marker, and an indented first line are left alone; a digit elsewhere in the header, in an anchor or tag
+  name for example, is not an indicator.
 - *Colons in a block mapping.* The unit counts the keys of each open block mapping. A colon without a key (the reader
   gives an empty simple key, or none) and a second colon for one key are failures at the colon with
   `expected <block end>, but found ':'`.

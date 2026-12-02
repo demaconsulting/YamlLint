@@ -464,7 +464,7 @@ public static partial class SettingsLoader
     }
 
     /// <summary>
-    ///     Determines whether the text of an unquoted scalar is one of the 22 spellings that a YAML 1.1 loader
+    ///     Determines whether the text of an unquoted scalar is one of the 18 spellings that a YAML 1.1 loader
     ///     (the one yamllint reads its configuration with) reads as a boolean.
     /// </summary>
     /// <param name="text">The text of the scalar.</param>

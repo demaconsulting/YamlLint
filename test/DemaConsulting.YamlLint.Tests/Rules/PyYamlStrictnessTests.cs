@@ -236,6 +236,8 @@ public class PyYamlStrictnessTests
     [InlineData("--- |\nfoo\n", 2, 1)]
     [InlineData("--- |\n# c\n  x\n", 3, 3)]
     [InlineData("--- >\n\n\nfoo\n", 4, 1)]
+    [InlineData("--- &a1 |\nfoo\n", 2, 1)]
+    [InlineData("--- !t1 >\nfoo\n", 2, 1)]
     public void PyYamlStrictness_FindParserFailure_TopLevelBlockScalarNotIndented_ReportsTheFirstLine(string text, int line, int column)
     {
         // Arrange: a block scalar that is the whole document, with content in column 1
@@ -265,6 +267,9 @@ public class PyYamlStrictnessTests
     /// </summary>
     [Theory]
     [InlineData("--- |\n  ok\n")]
+    [InlineData("--- |2\n  ok\n")]
+    [InlineData("--- |-2\n  ok\n")]
+    [InlineData("--- >2+\n  ok\n")]
     [InlineData("|\n  ok\n")]
     [InlineData("--- |\n--- ab\n")]
     [InlineData("a: |\n  ok\n")]

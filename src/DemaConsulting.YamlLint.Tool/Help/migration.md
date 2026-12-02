@@ -16,9 +16,11 @@ see-also:
   - command-line
 ---
 This tool replaces the Python programs `yamllint` and `yamlfix` in a
-repository. Both programs use the command name `yamllint`, so remove the
-Python one (`pip uninstall yamllint yamlfix`) or call this tool with
-`dotnet yamllint`.
+repository. The Python `yamllint` package installs the command `yamllint`, as
+does this tool, but `yamlfix` is a separate program with its own command. So
+that the two `yamllint` commands do not clash, remove the Python linter
+(`pip uninstall yamllint`; add `yamlfix` if you drop it too) or call this tool
+explicitly with `dotnet yamllint`.
 
 **Your configuration is read as it is.** `.yamllint`, `.yamllint.yaml`, and
 `.yamllint.yml` are found the same way, with the same keys, the same 23 rule

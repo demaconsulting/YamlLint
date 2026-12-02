@@ -112,11 +112,46 @@ internal static class PyYamlStrictness
     {
         ArgumentNullException.ThrowIfNull(document);
 
+        // After a failure of the scanner the stream is cut where PyYAML stopped. The last token may start a possible
+        // key that the scanner of PyYAML has not resolved: it holds the key and the tokens behind it back, and meets
+        // the failure before the parser can judge them, so a failure of the parser there is not one
         var tokens = document.Tokens.Tokens;
         var best = FindDocumentMarkerFailure(document, tokens);
         best = Earlier(best, FindTopLevelScalarFailure(document, tokens, scannerLevel: false));
         best = Earlier(best, FindCollectionFailure(document, tokens));
+        if (best is { } found && document.Tokens.Failure is not null && found.Index >= PendingKeyStart(tokens))
+        {
+            best = null;
+        }
+
         return ToFailure(document, best);
+    }
+
+    /// <summary>
+    ///     Finds where the possible simple key that is still open at the end of a cut token stream starts.
+    /// </summary>
+    /// <param name="tokens">The tokens of a document whose stream was cut at a failure of the scanner.</param>
+    /// <returns>
+    ///     The offset where the key starts, including the tags and anchors before it, or <see cref="int.MaxValue"/>
+    ///     when the last token cannot start a key or closes one.
+    /// </returns>
+    private static int PendingKeyStart(IReadOnlyList<SourceToken> tokens)
+    {
+        var last = tokens.Count - 1;
+        if (last < 0 || tokens[last].Kind is not (TokenKind.Scalar or TokenKind.Alias or TokenKind.Anchor or TokenKind.Tag
+            or TokenKind.FlowSequenceStart or TokenKind.FlowMappingStart))
+        {
+            return int.MaxValue;
+        }
+
+        // Anchors and tags go with the node, so the key starts at the first of them
+        var first = last;
+        while (first > 0 && tokens[first - 1].Kind is TokenKind.Anchor or TokenKind.Tag)
+        {
+            first--;
+        }
+
+        return tokens[first].Start.Index;
     }
 
     /// <summary>
@@ -569,6 +604,32 @@ internal static class PyYamlStrictness
         && (line.Length == 3 || line[3] is ' ' or '\t');
 
     /// <summary>
+    ///     Determines whether the header of a block scalar has an indentation indicator.
+    /// </summary>
+    /// <remarks>
+    ///     The indicator is the digit that follows the <c>|</c> or <c>&gt;</c>, before or after a chomping sign; a digit
+    ///     elsewhere in the header (in an anchor name, for example) is not one.
+    /// </remarks>
+    /// <param name="text">The text of the document.</param>
+    /// <param name="start">The offset of the block scalar token, which is its <c>|</c> or <c>&gt;</c>.</param>
+    /// <returns><see langword="true"/> when a digit follows the style indicator, with an optional chomping sign in between.</returns>
+    private static bool HasIndentationIndicator(string text, int start)
+    {
+        if (start < 0 || start >= text.Length || text[start] is not ('|' or '>'))
+        {
+            return false;
+        }
+
+        var next = start + 1;
+        if (next < text.Length && text[next] is '+' or '-')
+        {
+            next++;
+        }
+
+        return next < text.Length && char.IsAsciiDigit(text[next]);
+    }
+
+    /// <summary>
     ///     Finds the offset where PyYAML meets the text that a top-level block scalar leaves behind.
     /// </summary>
     /// <param name="document">The document.</param>
@@ -581,9 +642,7 @@ internal static class PyYamlStrictness
     private static int FirstUnindentedLine(SourceDocument document, SourceToken scalar)
     {
         var lines = document.Lines;
-        var header = lines[scalar.Start.Line - 1].Text;
-        var comment = header.IndexOf('#');
-        if ((comment >= 0 ? header[..comment] : header).Any(char.IsAsciiDigit))
+        if (HasIndentationIndicator(document.Text, scalar.Start.Index))
         {
             return -1;
         }

@@ -150,11 +150,17 @@ public class SyntaxCheckerTests
     /// <summary>
     ///     Validates that a tab after a flow sequence, and a bare document after a document end marker, which the YAML
     ///     reader accepts and yamllint reports as syntax errors, are reported with the position and the reason that
-    ///     yamllint gives (the two cases of the bug report).
+    ///     yamllint gives (the two cases of the bug report). A tab after a document end marker is judged as PyYAML
+    ///     does: the parser meets a key that is complete before the tab first, but the scanner meets the tab first
+    ///     when it holds back a possible key.
     /// </summary>
     [Theory]
     [InlineData("[ots]\t\n", 1, 6, "syntax error: found character '\\t' that cannot start any token")]
     [InlineData("a: [ots]\t\n", 1, 9, "syntax error: found character '\\t' that cannot start any token")]
+    [InlineData("a: 1\n...\nb\t: 2\n", 3, 2, "syntax error: found character '\\t' that cannot start any token")]
+    [InlineData("a\n...\nb\t\n", 3, 2, "syntax error: found character '\\t' that cannot start any token")]
+    [InlineData("a: 1\n...\nb:\t2\n", 3, 1, "syntax error: expected '<document start>', but found '<block mapping start>'")]
+    [InlineData("a: 1\n...\nb: [x\t]\n", 3, 1, "syntax error: expected '<document start>', but found '<block mapping start>'")]
     [InlineData("---\nscalar\n...\nkey: value\n", 4, 1, "syntax error: expected '<document start>', but found '<block mapping start>'")]
     [InlineData("a: 1\n...\nb: 2\n", 3, 1, "syntax error: expected '<document start>', but found '<block mapping start>'")]
     [InlineData("a\n...\nb\n", 3, 1, "syntax error: expected '<document start>', but found '<scalar>'")]
