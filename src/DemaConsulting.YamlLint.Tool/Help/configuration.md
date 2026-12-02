@@ -1,7 +1,8 @@
 ---
 title: Configuration
-summary: Where the configuration file goes, its keys, presets, and error messages.
+summary: Configuration file, keys, gitignore-style ignore, presets, and errors.
 aliases:
+  - gitignore
   - config
   - configuration-file
   - settings

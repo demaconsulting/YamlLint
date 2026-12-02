@@ -19,6 +19,7 @@ see-also:
   - rules
   - fixing
   - output-formats
+  - migration
   - self-validation
 examples:
   - name: install-local

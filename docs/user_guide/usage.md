@@ -72,12 +72,12 @@ yamllint help getting-started
 yamllint help line-length
 ```
 
-There are 32 topics: `getting-started`, `command-line`, `configuration`, `directives`, `output-formats`, `rules`,
-`syntax`, `fixing`, `self-validation`, and one for each of the 23 rules, named like the rule. Every rule that appears
-in a report has a topic with the rule's name: it says what the rule checks, lists its options with their defaults,
-shows a failing and a corrected example, and explains how to fix the problem. The `rules` topic lists all 23 yamllint
-rules and whether `--fix` fixes them, and `syntax` explains the problem that is reported for YAML that cannot be
-parsed. `--tag rule` lists the rule topics.
+There are 33 topics: `getting-started`, `command-line`, `configuration`, `directives`, `output-formats`, `rules`,
+`syntax`, `fixing`, `migration` (for projects that move from Python yamllint and yamlfix), `self-validation`, and one
+for each of the 23 rules, named like the rule. Every rule that appears in a report has a topic with the rule's name: it
+says what the rule checks, lists its options with their defaults, shows a failing and a corrected example, and explains
+how to fix the problem. The `rules` topic lists all 23 yamllint rules and whether `--fix` fixes them, and `syntax`
+explains the problem that is reported for YAML that cannot be parsed. `--tag rule` lists the rule topics.
 
 Add `--search <words>` to find a topic, `--example <name>` to print one example of a topic, and
 `--json` to get any help answer as JSON. `help` is a command, not an option: it must be the first

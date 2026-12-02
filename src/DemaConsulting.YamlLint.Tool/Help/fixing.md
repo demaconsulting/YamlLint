@@ -9,6 +9,8 @@ tags:
   - reference
 order: 9
 see-also:
+  - migration
+  - new-lines
   - rules
   - command-line
   - output-formats
@@ -56,7 +58,7 @@ examples:
     content: '{{tool}} messy.yaml'
 ---
 `yamllint --fix` repairs the problems that a lint run reports, in the files
-themselves. Without `--fix` the tool changes no file. The file from
+themselves; without it no file changes. The file from
 [[#messy]]
 has five problems, which
 [[#lint-before]]
@@ -71,29 +73,27 @@ prints nothing and exits 0.
 **What the tool promises.**
 
 - It never changes what the YAML loads to. It loads YAML as yamllint does
-  (YAML 1.1: `yes` and `true` are the same value), and after every pass it
-  compares the data of the fixed text with the data before. A fix that would
-  change the data is refused and reported as `not fixed`.
-- A file with a syntax error is never changed; fix the syntax first.
-- Encoding, byte order mark, and line endings are kept. A file is written
-  atomically, and only when its text changed.
-- A disabled rule, a directive (see [[directives]]), an `ignore` pattern, and
-  the options of each rule are honored.
+  (YAML 1.1: `yes` and `true` are the same value) and compares the data after
+  every pass. A fix that would change it is refused (`not fixed`).
+- A file with a syntax error is never changed.
+- Encoding, byte order mark, and line endings (LF or Windows CRLF) are kept,
+  except that the fix of `new-lines` converts them to its type, `unix` by
+  default (see [[new-lines]]). A file is written atomically, if it changed.
+- A disabled rule, a directive ([[directives]]), an `ignore` pattern, and the
+  options of each rule are honored.
 
 **How it works.** The tool lints, applies the fixes that do not overlap,
-checks the data, and lints the result again, until no fix is left or 10 passes
-are done. Each changed file prints `file: fixed N problems (rule count, ...)`,
-then `Fixed N problems in M files.` The problems that remain are reported as in a
-lint run.
+checks the data, and lints again, until no fix is left or 10 passes are done.
+Each changed file prints `file: fixed N problems (rule count, ...)`, then
+`Fixed N problems in M files.` Remaining problems are reported as in lint.
 
 **Dry run.** `--fix --dry-run` prints `would fix` and a unified diff for each
 file that would change, then `Would fix N problems in M files.` It exits 1 when
-a file would change, so CI can fail a build whose files are not fixed.
-`--dry-run` needs `--fix`, and `--fix` cannot be used with `--list-files`.
+a file would change, so CI can check for it. `--dry-run` needs
+`--fix`, which excludes `--list-files`.
 
-**Exit codes** follow the problems that remain, as in a lint run: 1 for an
-error or a failed file, 2 for warnings only with `--strict`, otherwise 0.
+**Exit codes** follow the problems that remain, as in a lint run.
 
-**More.** [[fixing/rules]] tells which rules are fixed and what is left,
-[[fixing/long-lines]] how `line-length` is fixed, and [[fixing/json]] the JSON
+**More.** [[fixing/rules]]: which rules are fixed, and what is left;
+[[fixing/long-lines]]: how `line-length` is fixed; [[fixing/json]]: the JSON
 fields.

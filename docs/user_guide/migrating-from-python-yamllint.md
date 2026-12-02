@@ -4,7 +4,8 @@ YamlLint is a .NET replacement for Python's yamllint, and for yamlfix when it fi
 format, the rule names and options, the messages, and the `# yamllint` directives of yamllint, so a project can move
 without rewriting its configuration. This chapter lists what stays the same, what is different on the command line, how
 `--fix` replaces yamlfix, and the known differences in the checks. Both tools use the command name `yamllint`; see
-*Installation* for how to keep them apart.
+*Installation* for how to keep them apart. The built-in help has a short version of this chapter: `yamllint help
+migration`.
 
 ## What Stays the Same
 
@@ -23,8 +24,9 @@ without rewriting its configuration. This chapter lists what stays the same, wha
 
 ## Command-Line Differences
 
-- **More formats.** `-f json` is added. The `colored` and `auto` formats of yamllint are not supported; `standard` is
-  the default and prints no colors.
+- **Formats.** `-f json` is added. As in yamllint, `-f auto` is the default and chooses `github` under GitHub Actions
+  (`GITHUB_ACTIONS` is `true`), so `-f github` is not needed in a workflow; otherwise it chooses `standard`. There is no
+  `colored` format, so `auto` never colors the output.
 - **No standard input.** The `-` argument that reads YAML from standard input is not supported; pass file or folder
   paths.
 - **Configuration search.** The search for a configuration file does not stop at the home directory, and the
