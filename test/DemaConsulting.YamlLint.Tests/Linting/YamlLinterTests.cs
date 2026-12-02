@@ -672,11 +672,11 @@ public class YamlLinterTests
     }
 
     /// <summary>
-    ///     Validates that trailing spaces inside a block scalar are marked as fixable, because the fix writes the
-    ///     scalar with escapes.
+    ///     Validates that trailing spaces inside a block scalar are marked as not fixable, because they are data and
+    ///     the fix leaves the scalar as it is.
     /// </summary>
     [Fact]
-    public void YamlLinter_LintText_TrailingSpacesInBlockScalar_IsFixable()
+    public void YamlLinter_LintText_TrailingSpacesInBlockScalar_IsNotFixable()
     {
         // Arrange: trailing spaces inside a block scalar, which are data
         var text = Yaml.Lines("a: |", "  keep" + Yaml.Spaces(1));
@@ -684,8 +684,8 @@ public class YamlLinterTests
         // Act: lint
         var problem = Assert.Single(YamlLinter.LintText(text, "a.yaml", new YamlLintSettings().WithRule("trailing-spaces", RuleSettings.Enable())).Problems);
 
-        // Assert: the problem is fixable
-        Assert.True(problem.Fixable);
+        // Assert: the problem is not fixable
+        Assert.False(problem.Fixable);
     }
 
     /// <summary>

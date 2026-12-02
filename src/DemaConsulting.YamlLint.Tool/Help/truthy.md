@@ -105,8 +105,10 @@ order. Columns count characters (Unicode code points).
 **Valid values.** `allowed-values` is a list. Each item must be one of the
 18 words `YES`, `Yes`, `yes`, `NO`, `No`, `no`, `TRUE`, `True`, `true`,
 `FALSE`, `False`, `false`, `ON`, `On`, `on`, `OFF`, `Off`, and `off`; quote
-the items (`'on'`) so that a YAML loader reads text. An item that is not one
-of the 18 words, or a value that is not a list, is an error. `check-keys` is
+the items (`'on'`, `'true'`) so that a YAML loader reads text: as in the
+Python tool, an unquoted `[on, off]` or `[true, false]` is an error that asks
+you to quote the item, because YAML 1.1 reads those words as booleans. An item
+that is not one of the 18 words, or a value that is not a list, is an error. `check-keys` is
 `true` or `false`, unquoted. Option names are case-sensitive, and an unknown
 name is an error. A configuration with a bad option is rejected with its
 position, and nothing is linted.

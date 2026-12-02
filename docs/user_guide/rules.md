@@ -13,7 +13,7 @@ leaves a few forms reported; see *Fixing Files*.
 | Rule | Checks | `default` | `relaxed` | Fix |
 | --- | --- | --- | --- | --- |
 | `line-length` | Lines longer than `max` (default 80) characters | error | warning | partial |
-| `trailing-spaces` | Spaces or tabs at the end of a line | error | error | yes |
+| `trailing-spaces` | Spaces or tabs at the end of a line | error | error | partial |
 | `new-line-at-end-of-file` | A missing line break at the end of the file | error | error | yes |
 | `new-lines` | A line break style other than `type` (`unix`, `dos`, `platform`) | error | error | yes |
 | `empty-lines` | More than `max` blank lines in a row, or at the start or end | error | warning | yes |
@@ -62,7 +62,8 @@ with their defaults in parentheses:
 - `comments`: `require-starting-space` (`true`), `ignore-shebangs` (`true`), and `min-spaces-from-content` (2).
 - `comments-indentation`: no options.
 - `truthy`: `allowed-values` (`['true', 'false']`; a list of the 18 words `yes`, `Yes`, `YES`, `no`, `No`, `NO`,
-  `true`, `True`, `TRUE`, `false`, `False`, `FALSE`, `on`, `On`, `ON`, `off`, `Off`, `OFF`) and `check-keys` (`true`).
+  `true`, `True`, `TRUE`, `false`, `False`, `FALSE`, `on`, `On`, `ON`, `off`, `Off`, `OFF`; write them quoted, as
+  yamllint requires, because an unquoted `on` or `true` is a boolean) and `check-keys` (`true`).
 - `octal-values`: `forbid-implicit-octal` (`true`) and `forbid-explicit-octal` (`true`).
 - `float-values`: `require-numeral-before-decimal`, `forbid-scientific-notation`, `forbid-nan`, and `forbid-inf` (all
   `false`).

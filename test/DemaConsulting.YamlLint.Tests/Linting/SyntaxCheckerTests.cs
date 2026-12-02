@@ -31,8 +31,8 @@ public class SyntaxCheckerTests
 {
     /// <summary>
     ///     Validates that well-formed YAML, including text with no content, YAML that other rules will check
-    ///     (duplicate keys, undefined aliases), and a tab that separates an indicator from a scalar, a flow collection,
-    ///     or a comment, has no syntax error.
+    ///     (duplicate keys, undefined aliases), and a tab inside a quoted scalar, a block scalar, or a comment, has
+    ///     no syntax error.
     /// </summary>
     [Theory]
     [InlineData("")]
@@ -43,16 +43,14 @@ public class SyntaxCheckerTests
     [InlineData("a: |\n  literal # not a comment\n  text\n")]
     [InlineData("a: 1\na: 2\n")]
     [InlineData("a: *undefined\n")]
-    [InlineData("a:\tb\n")]
-    [InlineData("-\tb\n")]
-    [InlineData("-\t-1\n")]
-    [InlineData("-\t[a, b]\n")]
-    [InlineData("-\t{a: b}\n")]
-    [InlineData("-\t# comment\n  - a\n")]
-    [InlineData("?\ta\n:\tb\n")]
-    [InlineData("a:\t\n  b: c\n")]
-    [InlineData("- a\t\n- b\n")]
-    [InlineData("a: b\t# c\n")]
+    [InlineData("a: \"x\ty\"\n")]
+    [InlineData("a: 'x\ty'\n")]
+    [InlineData("a: |\n  x\ty\n")]
+    [InlineData("# a\tb\n")]
+    [InlineData("a: b # c\td\n")]
+    [InlineData("a\n...\n---\nb\n")]
+    [InlineData("? a\n: b\n")]
+    [InlineData("{a: b, c}\n")]
     public void SyntaxChecker_Check_WellFormedYaml_ReturnsNull(string text)
     {
         // Arrange: well-formed text from the test case
@@ -150,26 +148,84 @@ public class SyntaxCheckerTests
     }
 
     /// <summary>
-    ///     Validates that a tab between a block indicator and a block collection that starts on the same line is a
-    ///     syntax error at the tab.
+    ///     Validates that a tab after a flow sequence, and a bare document after a document end marker, which the YAML
+    ///     reader accepts and yamllint reports as syntax errors, are reported with the position and the reason that
+    ///     yamllint gives (the two cases of the bug report). A tab after a document end marker is judged as PyYAML
+    ///     does: the parser meets a key that is complete before the tab first, but the scanner meets the tab first
+    ///     when it holds back a possible key.
     /// </summary>
     [Theory]
-    [InlineData("-\t-\n", 1, 2)]
-    [InlineData("- \t-\n", 1, 3)]
-    [InlineData("?\t-\n", 1, 2)]
-    [InlineData("?\tkey: a\n", 1, 2)]
-    [InlineData("? key:\n:\tkey: a\n", 2, 2)]
-    [InlineData("-\tkey: v\n", 1, 2)]
-    [InlineData("a:\n  -\t- b\n", 2, 4)]
-    public void SyntaxChecker_Check_TabBeforeBlockCollection_ReportsTheTab(string text, int line, int column)
+    [InlineData("[ots]\t\n", 1, 6, "syntax error: found character '\\t' that cannot start any token")]
+    [InlineData("a: [ots]\t\n", 1, 9, "syntax error: found character '\\t' that cannot start any token")]
+    [InlineData("a: 1\n...\nb\t: 2\n", 3, 2, "syntax error: found character '\\t' that cannot start any token")]
+    [InlineData("a\n...\nb\t\n", 3, 2, "syntax error: found character '\\t' that cannot start any token")]
+    [InlineData("a: 1\n...\nb:\t2\n", 3, 1, "syntax error: expected '<document start>', but found '<block mapping start>'")]
+    [InlineData("a: 1\n...\nb: [x\t]\n", 3, 1, "syntax error: expected '<document start>', but found '<block mapping start>'")]
+    [InlineData("---\nscalar\n...\nkey: value\n", 4, 1, "syntax error: expected '<document start>', but found '<block mapping start>'")]
+    [InlineData("a: 1\n...\nb: 2\n", 3, 1, "syntax error: expected '<document start>', but found '<block mapping start>'")]
+    [InlineData("a\n...\nb\n", 3, 1, "syntax error: expected '<document start>', but found '<scalar>'")]
+    public void SyntaxChecker_Check_BugReportCases_ReportsTheSyntaxErrorOfYamllint(string text, int line, int column, string message)
     {
         // Arrange: the text under test
 
         // Act: check
         var finding = SyntaxChecker.Check(text);
 
-        // Assert: a syntax error at the tab
-        Assert.Equal(new RuleFinding(line, column, "syntax error: found a tab character where an indentation space is expected"), finding);
+        // Assert: the position and the message are those of yamllint
+        Assert.Equal(new RuleFinding(line, column, message), finding);
+    }
+
+    /// <summary>
+    ///     Validates that a tab where a token must start, a colon without a key, a document marker out of place, and the
+    ///     other text that yamllint rejects and the YAML reader accepts are reported as syntax errors, and that the
+    ///     first of two such places is the one that is reported.
+    /// </summary>
+    [Theory]
+    [InlineData("a:\tb\n", 1, 3)]
+    [InlineData("-\t-1\n", 1, 2)]
+    [InlineData("-\tkey: v\n", 1, 2)]
+    [InlineData("a:\n  -\t- b\n", 2, 4)]
+    [InlineData("? key:\n:\tkey: a\n", 2, 2)]
+    [InlineData(": a\n", 1, 1)]
+    [InlineData("a: b\n: c\n", 2, 1)]
+    [InlineData("{\"a\"\n: b}\n", 2, 1)]
+    [InlineData("[a: b, :c]\n", 1, 8)]
+    [InlineData("...\n", 1, 1)]
+    [InlineData("- &a.b x\n", 1, 5)]
+    [InlineData("%YAML 1.1#x\n---\n", 1, 10)]
+    [InlineData("a: %b\na:\tc\n", 1, 4)]
+    [InlineData("a:\tb\n: c\n", 1, 3)]
+    public void SyntaxChecker_Check_TextThatPyYamlRejects_ReportsTheFirstFailure(string text, int line, int column)
+    {
+        // Arrange: the text under test
+
+        // Act: check
+        var finding = SyntaxChecker.Check(text);
+
+        // Assert: a syntax error at the position of the first failure
+        Assert.NotNull(finding);
+        Assert.Multiple(
+            () => Assert.Equal((line, column), (finding.Value.Line, finding.Value.Column)),
+            () => Assert.StartsWith("syntax error: ", finding.Value.Message));
+    }
+
+    /// <summary>
+    ///     Validates that a scanner failure of yamllint that comes before a parser failure is the one reported, and
+    ///     the other way round.
+    /// </summary>
+    [Fact]
+    public void SyntaxChecker_Check_ScannerAndParserFailure_ReportsTheEarlierOne()
+    {
+        // Arrange: a colon without a key on line 1, and a tab on line 2; and the same two the other way round
+        var parserFirst = SyntaxChecker.Check(": a\nb:\tc\n");
+        var scannerFirst = SyntaxChecker.Check("b:\tc\n: a\n");
+
+        // Assert: the first failure of each text is reported
+        Assert.Multiple(
+            () => Assert.Equal(new RuleFinding(1, 1, "syntax error: expected <block end>, but found ':'"), parserFirst),
+            () => Assert.Equal(
+                new RuleFinding(1, 3, "syntax error: found character '\\t' that cannot start any token"),
+                scannerFirst));
     }
 
     /// <summary>

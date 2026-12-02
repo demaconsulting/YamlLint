@@ -358,8 +358,8 @@ sections:
 
       - id: YamlLintTool-System-OutputFormats
         title: >-
-          The tool shall report problems in the format that `--format` selects (standard, parsable, github, or
-          json).
+          The tool shall report problems in the format that `--format` selects (auto, standard, parsable, github, or
+          json); the default auto is github under GitHub Actions and standard otherwise.
         tags: [system]
         justification: |
           The same problems are consumed by people, editors, GitHub Actions, and AI agents. Each
@@ -370,6 +370,7 @@ sections:
           - YamlLintTool_Format_Parsable_EmitsExpectedShape
           - YamlLintTool_Format_GitHub_EmitsExpectedShape
           - YamlLintTool_Format_Json_EmitsExpectedShape
+          - YamlLintTool_Format_DefaultUnderGitHubActions_IsGitHubAnnotations
 
       - id: YamlLintTool-System-ExitCodes
         title: The tool shall exit with code 0 when no error-level problem and no failure was found.

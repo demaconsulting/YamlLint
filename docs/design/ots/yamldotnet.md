@@ -52,9 +52,11 @@ in `test/OtsSoftwareTests` and linked to a requirement unless stated otherwise):
   view takes the text of a comment from the document by offsets and never from the value of the token.
 - The start offsets of the tokens never decrease, which the token view relies on to place comments with a binary
   search.
-- The scanner is stricter than yamllint in two places that are known and accepted: a comment glued to a closing
-  bracket or quote (`[a]# c`) is an error token, which makes the syntax check and the token view stop, and a tab
-  between a colon and its value is accepted although yamllint rejects it.
+- The scanner is stricter than yamllint in one place that is known and accepted: a comment glued to a closing bracket or
+  quote (`[a]# c`) is an error token, which makes the syntax check and the token view stop. It is more lenient in
+  several (YAML 1.2 where PyYAML follows YAML 1.1), for example a tab between a colon and its value, a bare document
+  after `...`, and an empty implicit key; the `PyYamlStrictness` unit of the `Rules` subsystem reports these as syntax
+  errors, as yamllint does, on top of what the library reports.
 - The event parser does not reject duplicate keys or undefined aliases (pinned without a requirement, because
   YamlLint's own scope does not include these checks in the parser); the node model rejects duplicate keys with
   the position of the second key, which the configuration loader relies on.

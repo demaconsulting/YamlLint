@@ -648,7 +648,6 @@ public class CommasRuleTests
     [InlineData("[a   , b]\n", Before, 2, 5, "")]
     [InlineData("[a,b]\n", TooFew, 3, 3, " ")]
     [InlineData("[a,   b]\n", TooMany, 3, 6, " ")]
-    [InlineData("[a,\t\tb]\n", TooMany, 3, 5, " ")]
     [InlineData("{a: 1 , b: 2}\n", Before, 5, 6, "")]
     public void CommasRule_Analyze_GapOutsideTheLimits_ReplacesTheGapByTheAllowedSpaces(string text, string message, int start, int end, string replacement)
     {

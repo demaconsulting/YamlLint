@@ -80,8 +80,8 @@ yamllint --fix .
 # Preview the fixes as a unified diff, writing nothing (exit 1 if any file would change)
 yamllint --fix --dry-run .
 
-# Annotate a GitHub pull request, and fail on warnings too
-yamllint -f github --strict .
+# Fail on warnings too; in GitHub Actions the default `-f auto` annotates the pull request
+yamllint --strict .
 
 # List the help topics, then read the card for one rule
 yamllint help

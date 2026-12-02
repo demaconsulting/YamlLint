@@ -43,7 +43,9 @@ namespace DemaConsulting.YamlLint.Linting;
 ///         position nor a reason; they are reported at the end of the last event that was read, or at line 1,
 ///         column 1 when nothing was read, with a reason that is derived from what the parser had read: when a
 ///         flow collection (<c>[</c> or <c>{</c>) was still open, the reason names where it started. The position
-///         of an error caused by tab indentation is coarse. The unit is
+///         of an error caused by tab indentation is coarse. When the YAML reader accepts the text, one more check
+///         reads the token view for text that PyYAML, and so yamllint, rejects (see <see cref="PyYamlStrictness"/>);
+///         such a text is reported with the position and the reason of PyYAML. The unit is
 ///         stateless and safe for concurrent use; it is synchronous and cannot be canceled.
 ///     </para>
 /// </remarks>
@@ -53,11 +55,6 @@ internal static partial class SyntaxChecker
     ///     The message of a syntax problem whose reason is unknown.
     /// </summary>
     private const string UnknownReason = "syntax error: the text is not valid YAML";
-
-    /// <summary>
-    ///     The message of a syntax problem for a tab that separates a block indicator from a block collection.
-    /// </summary>
-    private const string TabAfterIndicatorMessage = "syntax error: found a tab character where an indentation space is expected";
 
     /// <summary>
     ///     The prefix of a <see cref="YamlException"/> message that holds the start and end marks, which the
@@ -114,7 +111,7 @@ internal static partial class SyntaxChecker
                 }
             }
 
-            return TabAfterIndicator(document);
+            return PyYamlFailure(document);
         }
         catch (YamlException exception)
         {
@@ -130,40 +127,26 @@ internal static partial class SyntaxChecker
     }
 
     /// <summary>
-    ///     Finds a tab that separates a block indicator from a block collection that starts on the same line.
+    ///     Finds the first place where PyYAML, and so yamllint, rejects text that the YAML reader accepted.
     /// </summary>
     /// <remarks>
-    ///     YAML 1.2 allows a tab after a block indicator (<c>-</c>, <c>?</c>, or <c>:</c>) in front of a scalar or a
-    ///     flow collection, but the block collection that an indicator opens on its own line, as in <c>-&lt;tab&gt;- a</c>
-    ///     or <c>?&lt;tab&gt;key: a</c>, is indented by spaces only. The YAML reader accepts such a tab, so the check
-    ///     reports it, as yamllint does.
+    ///     The reader follows YAML 1.2 and yamllint follows YAML 1.1, so the unit that closes the difference
+    ///     (<see cref="PyYamlStrictness"/>) reports the text that PyYAML does not read: a failure of the parser,
+    ///     or a failure of the scanner that the token view stopped at. The earlier of the two is the one that
+    ///     yamllint reports.
     /// </remarks>
-    /// <param name="document">The document that the parser accepted.</param>
-    /// <returns>The finding at the first such tab, or <see langword="null"/> when there is none.</returns>
-    private static RuleFinding? TabAfterIndicator(SourceDocument document)
+    /// <param name="document">The document that the reader accepted.</param>
+    /// <returns>The finding at the first such place, or <see langword="null"/> when PyYAML accepts the text too.</returns>
+    private static RuleFinding? PyYamlFailure(SourceDocument document)
     {
-        var tokens = document.Tokens.Tokens;
-        for (var i = 1; i < tokens.Count; i++)
-        {
-            var token = tokens[i];
-            var previous = tokens[i - 1];
-            if (token.Kind is not (TokenKind.BlockSequenceStart or TokenKind.BlockMappingStart)
-                || previous.Kind is not (TokenKind.BlockEntry or TokenKind.Key or TokenKind.Value)
-                || previous.End.Line != token.Start.Line
-                || previous.End.Index >= token.Start.Index)
-            {
-                continue;
-            }
-
-            var tab = document.Text.IndexOf('\t', previous.End.Index, token.Start.Index - previous.End.Index);
-            if (tab >= 0)
-            {
-                var position = document.GetPosition(tab);
-                return new RuleFinding(position.Line, position.Column, TabAfterIndicatorMessage);
-            }
-        }
-
-        return null;
+        var parser = PyYamlStrictness.FindParserFailure(document);
+        var scanner = document.Tokens.Failure;
+        var failure = parser is not null && (scanner is null || parser.Position.Index <= scanner.Position.Index)
+            ? parser
+            : scanner;
+        return failure is null
+            ? null
+            : new RuleFinding(failure.Position.Line, failure.Position.Column, $"syntax error: {failure.Message}");
     }
 
     /// <summary>

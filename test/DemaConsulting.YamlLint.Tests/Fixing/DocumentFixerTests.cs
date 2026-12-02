@@ -199,14 +199,14 @@ public class DocumentFixerTests
     public void DocumentFixer_Fix_SeveralFixableProblems_AreFixedInOnePass()
     {
         // Arrange: three lines with trailing spaces
-        var text = Yaml.Lines("a: 1  ", "b: 2 ", "c: 3\t");
+        var text = Yaml.Lines("a: 1  ", "b: 2 ", "c: 3 # c\t");
 
         // Act: fix
         var outcome = Fix(text, Real(FixSupport.Only("trailing-spaces")));
 
         // Assert: one pass fixed all three problems
         Assert.Multiple(
-            () => Assert.Equal(Yaml.Lines("a: 1", "b: 2", "c: 3"), outcome.Text),
+            () => Assert.Equal(Yaml.Lines("a: 1", "b: 2", "c: 3 # c"), outcome.Text),
             () => Assert.Equal(1, outcome.Passes),
             () => Assert.Equal(3, outcome.Applied.Count),
             () => Assert.All(outcome.Applied, applied => Assert.Equal(1, applied.Pass)),

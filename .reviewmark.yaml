@@ -782,6 +782,20 @@ reviews:
       - "src/**/Rules/ValueFinding.cs"
       - "test/**/Rules/PlainScalarScannerTests.cs"
 
+  - id: YamlLint-Rules-PyYamlStrictness
+    title: Review that YamlLint Rules PyYamlStrictness Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/py-yaml-strictness.yaml"
+      - "docs/design/yamllint/rules/py-yaml-strictness.md"
+      - "docs/verification/yamllint/rules/py-yaml-strictness.md"
+      - "src/**/Rules/PyYamlStrictness.cs"
+      - "test/**/Rules/PyYamlStrictnessTests.cs"
+
   - id: YamlLint-Rules-TruthyRule
     title: Review that YamlLint Rules TruthyRule Implementation is Correct
     context:

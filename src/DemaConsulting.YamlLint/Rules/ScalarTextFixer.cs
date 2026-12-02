@@ -161,7 +161,7 @@ internal sealed class ScalarTextFixer
     /// </summary>
     /// <param name="edits">The edits.</param>
     /// <returns><see langword="true"/> when the edited text has the same scalar values.</returns>
-    private bool KeepsValues(IReadOnlyList<TextEdit> edits)
+    public bool KeepsValues(IReadOnlyList<TextEdit> edits)
     {
         _values ??= ValuesOf(_document.Text);
         var text = _document.Text;

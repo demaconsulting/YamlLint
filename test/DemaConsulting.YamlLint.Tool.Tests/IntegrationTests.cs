@@ -593,6 +593,39 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Test that a run in a separate process reports annotations by default under GitHub Actions and the standard
+    ///     report elsewhere, and that an explicit format overrides both.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_Format_DefaultUnderGitHubActions_IsGitHubAnnotations()
+    {
+        // Arrange: a directory with a configuration and a file with trailing spaces
+        var directory = Directory.CreateTempSubdirectory("yamllint-tool-auto-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(directory, ".yamllint.yaml"), "extends: default\n");
+            File.WriteAllText(Path.Combine(directory, "a.yaml"), LintSandbox.TrailingSpacesYaml);
+            var onActions = new Dictionary<string, string> { ["GITHUB_ACTIONS"] = "true" };
+            var offActions = new Dictionary<string, string> { ["GITHUB_ACTIONS"] = "false" };
+
+            // Act: run with no format under GitHub Actions, with auto elsewhere, and with standard under GitHub Actions
+            Runner.RunWithEnvironment(out var annotated, directory, onActions, "dotnet", _dllPath, "a.yaml");
+            Runner.RunWithEnvironment(out var plain, directory, offActions, "dotnet", _dllPath, "-f", "auto", "a.yaml");
+            Runner.RunWithEnvironment(out var explicitStandard, directory, onActions, "dotnet", _dllPath, "-f", "standard", "a.yaml");
+
+            // Assert: annotations, the standard report, and the standard report
+            Assert.Contains("::error file=a.yaml,line=2,col=11,title=trailing-spaces::", annotated);
+            Assert.Contains("1 problem: 1 error, 0 warnings in 1 file", plain);
+            Assert.DoesNotContain("::error", plain);
+            Assert.Contains("1 problem: 1 error, 0 warnings in 1 file", explicitStandard);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///     Test that the JSON format emits one object with the problems and a help command per problem.
     /// </summary>
     [Fact]

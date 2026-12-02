@@ -83,7 +83,7 @@ order.
 | --- | --- |
 | `-c`, `--config <file>` | Use this configuration file; see [[configuration]]. |
 | `-d`, `--config-data <data>` | Use a preset (`default`, `relaxed`) or YAML text. |
-| `-f`, `--format <format>` | `standard` (default), `parsable`, `github`, or `json`. |
+| `-f`, `--format <format>` | `auto` (default), `standard`, `parsable`, `github`, or `json`. |
 | `-s`, `--strict` | Exit with code 2 when only warnings were found. |
 | `--no-warnings` | Do not report warnings. |
 | `--list-files` | List the files that would be linted, and exit. |
@@ -98,7 +98,8 @@ order.
 | `--depth <n>` | First heading level of the self-test report, 1 to 6; default 1. |
 
 Do not give both `-c` and `-d`. `--dry-run` needs `--fix`, and `--fix` cannot be
-combined with `--list-files`; both are usage errors. The formats are in
+combined with `--list-files`; both are usage errors. `auto` is `github` when
+`GITHUB_ACTIONS` is `true`, else `standard`. The formats are in
 [[output-formats]].
 
 **Exit codes.** `0`: no error-level problems (warnings do not count). `1`: an

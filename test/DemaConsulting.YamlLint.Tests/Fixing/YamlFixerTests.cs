@@ -55,7 +55,7 @@ public class YamlFixerTests
     /// <param name="text">The text with a problem of the rule.</param>
     /// <param name="expected">The fixed text.</param>
     [Theory]
-    [InlineData("trailing-spaces", "a: 1  \nb: 2\t\n", "a: 1\nb: 2\n")]
+    [InlineData("trailing-spaces", "a: 1  \nb: 2 # c\t\n", "a: 1\nb: 2 # c\n")]
     [InlineData("new-line-at-end-of-file", "a: 1", "a: 1\n")]
     [InlineData("new-lines", "a: 1\r\nb: 2\r\n", "a: 1\nb: 2\n")]
     [InlineData("empty-lines", "a: 1\n\n\n\n\nb: 2\n", "a: 1\n\n\nb: 2\n")]

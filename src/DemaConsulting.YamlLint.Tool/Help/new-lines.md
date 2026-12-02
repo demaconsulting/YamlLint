@@ -4,11 +4,13 @@ summary: Rule new-lines. Reports a line break that is not the configured type.
 aliases:
   - line-endings
   - crlf
+  - windows
 tags:
   - reference
   - rule
 order: 13
 see-also:
+  - fixing
   - rules
   - configuration
   - new-line-at-end-of-file
@@ -70,7 +72,9 @@ It reports one problem for a file, not one for each line. A file with no line
 break at all passes.
 
 **Fixable:** yes. `yamllint --fix` replaces every wrong line break with the
-wanted one. See [[fixing]].
+wanted one, so it converts a file with Windows line endings (CRLF) to LF under
+the default `unix`. Apart from this rule, a fix keeps the line endings of a
+file. See [[fixing]].
 
 | Option | Default | Meaning |
 | --- | --- | --- |

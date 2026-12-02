@@ -138,6 +138,8 @@ sections:
                   that fails wastes their time.
                 tests:
                   - HelpCommand_TryRun_LikelyTopicName_PrintsTheCard
+                  - HelpCommand_TryRun_SearchForMigrationWords_FindsTheCard
+                  - HelpCommand_TryRun_FixingAndNewLinesCards_AgreeAboutLineEndings
 
               - id: YamlLintTool-HelpCommand-TopicAliases
                 title: >-

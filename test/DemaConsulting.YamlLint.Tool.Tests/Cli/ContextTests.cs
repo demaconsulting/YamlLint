@@ -30,13 +30,19 @@ namespace DemaConsulting.YamlLint.Tool.Tests;
 public class ContextTests
 {
     /// <summary>
+    ///     An environment in which no variable is set, so the tests do not depend on the environment of the process
+    ///     (a run under GitHub Actions sets <c>GITHUB_ACTIONS</c>).
+    /// </summary>
+    private static readonly Func<string, string?> NotUnderGitHubActions = _ => null;
+
+    /// <summary>
     ///     Test creating a context with no arguments.
     /// </summary>
     [Fact]
     public void Context_Create_NoArguments_ReturnsDefaultContext()
     {
         // Act: execute the operation being tested
-        using var context = Context.Create([]);
+        using var context = Context.Create([], NotUnderGitHubActions);
 
         // Assert: verify expected behavior
         Assert.False(context.Version);
@@ -661,7 +667,73 @@ public class ContextTests
         // Act & Assert: the message names the value and the four formats
         var exception = Assert.Throws<ArgumentException>(() => Context.Create(["--format", "xml"]));
         Assert.Contains("'xml'", exception.Message);
-        Assert.Contains("standard, parsable, github, or json", exception.Message);
+        Assert.Contains("auto, standard, parsable, github, or json", exception.Message);
+    }
+
+    /// <summary>
+    ///     Test that the format auto, given or by default, is the github format when GITHUB_ACTIONS is true.
+    /// </summary>
+    /// <param name="value">The value of GITHUB_ACTIONS.</param>
+    /// <param name="option">The option spelling, or <see langword="null"/> for none.</param>
+    [Theory]
+    [InlineData("true", null)]
+    [InlineData("True", null)]
+    [InlineData("true", "auto")]
+    [InlineData("TRUE", "AUTO")]
+    public void Context_Create_AutoFormat_UnderGitHubActions_IsGitHub(string value, string? option)
+    {
+        // Arrange: an environment that reports GitHub Actions
+        string[] args = option is null ? [] : ["-f", option];
+
+        // Act: create the context with the injected environment
+        using var context = Context.Create(args, name => name == "GITHUB_ACTIONS" ? value : null);
+
+        // Assert: the annotation format is chosen
+        Assert.Equal(OutputFormat.GitHub, context.Format);
+    }
+
+    /// <summary>
+    ///     Test that the format auto, given or by default, is the standard format outside GitHub Actions.
+    /// </summary>
+    /// <param name="value">The value of GITHUB_ACTIONS, or <see langword="null"/> when not set.</param>
+    /// <param name="option">The option spelling, or <see langword="null"/> for none.</param>
+    [Theory]
+    [InlineData(null, null)]
+    [InlineData(null, "auto")]
+    [InlineData("false", null)]
+    [InlineData("", "auto")]
+    [InlineData("1", null)]
+    public void Context_Create_AutoFormat_OutsideGitHubActions_IsStandard(string? value, string? option)
+    {
+        // Arrange: an environment without GitHub Actions, or with another value
+        string[] args = option is null ? [] : ["-f", option];
+
+        // Act: create the context with the injected environment
+        using var context = Context.Create(args, name => name == "GITHUB_ACTIONS" ? value : null);
+
+        // Assert: the standard format is chosen
+        Assert.Equal(OutputFormat.Standard, context.Format);
+    }
+
+    /// <summary>
+    ///     Test that a format that is named stays as named under GitHub Actions.
+    /// </summary>
+    /// <param name="name">The format name.</param>
+    /// <param name="expected">The expected format.</param>
+    [Theory]
+    [InlineData("standard", "Standard")]
+    [InlineData("parsable", "Parsable")]
+    [InlineData("github", "GitHub")]
+    [InlineData("json", "Json")]
+    public void Context_Create_ExplicitFormat_UnderGitHubActions_IsUnchanged(string name, string expected)
+    {
+        // Act: create the context under GitHub Actions with the format named
+        using var context = Context.Create(["--format", name], NotUnderGitHubActions);
+        using var underActions = Context.Create(["--format", name], variable => variable == "GITHUB_ACTIONS" ? "true" : null);
+
+        // Assert: the format is the one named in both environments
+        Assert.Equal(expected, context.Format.ToString());
+        Assert.Equal(expected, underActions.Format.ToString());
     }
 
     /// <summary>

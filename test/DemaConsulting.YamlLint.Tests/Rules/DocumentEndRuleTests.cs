@@ -575,8 +575,8 @@ public class DocumentEndRuleTests
     }
 
     /// <summary>
-    ///     Validates that an end marker that is followed by a document without start marker cannot be removed,
-    ///     because the documents would merge.
+    ///     Validates that an end marker that is followed by a document without start marker is left alone: the text is a
+    ///     syntax error for yamllint, so the fixing engine does not change it.
     /// </summary>
     [Fact]
     public void DocumentEndRule_Fix_ForbiddenMarkerBeforeBareDocument_IsRefused()
@@ -587,10 +587,10 @@ public class DocumentEndRuleTests
         // Act: fix with present set to false
         var fixedFile = FixSupport.FixOnly(text, "document-end", RuleFixing.Bool("present", false));
 
-        // Assert: the marker stays, the fix was refused, and the problem remains
+        // Assert: the marker stays, the text is reported as a syntax error, and the engine applied nothing
         Assert.Equal(text, fixedFile.FixedText);
-        Assert.Equal("document-end", Assert.Single(fixedFile.RefusedFixes).RuleId);
-        Assert.Equal("document-end", Assert.Single(fixedFile.RemainingProblems).RuleId);
+        Assert.Contains(fixedFile.RemainingProblems, problem => problem.RuleId == "syntax");
+        Assert.Empty(fixedFile.AppliedFixes);
     }
 
     /// <summary>

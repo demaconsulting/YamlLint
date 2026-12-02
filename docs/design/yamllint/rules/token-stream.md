@@ -77,6 +77,12 @@ Algorithm:
    tokens of look-ahead and the scanner holds tokens back until a simple-key decision: `CheckedCount` is the number of
    tokens minus two, at least 0. Comments whose token before is at or after `CheckedCount` are left out. Without a
    failure `CheckedCount` is the number of tokens and no comment is left out.
+6. When the scanner of the library did not fail, ask `PyYamlStrictness.FindScannerFailure` for the first place where the
+   scanner of PyYAML would stop on the same text (a tab between tokens, for example). That is recorded as the `Failure`,
+   the tokens that start at or after its offset are removed, and steps 4 and 5 apply as for any failure, so that the
+   rules check the tokens that yamllint checks before the error. A failure of the parser of PyYAML (a bare document
+   after `...`, a colon without a key) does not stop the stream, because the rules of yamllint read the scanner tokens
+   only; the syntax check asks `PyYamlStrictness.FindParserFailure` for it.
 
 **SourceToken.IsExplicitKey / IsBlockScalar**: Derived from the kind, the extent, and the scalar style.
 
@@ -93,14 +99,16 @@ cancellation.
 
 The known differences from the checks of yamllint that come from the YAML library are listed in the design of the
 `YamlDotNet` OTS item: text that the scanner rejects but yamllint accepts (a comment glued to a closing bracket) is a
-syntax problem and ends the stream; a tab after a value is accepted here but not by yamllint; and after a failure the
-look-ahead of the two libraries differs slightly.
+syntax problem and ends the stream; and after a failure the look-ahead of the two libraries differs slightly. A tab
+after a value, which the scanner reads, is a failure of the stream too (step 6), as in yamllint.
 
 #### Dependencies
 
 - **YamlDotNet** (OTS) - the `Scanner`, its tokens, and their marks; used only inside this unit.
 - **SourceDocument** - the text, the line table, and `GetPosition`; the document also owns the stream and creates it
   on first use.
+- **PyYamlStrictness** - the first failure that the scanner of PyYAML reports on text that the scanner of the library
+  reads.
 
 #### Callers
 

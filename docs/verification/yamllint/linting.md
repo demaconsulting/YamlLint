@@ -20,9 +20,9 @@ working directory explicitly, so the tests do not depend on the current director
   that was decoded from a file is encoded back to the bytes of the file.
 - Every implemented rule has a sample text that makes it report through the engine, and the sample reports exactly
   that rule; a rule that is added to the catalog fails the test until its sample is added.
-- A syntax error is reported as an error-level `syntax` problem, together with the problems of the line-based rules
-  and of the token-based rules before the error; the first rule finding at the position of the syntax problem is
-  replaced by it.
+- A syntax error is reported as an error-level `syntax` problem, together with the problems of the line-based rules and
+  of the token-based rules before the error, also for text that the YAML reader accepts and yamllint rejects; the first
+  rule finding at the position of the syntax problem is replaced by it.
 - Directive comments suppress by rule, by line, and by file, and do not suppress the syntax problem, except that a
   `disable-file` first line skips the whole file, as yamllint does, so that nothing is reported for it.
 - Ranges that are disabled and enabled again suppress only the lines in between, and directive-like text inside
@@ -51,6 +51,11 @@ samples equals the set of implemented rules. This scenario is tested by
 trailing space, and no final line feed gives the trailing-spaces problem, the syntax problem, and the
 new-line-at-end-of-file problem, in position order. This scenario is tested by
 `LintingSubsystem_InvalidYaml_ReportsSyntaxProblemAndLineRulesStillRun`.
+
+**LintingSubsystem_TextThatYamllintRejects_ReportsSyntaxProblem**: A tab after a flow sequence and a bare document after
+a document end marker, the two texts of the bug report, give the `syntax` problem at the position that yamllint reports,
+with the finding of `trailing-spaces` at the same position giving way to it. This scenario is tested by
+`LintingSubsystem_TextThatYamllintRejects_ReportsSyntaxProblem`.
 
 **LintingSubsystem_EdgeInputs_NeverThrow**: Every written edge case, every prefix of a document that uses many features
 of YAML, and that document with one extra character inserted at every position are linted with every rule enabled; no

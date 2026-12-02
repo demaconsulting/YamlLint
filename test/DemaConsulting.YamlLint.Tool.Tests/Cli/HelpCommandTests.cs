@@ -99,7 +99,7 @@ public class HelpCommandTests
             "self-validation", "fixing", "line-length", "trailing-spaces", "new-line-at-end-of-file", "new-lines",
             "empty-lines", "document-start", "document-end", "colons", "commas", "hyphens", "braces", "brackets",
             "comments", "comments-indentation", "indentation", "truthy", "octal-values", "float-values",
-            "empty-values", "anchors", "key-duplicates", "key-ordering", "quoted-strings"
+            "empty-values", "anchors", "key-duplicates", "key-ordering", "quoted-strings", "migration"
         ];
         var catalog = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration());
 
@@ -326,6 +326,60 @@ public class HelpCommandTests
     }
 
     /// <summary>
+    ///     Test that a search for the words of a migrating user, <c>gitignore</c>, and <c>windows</c> finds the
+    ///     card that answers them.
+    /// </summary>
+    /// <param name="words">The words searched for.</param>
+    /// <param name="cardId">The id of the card that the search must list.</param>
+    [Theory]
+    [InlineData("gitignore", "configuration")]
+    [InlineData("windows", "new-lines")]
+    [InlineData("migration", "migration")]
+    [InlineData("yamlfix", "migration")]
+    [InlineData("python", "migration")]
+    public void HelpCommand_TryRun_SearchForMigrationWords_FindsTheCard(string words, string cardId)
+    {
+        // Arrange: a help command that writes to memory
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var command = HelpCommand.Create(output, error);
+
+        // Act: search for the words
+        var answered = command.TryRun(["help", "--search", words], out var exitCode);
+
+        // Assert: the card is listed
+        Assert.True(answered);
+        Assert.Equal(0, exitCode);
+        Assert.Contains($"{HelpCommand.ToolName} help {cardId}", output.ToString());
+    }
+
+    /// <summary>
+    ///     Test that the fixing and new-lines cards agree about line endings: a fix keeps them, except that the
+    ///     fix of the new-lines rule converts them to the configured type.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_TryRun_FixingAndNewLinesCards_AgreeAboutLineEndings()
+    {
+        // Arrange and act: print the two cards
+        string Print(string topic)
+        {
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+            Assert.True(HelpCommand.Create(output, error).TryRun(["help", topic], out var exitCode));
+            Assert.Equal(0, exitCode);
+            return string.Join(" ", output.ToString().Split(default(char[]), StringSplitOptions.RemoveEmptyEntries));
+        }
+
+        var fixing = Print("fixing");
+        var newLines = Print("new-lines");
+
+        // Assert: each card states the exception, and neither claims that line endings are always kept
+        Assert.Contains("except that the fix of `new-lines` converts them to its type", fixing, StringComparison.Ordinal);
+        Assert.Contains("converts a file with Windows line endings (CRLF) to LF", newLines, StringComparison.Ordinal);
+        Assert.Contains("Apart from this rule, a fix keeps the line endings", newLines, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     ///     Test that the fixing card has child cards for the fixable rules, the long lines, and the JSON fields, and
     ///     that the help command prints each of them.
     /// </summary>
@@ -398,6 +452,13 @@ public class HelpCommandTests
     [InlineData("config", "configuration")]
     [InlineData("presets", "configuration")]
     [InlineData("disable", "directives")]
+    [InlineData("migration", "migration")]
+    [InlineData("migrate", "migration")]
+    [InlineData("python", "migration")]
+    [InlineData("yamlfix", "migration")]
+    [InlineData("gitignore", "configuration")]
+    [InlineData("windows", "new-lines")]
+    [InlineData("crlf", "new-lines")]
     public void HelpCommand_TryRun_LikelyTopicName_PrintsTheCard(string name, string cardId)
     {
         // Arrange: a help command that writes to memory, and the title of the expected card

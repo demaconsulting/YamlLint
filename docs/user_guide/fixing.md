@@ -51,7 +51,7 @@ These rules have a fix (the help card of each rule says exactly what is left):
 
 | Rule | Fixable | What the fix does |
 | --- | --- | --- |
-| `trailing-spaces` | yes | Removes the trailing whitespace; a block scalar is rewritten with the same value |
+| `trailing-spaces` | partial | Removes the trailing whitespace; a block scalar line with spaces stays reported |
 | `new-line-at-end-of-file` | yes | Adds the line break that the file already uses |
 | `new-lines` | yes | Gives every line the expected terminator |
 | `empty-lines` | yes | Removes surplus blank lines; a multi-line scalar is rewritten with the same value |
