@@ -38,6 +38,8 @@ This document covers the verification design for the following software items:
     - **RuleOptions** — typed rule option values and the option reader
     - **SourceDocument** — line and terminator view of a document, and its token view on first use
     - **TokenStream** — tokens and comments of a document with exact positions
+    - **PyYamlStrictness** — the text that PyYAML rejects and the YAML reader accepts, with the position and reason of
+      PyYAML
     - **TokenSpacing** — check of the spaces between two neighboring tokens
     - **TrailingSpacesRule** — the trailing-spaces rule
     - **NewLineAtEndOfFileRule** — the new-line-at-end-of-file rule

@@ -548,6 +548,47 @@ public class TokenStreamTests
     }
 
     /// <summary>
+    ///     Validates that a tab between tokens, which the scanner of this library reads but the scanner of PyYAML does
+    ///     not, stops the token stream there as a failure does: the tokens and comments before the tab are kept, the
+    ///     last two tokens are not checked, and nothing after the tab is read.
+    /// </summary>
+    [Fact]
+    public void TokenStream_Read_TabBetweenTokens_StopsLikeAScannerFailureOfPyYaml()
+    {
+        // Arrange: comments before and after a mapping entry with a tab after the colon
+        var text = Yaml.Lines("# early", "a: 1", "b:\t2 # late", "c: 3");
+
+        // Act: read the token view
+        var stream = Read(text);
+
+        // Assert: the failure is at the tab, the tokens end before it, and only the early comment is kept
+        Assert.NotNull(stream.Failure);
+        Assert.Multiple(
+            () => Assert.Equal((3, 3), (stream.Failure.Position.Line, stream.Failure.Position.Column)),
+            () => Assert.All(stream.Tokens, token => Assert.True(token.Start.Index < stream.Failure.Position.Index)),
+            () => Assert.Equal(stream.Tokens.Count - 2, stream.CheckedCount),
+            () => Assert.Equal(["# early"], stream.Comments.Select(c => c.Text)));
+    }
+
+    /// <summary>
+    ///     Validates that a tab that PyYAML accepts (inside a quoted scalar, a block scalar, or a comment) does not stop
+    ///     the token stream.
+    /// </summary>
+    [Fact]
+    public void TokenStream_Read_TabInsideTokens_HasNoFailure()
+    {
+        // Arrange: a tab in a quoted scalar, a block scalar, and a comment
+        var text = Yaml.Lines("a: \"x\ty\"", "b: |", "  p\tq", "c: d # e\tf");
+
+        // Act: read the token view
+        var stream = Read(text);
+
+        // Assert: no failure, and every token is checked
+        Assert.Null(stream.Failure);
+        Assert.Equal(stream.Tokens.Count, stream.CheckedCount);
+    }
+
+    /// <summary>
     ///     Validates that a failure leaves out the last two tokens and the comments that follow them, and keeps
     ///     the earlier comments.
     /// </summary>

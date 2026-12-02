@@ -52,7 +52,7 @@ public class FixEditsTests
     [InlineData("---\na: 1\n", 0, 4)]
     [InlineData("---\r\na: 1\r\n", 0, 5)]
     [InlineData("---   \na: 1\n", 0, 7)]
-    [InlineData("---\t\r\na: 1\r\n", 0, 6)]
+    [InlineData("--- \r\na: 1\r\n", 0, 6)]
     [InlineData("a: 1\n---\nb: 2\n", 5, 9)]
     [InlineData("---", 0, 3)]
     public void FixEdits_RemoveMarker_MarkerAloneOnLine_DeletesTheWholeLine(string text, int start, int end)
@@ -74,7 +74,7 @@ public class FixEditsTests
     /// </summary>
     [Theory]
     [InlineData("--- # comment\na: 1\n", 0, 4, "# comment\na: 1\n")]
-    [InlineData("---  \t# comment\na: 1\n", 0, 6, "# comment\na: 1\n")]
+    [InlineData("---   # comment\na: 1\n", 0, 6, "# comment\na: 1\n")]
     [InlineData("--- |\n  x\n", 0, 4, "|\n  x\n")]
     [InlineData("--- a\n", 0, 4, "a\n")]
     [InlineData("--- !tag a\n", 0, 4, "!tag a\n")]

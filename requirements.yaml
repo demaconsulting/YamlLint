@@ -29,6 +29,7 @@ includes:
   - docs/reqstream/yamllint/rules/rule-options.yaml
   - docs/reqstream/yamllint/rules/source-document.yaml
   - docs/reqstream/yamllint/rules/token-stream.yaml
+  - docs/reqstream/yamllint/rules/py-yaml-strictness.yaml
   - docs/reqstream/yamllint/rules/document-start-rule.yaml
   - docs/reqstream/yamllint/rules/document-end-rule.yaml
   - docs/reqstream/yamllint/rules/token-spacing.yaml

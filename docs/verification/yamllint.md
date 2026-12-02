@@ -186,6 +186,11 @@ problem of each. This scenario is tested by `YamlLint_Lint_LineRuleViolations_Re
 **YamlLint_Lint_InvalidYaml_ReportsSyntaxProblem**: A mapping with a wrongly indented key gives one error-level
 `syntax` problem at line 3, column 2. This scenario is tested by `YamlLint_Lint_InvalidYaml_ReportsSyntaxProblem`.
 
+**YamlLint_Lint_TextThatYamllintRejects_ReportsSyntaxProblem**: A tab after a flow sequence and a bare document after a
+document end marker, the two texts of the bug report, each give the error-level `syntax` problem at the position that
+yamllint reports (line 1, column 6, and line 4, column 1). This scenario is tested by
+`YamlLint_Lint_TextThatYamllintRejects_ReportsSyntaxProblem`.
+
 **YamlLint_Lint_SyntaxErrorAndLineRule_ReportsBoth**: A wrongly indented key on a line with a trailing space gives the
 `syntax` problem at line 3, column 2 and the `trailing-spaces` problem at line 3, column 6, in that order. This
 scenario is tested by `YamlLint_Lint_SyntaxErrorAndLineRule_ReportsBoth`.
@@ -318,6 +323,10 @@ the trailing space is fixed, the marker stays, and the refusal is reported with 
 **YamlLint_Fix_FileThatDoesNotParse_IsNotModifiedAndReported**: A file with an unclosed flow sequence is as it was after
 the run and reports its syntax problem. This scenario is tested by
 `YamlLint_Fix_FileThatDoesNotParse_IsNotModifiedAndReported`.
+
+**YamlLint_Fix_FileThatYamllintRejects_IsNotModifiedAndReported**: A file with a tab after a value and a trailing space,
+and a file with a bare document after a document end marker and a trailing space, are as they were after the run and
+report their syntax problem. This scenario is tested by `YamlLint_Fix_FileThatYamllintRejects_IsNotModifiedAndReported`.
 
 **YamlLint_LintAndFix_EdgeInputs_NeverThrow**: Every written edge case (the tricky and malformed texts that crashed or
 confused a YAML reader before) is linted and fixed through the public API with every rule enabled; nothing throws. This

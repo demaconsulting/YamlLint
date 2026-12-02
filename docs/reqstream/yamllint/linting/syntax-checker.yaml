@@ -23,17 +23,28 @@ sections:
                 tests:
                   - SyntaxChecker_Check_WellFormedYaml_ReturnsNull
 
-              - id: YamlLint-SyntaxChecker-TabBeforeBlockCollection
+              - id: YamlLint-SyntaxChecker-PyYamlFailures
                 title: >-
-                  The SyntaxChecker shall report as a syntax error, at the tab, a tab that separates a block
-                  indicator from a block collection that starts on the same line, and shall accept a tab that
-                  separates a block indicator from a scalar, a flow collection, or a comment.
+                  The SyntaxChecker shall report as a syntax error, with the message `syntax error: ` followed by the
+                  reason that PyYAML gives and at its position, text that the YAML library accepts and that PyYAML
+                  rejects, including a tab after a flow sequence and a bare document after a document end marker, and
+                  shall accept a tab inside a quoted scalar, a block scalar, or a comment.
                 justification: |
-                  The YAML reader accepts such a tab, but a block collection is indented by spaces, and yamllint
-                  reports the text as invalid, so a file that it rejects must not pass here.
+                  yamllint reads YAML 1.1 with PyYAML and reports such text as a syntax error, so a file that it
+                  rejects must not pass here, and a file that it accepts must not be rejected.
                 tests:
-                  - SyntaxChecker_Check_TabBeforeBlockCollection_ReportsTheTab
+                  - SyntaxChecker_Check_BugReportCases_ReportsTheSyntaxErrorOfYamllint
+                  - SyntaxChecker_Check_TextThatPyYamlRejects_ReportsTheFirstFailure
                   - SyntaxChecker_Check_WellFormedYaml_ReturnsNull
+
+              - id: YamlLint-SyntaxChecker-PyYamlFailureOrder
+                title: >-
+                  The SyntaxChecker shall report, of a failure of the scanner and a failure of the parser of PyYAML,
+                  the one that comes first in the text.
+                justification: |
+                  yamllint reports only the first syntax error, and its parser meets the failures in text order.
+                tests:
+                  - SyntaxChecker_Check_ScannerAndParserFailure_ReportsTheEarlierOne
 
               - id: YamlLint-SyntaxChecker-ReportsSyntaxError
                 title: >-

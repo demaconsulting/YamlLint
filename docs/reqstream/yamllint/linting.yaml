@@ -53,7 +53,8 @@ sections:
               in yamllint.
             children:
               - YamlLint-SyntaxChecker-ReportsSyntaxError
-              - YamlLint-SyntaxChecker-TabBeforeBlockCollection
+              - YamlLint-SyntaxChecker-PyYamlFailures
+              - YamlLint-SyntaxChecker-PyYamlFailureOrder
               - YamlLint-SyntaxChecker-AcceptsValidYaml
               - YamlLint-DocumentLinter-SyntaxAlwaysOn
               - YamlLint-DocumentLinter-SyntaxNotSuppressed
@@ -62,6 +63,7 @@ sections:
             tests:
               - LintingSubsystem_InvalidYaml_ReportsSyntaxProblemAndLineRulesStillRun
               - LintingSubsystem_Directives_SuppressByRuleLineAndFile
+              - LintingSubsystem_TextThatYamllintRejects_ReportsSyntaxProblem
 
           - id: YamlLint-Linting-NeverThrows
             title: >-

@@ -336,6 +336,22 @@ sections:
           - YamlLint_Lint_InvalidYaml_ReportsSyntaxProblem
           - YamlLint_Lint_DisableFileDirective_SkipsSyntaxCheck
 
+      - id: YamlLint-System-SyntaxCompatibility
+        title: >-
+          The library shall report as a syntax problem, with the position and the reason that Python yamllint gives, the
+          YAML that yamllint rejects although a YAML 1.2 reader accepts it, including a tab after a flow sequence and a
+          bare document after a document end marker, and shall not report YAML that yamllint accepts.
+        tags: [system]
+        justification: |
+          The library replaces yamllint, so a file that fails the check of yamllint must fail here, and a file that
+          passes there must pass here. YamlDotNet follows YAML 1.2 and PyYAML follows YAML 1.1, so the library adds the
+          rules of PyYAML where they differ.
+        children:
+          - YamlLint-Linting-SyntaxProblems
+          - YamlLint-Rules-PyYamlStrictness
+        tests:
+          - YamlLint_Lint_TextThatYamllintRejects_ReportsSyntaxProblem
+
       - id: YamlLint-System-NeverThrows
         title: >-
           The library shall not throw for the text of a file, however malformed, when it lints or fixes it.
@@ -667,6 +683,7 @@ sections:
           - YamlLint-Fixing-SyntaxErrors
         tests:
           - YamlLint_Fix_FileThatDoesNotParse_IsNotModifiedAndReported
+          - YamlLint_Fix_FileThatYamllintRejects_IsNotModifiedAndReported
 
       - id: YamlLint-System-FixEncoding
         title: >-

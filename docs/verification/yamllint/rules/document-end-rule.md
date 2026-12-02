@@ -108,7 +108,8 @@ This scenario is tested by `DocumentEndRule_Analyze_ForbiddenMarker_IsDeleted`,
 `DocumentEndRule_Analyze_ForbiddenAndNoMarker_ReturnsNoFixes`, and `DocumentEndRule_Fix_ForbiddenMarker_IsRemoved`.
 
 **DocumentEndRule_Fix_ForbiddenMarkerBeforeBareDocument_IsRefused**: A marker in front of a document that has no start
-marker is not removed. This scenario is tested by `DocumentEndRule_Fix_ForbiddenMarkerBeforeBareDocument_IsRefused`.
+marker is not removed: the text is a syntax error for yamllint, so the fixing engine does not change it and reports the
+`syntax` problem. This scenario is tested by `DocumentEndRule_Fix_ForbiddenMarkerBeforeBareDocument_IsRefused`.
 
 **DocumentEndRule_Analyze_Contract_PhaseRelaxationAndNullArguments**: The fixes are in the layout phase without a data
 relaxation, the descriptor states the fixability partial, and a null document or context is rejected by the call. This

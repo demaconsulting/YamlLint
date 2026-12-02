@@ -263,7 +263,6 @@ public class TokenSpacingTests
     [InlineData("[a, b]\n", 0, 1)]
     [InlineData("[a, b]\n", 1, 1)]
     [InlineData("[a,  b]\n", 1, 2)]
-    [InlineData("[a,\tb]\n", 1, 1)]
     [InlineData("[a,b]\n", TokenSpacing.Off, TokenSpacing.Off)]
     public void TokenSpacing_Evaluate_GapWithinLimits_ReturnsNull(string text, int minimum, int maximum)
     {
@@ -287,7 +286,6 @@ public class TokenSpacingTests
     [InlineData("[a,     b]\n", 1, "[a, b]\n")]
     [InlineData("[a,  b]\n", 0, "[a,b]\n")]
     [InlineData("[a,    b]\n", 2, "[a,  b]\n")]
-    [InlineData("[a,\t b]\n", 1, "[a, b]\n")]
     public void TokenSpacing_Evaluate_MoreThanMaximum_ReplacesTheGapByTheMaximum(string text, int maximum, string expected)
     {
         // Arrange: a comma and the entry after it, with a gap that is wider than the maximum

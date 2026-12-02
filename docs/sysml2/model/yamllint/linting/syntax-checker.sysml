@@ -15,8 +15,10 @@ package YamlLint_SyntaxChecker {
 
     // The text is parsed with the YamlDotNet event parser
     dependency SyntaxChecker to OtsDependencies::YamlDotNet;
-    // The tokens of the document are read to find a tab where a block collection starts
+    // The failure of the PyYAML scanner that the token view stopped at is read from the document
     dependency SyntaxChecker to YamlLint_SourceDocument::SourceDocument;
+    // The text that PyYAML rejects and the YAML library accepts is found by the strictness unit
+    dependency SyntaxChecker to YamlLint_PyYamlStrictness::PyYamlStrictness;
     // Which exceptions of the YAML library are failures of the text is decided in one place
     dependency SyntaxChecker to YamlLint_TokenStream::TokenStream;
 }

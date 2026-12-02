@@ -802,7 +802,6 @@ public class CommentsRuleTests
     [InlineData("a: 1 # c\n", -1, "a: 1 # c\n")]
     [InlineData("a: 1 # c\n", 5, "a: 1     # c\n")]
     [InlineData("a: 1 # c\n", 3, "a: 1   # c\n")]
-    [InlineData("a: 1\t# c\n", 2, "a: 1\t # c\n")]
     [InlineData("a: [1,2] # c\n", 2, "a: [1,2]  # c\n")]
     [InlineData("- a # c\n", 2, "- a  # c\n")]
     public void CommentsRule_Analyze_MinSpacesFromContent_AddsExactlyTheMissingSpaces(string text, int minSpaces, string expected)

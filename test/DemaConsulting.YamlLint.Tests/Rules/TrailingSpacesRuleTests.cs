@@ -527,8 +527,8 @@ public class TrailingSpacesRuleTests
     ///     Validates that the fix removes the trailing whitespace of every kind and leaves nothing to report.
     /// </summary>
     [Theory]
-    [InlineData("a: 1   \nb: 2\t\nc: 3\n", "a: 1\nb: 2\nc: 3\n")]
-    [InlineData("a: 1   \r\nb: 2\t\r\n", "a: 1\r\nb: 2\r\n")]
+    [InlineData("a: 1   \nb: 2 # c\t\nc: 3\n", "a: 1\nb: 2 # c\nc: 3\n")]
+    [InlineData("a: 1   \r\nb: 2 # c\t\r\n", "a: 1\r\nb: 2 # c\r\n")]
     [InlineData("a: 1  ", "a: 1")]
     [InlineData("   \n", "\n")]
     [InlineData("a: 1 # note   \n", "a: 1 # note\n")]

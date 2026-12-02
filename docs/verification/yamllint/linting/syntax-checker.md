@@ -17,7 +17,10 @@ N/A - standard test environment.
 
 - All unit tests pass with zero failures.
 - Well-formed YAML (empty, comments only, several documents, flow collections, block scalars with `#`) gives no
-  finding, and so do duplicate keys and an undefined alias.
+  finding, and so do duplicate keys, an undefined alias, and a tab inside a quoted scalar, a block scalar, or a comment.
+- A text that the YAML reader accepts and that PyYAML rejects (a tab after a value or a flow sequence, a bare document
+  after `...`, a colon without a key, a bad anchor name or `%YAML` directive) is reported at the first failure with the
+  position and the reason of PyYAML; of a failure of the scanner and one of the parser, the earlier is reported.
 - A bad indentation, an unclosed double quote, an unclosed flow sequence, and a tab indentation each give a finding
   whose message starts with `syntax error: ` and has no position prefix and no line break; the first and the third
   are at the pinned positions, and the first two have the exact reason of the parser in lower case without a final
@@ -29,9 +32,9 @@ N/A - standard test environment.
 #### Test Scenarios
 
 **SyntaxChecker_Check_WellFormedYaml_ReturnsNull**: Well-formed texts, including the empty text, a comment, several
-documents, flow collections, a block scalar with a hash, duplicate keys, an undefined alias, and a tab between an
-indicator and a scalar, a flow collection, or a comment, give no finding. This scenario is tested by
-`SyntaxChecker_Check_WellFormedYaml_ReturnsNull`.
+documents, flow collections, a block scalar with a hash, duplicate keys, an undefined alias, a tab inside a quoted
+scalar, a block scalar, or a comment, an explicit key, and a flow mapping with an entry that has no value, give no
+finding. This scenario is tested by `SyntaxChecker_Check_WellFormedYaml_ReturnsNull`.
 
 **SyntaxChecker_Check_BadIndentation_ReportsPositionAndMessage**: A mapping whose third line is indented by one space is
 reported at line 3, column 2 with the message `syntax error: while parsing a block mapping, did not find expected
@@ -47,9 +50,19 @@ break. This scenario is tested by `SyntaxChecker_Check_UnclosedQuote_ReportsPars
 **SyntaxChecker_Check_TabIndentation_ReportsErrorOnTheLine**: A second line that starts with a tab is reported on
 one of the lines of the text. This scenario is tested by `SyntaxChecker_Check_TabIndentation_ReportsErrorOnTheLine`.
 
-**SyntaxChecker_Check_TabBeforeBlockCollection_ReportsTheTab**: A tab between a hyphen, a question mark, or a colon and
-a block sequence or block mapping that starts on the same line is reported at the tab, in nested and in compact forms.
-This scenario is tested by `SyntaxChecker_Check_TabBeforeBlockCollection_ReportsTheTab`.
+**SyntaxChecker_Check_BugReportCases_ReportsTheSyntaxErrorOfYamllint**: A tab after a flow sequence and a bare document
+after a document end marker, the two texts of the bug report that the YAML reader accepts, are reported with the
+position and the reason that yamllint gives. This scenario is tested by
+`SyntaxChecker_Check_BugReportCases_ReportsTheSyntaxErrorOfYamllint`.
+
+**SyntaxChecker_Check_TextThatPyYamlRejects_ReportsTheFirstFailure**: Texts with a tab after a value, a hyphen, or an
+indicator, a colon without a key, a document end marker without content, a bad anchor name, a bad `%YAML` directive,
+and a plain scalar that starts with a reserved character, are reported at the first failure, with a message that starts
+with `syntax error: `. This scenario is tested by `SyntaxChecker_Check_TextThatPyYamlRejects_ReportsTheFirstFailure`.
+
+**SyntaxChecker_Check_ScannerAndParserFailure_ReportsTheEarlierOne**: A text with a colon without a key on line 1 and a
+tab on line 2 is reported at the colon, and the same two the other way round at the tab. This scenario is tested by
+`SyntaxChecker_Check_ScannerAndParserFailure_ReportsTheEarlierOne`.
 
 **SyntaxChecker_Check_FailureWithoutPosition_FallsBackToLastEventAndNamesOpenFlowCollection**: A flow sequence that
 makes the parser fail without a position or reason is reported on line 1 with a message that says that the flow
