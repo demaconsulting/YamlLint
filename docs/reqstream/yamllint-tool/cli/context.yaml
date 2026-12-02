@@ -207,6 +207,17 @@ sections:
                   - Context_RequestExitCode_LowerAfterHigher_KeepsHighest
                   - Context_ExitCode_ErrorAndRequestedTwo_ReturnsTwo
 
+              - id: YamlLintTool-Context-ExitCodeRange
+                title: >-
+                  The Context class shall reject a requested exit code other than 0, 1, or 2 with an
+                  ArgumentOutOfRangeException.
+                justification: |
+                  The tool documents the exit codes 0, 1, and 2; refusing any other request keeps the exit code
+                  inside that contract.
+                tests:
+                  - Context_RequestExitCode_LowerBoundaryCodes_AreAccepted
+                  - Context_RequestExitCode_OutOfRange_ThrowsAndKeepsExitCode
+
               - id: YamlLintTool-Context-NoteOutput
                 title: >-
                   The Context class shall write notes to stderr and the log file without changing the exit code,

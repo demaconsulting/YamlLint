@@ -636,14 +636,28 @@ internal sealed class Context : IDisposable
     /// <summary>
     ///     Requests an exit code for the application without reporting an error.
     /// </summary>
-    /// <param name="exitCode">The exit code to request; the highest request wins.</param>
+    /// <param name="exitCode">The exit code to request, 0, 1, or 2; the highest request wins.</param>
+    /// <exception cref="ArgumentOutOfRangeException">
+    ///     <paramref name="exitCode"/> is not 0, 1, or 2, the exit codes the tool documents.
+    /// </exception>
     /// <remarks>
     ///     Used for the exit code 2 of warnings with <c>--strict</c>, which is not an error message but must
     ///     still fail the run. <see cref="ExitCode"/> is the larger of this request and the 1 that
     ///     <see cref="WriteError"/> implies.
     /// </remarks>
-    public void RequestExitCode(int exitCode) =>
+    public void RequestExitCode(int exitCode)
+    {
+        // Only the documented exit codes may leave the tool
+        if (exitCode is < 0 or > 2)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(exitCode),
+                exitCode,
+                "The exit code must be 0, 1, or 2.");
+        }
+
         _requestedExitCode = Math.Max(_requestedExitCode, exitCode);
+    }
 
     /// <summary>
     ///     Disposes resources used by the Context.

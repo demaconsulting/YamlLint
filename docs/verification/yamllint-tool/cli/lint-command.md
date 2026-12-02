@@ -93,8 +93,13 @@ as a `file` failure without a position. This scenario is tested by
 `LintCommand_Run_MissingPathWithJson_ListsFileFailure`.
 
 **LintCommand_Run_FileWithInvalidEncoding_ReportsFailureAndExitsOne**: A file that is not UTF-8 is
-reported as a failure on stderr and the exit code is 1. This scenario is tested by
-`LintCommand_Run_FileWithInvalidEncoding_ReportsFailureAndExitsOne`.
+reported as a failure on stderr, the exit code is 1, and a second file with a problem is still linted.
+This scenario is tested by `LintCommand_Run_FileWithInvalidEncoding_ReportsFailureAndExitsOne`.
+
+**LintCommand_Run_FileWithInvalidEncodingWithJson_ListsFailureAndLintsOtherFiles**: With
+`--format json` the file that is not UTF-8 is the one `file` failure, without a position and with a
+message, the problem of the second file is in `problems`, and `summary.failures` is 1. This scenario is
+tested by `LintCommand_Run_FileWithInvalidEncodingWithJson_ListsFailureAndLintsOtherFiles`.
 
 **LintCommand_Run_WarningsOnly_ExitsZero**, **LintCommand_Run_WarningsOnlyStrict_ExitsTwo**,
 **LintCommand_Run_WarningsOnlyStrictNoWarnings_ExitsZero**,

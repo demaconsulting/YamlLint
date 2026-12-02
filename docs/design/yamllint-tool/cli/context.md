@@ -109,7 +109,8 @@ the log file stream; tests pass a failing stream to verify the handling of log w
 
 - *Parameters*: `int exitCode` — the code to request.
 - *Returns*: `void`.
-- *Preconditions*: None.
+- *Preconditions*: `exitCode` is 0, 1, or 2, the exit codes the tool documents; any other value
+  throws `ArgumentOutOfRangeException` and leaves the state unchanged.
 - *Postconditions*: `ExitCode` is at least `exitCode`. Used for the exit code 2 of warnings with
   `--strict`.
 
@@ -133,7 +134,10 @@ message that the two configuration options cannot be used together, and the mess
 ("Failed to open log file '{path}': {detail}") when the `--log` file cannot be opened. Both
 exceptions propagate to `Program.Main`.
 
-`WriteLine`, `WriteError`, `WriteNote`, and `RequestExitCode` do not throw; they write to
+`RequestExitCode` throws `ArgumentOutOfRangeException` for a code other than 0, 1, or 2, so that
+`ExitCode` can never leave the documented range.
+
+`WriteLine`, `WriteError`, and `WriteNote` do not throw; they write to
 whichever output channels are available. A log write that fails with an I/O, access, disposed-object,
 or encoding error does not escape: the log writer is dropped and disposed, `_hasErrors` is set so that
 `ExitCode` is 1, and the loss is reported once on stderr (`Error: writing the log file failed, so the

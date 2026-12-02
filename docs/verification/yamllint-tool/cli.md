@@ -100,6 +100,25 @@ correctly parsed and propagated through `Context`. This scenario is tested by
 offered to `HelpCommand.TryRun`, which answers with the command-line topic and exit code 0. This
 scenario is tested by `CliSubsystem_HelpCommand_TopicRequested_PrintsTopic`.
 
+**CliSubsystem_HelpCommand_NoTopic_PrintsIndexOfAllRootTopics**: The arguments `["help"]` print the
+index with the `yamllint help <topic>` command of every root topic, including `fixing`, nothing on
+stderr, and exit code 0. This scenario is tested by
+`CliSubsystem_HelpCommand_NoTopic_PrintsIndexOfAllRootTopics`.
+
+**CliSubsystem_HelpCommand_UnknownTopic_ExitsTwoWithSuggestion**: The arguments `["help", <topic>]`,
+where the topic is `fixing` with one extra letter, answer with exit code 2 and a "Did you mean"
+suggestion that names `fixing`. This scenario is tested by
+`CliSubsystem_HelpCommand_UnknownTopic_ExitsTwoWithSuggestion`.
+
+**CliSubsystem_HelpCommand_TopicAlias_PrintsTheAliasedTopic**: The arguments `["help", "format"]` print
+the output formats topic, which starts with its title, with exit code 0. This scenario is tested by
+`CliSubsystem_HelpCommand_TopicAlias_PrintsTheAliasedTopic`.
+
+**CliSubsystem_HelpCommand_FixingTopic_PrintsTopicChildAndExample**: The `fixing` topic, its child
+topic `fixing/rules`, and an example of the topic through `--example` are each printed with exit code 0
+and non-empty output; the topic starts with its title. This scenario is tested by
+`CliSubsystem_HelpCommand_FixingTopic_PrintsTopicChildAndExample`.
+
 **CliSubsystem_LintFlow_PathsGiven_ReportsProblemsOfThosePathsOnly**: Two folders with bad files
 are present and only one is given as an argument; only that folder's problems are reported and the
 exit code is 1. This scenario is tested by

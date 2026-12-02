@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 using System.Text.Json;
+using DemaConsulting.HelpCards.Catalog;
 using DemaConsulting.YamlLint.Tool.Cli;
 using DemaConsulting.YamlLint.Tool.Tests.TestSupport;
 
@@ -466,6 +467,109 @@ public class CliSubsystemTests
         Assert.True(answered);
         Assert.Equal(0, exitCode);
         Assert.Contains("# Command-line options", output.ToString());
+    }
+
+    /// <summary>
+    ///     Test that the help command without a topic prints the index with the command of every root topic.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_HelpCommand_NoTopic_PrintsIndexOfAllRootTopics()
+    {
+        // Arrange: a help command that writes to memory
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var command = HelpCommand.Create(output, error);
+
+        // Act: ask for the help without a topic
+        var answered = command.TryRun(["help"], out var exitCode);
+
+        // Assert: the index lists every root topic, including fixing, and nothing is an error
+        Assert.True(answered);
+        Assert.Equal(0, exitCode);
+        Assert.Equal(string.Empty, error.ToString());
+        foreach (var topic in HelpCommand.RootCardIds)
+        {
+            Assert.Contains($"{HelpCommand.ToolName} help {topic}", output.ToString());
+        }
+
+        Assert.Contains($"{HelpCommand.ToolName} help fixing", output.ToString());
+    }
+
+    /// <summary>
+    ///     Test that the help command answers an unknown topic with exit code 2 and a suggestion.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_HelpCommand_UnknownTopic_ExitsTwoWithSuggestion()
+    {
+        // Arrange: a help command that writes to memory
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var command = HelpCommand.Create(output, error);
+
+        // Act: ask for a topic that is one letter off the fixing topic
+        var answered = command.TryRun(["help", "fixing" + "x"], out var exitCode);
+
+        // Assert: the command answered, failed with exit code 2, and suggested the fixing topic
+        Assert.True(answered);
+        Assert.Equal(2, exitCode);
+        Assert.Contains("Did you mean", output.ToString() + error.ToString());
+        Assert.Contains("fixing", output.ToString() + error.ToString());
+    }
+
+    /// <summary>
+    ///     Test that the help command prints the topic that a likely name, an alias, stands for.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_HelpCommand_TopicAlias_PrintsTheAliasedTopic()
+    {
+        // Arrange: a help command that writes to memory, and the topic the alias stands for
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        var command = HelpCommand.Create(output, error);
+        var catalog = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration());
+        var expected = catalog.Find("output-formats");
+        Assert.NotNull(expected);
+
+        // Act: ask for the topic by its alias
+        var answered = command.TryRun(["help", "format"], out var exitCode);
+
+        // Assert: the card of the aliased topic was printed
+        Assert.True(answered);
+        Assert.Equal(0, exitCode);
+        Assert.StartsWith($"# {expected.Title}", output.ToString());
+    }
+
+    /// <summary>
+    ///     Test that the help command prints the fixing topic, one of its child topics, and one of its examples.
+    /// </summary>
+    [Fact]
+    public void CliSubsystem_HelpCommand_FixingTopic_PrintsTopicChildAndExample()
+    {
+        // Arrange: the shipped catalog, whose fixing topic has child topics and examples
+        var catalog = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration());
+        var fixing = catalog.Find("fixing");
+        Assert.NotNull(fixing);
+        var example = fixing.Examples[0].Name;
+
+        // Act: print the topic, a child topic, and an example, each with its own help command
+        string[][] requests = [["help", "fixing"], ["help", "fixing/rules"], ["help", "fixing", "--example", example]];
+        var results = new List<(bool Answered, int ExitCode, string Output)>();
+        foreach (var request in requests)
+        {
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+            var answered = HelpCommand.Create(output, error).TryRun(request, out var exitCode);
+            results.Add((answered, exitCode, output.ToString()));
+        }
+
+        // Assert: every request was answered with success and printed something; the topic has its title
+        Assert.All(results, result =>
+        {
+            Assert.True(result.Answered);
+            Assert.Equal(0, result.ExitCode);
+            Assert.NotEqual(string.Empty, result.Output.Trim());
+        });
+        Assert.StartsWith($"# {fixing.Title}", results[0].Output);
     }
 
     /// <summary>
