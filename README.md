@@ -22,9 +22,8 @@ yamllint-compatible `.yamllint.yaml` configuration, so a project can lint its YA
 document markers, spacing, indentation, flow collections, and comments (`document-start`, `document-end`, `colons`,
 `commas`, `hyphens`, `indentation`, `braces`, `brackets`, `comments`, and `comments-indentation`), and the rules for
 anchors, keys, and values (`anchors`, `key-duplicates`, `key-ordering`, `quoted-strings`, `truthy`, `octal-values`,
-`float-values`, and `empty-values`). It also reports YAML that does not parse. The 14 line, spacing, and comment
-rules that were checked first have a fix (`--fix`), some partly; the 9 rules for indentation, anchors, keys, and
-values are not yet fixable, and `--fix` leaves their problems. More fixes are coming.
+`float-values`, and `empty-values`). It also reports YAML that does not parse. All of them have a fix (`--fix`) except
+`indentation`, some partly; `--fix` leaves the problems of `indentation`. More fixes are coming.
 
 The diagram below shows the workflow: prepare the YAML files and an optional `.yamllint.yaml`, run `yamllint`
 locally, in CI, or from an AI agent, read the problems in one of four formats together with the exit code, and use
@@ -231,8 +230,7 @@ These 23 rules report problems in this version, and each has a help topic (`yaml
 
 In addition, the always-on `syntax` problem reports YAML that cannot be parsed.
 
-The 9 rules `indentation`, `anchors`, `key-duplicates`, `key-ordering`, `quoted-strings`, `truthy`, `octal-values`,
-`float-values`, and `empty-values` are not yet fixable: `yamllint --fix` leaves their problems and reports them.
+The rule `indentation` is not yet fixable: `yamllint --fix` leaves its problems and reports them.
 `yamllint help rules` always shows what the installed version checks and fixes.
 
 The rules read the same YAML tokens as yamllint, with a few known differences, such as files that do not parse,
@@ -259,9 +257,14 @@ disabled, ignored for the file, or switched off by a `# yamllint` directive does
 | `comments`, `comments-indentation` | yes | Missing spaces are added; comments are re-indented |
 | `line-length` | partial | Wraps comments, scalars, and flow collections; see the details below |
 | `indentation` | no | Not yet fixable; the problems are reported and left |
-| `anchors`, `key-duplicates`, `key-ordering` | no | Not yet fixable; the problems are reported and left |
-| `quoted-strings`, `truthy` | no | Not yet fixable; the problems are reported and left |
-| `octal-values`, `float-values`, `empty-values` | no | Not yet fixable; the problems are reported and left |
+| `truthy` | yes | `yes`, `On`, and `off` become `true`, `true`, and `false` (the first allowed word with the same meaning) |
+| `octal-values` | partial | `010` becomes `8`, and `0o10` becomes `'0o10'`, the values that YAML 1.1 loads; not in a `%YAML 1.2` document |
+| `float-values` | partial | `.5` becomes `0.5` and `1.0e-3` becomes `0.001`; `.nan`, `.inf`, and numbers that YAML 1.1 reads as text are left |
+| `empty-values` | partial | `null` is written after the colon or hyphen; the key of `{key:}` is left |
+| `key-duplicates` | partial | The last entry of a repeated key is kept and the entries before it are removed; merge keys are left |
+| `key-ordering` | partial | The entries of a mapping are sorted with their comments; the order of keys is the one change to the data |
+| `quoted-strings` | partial | Quotes are added, changed, or removed with the value kept; values that the allowed quotes cannot hold are left |
+| `anchors` | partial | A repeated anchor is renamed with its aliases and an unused anchor is removed; undeclared aliases are left |
 
 For `line-length`, comments are re-wrapped, scalars are wrapped at spaces, flow collections are split after commas,
 and a value that cannot be wrapped is rewritten as a double-quoted scalar; long keys, aliases, and comments that are

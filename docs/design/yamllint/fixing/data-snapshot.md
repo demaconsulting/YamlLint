@@ -13,7 +13,7 @@ what it says.
 - `DataSnapshot` (internal sealed class): the root nodes of the documents of the text. It is immutable once read and
   safe for concurrent use.
 - A private node class: the kind (scalar, sequence, mapping, or alias), the tag (empty when there is none), the
-  canonical value of a scalar or the ordinal of the node that an alias refers to, and the child nodes (the items of a
+  canonical value of a scalar or the node that an alias refers to, and the child nodes (the items of a
   sequence, or the keys and values of a mapping in turn).
 - `DataRelaxation` (internal flags enumeration of the rules subsystem): `None`, `KeyOrder`, and `DuplicateKeys`.
 
@@ -27,10 +27,14 @@ what it says.
 Algorithm: read the events of the YamlDotNet parser and build the nodes. A plain scalar is stored as the canonical form
 that `ScalarResolver` gives it under the rules of YAML 1.1, so that `yes`, `Yes`, and `true` are one value and `010` and
 `8` are one value; every other scalar (quoted or block) is stored by its text with a marker that it is text, so a quoted
-`"true"` differs from a plain `true`, and a scalar with a tag is stored by its raw text and its tag. An anchor is not
-stored; an alias is stored as the ordinal of the anchored node in document order, which makes the renaming of an anchor
-and of its aliases invisible and any change of what an alias refers to visible; a repeated anchor name in a document
-refers to the node that was last defined before the alias, as a loader does, and anchors do not cross documents.
+`"true"` differs from a plain `true`, and a scalar with a tag is stored by its raw text and its tag, except that a tag
+of the core schema that only states what the scalar already is (`!!str` on any scalar, or `!!bool`, `!!int`, `!!float`,
+or `!!null` on a plain scalar that resolves to that type) is dropped, so `!!bool yes` and `true` are one value. An
+anchor is not stored; an alias is stored as a digest of the description of the node that it refers to, which makes the
+renaming of an anchor and of its aliases invisible, and also the move or the removal of other entries, and makes any
+change of what an alias refers to visible (an alias whose anchor is not known has no digest); a repeated anchor name in
+a document refers to the node that was last defined before the alias, as a loader does, and anchors do not cross
+documents. The digests are computed once for each node that an alias refers to, so aliases of large nodes cost little.
 Comments, styles of collections, spacing, document markers, and the names of anchors are left out. Line breaks in a
 scalar are as YamlDotNet delivers them, so CRLF and LF inside scalars do not matter.
 

@@ -828,10 +828,10 @@ public class YamlLintTests
         // Assert: the messages, positions, and levels of yamllint, in order
         Assert.Equal(
             [
-                new LintProblem("v.yaml", 2, 4, RuleLevel.Warning, "truthy", "truthy value should be one of [false, true]"),
-                new LintProblem("v.yaml", 3, 7, RuleLevel.Error, "octal-values", "forbidden implicit octal value \"010\""),
+                new LintProblem("v.yaml", 2, 4, RuleLevel.Warning, "truthy", "truthy value should be one of [false, true]", Fixable: true),
+                new LintProblem("v.yaml", 3, 7, RuleLevel.Error, "octal-values", "forbidden implicit octal value \"010\"", Fixable: true),
                 new LintProblem("v.yaml", 4, 4, RuleLevel.Error, "float-values", "forbidden infinite value \".inf\""),
-                new LintProblem("v.yaml", 5, 3, RuleLevel.Error, "empty-values", "empty value in block mapping")
+                new LintProblem("v.yaml", 5, 3, RuleLevel.Error, "empty-values", "empty value in block mapping", Fixable: true)
             ],
             problems);
     }
@@ -1005,6 +1005,35 @@ public class YamlLintTests
             () => Assert.Empty(fixedFile.RemainingProblems),
             () => Assert.StartsWith("---\na: 1\nb: [1, 2]\nlist:\n  - one\n\n\n# a very long comment", fixedFile.FixedText, StringComparison.Ordinal),
             () => Assert.EndsWith("\nz: last\n", fixedFile.FixedText, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Test that a text with truthy words, an octal number, an empty value, a repeated key, repeated anchors, keys out of
+    ///     order, and unquoted strings is fixed into a text that lints clean with the same settings and loads to the same data.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Fix_ValueKeyAndQuoteProblems_AreFixedAndLintClean()
+    {
+        // Arrange: a text with problems of the rules for values, keys, anchors, and quotes, and settings that switch the checks on
+        var text = Yaml.Lines("---", "b: yes", "a: 010", "c:", "dup: 1", "dup: 2", "anchored: &x 1", "other: &x 2", "ref: *x", "q: text");
+        var settings = YamlLintSettings.Default
+            .WithRule("octal-values", RuleSettings.Enable(RuleLevel.Error))
+            .WithRule("empty-values", RuleSettings.Enable(RuleLevel.Error))
+            .WithRule("key-ordering", RuleSettings.Enable(RuleLevel.Error))
+            .WithRule("anchors", RuleSettings.Enable(RuleLevel.Error, ("forbid-duplicated-anchors", OptionValue.Boolean(true))))
+            .WithRule("quoted-strings", RuleSettings.Enable(RuleLevel.Error, ("quote-type", OptionValue.Text("single"))));
+
+        // Act: fix with the settings
+        var fixedFile = YamlFixer.FixText(text, "a.yaml", settings);
+
+        // Assert: every problem is fixed, the later anchor is renamed with its alias, the earlier repeat is gone, and nothing is refused
+        Assert.Multiple(
+            () => Assert.Equal(
+                Yaml.Lines("---", "a: 8", "anchored: &x 1", "b: true", "c: null", "dup: 2", "other: &x_2 2", "q: 'text'", "ref: *x_2"),
+                fixedFile.FixedText),
+            () => Assert.Empty(YamlLinter.LintText(fixedFile.FixedText, "a.yaml", settings).Problems),
+            () => Assert.Empty(fixedFile.RefusedFixes),
+            () => Assert.Empty(fixedFile.RemainingProblems));
     }
 
     /// <summary>
@@ -1305,15 +1334,15 @@ public class YamlLintTests
             () => Assert.Equal(
                 [
                     new LintProblem("k.yaml", 3, 4, RuleLevel.Error, "anchors", "found undeclared alias \"x\""),
-                    new LintProblem("k.yaml", 4, 1, RuleLevel.Error, "key-duplicates", "duplication of key \"b\" in mapping")
+                    new LintProblem("k.yaml", 4, 1, RuleLevel.Error, "key-duplicates", "duplication of key \"b\" in mapping", Fixable: true)
                 ],
                 byDefault),
             () => Assert.Equal(
                 [
-                    new LintProblem("k.yaml", 2, 4, RuleLevel.Warning, "quoted-strings", "string value is not quoted with any quotes"),
-                    new LintProblem("k.yaml", 3, 1, RuleLevel.Error, "key-ordering", "wrong ordering of key \"a\" in mapping"),
+                    new LintProblem("k.yaml", 2, 4, RuleLevel.Warning, "quoted-strings", "string value is not quoted with any quotes", Fixable: true),
+                    new LintProblem("k.yaml", 3, 1, RuleLevel.Error, "key-ordering", "wrong ordering of key \"a\" in mapping", Fixable: true),
                     new LintProblem("k.yaml", 3, 4, RuleLevel.Error, "anchors", "found undeclared alias \"x\""),
-                    new LintProblem("k.yaml", 4, 1, RuleLevel.Error, "key-duplicates", "duplication of key \"b\" in mapping")
+                    new LintProblem("k.yaml", 4, 1, RuleLevel.Error, "key-duplicates", "duplication of key \"b\" in mapping", Fixable: true)
                 ],
                 turnedOn));
     }

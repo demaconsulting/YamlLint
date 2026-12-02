@@ -582,6 +582,21 @@ reviews:
       - "src/**/Rules/MappingKeys.cs"
       - "src/**/Rules/MappingKeyEntry.cs"
       - "test/**/Rules/MappingKeyReaderTests.cs"
+  - id: YamlLint-Rules-MappingEntryLayout
+    title: Review that YamlLint Rules MappingEntryLayout Implementation is Correct
+    context:
+      - docs/design/yamllint.md
+      - docs/reqstream/yamllint.yaml
+      - docs/design/yamllint/rules.md
+      - docs/reqstream/yamllint/rules.yaml
+    paths:
+      - "docs/reqstream/yamllint/rules/mapping-entry-layout.yaml"
+      - "docs/design/yamllint/rules/mapping-entry-layout.md"
+      - "docs/verification/yamllint/rules/mapping-entry-layout.md"
+      - "src/**/Rules/MappingEntryLayout.cs"
+      - "src/**/Rules/MappingLayout.cs"
+      - "src/**/Rules/EntryLayout.cs"
+      - "test/**/Rules/MappingEntryLayoutTests.cs"
 
   - id: YamlLint-Rules-ScalarQuoting
     title: Review that YamlLint Rules ScalarQuoting Implementation is Correct

@@ -710,7 +710,7 @@ public class TruthyRuleTests
 
         // Act and assert: both calls throw without enumerating the result
         Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Check(null!)).ParamName);
-        Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!)).ParamName);
+        Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.FindValues(null!)).ParamName);
     }
 
     /// <summary>
@@ -728,7 +728,7 @@ public class TruthyRuleTests
         // Arrange: a document with one word that is not allowed
 
         // Act: analyze with the defaults
-        var findings = CreateRule().Analyze(SourceDocument.Create(text)).ToList();
+        var findings = CreateRule().FindValues(SourceDocument.Create(text)).ToList();
 
         // Assert: the first finding carries the span of the word and its replacement
         Assert.Equal(new ValueEdit(start, end, replacement), findings[0].Edit);
@@ -756,7 +756,7 @@ public class TruthyRuleTests
         var text = Yaml.Lines(line);
 
         // Act: analyze with the allowed words
-        var findings = CreateRule(allowed).Analyze(SourceDocument.Create(text)).ToList();
+        var findings = CreateRule(allowed).FindValues(SourceDocument.Create(text)).ToList();
 
         // Assert: the replacement has the same meaning and is allowed, or the tagged boolean
         Assert.Equal(replacement, Assert.Single(findings).Edit!.Value.Replacement);
@@ -773,8 +773,8 @@ public class TruthyRuleTests
         var plain = Yaml.Lines("%YAML 1.2", "---", "a: TRUE", "b: False");
 
         // Act: analyze both
-        var yesNoFindings = CreateRule(["yes", "no"]).Analyze(SourceDocument.Create(yesNo)).ToList();
-        var plainFindings = CreateRule(["true", "false"]).Analyze(SourceDocument.Create(plain)).ToList();
+        var yesNoFindings = CreateRule(["yes", "no"]).FindValues(SourceDocument.Create(yesNo)).ToList();
+        var plainFindings = CreateRule(["true", "false"]).FindValues(SourceDocument.Create(plain)).ToList();
 
         // Assert: no allowed word keeps the meaning in YAML 1.2, so the tagged boolean is used; and the other
         // spellings are replaced by the allowed ones
@@ -801,7 +801,7 @@ public class TruthyRuleTests
         var document = SourceDocument.Create(text);
 
         // Act: analyze, apply the edits, and check the edited text
-        var findings = rule.Analyze(document).ToList();
+        var findings = rule.FindValues(document).ToList();
         var edited = Apply(text, findings.Select(f => f.Edit!.Value));
         var remaining = rule.Check(SourceDocument.Create(edited)).ToList();
 
@@ -809,5 +809,93 @@ public class TruthyRuleTests
         Assert.Equal(rule.Check(document), findings.Select(f => f.Finding));
         Assert.NotEmpty(findings);
         Assert.Empty(remaining);
+    }
+
+    /// <summary>
+    ///     Validates that the fix writes the canonical boolean that has the meaning that the document has today,
+    ///     keeps everything else, and leaves the data unchanged.
+    /// </summary>
+    [Theory]
+    [InlineData("a: yes\n", "a: true\n")]
+    [InlineData("a: No\n", "a: false\n")]
+    [InlineData("a: ON\n", "a: true\n")]
+    [InlineData("a: off # c\n", "a: false # c\n")]
+    [InlineData("yes: 1\n", "true: 1\n")]
+    [InlineData("a: [yes, no]\n", "a: [true, false]\n")]
+    [InlineData("- {a: On, b: Off}\n", "- {a: true, b: false}\n")]
+    [InlineData("a: yes\r\nb: no\r\n", "a: true\r\nb: false\r\n")]
+    [InlineData("a: yes\n---\nb: no\n", "a: true\n---\nb: false\n")]
+    [InlineData("a: yes", "a: true")]
+    [InlineData("a: 'yes'\nb: \"no\"\nc: !!str on\nd: |\n  yes\n# yes\n", "a: 'yes'\nb: \"no\"\nc: !!str on\nd: |\n  yes\n# yes\n")]
+    [InlineData("a: true\nb: false\n", "a: true\nb: false\n")]
+    [InlineData("a: [yes\n", "a: [yes\n")]
+    [InlineData("", "")]
+    public void TruthyRule_Fix_Words_AreReplacedByCanonicalBooleans(string text, string expected)
+    {
+        // Arrange: plain words in values, keys, flow collections, and several documents
+
+        // Act: fix with only this rule enabled
+        var fixedFile = FixSupport.FixOnly(text, "truthy");
+
+        // Assert: the words are replaced, nothing else changed, and nothing was refused
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RefusedFixes);
+    }
+
+    /// <summary>
+    ///     Validates that the fix honors the allowed words and the check of keys: the replacement is the first
+    ///     allowed word with the same meaning, or the tagged boolean when no allowed word has it.
+    /// </summary>
+    [Theory]
+    [InlineData("a: true\nb: false\n", "yes,no", true, "a: yes\nb: no\n")]
+    [InlineData("a: yes\nb: Off\n", "on,off", true, "a: on\nb: off\n")]
+    [InlineData("a: yes\n", "", true, "a: !!bool true\n")]
+    [InlineData("a: true\nb: No\n", "", true, "a: !!bool true\nb: !!bool false\n")]
+    [InlineData("yes: yes\n", "true,false", false, "yes: true\n")]
+    [InlineData("yes: yes\n", "true,false", true, "true: true\n")]
+    public void TruthyRule_Fix_Options_AreHonored(string text, string allowed, bool checkKeys, string expected)
+    {
+        // Arrange: the allowed words as a list
+
+        // Act: fix with the options
+        var words = allowed.Length == 0 ? Array.Empty<string>() : allowed.Split(',');
+        var fixedFile = FixSupport.FixOnly(text, "truthy", ("allowed-values", OptionValue.List(words)), RuleFixing.Bool("check-keys", checkKeys));
+
+        // Assert: the expected text, with no problem left
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+    }
+
+    /// <summary>
+    ///     Validates the contract of the rule as a fixable rule: it is fully fixable, in the content phase, and
+    ///     declares no relaxation of the data.
+    /// </summary>
+    [Fact]
+    public void TruthyRule_Analyze_Contract_FullFixabilityContentPhaseAndNoRelaxation()
+    {
+        // Arrange: the rule created with the defaults
+        var rule = RuleFixing.Create(TruthyRule.Descriptor);
+
+        // Act and assert: the catalog and the rule agree, and the arguments are validated
+        Assert.Equal(RuleFixability.Full, RuleCatalog.GetFixability("truthy"));
+        Assert.Equal(FixPhase.Content, rule.Phase);
+        Assert.Equal(DataRelaxation.None, rule.Relaxation);
+        Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!, FixContext.Default)).ParamName);
+        Assert.Equal("context", Assert.Throws<ArgumentNullException>(() => rule.Analyze(SourceDocument.Create("a: 1\n"), null!)).ParamName);
+    }
+
+    /// <summary>
+    ///     Validates that the fix of a finding replaces exactly the scalar.
+    /// </summary>
+    [Fact]
+    public void TruthyRule_Analyze_Finding_HasTheReplacementOfTheScalarAsItsEdit()
+    {
+        // Arrange: one forbidden word
+
+        // Act: analyze with the defaults
+        var fix = Assert.Single(RuleFixing.Analyze(TruthyRule.Descriptor, "a: yes\n"));
+
+        // Assert: one edit that replaces the word
+        Assert.Equal([TextEdit.Replace(3, 6, "true")], fix.Edits);
     }
 }

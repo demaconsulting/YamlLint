@@ -71,7 +71,7 @@ the column `relaxed`; `disabled` means that the preset leaves the rule off.
 
 | Rule | Level in `default` | Level in `relaxed` | Checked now | Fixable |
 | --- | --- | --- | --- | --- |
-| `anchors` | error | error | yes: [[anchors]] | no |
+| `anchors` | error | error | yes: [[anchors]] | partial |
 | `braces` | error | warning | yes: [[braces]] | partial |
 | `brackets` | error | warning | yes: [[brackets]] | partial |
 | `colons` | error | warning | yes: [[colons]] | yes |
@@ -81,23 +81,23 @@ the column `relaxed`; `disabled` means that the preset leaves the rule off.
 | `document-end` | disabled | disabled | yes: [[document-end]] | partial |
 | `document-start` | warning | disabled | yes: [[document-start]] | partial |
 | `empty-lines` | error | warning | yes: [[empty-lines]] | partial |
-| `empty-values` | disabled | disabled | yes: [[empty-values]] | no |
-| `float-values` | disabled | disabled | yes: [[float-values]] | no |
+| `empty-values` | disabled | disabled | yes: [[empty-values]] | partial |
+| `float-values` | disabled | disabled | yes: [[float-values]] | partial |
 | `hyphens` | error | warning | yes: [[hyphens]] | yes |
 | `indentation` | error | warning | yes: [[indentation]] | no |
-| `key-duplicates` | error | error | yes: [[key-duplicates]] | no |
-| `key-ordering` | disabled | disabled | yes: [[key-ordering]] | no |
+| `key-duplicates` | error | error | yes: [[key-duplicates]] | partial |
+| `key-ordering` | disabled | disabled | yes: [[key-ordering]] | partial |
 | `line-length` | error | warning | yes: [[line-length]] | partial |
 | `new-line-at-end-of-file` | error | error | yes: [[new-line-at-end-of-file]] | yes |
 | `new-lines` | error | error | yes: [[new-lines]] | yes |
-| `octal-values` | disabled | disabled | yes: [[octal-values]] | no |
-| `quoted-strings` | disabled | disabled | yes: [[quoted-strings]] | no |
+| `octal-values` | disabled | disabled | yes: [[octal-values]] | partial |
+| `quoted-strings` | disabled | disabled | yes: [[quoted-strings]] | partial |
 | `trailing-spaces` | error | error | yes: [[trailing-spaces]] | partial |
-| `truthy` | warning | disabled | yes: [[truthy]] | no |
+| `truthy` | warning | disabled | yes: [[truthy]] | yes |
 
 **Fixable.** `yamllint --fix` repairs the problems of a rule when the column
 says `yes`, and repairs most of them when it says `partial`; each rule card
-says what is left. A rule that says `no` is not fixed yet: its problems are
+says what is left. The rule `indentation` says `no`: its problems are
 reported but `--fix` leaves them. See [[fixing]].
 
 **How to change a rule.**

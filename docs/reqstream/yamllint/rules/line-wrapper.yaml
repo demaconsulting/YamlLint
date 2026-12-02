@@ -247,6 +247,19 @@ sections:
                   - QuotedScalarWriter_Write_TrailingSpaces_AreKept
                   - QuotedScalarWriter_Write_MixedValue_RoundTripsAtEveryWidth
 
+              - id: YamlLint-LineWrapper-QuotedWriterOneLine
+                title: >-
+                  The LineWrapper shall write a value on one line as a double-quoted scalar with every character that
+                  cannot stand for itself escaped, and as a single-quoted scalar with the single quotes doubled, and
+                  give no single-quoted scalar for a value that has a character that it cannot hold.
+                justification: |
+                  The fix of the quoting of a string must keep the value exactly, whatever characters it holds.
+                tests:
+                  - QuotedScalarWriter_WriteDouble_Value_IsEscapedAndRoundTrips
+                  - QuotedScalarWriter_WriteSingle_Value_IsQuotedAndRoundTrips
+                  - QuotedScalarWriter_WriteSingle_UnrepresentableValue_ReturnsNull
+                  - QuotedScalarWriter_WriteOneLine_NullValue_ThrowsArgumentNullException
+
               - id: YamlLint-LineWrapper-QuotedWriterWidth
                 title: >-
                   The LineWrapper shall keep the lines of a quoted scalar within the width and the indent that it is

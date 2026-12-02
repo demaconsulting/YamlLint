@@ -17,9 +17,9 @@ configuration, so a project can lint and fix its YAML without installing Python.
 
 This version lints with all 23 of yamllint's rules (the line rules and the rules for document markers, spacing,
 indentation, flow collections, comments, anchors, keys, and the values of scalars) and reports YAML that cannot be
-parsed. `yamllint --fix` fixes the problems of the 14 line, spacing, and comment rules that have a fix, without changing
-what the YAML loads to; the 9 rules for indentation, anchors, keys, and values are not yet fixable, and `--fix` leaves
-their problems. More fixes are coming.
+parsed. `yamllint --fix` fixes the problems of all the rules except `indentation`, some partly, without changing what
+the YAML loads to (the one exception is the order of keys that `key-ordering` sorts); `--fix` leaves the problems of
+`indentation`. More fixes are coming.
 
 ## Scope
 
@@ -181,6 +181,14 @@ These rules have a fix (the help card of each rule says exactly what is left):
 | `comments` | yes | Adds the space after `#` and the spaces in front of a comment |
 | `comments-indentation` | yes | Indents the comment like the content after it, or before it when that is nearer |
 | `line-length` | partial | See below |
+| `truthy` | yes | Writes `true` or `false` for `yes`, `On`, `off`, and the like (or the first allowed word with that meaning) |
+| `octal-values` | partial | Writes `010` as `8` and `0o10` as `'0o10'`, the values that YAML 1.1 loads; not in a `%YAML 1.2` document |
+| `float-values` | partial | Writes `.5` as `0.5` and `1.0e-3` as `0.001`; `.nan`, `.inf`, and numbers that YAML 1.1 reads as text stay |
+| `empty-values` | partial | Writes `null` after the colon or hyphen; the key of `{key:}` stays |
+| `key-duplicates` | partial | Keeps the last entry of a repeated key and removes the entries before it, with their comments; merge keys stay |
+| `key-ordering` | partial | Sorts the entries of a mapping and keeps each comment with its entry; this changes the order of keys, which a loader does not notice |
+| `quoted-strings` | partial | Adds, changes, or removes quotes and keeps the value; a value that the allowed quotes cannot hold stays |
+| `anchors` | partial | Renames a repeated anchor with its aliases and removes an unused anchor; an undeclared alias stays |
 
 For `line-length` only the lines over the limit change. A comment on a line of its own is re-wrapped (its
 indentation and number signs stay, a bare `#` ends a paragraph, and lists, URLs, directives, and commented-out YAML
@@ -409,11 +417,11 @@ only `# yamllint disable-file` suppresses it.
 ## Rules and Fixes
 
 All 23 rules of yamllint are checked, and each is listed in the table above with the preset levels in the section
-*Presets and Extends*. `yamllint --fix` fixes the problems of the line, spacing, document marker, flow collection, and
-comment rules (see *Fixing Files*). The 9 rules `indentation`, `anchors`, `key-duplicates`, `key-ordering`,
-`quoted-strings`, `truthy`, `octal-values`, `float-values`, and `empty-values` are not yet fixable: `--fix` leaves their
-problems in the file and reports them, and the fixes of these rules are coming. `yamllint help rules` shows which rules
-the installed version fixes.
+*Presets and Extends*. `yamllint --fix` fixes the problems of all rules except `indentation`, some partly (see *Fixing
+Files*): `truthy` words, octal and float numbers, empty values, repeated keys, key order, quotes, and anchors are
+rewritten with the value kept, except that `key-ordering` changes the order of keys. The rule `indentation` is not yet
+fixable: `--fix` leaves its problems in the file and reports them, and its fix is coming. `yamllint help rules` shows
+which rules the installed version fixes.
 
 ## Known Differences from yamllint
 

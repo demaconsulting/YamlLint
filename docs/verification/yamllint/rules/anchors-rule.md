@@ -16,6 +16,9 @@ N/A - standard test environment.
 #### Acceptance Criteria
 
 - All unit tests pass with zero failures.
+- The fix renames a repeated anchor with its aliases to an unused name, removes an unused anchor with the blanks that
+  belong to it, and leaves undeclared aliases, unusual names, and anchors on a key without text as problems that are not
+  fixable.
 - An alias whose anchor is not declared before it in its document is reported at the asterisk with `found undeclared
   alias "NAME"`, by default; declared aliases and text without aliases are not reported.
 - An anchor whose name an earlier anchor of its document has is reported at the ampersand with `found duplicated anchor
@@ -118,3 +121,25 @@ invalid one. This scenario is tested by `AnchorsRule_Create_UnknownAndInvalidOpt
 
 **AnchorsRule_Check_NullDocument_ThrowsArgumentNullException**: A null document is rejected when the rule is called, not
 when the findings are read. This scenario is tested by `AnchorsRule_Check_NullDocument_ThrowsArgumentNullException`.
+
+**AnchorsRule_Fix_DuplicatedAnchors_AreRenamedWithTheirAliases**: A repeated anchor and the aliases that refer to it get
+a new name that nothing in the text uses, scopes of documents are respected, and the data stays the same. This scenario
+is tested by `AnchorsRule_Fix_DuplicatedAnchors_AreRenamedWithTheirAliases`.
+
+**AnchorsRule_Fix_UnusedAnchors_AreRemoved**: An unused anchor is removed with the blanks that belong to it, and a line
+with nothing else disappears. This scenario is tested by `AnchorsRule_Fix_UnusedAnchors_AreRemoved`.
+
+**AnchorsRule_Fix_ProblemWithoutFix_StaysReported**: An undeclared alias, an anchor with an unusual name, and an unused
+anchor on a key without text stay as problems that are not fixable. This scenario is tested by
+`AnchorsRule_Fix_ProblemWithoutFix_StaysReported`.
+
+**AnchorsRule_Fix_DuplicatedAndUnusedAnchors_EndsWithoutAnchorProblems**: A repeated anchor that no alias uses is
+renamed and then removed in the passes that follow. This scenario is tested by
+`AnchorsRule_Fix_DuplicatedAndUnusedAnchors_EndsWithoutAnchorProblems`.
+
+**AnchorsRule_Analyze_DuplicatedAnchor_RenamesTheAnchorAndItsAliases**: The edits are the anchor first and then its
+aliases in text order. This scenario is tested by `AnchorsRule_Analyze_DuplicatedAnchor_RenamesTheAnchorAndItsAliases`.
+
+**AnchorsRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation**: The rule is partially fixable, in the
+content phase, without a relaxation, and null arguments are rejected. This scenario is tested by
+`AnchorsRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation`.

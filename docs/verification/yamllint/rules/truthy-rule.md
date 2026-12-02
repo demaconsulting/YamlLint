@@ -17,6 +17,8 @@ N/A - standard test environment.
 #### Acceptance Criteria
 
 - All unit tests pass with zero failures.
+- The fix replaces each reported word with the canonical boolean that keeps its meaning, the first allowed word or the
+  tagged boolean as the options say, and keeps the data, the comments, and the line endings.
 - Each of the 18 words is reported at its first character unless it is allowed; `true` and `false` are allowed by
   default; other text is not reported.
 - The message lists the allowed words in ordinal order.
@@ -146,3 +148,18 @@ spellings of true and false are candidates. This scenario is tested by
 **TruthyRule_Analyze_ApplyingEdits_LeavesNoFinding**: The findings of `Analyze` are those of `Check`, and applying all
 edits leaves a text without a finding, for several lists of allowed words. This scenario is tested by
 `TruthyRule_Analyze_ApplyingEdits_LeavesNoFinding`.
+
+**TruthyRule_Fix_Words_AreReplacedByCanonicalBooleans**: Plain words in values, keys, flow collections, and several
+documents become `true` or `false` with comments, line endings, and the data kept; quoted, tagged, and block scalars and
+comments are left. This scenario is tested by `TruthyRule_Fix_Words_AreReplacedByCanonicalBooleans`.
+
+**TruthyRule_Fix_Options_AreHonored**: The replacement is the first allowed word with the same meaning, the keys stay
+when `check-keys` is false, and the tagged boolean is written when no word is allowed. This scenario is tested by
+`TruthyRule_Fix_Options_AreHonored`.
+
+**TruthyRule_Analyze_Finding_HasTheReplacementOfTheScalarAsItsEdit**: A finding has one edit that replaces the scalar.
+This scenario is tested by `TruthyRule_Analyze_Finding_HasTheReplacementOfTheScalarAsItsEdit`.
+
+**TruthyRule_Analyze_Contract_FullFixabilityContentPhaseAndNoRelaxation**: The rule is fully fixable, in the content
+phase, without a relaxation, and null arguments are rejected. This scenario is tested by
+`TruthyRule_Analyze_Contract_FullFixabilityContentPhaseAndNoRelaxation`.

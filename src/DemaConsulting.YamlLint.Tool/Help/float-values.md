@@ -115,13 +115,13 @@ Option names are case-sensitive, and an unknown name is an error. A
 configuration with a bad option is rejected with its position, and nothing is
 linted.
 
-**Fixable:** no. `yamllint --fix` does not fix the problems of this rule yet and leaves
-them in the file; fix them by hand. A later version will write a decimal that
-starts with the point with a zero (`.5` becomes `0.5`), and a number with an
-exponent as a decimal with the same value. A forbidden `.nan` or `.inf` has no
-other spelling, so it will not be fixed. Some YAML 1.1 loaders read a number
-such as `1e3` as text; a fix will be refused when it would change the data of
-the file.
+**Fixable:** partial. `yamllint --fix` writes a decimal that starts with the
+point with a zero (`.5` becomes `0.5`), and a number with an exponent as a
+decimal with the same value (`1.0e-3` becomes `0.001`). A forbidden `.nan` or
+`.inf` has no other spelling, so it is not fixed. A YAML 1.1 loader reads a
+number such as `1e3` or `-.5` as text, and writing it out would turn it into a
+number, so it is not fixed either; quote it or write it by hand. See
+[[fixing]].
 
 A file with a syntax error is checked up to the error. The rule does not see
 text that the YAML scanner could not read; fix the syntax problem first (see
@@ -144,7 +144,7 @@ angle: 0.5
 step: 0.00001
 ```
 
-**How to fix.**
+**How to fix.** Run `yamllint --fix` for what the Fixable line above covers. To fix it by hand:
 
 1. Put a `0` before the point, and write numbers with an exponent as plain
    decimals.

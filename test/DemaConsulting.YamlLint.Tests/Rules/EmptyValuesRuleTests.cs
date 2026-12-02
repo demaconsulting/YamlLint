@@ -507,7 +507,7 @@ public class EmptyValuesRuleTests
 
         // Act and assert: both calls throw without enumerating the result
         Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Check(null!)).ParamName);
-        Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!)).ParamName);
+        Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.FindValues(null!)).ParamName);
     }
 
     /// <summary>
@@ -529,7 +529,7 @@ public class EmptyValuesRuleTests
         // Arrange: a document with one empty value
 
         // Act: analyze with the defaults
-        var findings = CreateRule().Analyze(SourceDocument.Create(text)).ToList();
+        var findings = CreateRule().FindValues(SourceDocument.Create(text)).ToList();
 
         // Assert: the edit inserts a space and the word null just after the colon or hyphen
         Assert.Equal(new ValueEdit(offset, offset, " null"), Assert.Single(findings).Edit);
@@ -548,7 +548,7 @@ public class EmptyValuesRuleTests
         var document = SourceDocument.Create(text);
 
         // Act: analyze, apply the edits, and check the edited text
-        var findings = rule.Analyze(document).ToList();
+        var findings = rule.FindValues(document).ToList();
         var edited = Apply(text, findings.Select(f => f.Edit!.Value));
         var remaining = rule.Check(SourceDocument.Create(edited)).ToList();
 
@@ -557,5 +557,115 @@ public class EmptyValuesRuleTests
         Assert.Equal(6, findings.Count);
         Assert.Empty(remaining);
         Assert.Contains("a: null # c", edited, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Validates that the fix writes an explicit null after the colon or the hyphen of an empty value and keeps
+    ///     the comment and everything else.
+    /// </summary>
+    [Theory]
+    [InlineData("a:\n", "a: null\n")]
+    [InlineData("a: # c\nb: 1\n", "a: null # c\nb: 1\n")]
+    [InlineData("a:\nb:\n", "a: null\nb: null\n")]
+    [InlineData("a:", "a: null")]
+    [InlineData("-\n- b\n", "- null\n- b\n")]
+    [InlineData("- # c\n- b\n", "- null # c\n- b\n")]
+    [InlineData("a:\n  -\n  - x\n", "a:\n  - null\n  - x\n")]
+    [InlineData("{a: , b: 1}\n", "{a: null , b: 1}\n")]
+    [InlineData("{a:, b: 1}\n", "{a: null, b: 1}\n")]
+    [InlineData("{a: }\n", "{a: null }\n")]
+    [InlineData("{a: 1, b: }\n", "{a: 1, b: null }\n")]
+    [InlineData("a:\r\nb:\r\n", "a: null\r\nb: null\r\n")]
+    [InlineData("a:\n---\nb:\n", "a: null\n---\nb: null\n")]
+    [InlineData("a: ~\nb: null\nc: !!null\nd: &x\ne:\n  f: 1\ng: ''\nh: |\n  x\n# a:\n", "a: ~\nb: null\nc: !!null\nd: &x\ne:\n  f: 1\ng: ''\nh: |\n  x\n# a:\n")]
+    [InlineData("a: [\n", "a: [\n")]
+    [InlineData("", "")]
+    public void EmptyValuesRule_Fix_EmptyValues_BecomeExplicitNulls(string text, string expected)
+    {
+        // Arrange: empty values in block and flow mappings and in block sequences, with comments and several documents
+
+        // Act: fix with only this rule enabled
+        var fixedFile = FixSupport.FixOnly(text, "empty-values");
+
+        // Assert: the nulls are written, nothing else changed, and nothing was refused
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RefusedFixes);
+    }
+
+    /// <summary>
+    ///     Validates that each option switches off the fix of its place.
+    /// </summary>
+    [Theory]
+    [InlineData(false, true, true, "a:\nb: [x]\nc: {d: null }\ne:\n  - null\n")]
+    [InlineData(true, false, true, "a: null\nb: [x]\nc: {d: }\ne:\n  - null\n")]
+    [InlineData(true, true, false, "a: null\nb: [x]\nc: {d: null }\ne:\n  -\n")]
+    public void EmptyValuesRule_Fix_Options_AreHonored(bool blockMappings, bool flowMappings, bool blockSequences, string expected)
+    {
+        // Arrange: one empty value of each place
+        const string text = "a:\nb: [x]\nc: {d: }\ne:\n  -\n";
+
+        // Act: fix with the options
+        var fixedFile = FixSupport.FixOnly(
+            text,
+            "empty-values",
+            RuleFixing.Bool("forbid-in-block-mappings", blockMappings),
+            RuleFixing.Bool("forbid-in-flow-mappings", flowMappings),
+            RuleFixing.Bool("forbid-in-block-sequences", blockSequences));
+
+        // Assert: only the forbidden places are filled
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+    }
+
+    /// <summary>
+    ///     Validates that the empty value of <c>{key:}</c> is reported but not fixed, because the scanner reads the
+    ///     colon as a part of the key.
+    /// </summary>
+    [Theory]
+    [InlineData("{a:}\n")]
+    [InlineData("{a: 1, b:}\n")]
+    public void EmptyValuesRule_Fix_ColonAtTheEndOfAFlowMapping_StaysAsAProblem(string text)
+    {
+        // Arrange: a flow mapping whose last key has no space before the closing brace
+
+        // Act: fix with only this rule enabled
+        var fixedFile = FixSupport.FixOnly(text, "empty-values");
+
+        // Assert: the text is unchanged and the problem is not fixable
+        Assert.Equal(text, fixedFile.FixedText);
+        var problem = Assert.Single(fixedFile.RemainingProblems);
+        Assert.False(problem.Fixable);
+    }
+
+    /// <summary>
+    ///     Validates the contract of the rule as a fixable rule.
+    /// </summary>
+    [Fact]
+    public void EmptyValuesRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation()
+    {
+        // Arrange: the rule created with the defaults
+        var rule = RuleFixing.Create(EmptyValuesRule.Descriptor);
+
+        // Act and assert: the catalog and the rule agree, and the arguments are validated
+        Assert.Equal(RuleFixability.Partial, RuleCatalog.GetFixability("empty-values"));
+        Assert.Equal(FixPhase.Content, rule.Phase);
+        Assert.Equal(DataRelaxation.None, rule.Relaxation);
+        Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!, FixContext.Default)).ParamName);
+        Assert.Equal("context", Assert.Throws<ArgumentNullException>(() => rule.Analyze(SourceDocument.Create("a: 1\n"), null!)).ParamName);
+    }
+
+    /// <summary>
+    ///     Validates that the fix of a finding inserts the null just after the indicator.
+    /// </summary>
+    [Fact]
+    public void EmptyValuesRule_Analyze_Finding_HasTheInsertionOfTheNullAsItsEdit()
+    {
+        // Arrange: one empty value
+
+        // Act: analyze with the defaults
+        var fix = Assert.Single(RuleFixing.Analyze(EmptyValuesRule.Descriptor, "a:\n"));
+
+        // Assert: one insertion after the colon
+        Assert.Equal([TextEdit.Insert(2, " null")], fix.Edits);
     }
 }

@@ -20,9 +20,11 @@ The rule reads the token view of the document (`SourceDocument.Tokens`).
 **Descriptor.Create(options)**: Reads the options through an `OptionReader` that knows the three options, each read as a
 boolean. A value of another kind and any other option name are reported together as problems.
 
-**Check(document)**: Validates the argument when it is called and returns the findings of `Analyze` without the edits.
+**Check(document)**: Validates the argument when it is called and returns the findings of `FindValues` without the
+edits.
 
-**Analyze(document)**: Validates the argument and, for each token that may be checked, looks at it and the next token:
+**FindValues(document)**: Validates the argument and, for each token that may be checked, looks at it and the next
+token:
 
 - a value indicator (`:`) followed by a key or the end of a block collection is `empty value in block mapping`;
 - a value indicator followed by a comma or the closing brace of a flow mapping is `empty value in flow mapping`;
@@ -37,6 +39,12 @@ the option of its kind is on. A value that has an anchor or a tag, a scalar, an 
 sequence has a token after the indicator that is not one of those, so it is not empty. Each finding carries the
 `ValueEdit` that inserts the text ` null` (a space and the word) at the offset just after the indicator, which gives
 the value that the entry has now and leaves the rest of the line, including a comment, as it is.
+
+**Analyze(document, context)**: The fix. `EmptyValuesRule` implements `IFixableRule` in the content phase without a
+relaxation, and its descriptor states `RuleFixability.Partial`. Every finding of `FindValues` becomes one `RuleFix` with
+its insertion, except the finding at the end of a plain scalar (the key of `{key:}`): a loader that reads that key
+without the colon reads other data than one that does not, so that finding has no fix. A `null` document or context
+throws `ArgumentNullException` when the method is called.
 
 #### Error Handling
 
@@ -56,4 +64,4 @@ the scanner settled.
 
 - **RuleCatalog** — lists the descriptor and creates the rule.
 - **DocumentLinter** (linting subsystem) — runs the rule through the catalog.
-- A fix engine — calls `Analyze` on the concrete rule for the edits.
+- A fix engine — calls `Analyze` for the fixes of the findings.

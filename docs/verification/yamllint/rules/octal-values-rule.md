@@ -17,6 +17,8 @@ N/A - standard test environment.
 #### Acceptance Criteria
 
 - All unit tests pass with zero failures.
+- The fix writes each reported number with the value that YAML 1.1 loads for it, only for the forbidden forms, and
+  leaves a number of a YAML 1.2 document as a problem that is not fixable.
 - A zero followed by octal digits and `0o` followed by octal digits are reported with their messages at the column just
   after the number; numbers with a sign, an underscore, the digit 8 or 9, or other text are not.
 - Quoted, block, and tagged scalars, comments, and plain scalars of several lines are not reported; a scalar after an
@@ -114,3 +116,20 @@ is the number without leading zeros, or the decimal value of the explicit number
 **OctalValuesRule_Analyze_ApplyingEdits_LeavesNoFinding**: The findings of `Analyze` are those of `Check`, and applying
 all edits leaves a text without a finding. This scenario is tested by
 `OctalValuesRule_Analyze_ApplyingEdits_LeavesNoFinding`.
+
+**OctalValuesRule_Fix_Numbers_AreWrittenWithTheirValue**: Implicit octal numbers become their decimal value and explicit
+ones the quoted text that YAML 1.1 reads, in values, keys, and flow collections, with the data and everything else kept.
+This scenario is tested by `OctalValuesRule_Fix_Numbers_AreWrittenWithTheirValue`.
+
+**OctalValuesRule_Fix_Options_AreHonored**: Only the forbidden form is fixed. This scenario is tested by
+`OctalValuesRule_Fix_Options_AreHonored`.
+
+**OctalValuesRule_Fix_Yaml12Document_StaysAsAProblem**: A number in a document that declares YAML 1.2 has no fix and
+stays reported. This scenario is tested by `OctalValuesRule_Fix_Yaml12Document_StaysAsAProblem`.
+
+**OctalValuesRule_Analyze_Finding_HasTheReplacementOfTheScalarAsItsEdit**: A finding has one edit that replaces the
+scalar. This scenario is tested by `OctalValuesRule_Analyze_Finding_HasTheReplacementOfTheScalarAsItsEdit`.
+
+**OctalValuesRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation**: The rule is partially fixable, in the
+content phase, without a relaxation, and null arguments are rejected. This scenario is tested by
+`OctalValuesRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation`.

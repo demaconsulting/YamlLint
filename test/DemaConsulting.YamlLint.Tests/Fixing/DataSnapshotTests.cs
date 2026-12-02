@@ -150,11 +150,78 @@ public class DataSnapshotTests
     [Fact]
     public void DataSnapshot_IsEquivalentTo_AliasRetargeted_ReturnsFalse()
     {
-        // Arrange: two texts whose last alias refers to different anchors
-        const string first = "a: &x 1\nb: &y 1\nc: *x\n";
-        const string second = "a: &x 1\nb: &y 1\nc: *y\n";
+        // Arrange: two texts whose last alias refers to anchors with different content
+        const string first = "a: &x 1\nb: &y 2\nc: *x\n";
+        const string second = "a: &x 1\nb: &y 2\nc: *y\n";
 
         // Act and assert: they are different
+        Assert.False(Equivalent(first, second));
+    }
+
+    /// <summary>
+    ///     Validates that an alias is compared by what it refers to, so that moving other entries does not change it.
+    /// </summary>
+    [Fact]
+    public void DataSnapshot_IsEquivalentTo_EntriesMovedAroundAnAlias_ReturnsTrueWithKeyOrderRelaxation()
+    {
+        // Arrange: two texts that differ in the place of an entry before the anchor
+        const string first = "z: 0\na: &x [1]\nb: *x\n";
+        const string second = "a: &x [1]\nb: *x\nz: 0\n";
+
+        // Act and assert: the alias refers to the same content in both texts
+        Assert.True(Equivalent(first, second, DataRelaxation.KeyOrder));
+    }
+
+    /// <summary>
+    ///     Validates that an alias that would come before its anchor is a different structure.
+    /// </summary>
+    [Fact]
+    public void DataSnapshot_IsEquivalentTo_AliasMovedBeforeItsAnchor_ReturnsFalse()
+    {
+        // Arrange: two texts that differ in the order of the anchor and the alias
+        const string first = "a: &x [1]\nb: *x\n";
+        const string second = "b: *x\na: &x [1]\n";
+
+        // Act and assert: the alias of the second text refers to nothing
+        Assert.False(Equivalent(first, second, DataRelaxation.KeyOrder));
+    }
+
+    /// <summary>
+    ///     Validates that a core tag that states what a scalar already is does not change the data.
+    /// </summary>
+    /// <param name="first">The first text.</param>
+    /// <param name="second">The second text.</param>
+    [Theory]
+    [InlineData("a: !!bool yes\n", "a: true\n")]
+    [InlineData("a: !!bool true\n", "a: yes\n")]
+    [InlineData("a: !!int 010\n", "a: 8\n")]
+    [InlineData("a: !!float 1.5\n", "a: 1.50\n")]
+    [InlineData("a: !!null ~\n", "a: null\n")]
+    [InlineData("a: !!str text\n", "a: 'text'\n")]
+    [InlineData("a: !!str yes\n", "a: 'yes'\n")]
+    public void DataSnapshot_IsEquivalentTo_CoreTagThatStatesTheType_ReturnsTrue(string first, string second)
+    {
+        // Arrange: a scalar with and without the tag that its spelling already implies
+
+        // Act and assert: the data is the same
+        Assert.True(Equivalent(first, second));
+    }
+
+    /// <summary>
+    ///     Validates that a core tag that changes the type of a scalar changes the data.
+    /// </summary>
+    /// <param name="first">The first text.</param>
+    /// <param name="second">The second text.</param>
+    [Theory]
+    [InlineData("a: !!str yes\n", "a: yes\n")]
+    [InlineData("a: !!str 8\n", "a: 8\n")]
+    [InlineData("a: !!bool yes\n", "a: 'yes'\n")]
+    [InlineData("a: !!int 8\n", "a: !!float 8\n")]
+    public void DataSnapshot_IsEquivalentTo_CoreTagThatChangesTheType_ReturnsFalse(string first, string second)
+    {
+        // Arrange: a scalar whose tag decides another type than its spelling
+
+        // Act and assert: the data differs
         Assert.False(Equivalent(first, second));
     }
 

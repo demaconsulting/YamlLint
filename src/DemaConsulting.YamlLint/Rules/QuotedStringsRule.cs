@@ -53,8 +53,18 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         those that are followed by two more tokens. The rule instance is immutable and safe for concurrent use;
 ///         it is synchronous and cannot be canceled. <see cref="FindIssues"/> gives a fixer the strings to correct.
 ///     </para>
+///     <para>
+///         The fix writes the value of the string, so that it loads unchanged, in the quotes that the options
+///         allow: a missing quote or a quote of the wrong kind is replaced by single quotes (the allowed kind, or
+///         single quotes when any kind is allowed), or by double quotes with escapes when a value has a character
+///         that single quotes cannot hold; a redundant quote is removed. A string has no fix when the allowed kind
+///         of quote cannot hold its value, when the plain spelling of a key would join the colon after it, when
+///         it is a plain scalar that ends with a colon, when a plain spelling in a flow collection has a colon or
+///         starts with a question mark (loaders disagree on it), or when a plain scalar starts with a question mark
+///         in a flow collection.
+///     </para>
 /// </remarks>
-internal sealed class QuotedStringsRule : ILintRule
+internal sealed class QuotedStringsRule : IFixableRule
 {
     /// <summary>
     ///     The kind of quotes that the options allow.
@@ -171,22 +181,95 @@ internal sealed class QuotedStringsRule : ILintRule
         return RuleCreation.FromReader(
             reader,
             () => new QuotedStringsRule(quoteType, required, extraRequired, extraAllowed, allowQuotedQuotes, checkKeys));
-    });
+    }, RuleFixability.Partial);
 
     /// <inheritdoc/>
     public string Id => "quoted-strings";
+
+    /// <inheritdoc/>
+    public FixPhase Phase => FixPhase.Content;
+
+    /// <inheritdoc/>
+    public DataRelaxation Relaxation => DataRelaxation.None;
 
     /// <inheritdoc/>
     public IEnumerable<RuleFinding> Check(SourceDocument document)
     {
         // Validate eagerly: an iterator method would only throw when the sequence is first enumerated
         ArgumentNullException.ThrowIfNull(document);
+        return FindFixes(document).Select(fix => fix.Finding);
+    }
+
+    /// <inheritdoc/>
+    public IEnumerable<RuleFix> Analyze(SourceDocument document, FixContext context)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(context);
+        return FindFixes(document);
+    }
+
+    /// <summary>
+    ///     Finds the strings whose quoting the options object to, each with the edit that corrects it.
+    /// </summary>
+    /// <param name="document">The document to check.</param>
+    /// <returns>The fixes in document order.</returns>
+    private List<RuleFix> FindFixes(SourceDocument document)
+    {
         var stream = document.Tokens;
-        return FindIssues(stream).Select(issue =>
+        var fixes = new List<RuleFix>();
+        foreach (var issue in FindIssues(stream))
         {
-            var start = stream.Tokens[issue.TokenIndex].Start;
-            return new RuleFinding(start.Line, start.Column, issue.Message);
-        });
+            var token = stream.Tokens[issue.TokenIndex];
+            var finding = new RuleFinding(token.Start.Line, token.Start.Column, issue.Message);
+            var replacement = Rewrite(document.Text, token, issue);
+            fixes.Add(replacement is null
+                ? RuleFix.Unfixable(finding)
+                : RuleFix.Of(finding, TextEdit.Replace(token.Start.Index, token.End.Index, replacement)));
+        }
+
+        return fixes;
+    }
+
+    /// <summary>
+    ///     Writes a string in the quoting that the options allow, without changing its value.
+    /// </summary>
+    /// <param name="text">The text of the document.</param>
+    /// <param name="token">The scalar token.</param>
+    /// <param name="issue">What is wrong with the quoting.</param>
+    /// <returns>The new text of the scalar, or <see langword="null"/> when no spelling is safe.</returns>
+    private static string? Rewrite(string text, SourceToken token, QuotingDecision issue)
+    {
+        if (issue.Issue == QuotingIssue.RedundantlyQuoted)
+        {
+            // A plain key that is followed by a colon without a space would take the colon as a part of the key,
+            // and a plain scalar that ends with a colon is read as a key in a flow collection
+            var end = token.End.Index;
+            var joinsColon = end + 1 < text.Length && text[end] == ':' && text[end + 1] is not (' ' or '\t' or '\r' or '\n');
+
+            // Loaders disagree on a colon or a leading question mark in a plain scalar of a flow collection
+            var loadersDisagree = issue.InFlow && (issue.Value.Contains(':') || issue.Value.StartsWith('?'));
+            return joinsColon || loadersDisagree || issue.Value.EndsWith(':') ? null : issue.Value;
+        }
+
+        // The colon of a plain key of a flow mapping is read as a part of the key; there is no safe spelling
+        if (token.ScalarStyle == TokenScalarStyle.Plain && text[token.End.Index - 1] == ':')
+        {
+            return null;
+        }
+
+        // Loaders disagree on a question mark that starts a plain scalar in a flow collection: some read the
+        // key indicator of a single pair
+        if (token.ScalarStyle == TokenScalarStyle.Plain && issue.InFlow && issue.Value.StartsWith('?'))
+        {
+            return null;
+        }
+
+        return issue.AllowedStyle switch
+        {
+            TokenScalarStyle.DoubleQuoted => QuotedScalarWriter.WriteDouble(issue.Value),
+            TokenScalarStyle.SingleQuoted => QuotedScalarWriter.WriteSingle(issue.Value),
+            _ => QuotedScalarWriter.WriteSingle(issue.Value) ?? QuotedScalarWriter.WriteDouble(issue.Value)
+        };
     }
 
     /// <summary>

@@ -1,0 +1,128 @@
+---
+# Software Unit Requirements for the MappingEntryLayout Unit
+#
+# The MappingEntryLayout unit reads the text that each entry of a mapping occupies and builds the edits that remove or
+# reorder entries, for the fixes of the rules for repeated and unordered keys.
+
+sections:
+  - title: YamlLint Requirements
+    sections:
+      - title: Rules Subsystem Requirements
+        sections:
+          - title: MappingEntryLayout Unit Requirements
+            requirements:
+              - id: YamlLint-MappingEntryLayout-BlockEntries
+                title: >-
+                  The MappingEntryLayout shall give each entry of a block mapping the lines from its key to the last
+                  line of its value, including the comments in them, with the line terminator of the last line.
+                justification: |
+                  A fix moves or removes whole lines, so it needs exactly the lines that belong to an entry.
+                tests:
+                  - MappingEntryLayout_Read_BlockMapping_EntriesOccupyTheirLines
+                  - MappingEntryLayout_Read_NestedValueAndEndOfText_EntryCoversAllItsLines
+
+              - id: YamlLint-MappingEntryLayout-Comments
+                title: >-
+                  The MappingEntryLayout shall attach to an entry the comment lines directly above its key, and the
+                  comment lines directly below it that are indented deeper than the keys, and shall leave blank lines
+                  and detached comments between the entries.
+                justification: |
+                  A comment that explains an entry has to move or go with it, and the groups that blank lines form have
+                  to stay.
+                tests:
+                  - MappingEntryLayout_Read_Comments_AreAttachedToTheirEntries
+
+              - id: YamlLint-MappingEntryLayout-SharedLine
+                title: >-
+                  The MappingEntryLayout shall tell when the first entry of a block mapping starts after other text on
+                  its line, and give the offset of the key and of the start of the line.
+                justification: |
+                  The text before the first key, such as the hyphen of a sequence, has to stay in its place when
+                  entries move.
+                tests:
+                  - MappingEntryLayout_Read_FirstEntryAfterAHyphen_SharesItsLine
+
+              - id: YamlLint-MappingEntryLayout-FlowEntries
+                title: >-
+                  The MappingEntryLayout shall give each entry of a flow mapping the span from its key to the end of its
+                  value, without the comma, the blanks, and the comments between the entries.
+                justification: |
+                  The separators of a flow mapping have to stay in place when entries change places.
+                tests:
+                  - MappingEntryLayout_Read_FlowMapping_EntriesSpanKeyToValueEnd
+
+              - id: YamlLint-MappingEntryLayout-NoEntries
+                title: >-
+                  The MappingEntryLayout shall give no layout for a mapping that has no entry.
+                justification: |
+                  There is nothing to move or remove in such a mapping.
+                tests:
+                  - MappingEntryLayout_Read_MappingWithoutEntries_ReturnsNull
+
+              - id: YamlLint-MappingEntryLayout-ReorderBlock
+                title: >-
+                  The MappingEntryLayout shall build for a new order of the entries of a block mapping the edits that
+                  put each entry, with its leading comments, in the position that the order gives, and keep the blank
+                  lines and the line terminators of the positions.
+                justification: |
+                  Sorting must not lose a comment, merge two lines, or move the end of the text.
+                tests:
+                  - MappingEntryLayout_Reorder_BlockMapping_MovesEntriesAndKeepsBlankLines
+                  - MappingEntryLayout_Reorder_LastEntryWithoutLineBreak_KeepsTheEndOfTheText
+
+              - id: YamlLint-MappingEntryLayout-ReorderMinimal
+                title: >-
+                  The MappingEntryLayout shall build no edit for the order that the entries have, and replace only the
+                  positions from the first one that changes to the last one that changes.
+                justification: |
+                  A fix has to change only what it must, so that it conflicts with as few other fixes as possible.
+                tests:
+                  - MappingEntryLayout_Reorder_SameOrderOrPartOfIt_ReplacesOnlyWhatChanges
+
+              - id: YamlLint-MappingEntryLayout-ReorderFlow
+                title: >-
+                  The MappingEntryLayout shall build for a new order of the entries of a flow mapping the edits that
+                  swap the spans of the entries and leave the separators in place.
+                justification: |
+                  The commas of a flow mapping do not belong to an entry.
+                tests:
+                  - MappingEntryLayout_Reorder_FlowMapping_SwapsTheSpansOfTheEntries
+
+              - id: YamlLint-MappingEntryLayout-RemoveBlock
+                title: >-
+                  The MappingEntryLayout shall build for the removal of an entry of a block mapping the edit that
+                  removes its lines with its leading comments, and for the first entry that shares its line the edit
+                  that lets the next entry take its place.
+                justification: |
+                  A repeated key is fixed by removing the entry before the repeat, and the rest of the mapping has to
+                  stay valid.
+                tests:
+                  - MappingEntryLayout_Remove_BlockEntry_RemovesItsLinesWithTheLeadingComments
+                  - MappingEntryLayout_Remove_FirstEntryThatSharesItsLine_LetsTheNextEntryTakeItsPlace
+
+              - id: YamlLint-MappingEntryLayout-RemoveFlow
+                title: >-
+                  The MappingEntryLayout shall build for the removal of an entry of a flow mapping the edit that removes
+                  the entry with the comma after it.
+                justification: |
+                  A comma that stays behind would leave an empty entry.
+                tests:
+                  - MappingEntryLayout_Remove_FlowEntry_RemovesTheCommaAfterIt
+
+              - id: YamlLint-MappingEntryLayout-RemoveLast
+                title: >-
+                  The MappingEntryLayout shall build no edit for the removal of the last entry or of an index outside
+                  the entries.
+                justification: |
+                  Only an entry that a later entry repeats is removed, so the last entry is never removed.
+                tests:
+                  - MappingEntryLayout_Remove_LastEntryOrOutOfRange_ReturnsNull
+
+              - id: YamlLint-MappingEntryLayout-NullArguments
+                title: >-
+                  The MappingEntryLayout shall throw an argument null exception, naming the parameter, when a document,
+                  mapping, layout, or order given to it is null.
+                justification: |
+                  A missing value is a programming error of the caller.
+                tests:
+                  - MappingEntryLayout_NullArguments_ThrowArgumentNullException

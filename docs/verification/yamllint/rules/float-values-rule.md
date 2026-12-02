@@ -17,6 +17,9 @@ N/A - standard test environment.
 #### Acceptance Criteria
 
 - All unit tests pass with zero failures.
+- The fix writes a decimal with a leading zero and a number without an exponent only where YAML 1.1 loads the same
+  value, and leaves the other numbers, the not-a-number values, and the infinite values as problems that are not
+  fixable.
 - Each of the four options reports its own form, with its message, at the first character of the number, and only when
   it is on; with every option at its default nothing is reported.
 - The spellings that each option accepts and rejects follow yamllint: the three spellings of the not-a-number value
@@ -142,3 +145,19 @@ scenario is tested by `FloatValuesRule_Analyze_ExponentAtTheLimit_IsWrittenOut`.
 **FloatValuesRule_Analyze_ApplyingEdits_LeavesNoFinding**: The findings of `Analyze` are those of `Check`, and applying
 all edits, each once, leaves a text without a finding. This scenario is tested by
 `FloatValuesRule_Analyze_ApplyingEdits_LeavesNoFinding`.
+
+**FloatValuesRule_Fix_Numbers_AreWrittenWithTheirValue**: A decimal without a leading zero and a number with an exponent
+are written out with the same value under YAML 1.1, with the data and everything else kept. This scenario is tested by
+`FloatValuesRule_Fix_Numbers_AreWrittenWithTheirValue`.
+
+**FloatValuesRule_Fix_NumberWithoutSafeSpelling_StaysAsAProblem**: Not-a-number and infinite values, and numbers that
+YAML 1.1 reads as text, have no fix and stay reported as problems that are not fixable. This scenario is tested by
+`FloatValuesRule_Fix_NumberWithoutSafeSpelling_StaysAsAProblem`.
+
+**FloatValuesRule_Analyze_Findings_ShareOneEditOrHaveNone**: The two findings of one scalar share one edit, and a
+finding without a safe spelling has none. This scenario is tested by
+`FloatValuesRule_Analyze_Findings_ShareOneEditOrHaveNone`.
+
+**FloatValuesRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation**: The rule is partially fixable, in the
+content phase, without a relaxation, and null arguments are rejected. This scenario is tested by
+`FloatValuesRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation`.

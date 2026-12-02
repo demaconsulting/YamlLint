@@ -569,4 +569,142 @@ public class AnchorsRuleTests
         // Act and assert: the call throws before the result is enumerated
         Assert.Throws<ArgumentNullException>(() => rule.Check(null!));
     }
+
+    /// <summary>
+    ///     Validates that a duplicated anchor is renamed, with the aliases that refer to it, to a name that nothing
+    ///     in the text uses.
+    /// </summary>
+    [Theory]
+    [InlineData("a: &x 1\nb: &x 2\nc: *x\n", "a: &x 1\nb: &x_2 2\nc: *x_2\n")]
+    [InlineData("a: &x 1\nb: *x\nc: &x 2\nd: *x\n", "a: &x 1\nb: *x\nc: &x_2 2\nd: *x_2\n")]
+    [InlineData("a: &x 1\nb: &x 2\nc: &x 3\nd: *x\n", "a: &x 1\nb: &x_2 2\nc: &x_3 3\nd: *x_3\n")]
+    [InlineData("a: &x 1\nb: &x 2\nc: &x_2 3\nd: *x_2\n", "a: &x 1\nb: &x_3 2\nc: &x_2 3\nd: *x_2\n")]
+    [InlineData("a: &x 1\r\nb: &x 2\r\nc: *x\r\n", "a: &x 1\r\nb: &x_2 2\r\nc: *x_2\r\n")]
+    [InlineData("a: &x 1\n---\nb: &x 2\nc: *x\n", "a: &x 1\n---\nb: &x 2\nc: *x\n")]
+    [InlineData("a: &x [1]\nb: &x [2]\nc: [*x, *x]\n", "a: &x [1]\nb: &x_2 [2]\nc: [*x_2, *x_2]\n")]
+    [InlineData("a: &x 1\nb: &x 2", "a: &x 1\nb: &x_2 2")]
+    [InlineData("a: &x [1\nb: &x 2\n", "a: &x [1\nb: &x 2\n")]
+    [InlineData("", "")]
+    public void AnchorsRule_Fix_DuplicatedAnchors_AreRenamedWithTheirAliases(string text, string expected)
+    {
+        // Arrange: anchors that are declared more than once, with aliases between and after the declarations
+
+        // Act: fix with the check of duplicated anchors on and unused anchors off
+        var fixedFile = FixSupport.FixOnly(text, "anchors", RuleFixing.Bool("forbid-duplicated-anchors", true));
+
+        // Assert: the later declarations are renamed, and the data is the same
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RefusedFixes);
+    }
+
+    /// <summary>
+    ///     Validates that an unused anchor is removed with the blanks that belong to it, and a line that has
+    ///     nothing else disappears.
+    /// </summary>
+    [Theory]
+    [InlineData("a: &x 1\nb: 2\n", "a: 1\nb: 2\n")]
+    [InlineData("a: &x # c\n  b: 1\n", "a: # c\n  b: 1\n")]
+    [InlineData("a: &x\n  b: 1\n", "a:\n  b: 1\n")]
+    [InlineData("a: &x   \n  b: 1\n", "a:\n  b: 1\n")]
+    [InlineData("- &x a\n", "- a\n")]
+    [InlineData("&x\na: 1\n", "a: 1\n")]
+    [InlineData("a:\n  &x\n  b: 1\n", "a:\n  b: 1\n")]
+    [InlineData("&x a: 1\n", "a: 1\n")]
+    [InlineData("a: !!str &x v\n", "a: !!str v\n")]
+    [InlineData("a: &x [1, 2]\n", "a: [1, 2]\n")]
+    [InlineData("a: &x 1\r\nb: &y 2\r\n", "a: 1\r\nb: 2\r\n")]
+    [InlineData("a: &x 1\n---\nb: &x 2\n", "a: 1\n---\nb: 2\n")]
+    [InlineData("a: &x 1", "a: 1")]
+    [InlineData("a: &x 1\nb: *x\n", "a: &x 1\nb: *x\n")]
+    [InlineData("a: &x [1\n", "a: &x [1\n")]
+    public void AnchorsRule_Fix_UnusedAnchors_AreRemoved(string text, string expected)
+    {
+        // Arrange: anchors that no alias uses, in several positions
+
+        // Act: fix with the check of unused anchors on
+        var fixedFile = FixSupport.FixOnly(text, "anchors", RuleFixing.Bool("forbid-unused-anchors", true));
+
+        // Assert: the unused anchors are gone, and the data is the same
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RefusedFixes);
+    }
+
+    /// <summary>
+    ///     Validates that the problems that have no fix stay: an undeclared alias, an anchor with a name that
+    ///     loaders read differently, and an unused anchor on a key without text.
+    /// </summary>
+    [Theory]
+    [InlineData("a: *x\n", "forbid-undeclared-aliases")]
+    [InlineData("a: &é 1\n", "forbid-unused-anchors")]
+    [InlineData("a: &an:chor 1\n", "forbid-unused-anchors")]
+    [InlineData("a: &é 1\nb: &é 2\n", "forbid-duplicated-anchors")]
+    [InlineData("&x : a\n", "forbid-unused-anchors")]
+    public void AnchorsRule_Fix_ProblemWithoutFix_StaysReported(string text, string option)
+    {
+        // Arrange: a problem that the rule cannot fix
+
+        // Act: fix with the one option on
+        var fixedFile = FixSupport.FixOnly(text, "anchors", RuleFixing.Bool(option, true));
+
+        // Assert: the text is unchanged and a problem that is not fixable remains
+        Assert.Equal(text, fixedFile.FixedText);
+        Assert.NotEmpty(fixedFile.RemainingProblems);
+        Assert.All(fixedFile.RemainingProblems, problem => Assert.False(problem.Fixable));
+    }
+
+    /// <summary>
+    ///     Validates that the fix of an unused anchor that is also a duplicate renames before it removes, in
+    ///     separate passes, and ends clean.
+    /// </summary>
+    [Fact]
+    public void AnchorsRule_Fix_DuplicatedAndUnusedAnchors_EndsWithoutAnchorProblems()
+    {
+        // Arrange: two declarations of one name and no alias
+        const string text = "a: &x 1\nb: &x 2\n";
+
+        // Act: fix with both checks on
+        var fixedFile = FixSupport.FixOnly(
+            text,
+            "anchors",
+            RuleFixing.Bool("forbid-duplicated-anchors", true),
+            RuleFixing.Bool("forbid-unused-anchors", true));
+
+        // Assert: the result has no anchor and no problem
+        Assert.Equal("a: 1\nb: 2\n", fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+    }
+
+    /// <summary>
+    ///     Validates the contract of the rule as a fixable rule: partially fixable, in the content phase, without a
+    ///     relaxation of the data.
+    /// </summary>
+    [Fact]
+    public void AnchorsRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation()
+    {
+        // Arrange: the rule created with the defaults
+        var rule = RuleFixing.Create(AnchorsRule.Descriptor);
+
+        // Act and assert: the catalog and the rule agree, and the arguments are validated
+        Assert.Equal(RuleFixability.Partial, RuleCatalog.GetFixability("anchors"));
+        Assert.Equal(FixPhase.Content, rule.Phase);
+        Assert.Equal(DataRelaxation.None, rule.Relaxation);
+        Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!, FixContext.Default)).ParamName);
+        Assert.Equal("context", Assert.Throws<ArgumentNullException>(() => rule.Analyze(SourceDocument.Create("a: 1\n"), null!)).ParamName);
+    }
+
+    /// <summary>
+    ///     Validates the edits of a rename: the anchor first, then its aliases in text order.
+    /// </summary>
+    [Fact]
+    public void AnchorsRule_Analyze_DuplicatedAnchor_RenamesTheAnchorAndItsAliases()
+    {
+        // Arrange: one duplicate with one alias
+        const string text = "a: &x 1\nb: &x 2\nc: *x\n";
+
+        // Act: analyze with the check of duplicated anchors on
+        var fix = Assert.Single(RuleFixing.Analyze(AnchorsRule.Descriptor, text, RuleFixing.Bool("forbid-duplicated-anchors", true)));
+
+        // Assert: the anchor and the alias are replaced
+        Assert.Equal([TextEdit.Replace(11, 13, "&x_2"), TextEdit.Replace(19, 21, "*x_2")], fix.Edits);
+    }
 }

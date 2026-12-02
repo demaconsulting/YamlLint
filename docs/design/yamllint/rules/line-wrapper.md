@@ -17,7 +17,8 @@ shorten it. Only lines over the limit change.
 - `GreedyBreaker` and `BreakPoint` (internal): a break point is the range of white space that a line break replaces, in
   indexes of the line text; the breaker is static and stateless.
 - `CommentWrapper` (internal static class): the re-wrap of a comment.
-- `QuotedScalarWriter` (internal static class): the last resort.
+- `QuotedScalarWriter` (internal static class): the last resort, and the writer of a value as a double-quoted or
+  single-quoted scalar on one line, which the fix of `quoted-strings` uses.
 
 #### Key Methods
 
@@ -61,6 +62,12 @@ end of a line joins it to the next line, whose leading spaces are not part of th
 when one is near enough, otherwise where the line is full; an escape or a surrogate pair is never split; a space that
 would start a continuation line is written escaped. Returns `null` when the width leaves no room for a character on a
 line.
+
+**QuotedScalarWriter.WriteDouble(value)** and **QuotedScalarWriter.WriteSingle(value)**: Write a value on one line, as a
+double-quoted scalar with every character that cannot stand for itself escaped, or as a single-quoted scalar with each
+single quote doubled. `WriteSingle` returns `null` for a value with a character that a single-quoted scalar cannot hold:
+a tab, a line break, a control character, a character outside the printable set of YAML, or a lone surrogate. A `null`
+value throws `ArgumentNullException`.
 
 #### Error Handling
 

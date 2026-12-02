@@ -111,6 +111,57 @@ internal static class QuotedScalarWriter
     }
 
     /// <summary>
+    ///     Writes a value as a double-quoted scalar on one line.
+    /// </summary>
+    /// <param name="value">The value that the scalar loads to. Must not be <see langword="null"/>.</param>
+    /// <returns>The text of the scalar from the opening quote to the closing quote, with every character that cannot stand for itself escaped.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="value"/> is <see langword="null"/>.</exception>
+    public static string WriteDouble(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        return "\"" + string.Concat(Encode(value)) + "\"";
+    }
+
+    /// <summary>
+    ///     Writes a value as a single-quoted scalar on one line.
+    /// </summary>
+    /// <param name="value">The value that the scalar loads to. Must not be <see langword="null"/>.</param>
+    /// <returns>
+    ///     The text of the scalar from the opening quote to the closing quote, with every single quote doubled;
+    ///     <see langword="null"/> when the value has a character that a single-quoted scalar cannot hold (a tab, a
+    ///     line break, or a control or other character that YAML does not allow in text).
+    /// </returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="value"/> is <see langword="null"/>.</exception>
+    public static string? WriteSingle(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+
+        var rest = value.AsSpan();
+        while (rest.Length > 0)
+        {
+            if (Rune.DecodeFromUtf16(rest, out var rune, out var consumed) != System.Buffers.OperationStatus.Done)
+            {
+                return null;
+            }
+
+            // The printable characters of the YAML character set, without the tab and the line breaks
+            var code = rune.Value;
+            var printable = (code >= 0x20 && code <= 0x7E)
+                || (code >= 0xA0 && code <= 0xD7FF)
+                || (code >= 0xE000 && code <= 0xFFFD && code != 0xFEFF)
+                || (code >= 0x10000 && code <= 0x10FFFF);
+            if (!printable || code is 0x2028 or 0x2029)
+            {
+                return null;
+            }
+
+            rest = rest[consumed..];
+        }
+
+        return "'" + value.Replace("'", "''", StringComparison.Ordinal) + "'";
+    }
+
+    /// <summary>
     ///     Finds the end of the chunk of units that goes on one line.
     /// </summary>
     /// <param name="units">The encoded units of the value.</param>

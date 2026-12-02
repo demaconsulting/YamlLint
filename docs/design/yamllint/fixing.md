@@ -110,13 +110,13 @@ types. Its public types are `YamlFixer`, `FixedFile`, `FixResult`, `FixFilesRequ
 
 #### Fixable and Not Yet Fixable Rules
 
-Fourteen rules are fixable: `trailing-spaces`, `new-line-at-end-of-file`, `new-lines`, `empty-lines`,
-`document-start`, `document-end`, `colons`, `commas`, `hyphens`, `braces`, `brackets`, `comments`,
-`comments-indentation`, and `line-length`. The problem `syntax` is not a rule and has no fix, because a document that
-does not parse is never changed. The rules `indentation`, `truthy`, `octal-values`, `float-values`,
-`empty-values`, `key-duplicates`, `key-ordering`, `quoted-strings`, and `anchors` report their problems but are not
-fixable yet: their descriptor states `RuleFixability.None` and their problems are not marked fixable. Making one of them
-fixable is a local change that follows a checklist:
+All the rules except `indentation` are fixable: `trailing-spaces`, `new-line-at-end-of-file`, `new-lines`,
+`empty-lines`, `document-start`, `document-end`, `colons`, `commas`, `hyphens`, `braces`, `brackets`, `comments`,
+`comments-indentation`, `line-length`, `truthy`, `octal-values`, `float-values`, `empty-values`, `key-duplicates`,
+`key-ordering`, `quoted-strings`, and `anchors`. The problem `syntax` is not a rule and has no fix, because a document
+that does not parse is never changed. The rule `indentation` reports its problems but is not fixable yet: its descriptor
+states `RuleFixability.None` and its problems are not marked fixable. Making it fixable is a local change that follows
+a checklist:
 
 1. Implement `IFixableRule` in the rule class and give the rule one analysis that yields every finding together with its
    edits, so that `Check` returns the findings of `Analyze` and the report and the fix cannot disagree.

@@ -17,6 +17,8 @@ N/A - standard test environment.
 #### Acceptance Criteria
 
 - All unit tests pass with zero failures.
+- The fix adds, changes, or removes quotes so that the value stays the same, and leaves a value that the allowed quotes
+  cannot hold, and plain spellings that loaders read differently in a flow collection, as problems that are not fixable.
 - A plain string that follows a block or flow entry, a value indicator, a key, or a tag is reported at its first
   character with `string value is not quoted with QUOTE-TYPE quotes` by default; quoted strings, values that are not
   strings, values after an anchor or a `!!` tag, block scalars, empty values, and lone scalars are not reported.
@@ -191,3 +193,33 @@ unknown option. This scenario is tested by `QuotedStringsRule_Create_UnknownAndI
 **QuotedStringsRule_Check_NullDocument_ThrowsArgumentNullException**: A null document is rejected when the rule is
 called, not when the findings are read. This scenario is tested by
 `QuotedStringsRule_Check_NullDocument_ThrowsArgumentNullException`.
+
+**QuotedStringsRule_Fix_RequiredQuotes_AreAdded**: Plain strings are quoted with the allowed kind, with single quotes
+when any kind is allowed, with quotes inside doubled or escaped, and with comments, line endings, and several documents
+kept. This scenario is tested by `QuotedStringsRule_Fix_RequiredQuotes_AreAdded`.
+
+**QuotedStringsRule_Fix_WrongKindOfQuotes_IsReplaced**: A quoted string of another kind is written in the allowed kind
+with the value unchanged. This scenario is tested by `QuotedStringsRule_Fix_WrongKindOfQuotes_IsReplaced`.
+
+**QuotedStringsRule_Fix_RedundantQuotes_AreRemoved**: Redundant quotes are removed, and quotes that the value needs
+stay. This scenario is tested by `QuotedStringsRule_Fix_RedundantQuotes_AreRemoved`.
+
+**QuotedStringsRule_Fix_CheckKeys_AppliesTheFixToKeys** and
+**QuotedStringsRule_Fix_RedundantlyQuotedKey_IsUnquotedWhenSafe**: Keys are fixed only with `check-keys`, and a quoted
+key keeps its quotes where the colon would join it. This scenario is tested by
+`QuotedStringsRule_Fix_CheckKeys_AppliesTheFixToKeys` and
+`QuotedStringsRule_Fix_RedundantlyQuotedKey_IsUnquotedWhenSafe`.
+
+**QuotedStringsRule_Fix_ExtraRequired_QuotesTheMatchingStrings**: Only the strings that match `extra-required` are
+quoted. This scenario is tested by `QuotedStringsRule_Fix_ExtraRequired_QuotesTheMatchingStrings`.
+
+**QuotedStringsRule_Fix_NoSafeSpelling_StaysAsAProblem**: A value that the allowed quotes cannot hold, and a plain
+spelling that loaders read differently in a flow collection, stay as problems that are not fixable. This scenario is
+tested by `QuotedStringsRule_Fix_NoSafeSpelling_StaysAsAProblem`.
+
+**QuotedStringsRule_Analyze_Finding_ReplacesTheScalar**: A finding has one edit that replaces the scalar with the new
+spelling. This scenario is tested by `QuotedStringsRule_Analyze_Finding_ReplacesTheScalar`.
+
+**QuotedStringsRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation**: The rule is partially fixable, in
+the content phase, without a relaxation, and null arguments are rejected. This scenario is tested by
+`QuotedStringsRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation`.

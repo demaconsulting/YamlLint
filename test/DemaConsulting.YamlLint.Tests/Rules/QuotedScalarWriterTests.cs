@@ -464,6 +464,105 @@ public class QuotedScalarWriterTests
     }
 
     /// <summary>
+    ///     Validates that a value is written on one line as a double-quoted scalar that parses back to the value,
+    ///     with the characters that cannot stand for themselves escaped.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <param name="expected">The expected text.</param>
+    [Theory]
+    [InlineData("hello", "\"hello\"")]
+    [InlineData("", "\"\"")]
+    [InlineData("a \"quoted\" word", "\"a \\\"quoted\\\" word\"")]
+    [InlineData("back\\slash", "\"back\\\\slash\"")]
+    [InlineData("tab\tand\nline", "\"tab\\tand\\nline\"")]
+    [InlineData("\u0001\u007f", "\"\\u0001\\u007F\"")]
+    [InlineData("caf\u00e9 \U0001F600", "\"caf\u00e9 \U0001F600\"")]
+    public void QuotedScalarWriter_WriteDouble_Value_IsEscapedAndRoundTrips(string value, string expected)
+    {
+        // Arrange: values with and without characters that need an escape
+
+        // Act: write the scalar
+        var written = QuotedScalarWriter.WriteDouble(value);
+
+        // Assert: the text is as expected, and the parser reads the value back
+        Assert.Equal(expected, written);
+        Assert.Equal(value, Parse(written));
+    }
+
+    /// <summary>
+    ///     Validates that a value is written on one line as a single-quoted scalar with the quotes doubled, and
+    ///     that the scalar parses back to the value.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    /// <param name="expected">The expected text.</param>
+    [Theory]
+    [InlineData("hello", "'hello'")]
+    [InlineData("", "''")]
+    [InlineData("it's", "'it''s'")]
+    [InlineData("a \"b\" \\ c", "'a \"b\" \\ c'")]
+    [InlineData("caf\u00e9 \U0001F600", "'caf\u00e9 \U0001F600'")]
+    public void QuotedScalarWriter_WriteSingle_Value_IsQuotedAndRoundTrips(string value, string expected)
+    {
+        // Arrange: values that a single-quoted scalar can hold
+
+        // Act: write the scalar
+        var written = QuotedScalarWriter.WriteSingle(value);
+
+        // Assert: the text is as expected, and the parser reads the value back
+        Assert.Equal(expected, written);
+        Assert.NotNull(written);
+        Assert.Equal(value, Parse(written));
+    }
+
+    /// <summary>
+    ///     Validates that no single-quoted scalar is written for a value that has a character that it cannot hold.
+    /// </summary>
+    /// <param name="value">The value.</param>
+    [Theory]
+    [InlineData("tab\tx")]
+    [InlineData("line\nbreak")]
+    [InlineData("carriage\rreturn")]
+    [InlineData("\u0001")]
+    [InlineData("\u007f")]
+    [InlineData("\u0085")]
+    [InlineData("\u2028")]
+    [InlineData("\ufeff")]
+    public void QuotedScalarWriter_WriteSingle_UnrepresentableValue_ReturnsNull(string value)
+    {
+        // Arrange: values with a character outside the printable set
+
+        // Act and assert: there is no single-quoted spelling
+        Assert.Null(QuotedScalarWriter.WriteSingle(value));
+    }
+
+    /// <summary>
+    ///     Validates that a lone surrogate has no single-quoted spelling; it is built from a code unit because a
+    ///     theory cannot carry it.
+    /// </summary>
+    [Fact]
+    public void QuotedScalarWriter_WriteSingle_LoneSurrogate_ReturnsNull()
+    {
+        // Arrange: a text with a lone high surrogate
+        var value = "lone" + (char)0xD800 + "surrogate";
+
+        // Act and assert: there is no single-quoted spelling
+        Assert.Null(QuotedScalarWriter.WriteSingle(value));
+    }
+
+    /// <summary>
+    ///     Validates that null arguments of the one-line writers are rejected.
+    /// </summary>
+    [Fact]
+    public void QuotedScalarWriter_WriteOneLine_NullValue_ThrowsArgumentNullException()
+    {
+        // Arrange: no value
+
+        // Act and assert: each writer names the argument
+        Assert.Equal("value", Assert.Throws<ArgumentNullException>(() => QuotedScalarWriter.WriteDouble(null!)).ParamName);
+        Assert.Equal("value", Assert.Throws<ArgumentNullException>(() => QuotedScalarWriter.WriteSingle(null!)).ParamName);
+    }
+
+    /// <summary>
     ///     Validates that null arguments are rejected.
     /// </summary>
     [Fact]

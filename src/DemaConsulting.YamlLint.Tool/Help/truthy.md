@@ -111,9 +111,11 @@ of the 18 words, or a value that is not a list, is an error. `check-keys` is
 name is an error. A configuration with a bad option is rejected with its
 position, and nothing is linted.
 
-**Fixable:** no. `yamllint --fix` does not fix the problems of this rule yet and leaves
-them in the file; fix them by hand. A later version will write the first
-allowed word with the same meaning, so the data of the file does not change.
+**Fixable:** yes. `yamllint --fix` writes the first allowed word that has the
+same meaning as the word it replaces: `yes`, `On`, and `off` become `true`,
+`true`, and `false` with the default options. When no allowed word has that
+meaning, as with `allowed-values: []`, it writes the tagged `!!bool true` or
+`!!bool false`. The data of the file does not change. See [[fixing]].
 
 A file with a syntax error is checked up to the error. The rule does not see
 text that the YAML scanner could not read; fix the syntax problem first (see
@@ -136,7 +138,7 @@ debug: true
 mode: true
 ```
 
-**How to fix.**
+**How to fix.** Run `yamllint --fix` for what the Fixable line above covers. To fix it by hand:
 
 1. If you meant a boolean, write `true` or `false`. If you meant text, quote
    it: `country: 'no'`.

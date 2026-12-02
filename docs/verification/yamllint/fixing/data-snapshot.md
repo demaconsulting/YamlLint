@@ -67,3 +67,11 @@ the first value is never equivalent, and nested mappings are collapsed too. Test
 syntax error reads as `null`, and null arguments are rejected. Tested by
 `DataSnapshot_IsEquivalentTo_MergeKey_IsDifferentFromOtherKeys`, `DataSnapshot_TryRead_EmptyText_ReadsNoDocuments`,
 `DataSnapshot_TryRead_TextWithSyntaxError_ReturnsNull`, and `DataSnapshot_NullArguments_ThrowArgumentNullException`.
+
+**Core tags and moved aliases**: A core tag that states what the scalar already is (`!!bool yes`, `!!int 010`, `!!str
+text`) is the same data as the plain spelling and one that changes the type is not; an alias is compared by what it
+refers to, so moving entries around it keeps the data and putting it before its anchor does not. Tested by
+`DataSnapshot_IsEquivalentTo_CoreTagThatStatesTheType_ReturnsTrue`,
+`DataSnapshot_IsEquivalentTo_CoreTagThatChangesTheType_ReturnsFalse`,
+`DataSnapshot_IsEquivalentTo_EntriesMovedAroundAnAlias_ReturnsTrueWithKeyOrderRelaxation`, and
+`DataSnapshot_IsEquivalentTo_AliasMovedBeforeItsAnchor_ReturnsFalse`.

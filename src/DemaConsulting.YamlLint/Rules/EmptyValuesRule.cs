@@ -45,12 +45,14 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         yamllint does.
 ///     </para>
 ///     <para>
-///         <see cref="Analyze"/> also gives, for each finding, the edit that a fix makes: the insertion of
+///         <see cref="FindValues"/> also gives, for each finding, the edit that a fix makes: the insertion of
 ///         <c> null</c> (a space and the word) at the offset just after the colon or hyphen, which gives the
-///         same value and leaves the rest of the line, including a comment, as it is.
+///         same value and leaves the rest of the line, including a comment, as it is. The fix is not made for the
+///         key of <c>{key:}</c>, which the scanner reads with its colon: a loader that reads the key without the
+///         colon reads other data than one that does not.
 ///     </para>
 /// </remarks>
-internal sealed class EmptyValuesRule : ILintRule
+internal sealed class EmptyValuesRule : IFixableRule
 {
     /// <summary>
     ///     The text that a fix inserts after an indicator that has no content.
@@ -102,17 +104,41 @@ internal sealed class EmptyValuesRule : ILintRule
         return RuleCreation.FromReader(
             reader,
             () => new EmptyValuesRule(forbidBlockMappings, forbidFlowMappings, forbidBlockSequences));
-    });
+    }, RuleFixability.Partial);
 
     /// <inheritdoc/>
     public string Id => "empty-values";
+
+    /// <inheritdoc/>
+    public FixPhase Phase => FixPhase.Content;
+
+    /// <inheritdoc/>
+    public DataRelaxation Relaxation => DataRelaxation.None;
+
+    /// <inheritdoc/>
+    public IEnumerable<RuleFix> Analyze(SourceDocument document, FixContext context)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(context);
+
+        // The scanner reads the colon of "{key:}" as a part of the key; a loader that reads the key without the
+        // colon reads other data than one that does not, so the null is not written there
+        var scalarEnds = document.Tokens.Tokens
+            .Where(token => token.Kind == TokenKind.Scalar)
+            .Select(token => token.End.Index)
+            .ToHashSet();
+        return FindValues(document).Select(finding =>
+            finding.Edit is { } edit && scalarEnds.Contains(edit.StartIndex)
+                ? new ValueFinding(finding.Finding, null).ToFix()
+                : finding.ToFix());
+    }
 
     /// <inheritdoc/>
     public IEnumerable<RuleFinding> Check(SourceDocument document)
     {
         // Validate eagerly: an iterator method would only throw when the sequence is first enumerated
         ArgumentNullException.ThrowIfNull(document);
-        return Analyze(document).Select(f => f.Finding);
+        return FindValues(document).Select(f => f.Finding);
     }
 
     /// <summary>
@@ -121,7 +147,7 @@ internal sealed class EmptyValuesRule : ILintRule
     /// <param name="document">The document to check. Must not be <see langword="null"/>.</param>
     /// <returns>The findings in document order, each with the insertion of the null.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="document"/> is <see langword="null"/>.</exception>
-    public IEnumerable<ValueFinding> Analyze(SourceDocument document)
+    public IEnumerable<ValueFinding> FindValues(SourceDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
         return AnalyzeTokens(document);

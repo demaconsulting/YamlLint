@@ -22,9 +22,10 @@ identifier `truthy` that the catalog lists. The rule reads the plain scalars thr
 item that is not one of the words in that exact case, is a problem. `check-keys` is a boolean. Unknown options are
 reported together with the other problems.
 
-**Check(document)**: Validates the argument when it is called and returns the findings of `Analyze` without the edits.
+**Check(document)**: Validates the argument when it is called and returns the findings of `FindValues` without the
+edits.
 
-**Analyze(document)**: Validates the argument and, for each plain scalar of `PlainScalarScanner`, in order:
+**FindValues(document)**: Validates the argument and, for each plain scalar of `PlainScalarScanner`, in order:
 
 - skips it when a tag directly precedes it, or when `check-keys` is false and it is a key;
 - takes the 18 words, or only the six spellings of `true` and `false` when the scalar is in a YAML 1.2 document;
@@ -34,8 +35,13 @@ reported together with the other problems.
 Each finding carries the `ValueEdit` that replaces exactly the scalar. The replacement keeps the meaning (true or
 false): the first allowed word with that meaning, in the order `true`, `True`, `TRUE`, `yes`, `Yes`, `YES`, `on`, `On`,
 `ON` (and likewise for false), where only the first three are candidates in a YAML 1.2 document; when no allowed word
-has the meaning, the tagged scalar `!!bool true` or `!!bool false`, which the rule never reports. The edit is the
-information that a fix engine needs; the rule does not change any text.
+has the meaning, the tagged scalar `!!bool true` or `!!bool false`, which the rule never reports.
+
+**Analyze(document, context)**: The fix. `TruthyRule` implements `IFixableRule` in the content phase without a
+relaxation, and its descriptor states `RuleFixability.Full`. Every finding of `FindValues` becomes one `RuleFix` with
+one edit that replaces the scalar, so the report and the fix cannot disagree. A `null` document or context throws
+`ArgumentNullException` when the method is called. The fix keeps the data: `yes` and `true` are one value for the data
+check, and so is `!!bool true`.
 
 #### Error Handling
 
@@ -55,4 +61,4 @@ that the scanner settled.
 
 - **RuleCatalog** — lists the descriptor and creates the rule.
 - **DocumentLinter** (linting subsystem) — runs the rule through the catalog.
-- A fix engine — calls `Analyze` on the concrete rule for the edits.
+- A fix engine — calls `Analyze` for the fixes of the findings.
