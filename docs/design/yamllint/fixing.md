@@ -110,10 +110,10 @@ types. Its public types are `YamlFixer`, `FixedFile`, `FixResult`, `FixFilesRequ
 
 #### Fixable and Not Yet Fixable Rules
 
-Fourteen rules are fixable: `trailing-spaces`, `new-line-at-end-of-file`, `new-lines`, `empty-lines`,
-`document-start`, `document-end`, `colons`, `commas`, `hyphens`, `braces`, `brackets`, `comments`,
-`comments-indentation`, and `line-length`. The problem `syntax` is not a rule and has no fix, because a document that
-does not parse is never changed. The rules `indentation`, `truthy`, `octal-values`, `float-values`,
+Fifteen rules are fixable: `trailing-spaces`, `new-line-at-end-of-file`, `new-lines`, `empty-lines`,
+`document-start`, `document-end`, `colons`, `commas`, `hyphens`, `indentation`, `braces`, `brackets`,
+`comments`, `comments-indentation`, and `line-length`. The problem `syntax` is not a rule and has no fix, because a
+document that does not parse is never changed. The rules `truthy`, `octal-values`, `float-values`,
 `empty-values`, `key-duplicates`, `key-ordering`, `quoted-strings`, and `anchors` report their problems but are not
 fixable yet: their descriptor states `RuleFixability.None` and their problems are not marked fixable. Making one of them
 fixable is a local change that follows a checklist:

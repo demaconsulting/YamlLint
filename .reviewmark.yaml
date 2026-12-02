@@ -672,6 +672,9 @@ reviews:
       - "docs/design/yamllint/rules/indentation-rule.md"
       - "docs/verification/yamllint/rules/indentation-rule.md"
       - "src/**/Rules/IndentationRule.cs"
+      - "src/**/Rules/IndentationLineMover.cs"
+      - "src/**/Rules/IndentationShifts.cs"
+      - "src/**/Rules/BlockScalarLines.cs"
       - "test/**/Rules/IndentationRuleTests.cs"
 
   - id: YamlLint-Rules-FlowCollectionRule

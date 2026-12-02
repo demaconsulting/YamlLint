@@ -78,7 +78,7 @@ internal sealed class CommentsIndentationRule : IFixableRule
     {
         // Validate eagerly: an iterator method would only throw when the sequence is first enumerated
         ArgumentNullException.ThrowIfNull(document);
-        return AnalyzeComments(document).Select(fix => fix.Finding);
+        return AnalyzeComments(document, FixContext.Default.NewLine).Select(fix => fix.Finding);
     }
 
     /// <inheritdoc/>
@@ -86,7 +86,7 @@ internal sealed class CommentsIndentationRule : IFixableRule
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(context);
-        return AnalyzeComments(document);
+        return AnalyzeComments(document, context.NewLine);
     }
 
     /// <summary>
@@ -100,8 +100,9 @@ internal sealed class CommentsIndentationRule : IFixableRule
     ///     way the fixed text is clean after one pass, however long the run of comments is.
     /// </remarks>
     /// <param name="document">The document.</param>
+    /// <param name="newLine">The line terminator that a fix adds at the end of a text that has none.</param>
     /// <returns>The fixes in comment order.</returns>
-    private static List<RuleFix> AnalyzeComments(SourceDocument document)
+    private static List<RuleFix> AnalyzeComments(SourceDocument document, string newLine)
     {
         var stream = document.Tokens;
         var comments = stream.Comments;
@@ -136,6 +137,17 @@ internal sealed class CommentsIndentationRule : IFixableRule
             // A comment that follows another comment of its own line has to be indented like that one: as it is
             // for the finding, and as it will be after the fixes for the edit
             var currentPrevious = previous;
+            var currentNext = next;
+
+            // A text that ends in the middle of a line has its end as the content after the last comments, which moves
+            // with the comments; the fix adds the line break first, so that the comment is compared with the start of a line
+            var atEndOfText = after.Kind != TokenKind.StreamEnd && after.Start.Index >= document.Text.Length && after.Start.Column > 1;
+            if (atEndOfText)
+            {
+                currentNext = 0;
+                currentPrevious = before.Kind == TokenKind.StreamStart ? 0 : IndentOf(document.Lines[before.Start.Line - 1]);
+            }
+
             if (comment.PreviousInGap >= 0 && !comments[comment.PreviousInGap].IsInline)
             {
                 previous = comments[comment.PreviousInGap].Start.Column - 1;
@@ -143,7 +155,7 @@ internal sealed class CommentsIndentationRule : IFixableRule
             }
 
             var isFinding = indent != previous && indent != next;
-            var needsMove = indent != currentPrevious && indent != next;
+            var needsMove = indent != currentPrevious && indent != currentNext;
             if (!isFinding && !needsMove)
             {
                 continue;
@@ -155,7 +167,7 @@ internal sealed class CommentsIndentationRule : IFixableRule
             TextEdit edit;
             if (needsMove)
             {
-                var target = Math.Abs(indent - currentPrevious) < Math.Abs(indent - next) ? currentPrevious : next;
+                var target = Math.Abs(indent - currentPrevious) < Math.Abs(indent - currentNext) ? currentPrevious : currentNext;
                 finalIndent[i] = target;
                 edit = TextEdit.Replace(line.StartIndex, comment.Start.Index, new string(' ', target));
             }
@@ -167,7 +179,13 @@ internal sealed class CommentsIndentationRule : IFixableRule
 
             if (isFinding)
             {
-                owners.Add((new RuleFinding(comment.Start.Line, comment.Start.Column, "comment not indented like content"), [edit]));
+                List<TextEdit> edits = [edit];
+                if (atEndOfText)
+                {
+                    edits.Add(TextEdit.Insert(document.Text.Length, newLine));
+                }
+
+                owners.Add((new RuleFinding(comment.Start.Line, comment.Start.Column, "comment not indented like content"), edits));
             }
             else
             {

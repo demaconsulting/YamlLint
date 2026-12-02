@@ -476,6 +476,28 @@ public class CommentsIndentationRuleTests
     }
 
     /// <summary>
+    ///     Validates that the fix of a comment at the end of a text that has no final line break adds the line
+    ///     break and indents the comment as it would be with it, because the content after the comment is the end
+    ///     of the text, which would move with the comment.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 1\n  # c", "a: 1\n# c\n")]
+    [InlineData("a:\n  b: 1\n   # c", "a:\n  b: 1\n  # c\n")]
+    [InlineData("a:\n  b: 1\n# c", "a:\n  b: 1\n# c\n")]
+    public void CommentsIndentationRule_Analyze_CommentAtEndWithoutFinalLineBreak_AddsTheLineBreak(string text, string expected)
+    {
+        // Arrange: a comment that is the last line of a text that does not end with a line break
+
+        // Act: analyze with the line feed as the line break of the document
+        var fixes = Analyze(text);
+
+        // Assert: the comment is reported and the fix gives the text with the line break and the comment indented
+        var fix = Assert.Single(fixes);
+        Assert.Equal(text.Count(c => c == '\n') + 1, fix.Finding.Line);
+        Assert.Equal(expected, RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
     ///     Validates that consecutive comments are fixed to the indentation of the first of them in one pass.
     /// </summary>
     [Fact]

@@ -84,7 +84,7 @@ the column `relaxed`; `disabled` means that the preset leaves the rule off.
 | `empty-values` | disabled | disabled | yes: [[empty-values]] | no |
 | `float-values` | disabled | disabled | yes: [[float-values]] | no |
 | `hyphens` | error | warning | yes: [[hyphens]] | yes |
-| `indentation` | error | warning | yes: [[indentation]] | no |
+| `indentation` | error | warning | yes: [[indentation]] | partial |
 | `key-duplicates` | error | error | yes: [[key-duplicates]] | no |
 | `key-ordering` | disabled | disabled | yes: [[key-ordering]] | no |
 | `line-length` | error | warning | yes: [[line-length]] | partial |

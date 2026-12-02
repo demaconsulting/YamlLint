@@ -33,7 +33,8 @@ N/A - standard test environment.
   findings.
 - A syntax error does not stop the rule from checking the comments before it, and a `null` document is rejected.
 - The fix indents a misindented comment like the nearer accepted content, the next content on a tie, follows the first
-  of consecutive comments, and the rule states the fixability full.
+  of consecutive comments in one pass, adds the line break before a comment at the end of a text without one, and the
+  rule states the fixability full.
 
 #### Test Scenarios
 
@@ -123,6 +124,10 @@ scenario is tested by `CommentsIndentationRule_Analyze_CommentsThatFollowAMovedC
 `CommentsIndentationRule_Analyze_CommentAlreadyWhereTheFirstGoes_IsReportedAndStays`,
 `FixStability_CommentsOfWrongIndentation_AreFixedInOnePass`, and
 `FixStability_CommentsBeforeDeeperContent_MoveTogether`.
+
+**CommentsIndentationRule_Analyze_CommentAtEndWithoutFinalLineBreak_AddsTheLineBreak**: The fix of a comment at the end
+of a text without a final line break adds the line break and indents the comment as it would be indented with it. This
+scenario is tested by `CommentsIndentationRule_Analyze_CommentAtEndWithoutFinalLineBreak_AddsTheLineBreak`.
 
 **CommentsIndentationRule_Analyze_Contract_PhaseRelaxationAndNullArguments**: The fixes are in the layout phase without
 a data relaxation, the descriptor states the fixability full, and a null document or context is rejected by the call.

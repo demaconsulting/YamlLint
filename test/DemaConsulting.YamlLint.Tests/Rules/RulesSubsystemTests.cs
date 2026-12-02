@@ -1405,6 +1405,7 @@ public class RulesSubsystemTests
     [InlineData("colons", "a  :   1\n")]
     [InlineData("commas", "a: [1 ,2]\n")]
     [InlineData("hyphens", "-    a\n-   b\n")]
+    [InlineData("indentation", "a:\n    b:\n      c: 1\nd:\n- e\n")]
     [InlineData("braces", "a: {  b: 1  }\n")]
     [InlineData("brackets", "a: [  1, 2  ]\n")]
     [InlineData("comments", "a: 1 # c\n#bad\n")]

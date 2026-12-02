@@ -201,6 +201,7 @@ sections:
                   - FixStability_CommentsOfWrongIndentation_AreFixedInOnePass
                   - FixStability_CommentsBeforeDeeperContent_MoveTogether
 
+              - id: YamlLint-CommentsIndentationRule-FixEndOfText
               - id: YamlLint-CommentsIndentationRule-FixFixability
                 title: >-
                   The CommentsIndentationRule shall state its fixability as full.

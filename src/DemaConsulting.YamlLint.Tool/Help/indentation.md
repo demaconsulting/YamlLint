@@ -97,9 +97,13 @@ be right yet, for example a list under a key that is not indented before the
 file has shown how far it indents anything, the message is `wrong indentation:
 expected at least N`. Columns count characters (Unicode code points).
 
-**Fixable:** no. `yamllint --fix` does not fix the problems of this rule yet and
-leaves them in the file; fix them by hand. A later version will re-indent the
-lines without changing the data.
+**Fixable:** partial. `yamllint --fix` re-indents the lines to the indentation that
+the rule expects, and moves what belongs to a line with it: the lines nested under
+it, the lines of a scalar that spans lines, a block scalar (which keeps the
+relative indentation of its lines), and the comments around it. With
+`check-multi-line-strings` a line of a block scalar that is indented differently
+from the first line of the scalar is not fixed, because that indentation is part of
+the text; it is reported as not fixed. See [[fixing]].
 
 Each option is a `name`, then its default, then its meaning:
 
@@ -148,8 +152,8 @@ server:
 
 **How to fix.**
 
-1. Change the indentation of the line to the number in the message, `expected
-   N`.
+1. Run `yamllint --fix`, or change the indentation of the line to the number in
+   the message, `expected N`.
 2. If the file does not indent lists below their keys, set `indent-sequences:
    whatever` (or `false`) as in `config-flat`:
 
