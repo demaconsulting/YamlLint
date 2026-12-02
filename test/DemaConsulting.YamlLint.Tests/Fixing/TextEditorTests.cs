@@ -529,14 +529,14 @@ public class TextEditorTests
     /// <param name="length">The length of the edit.</param>
     /// <param name="expected">The expected result.</param>
     [Theory]
-    [InlineData(0, 0, "xabcde")]
-    [InlineData(0, 5, "x")]
-    [InlineData(4, 1, "abcdx")]
-    [InlineData(5, 0, "abcdex")]
+    [InlineData(0, 0, "-abcde")]
+    [InlineData(0, 5, "-")]
+    [InlineData(4, 1, "abcd-")]
+    [InlineData(5, 0, "abcde-")]
     public void TextEditor_Apply_EditAtTheBoundaries_IsApplied(int start, int length, string expected)
     {
         // Arrange: a text of five characters and an edit that touches its start or its end
-        var edits = new[] { new TextEdit(start, length, "x") };
+        var edits = new[] { new TextEdit(start, length, "-") };
 
         // Act: apply
         var result = TextEditor.Apply("abcde", edits);

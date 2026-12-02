@@ -586,21 +586,21 @@ public class DocumentFixerTests
     }
 
     /// <summary>
-    ///     Validates that the relaxation of one rule does not let the unrelaxed fix of another rule reorder keys.
+    ///     Validates that the relaxation of one rule does not let the fix of a rule without a relaxation reorder keys.
     /// </summary>
     [Fact]
-    public void DocumentFixer_Fix_MixedRelaxedAndUnrelaxedFixes_OnlyRelaxedFixMayChangeTheData()
+    public void DocumentFixer_Fix_MixedRelaxedAndStrictFixes_OnlyRelaxedFixMayChangeTheData()
     {
         // Arrange: two mappings; the rule that declares the key order relaxation sorts the first one, and a
         // rule without a relaxation sorts the second one in the same pass
         const string text = "m:\n  b: 2\n  a: 1\nn:\n  d: 4\n  c: 3\n";
         var relaxed = ReplacingFirst("order", "  b: 2\n  a: 1\n", "  a: 1\n  b: 2\n", DataRelaxation.KeyOrder);
-        var unrelaxed = ReplacingFirst("sneaky", "  d: 4\n  c: 3\n", "  c: 3\n  d: 4\n", DataRelaxation.None);
+        var strict = ReplacingFirst("sneaky", "  d: 4\n  c: 3\n", "  c: 3\n  d: 4\n", DataRelaxation.None);
 
         // Act: fix
-        var outcome = Fix(text, Fakes(relaxed, unrelaxed));
+        var outcome = Fix(text, Fakes(relaxed, strict));
 
-        // Assert: the relaxed fix is applied, the unrelaxed one is refused because it changes the key order
+        // Assert: the relaxed fix is applied, the strict one is refused because it changes the key order
         Assert.Multiple(
             () => Assert.Equal("m:\n  a: 1\n  b: 2\nn:\n  d: 4\n  c: 3\n", outcome.Text),
             () => Assert.Equal(["order"], outcome.Applied.Select(applied => applied.RuleId)),

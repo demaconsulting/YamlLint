@@ -60,7 +60,7 @@ not allow keys to be reordered. Tested by `DocumentFixer_Fix_KeyReordering_Needs
 **Relaxations per rule**: A relaxation covers only the fixes of the rule that declared it. A pass that mixes a rule with
 the key order relaxation and a rule without a relaxation applies the first and refuses the second when it reorders keys;
 rules with other relaxations than the ones their fixes need are both refused; rules that declare what they need are
-applied together. Tested by `DocumentFixer_Fix_MixedRelaxedAndUnrelaxedFixes_OnlyRelaxedFixMayChangeTheData`,
+applied together. Tested by `DocumentFixer_Fix_MixedRelaxedAndStrictFixes_OnlyRelaxedFixMayChangeTheData`,
 `DocumentFixer_Fix_FixesOfRulesWithOtherRelaxations_EachNeedTheirOwnRelaxation`, and
 `DocumentFixer_Fix_FixesOfRulesWithTheirOwnRelaxations_AreAppliedTogether`.
 

@@ -131,7 +131,7 @@ sections:
                   A relaxation is a permission of one rule; letting it cover the fixes of other rules that happen to
                   run in the same pass would allow them to change the data unnoticed.
                 tests:
-                  - DocumentFixer_Fix_MixedRelaxedAndUnrelaxedFixes_OnlyRelaxedFixMayChangeTheData
+                  - DocumentFixer_Fix_MixedRelaxedAndStrictFixes_OnlyRelaxedFixMayChangeTheData
                   - DocumentFixer_Fix_FixesOfRulesWithOtherRelaxations_EachNeedTheirOwnRelaxation
                   - DocumentFixer_Fix_FixesOfRulesWithTheirOwnRelaxations_AreAppliedTogether
 
