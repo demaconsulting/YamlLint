@@ -17,12 +17,10 @@ sections:
         requirements:
           - id: YamlLint-Linting-RunRules
             title: >-
-              The Linting subsystem shall check each document with every enabled rule that this version
-              implements.
+              The Linting subsystem shall check each document with every enabled rule.
             justification: |
-              The enabled rules are the description of what a run checks. A rule that is enabled and
-              implemented must report its findings, and a rule that is enabled but not implemented yet must
-              not make a configuration fail.
+              The enabled rules are the description of what a run checks. Every enabled rule must report its
+              findings.
             children:
               - YamlLint-DocumentLinter-RunsEnabledRules
               - YamlLint-DocumentLinter-CatalogOrder

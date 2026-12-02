@@ -122,7 +122,7 @@ internal static class EdgeInputs
             "? |\n  a\n: b\n", "? a\n: b\n? a\n: c\n", "a: 1\na: 2\n", "? [a, b]\n: c\n", "{a: 1, a: 2}\n", "? a\n  b\n: c\n",
 
             // Unicode
-            "a: \ud83d\ude00\n", "\ud83d\ude00: a\n", "&\ud83d\ude00 a\n", "a: \ud83d\n", "a: \ude00\n", "\u00e9: \u00e9\n", "a: \u200b\n", "\ufeffa: b\n",
+            "a: \ud83d\ude00\n", "\ud83d\ude00: a\n", "&\ud83d\ude00 a\n", "a: \ud83d\n", "a: \ude00\n", "\u00e9: \u00e9\n", "a: \u200b\n", "\ufeff" + "a: b\n",
             "a: \"\\ud83d\\ude00\"\n", "a: 'e\u0301'\n",
 
             // Deep nesting

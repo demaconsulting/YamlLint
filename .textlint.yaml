@@ -107,6 +107,10 @@ words:
   - pythonioencoding
   - pythonutf
   - pyyaml
+  - libyaml
+  - basicauth
+  - servicecidr
+  - validatingadmissionpolicy
   - realworld
   - repr
   - setrecursionlimit
