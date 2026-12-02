@@ -104,8 +104,10 @@ value: comments are re-wrapped, plain, quoted, and folded text breaks at single
 spaces, flow collections break after commas, and as a last resort a value
 becomes a double-quoted scalar. A URL in a comment is a word that stays whole,
 list items and commented-out YAML are wrapped with a hanging indent, and a
-comment behind a value moves above it. Long keys, aliases, anchors, tags, a
-list item that is one long URL, and directives are left. See [[fixing]].
+comment behind a value moves above it. A long key becomes an explicit key with a
+double-quoted scalar, and a list item in a comment that is one long URL puts the
+URL on a line of its own. Aliases, anchors, tags, and directives are left. See
+[[fixing]].
 
 | Option | Default | Meaning |
 | --- | --- | --- |

@@ -48,9 +48,10 @@ the entry before it, and its fix has two edits: it inserts a comma at the end of
 comment that follows it, and deletes the comma at the start of the line; the gap after the comma is then fixed as usual.
 When the limit before the comma is switched off, a comma that starts its line stays where it is and only the gap after
 it is checked. When the finding is too few spaces after a comma and the next token is the closing bracket or brace, the
-comma is a trailing comma, and the fix deletes it instead of inserting a space: the rules for braces and brackets
-forbid that space, and a collection loads to the same data without its trailing comma. The fixes are in the layout phase, need no data relaxation, and the descriptor states the fixability
-full. A `null` document or context throws `ArgumentNullException` when the method is called.
+comma is a trailing comma, and the fix deletes it instead of inserting a space: the rules for braces and brackets forbid
+that space, and a collection loads to the same data without its trailing comma. The fixes are in the layout phase, need
+no data relaxation, and the descriptor states the fixability full. A `null` document or context throws
+`ArgumentNullException` when the method is called.
 
 #### Error Handling
 

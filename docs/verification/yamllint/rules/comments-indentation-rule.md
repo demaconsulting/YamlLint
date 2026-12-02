@@ -121,7 +121,8 @@ move with it in its fix and are not reported when they are fine as written, and 
 where its predecessor goes has a fix that changes nothing, so that a run of any length is fixed in one pass. This
 scenario is tested by `CommentsIndentationRule_Analyze_CommentsThatFollowAMovedComment_MoveWithIt`,
 `CommentsIndentationRule_Analyze_CommentAlreadyWhereTheFirstGoes_IsReportedAndStays`,
-`FixStability_CommentsOfWrongIndentation_AreFixedInOnePass`, and `FixStability_CommentsBeforeDeeperContent_MoveTogether`.
+`FixStability_CommentsOfWrongIndentation_AreFixedInOnePass`, and
+`FixStability_CommentsBeforeDeeperContent_MoveTogether`.
 
 **CommentsIndentationRule_Analyze_Contract_PhaseRelaxationAndNullArguments**: The fixes are in the layout phase without
 a data relaxation, the descriptor states the fixability full, and a null document or context is rejected by the call.

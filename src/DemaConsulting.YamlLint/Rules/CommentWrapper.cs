@@ -54,6 +54,12 @@ internal static class CommentWrapper
     private const int CodeIndent = 2;
 
     /// <summary>
+    ///     A placeholder in the text of a planned line for a line break that the wrap adds inside the line; it
+    ///     cannot occur in a comment.
+    /// </summary>
+    private const string LineBreakMark = "\0";
+
+    /// <summary>
     ///     Plans the re-wrap of a comment line that is too long.
     /// </summary>
     /// <param name="document">The document. Must not be <see langword="null"/>.</param>
@@ -121,7 +127,7 @@ internal static class CommentWrapper
 
         var start = line.StartIndex;
         var end = last.StartIndex + last.Text.Length;
-        var replacement = string.Join(newLine, result);
+        var replacement = string.Join(newLine, result).Replace(LineBreakMark, newLine, StringComparison.Ordinal);
         return string.Equals(document.Text[start..end], replacement, StringComparison.Ordinal)
             ? null
             : TextEdit.Replace(start, end, replacement);
@@ -387,8 +393,17 @@ internal static class CommentWrapper
 
         // A word that is too long for a line is accepted by the rule when nothing but the word follows the
         // number signs, so the spaces that indent it (and the list marker's room) are given up
-        if (words.Count == 1 && GreedyBreaker.CodePoints(text, 0, text.Length) > max && !(isFirst && shape.TextStart > 0))
+        if (words.Count == 1 && GreedyBreaker.CodePoints(text, 0, text.Length) > max)
         {
+            if (isFirst && shape.TextStart > 0)
+            {
+                // A list item that is one long word: the marker stays on its line, and the word goes to a line of its own
+                var wordLine = Collapsed(shape.Rest) + words[0];
+                return GreedyBreaker.CodePoints(wordLine, 0, wordLine.Length) <= max || isAccepted(wordLine)
+                    ? prefix.TrimEnd() + LineBreakMark + wordLine
+                    : text;
+            }
+
             var collapsed = Collapsed(prefix) + words[0];
             if (collapsed.Length < text.Length && (GreedyBreaker.CodePoints(collapsed, 0, collapsed.Length) <= max || isAccepted(collapsed)))
             {

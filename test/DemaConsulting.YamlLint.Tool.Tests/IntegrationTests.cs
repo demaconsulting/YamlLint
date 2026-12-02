@@ -135,12 +135,12 @@ public class IntegrationTests
     [Fact]
     public void YamlLintTool_Fix_RemainingError_ReportsItAndExitsOne()
     {
-        // Arrange: a temporary directory with a file whose key is too long to wrap
+        // Arrange: a temporary directory with a file whose anchor is too long to wrap
         var directory = Directory.CreateTempSubdirectory("yamllint-tool-fix-rest-").FullName;
         try
         {
             File.WriteAllText(Path.Combine(directory, ".yamllint.yaml"), "extends: default\n");
-            File.WriteAllText(Path.Combine(directory, "a.yaml"), "---\n" + new string('a', 96) + ": 1\n");
+            File.WriteAllText(Path.Combine(directory, "a.yaml"), "---\nother: &" + new string('a', 96) + " 1\n");
 
             // Act: run the fix
             var exitCode = Runner.RunInDirectory(out var output, directory, "dotnet", _dllPath, "--fix", "a.yaml");
@@ -289,12 +289,12 @@ public class IntegrationTests
         // Arrange: a file with a problem that a fix repairs and one that it does not
         using var sandbox = new LintSandbox();
         sandbox.Write(".yamllint.yaml", "extends: default\n");
-        sandbox.Write("a.yaml", "---\nkey: value\u0020\n" + new string('a', 96) + ": 1\n");
+        sandbox.Write("a.yaml", "---\nkey: value\u0020\nother: &" + new string('a', 96) + " 1\n");
 
         // Act: lint the file with the JSON format, without the fix option
         var exitCode = Program.Main(["-f", "json", "a.yaml"]);
 
-        // Assert: the trailing spaces are fixable and the long key is not
+        // Assert: the trailing spaces are fixable and the long anchor is not
         Assert.Equal(1, exitCode);
         using var document = JsonDocument.Parse(sandbox.Output);
         var fixable = document.RootElement.GetProperty("problems").EnumerateArray()

@@ -207,5 +207,5 @@ trailing space gives both problems in order. This scenario is tested by
 **YamlLinter_LintText_FixableFlag_IsTrueOnlyForProblemsWithFix**: A problem of a rule that has a fix is marked fixable
 and one without a fix is not, including a missing start marker, trailing spaces inside a block scalar, and the problem
 of a syntax error. This scenario is tested by `YamlLinter_LintText_FixableFlag_IsTrueOnlyForProblemsWithFix`,
-`YamlLinter_LintText_MissingDocumentStart_IsFixable`, `YamlLinter_LintText_ForbiddenFlowMapping_IsNotFixable`, `YamlLinter_LintText_TrailingSpacesInBlockScalar_IsFixable`,
-and `YamlLinter_LintText_SyntaxProblem_IsNotFixable`.
+`YamlLinter_LintText_MissingDocumentStart_IsFixable`, `YamlLinter_LintText_ForbiddenFlowMapping_IsNotFixable`,
+`YamlLinter_LintText_TrailingSpacesInBlockScalar_IsFixable`, and `YamlLinter_LintText_SyntaxProblem_IsNotFixable`.

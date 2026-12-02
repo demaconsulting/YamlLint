@@ -182,14 +182,15 @@ These rules have a fix (the help card of each rule says exactly what is left):
 | `comments-indentation` | yes | Indents the comment like the content after it, or before it when that is nearer |
 | `line-length` | partial | See below |
 
-For `line-length` only the lines over the limit change. A comment on a line of its own is re-wrapped (its
-indentation and number signs stay, a bare `#` ends a paragraph, and lists, URLs, directives, and commented-out YAML
-are left alone). A plain, single-quoted, or double-quoted scalar and a folded block scalar are wrapped at single
-spaces, which keeps the value, and a value that does not fit behind its key moves to the next line. A flow collection
-is split after its commas. A comment behind content moves to a line of its own above it. When none of these makes the
-lines fit (a word longer than the limit, when the rule does not accept long words, or a literal block scalar), the
-value is rewritten as a double-quoted scalar with escaped line continuations. A key that is too long, an alias, and a
-number that is too long stay.
+For `line-length` only the lines over the limit change. A comment on a line of its own is re-wrapped (its indentation
+and number signs stay, a bare `#` ends a paragraph, a URL is never broken, and directives are left alone). A plain,
+single-quoted, or double-quoted scalar and a folded block scalar are wrapped at single spaces, which keeps the value,
+and a value that does not fit behind its key moves to the next line. A flow collection is split after its commas. A
+comment behind content moves to a line of its own above it. When none of these makes the lines fit (a word longer than
+the limit, when the rule does not accept long words, or a literal block scalar), the value is rewritten as a
+double-quoted scalar with escaped line continuations. A key that is too long becomes an explicit key with a
+double-quoted scalar, and a list item in a comment that is one long URL puts the URL on a line of its own. An alias, an
+anchor, a tag, and a number that is too long stay.
 
 Fixing is the same engine for the library: `YamlFixer.FixText` and `YamlFixer.FixFilesAsync` in the
 `DemaConsulting.YamlLint.Fixing` namespace give a `FixedFile` or a `FixResult` with the applied and refused fixes and

@@ -44,7 +44,11 @@ strategies is fixed:
    value is rewritten by `QuotedScalarWriter`; a plain scalar that does not load as a string is never rewritten, because
    quoting it would change its type (`ScalarResolver` decides).
 
-A key, an alias, and a line that is none of these have no fix.
+7. A key that is too long, a single-line scalar that starts its line in a block mapping and is followed by its colon,
+   is\n rewritten as an explicit key: a question mark, the key as a double-quoted scalar written by
+   `QuotedScalarWriter`,\n and the colon on the next line at the indentation of the question mark. A key in a flow
+   collection, behind a sequence\n entry, or with a tag or anchor in front of it, and a plain key that does not load as
+   a string, are left.\n\nAn alias, an anchor, a tag, and a line that is none of these have no fix.
 
 **GreedyBreaker.Break(line, candidates, max, indent)**: Takes the last candidate that keeps the first piece within the
 limit, then does the same for the rest of the line, where every piece after the first starts with `indent` spaces. A
@@ -52,36 +56,36 @@ piece that has no candidate before the limit is broken at the next candidate whe
 holds several words. Widths are in code points.
 
 **CommentWrapper.Plan(document, comments, line, max, newLine, isAccepted)**: Finds the prefix of the comment
-(indentation, number signs, and the spaces after them); leaves alone a comment that is a directive, a shebang or
-without a space after the number sign, or has no words. A decorative border of number signs that is too wide gives up
-the spaces in front of it. Otherwise the comment has one of three shapes. Prose is filled into lines of at most `max`
-code points; the words that do not fit go to the front of the next line when it is a comment of the same prefix and
-prose, and that line is filled again, until a line is short enough. A list item (`-`, `*`, `+`, a number with `.` or
-`)`) is wrapped with a hanging indent under its text, and the continuation lines of the item take the overflow. Commented-out
-YAML (a flow collection, or a key with a quoted, flow, or single-word value) is broken at its spaces with a hanging indent
-of two spaces and does not take the lines after it. A URL is a word like any other. A paragraph ends at a bare number
-sign, a line with another prefix, a line that is not prose, and a line that is not a comment. A word longer than a line
-stays whole on a line of its own; when that line is accepted by the rule only without the spaces that indent it (the rule
-skips one space after the number signs), the indent is given up. Runs of spaces in a changed line become one space. The
-result is one edit that replaces the lines of the paragraph that change.
+(indentation, number signs, and the spaces after them); leaves alone a comment that is a directive, a shebang or without
+a space after the number sign, or has no words. A decorative border of number signs that is too wide gives up the spaces
+in front of it. Otherwise the comment has one of three shapes. Prose is filled into lines of at most `max` code points;
+the words that do not fit go to the front of the next line when it is a comment of the same prefix and prose, and that
+line is filled again, until a line is short enough. A list item (`-`, `*`, `+`, a number with `.` or `)`) is wrapped
+with a hanging indent under its text, and the continuation lines of the item take the overflow. Commented-out YAML (a
+flow collection, or a key with a quoted, flow, or single-word value) is broken at its spaces with a hanging indent of
+two spaces and does not take the lines after it. A URL is a word like any other. A paragraph ends at a bare number sign,
+a line with another prefix, a line that is not prose, and a line that is not a comment. A word longer than a line stays
+whole on a line of its own; a list item that is one such word keeps its marker on a line and puts the word on the
+next\nline, at the indentation of the comment; when that line is accepted by the rule only without the spaces that
+indent it (the rule skips one space after the number signs), the indent is given up. Runs of spaces in a changed line
+become one space. The result is one edit that replaces the lines of the paragraph that change.
 
 **QuotedScalarWriter.Write(value, firstLineLength, indent, max, newLine)**: Writes the value with the escapes that YAML
 defines for characters that cannot stand for themselves, and breaks it with an escaped line break (a backslash at the
-end of a line joins it to the next line, whose leading spaces are not part of the value). A line of the text ends
-after an escaped line feed, so that each line of a text is a line of the scalar; a break within a line goes after a
-space when one is near enough, otherwise where the line is full; an escape or a surrogate pair is never split; a space that
-would start a continuation line is written escaped. Returns `null` when the width leaves no room for a character on a
-line.
+end of a line joins it to the next line, whose leading spaces are not part of the value). A line of the text ends after
+an escaped line feed, so that each line of a text is a line of the scalar; a break within a line goes after a space when
+one is near enough, otherwise where the line is full; an escape or a surrogate pair is never split; a space that would
+start a continuation line is written escaped. Returns `null` when the width leaves no room for a character on a line.
 
-**ScalarTextFixer.ScalarAt(offset)**: The scalar token that spans lines and contains the offset, found by a binary search
-over the scalars that span lines, or `null`.
+**ScalarTextFixer.ScalarAt(offset)**: The scalar token that spans lines and contains the offset, found by a binary
+search over the scalars that span lines, or `null`.
 
-**ScalarTextFixer.Fix(scalar, edits, appended)**: Applies `edits` to a copy of the text and compares the values of all the
-scalars (YamlDotNet events) before and after; when they are the same, `edits` is returned as it is. Otherwise it returns
-the rewrite of `scalar`, planned once per scalar by `LineWrapPlanner.PlanScalarRewrite` (a block scalar is written as a
-double-quoted scalar after its key, with its header comment behind it, and the line breaks that follow it kept; a plain
-or quoted scalar is rewritten like in the last resort) with the limit of the context, and `appended` follows the last
-edit of the rewrite. The rewrite is empty when the scalar cannot be rewritten.
+**ScalarTextFixer.Fix(scalar, edits, appended)**: Applies `edits` to a copy of the text and compares the values of all
+the scalars (YamlDotNet events) before and after; when they are the same, `edits` is returned as it is. Otherwise it
+returns the rewrite of `scalar`, planned once per scalar by `LineWrapPlanner.PlanScalarRewrite` (a block scalar is
+written as a double-quoted scalar after its key, with its header comment behind it, and the line breaks that follow it
+kept; a plain or quoted scalar is rewritten like in the last resort) with the limit of the context, and `appended`
+follows the last edit of the rewrite. The rewrite is empty when the scalar cannot be rewritten.
 
 #### Error Handling
 

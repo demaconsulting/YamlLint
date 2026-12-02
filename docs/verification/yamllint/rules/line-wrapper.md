@@ -5,12 +5,12 @@
 The pieces of the wrapping policy are verified at two levels. `GreedyBreaker`, `CommentWrapper`, and
 `QuotedScalarWriter` are pure functions, verified with unit tests in `GreedyBreakerTests.cs`, `CommentWrapperTests.cs`,
 and `QuotedScalarWriterTests.cs`, and `ScalarTextFixer` is verified with unit tests in `ScalarTextFixerTests.cs` that
-build it for a text and apply the edits that it gives, which pass strings or documents and assert on the break points, the edit, or the
-written text; the tests of the quoted writer also check that the written scalar loads to the original value at every
-width. The planner `LineWrapPlanner` has no tests of its own: it is internal to the `line-length` rule and is verified
-through the rule in `LineLengthRuleTests.cs`, with documents built by the `Yaml` helper and the fix helpers `RuleFixing`
-and `FixSupport`, which run the real engine and check that the data is unchanged and that a second run changes nothing.
-No mocking is used.
+build it for a text and apply the edits that it gives, which pass strings or documents and assert on the break points,
+the edit, or the written text; the tests of the quoted writer also check that the written scalar loads to the original
+value at every width. The planner `LineWrapPlanner` has no tests of its own: it is internal to the `line-length` rule
+and is verified through the rule in `LineLengthRuleTests.cs`, with documents built by the `Yaml` helper and the fix
+helpers `RuleFixing` and `FixSupport`, which run the real engine and check that the data is unchanged and that a second
+run changes nothing. No mocking is used.
 
 #### Test Environment
 
@@ -32,7 +32,9 @@ N/A - standard test environment.
 - The last resort writes a double-quoted scalar of the same value at every width, with escapes, escaped leading spaces,
   no split escapes or pairs, and the trailing blank lines of a block scalar kept; it gives nothing when the width is too
   small.
-- Only lines over the limit change; a key, an alias, and other unbreakable content have no fix.
+- A key that is too long becomes an explicit double-quoted key; a list item in a comment that is one long word is split
+  into the marker and the word.
+- Only lines over the limit change; an alias, an anchor, a tag, and other unbreakable content have no fix.
 
 #### Test Scenarios
 
@@ -59,10 +61,11 @@ Tested by `CommentWrapper_Plan_CommentThatFits_ReturnsNull`, `CommentWrapper_Pla
 `LineLengthRule_Fix_CommentThatIsNotProse_StaysAndRemainsAsUnfixableProblem`.
 
 **URLs, lists, commented-out YAML, long words, and borders in comments**: A URL is kept whole and the words around it
-are wrapped, a list item is wrapped with a hanging indent and takes the overflow in its continuation lines, commented-out
-YAML is broken with a hanging indent of two spaces, the spaces that indent a long word are given up when the rule then
-accepts the line, and a border of number signs that is too wide is narrowed. Tested by
-`CommentWrapper_Plan_UrlInComment_IsAWordThatIsNotBroken`, `CommentWrapper_Plan_ListItem_IsWrappedWithAHangingIndent`,
+are wrapped, a list item is wrapped with a hanging indent and takes the overflow in its continuation lines,
+commented-out YAML is broken with a hanging indent of two spaces, the spaces that indent a long word are given up when
+the rule then accepts the line, a list item that is one long word is split into the marker and the word, and a border of
+number signs that is too wide is narrowed. Tested by `CommentWrapper_Plan_UrlInComment_IsAWordThatIsNotBroken`,
+`CommentWrapper_Plan_ListItem_IsWrappedWithAHangingIndent`,
 `CommentWrapper_Plan_ListItemContinuation_ReceivesTheOverflow`,
 `CommentWrapper_Plan_CommentedOutYaml_IsBrokenWithAHangingIndent`,
 `CommentWrapper_Plan_LongWordAfterExtraSpaces_GivesUpTheSpacesWhenAccepted`,
@@ -130,7 +133,9 @@ quoted, a comment moves above its content only when the content fits, and a dire
 lines), and a value that the rule does not accept as a word are rewritten as a double-quoted scalar; the comment in the
 header of a block scalar stays behind the quoted scalar, or moves above the entry when it makes the last line too long.
 Tested by `LineLengthRule_Fix_HeaderCommentOnLongHeader_MovesAboveTheEntry`,
-`LineLengthRule_Fix_CommentBehindMultiLineScalar_MovesAboveTheScalar`, `FixStability_LongValueWithCommentBehindIt_KeepsTheCommentAndIsStable`, `LineLengthRule_Fix_NoSingleSpaceToBreakAt_RewritesAsQuotedScalar`,
+`LineLengthRule_Fix_CommentBehindMultiLineScalar_MovesAboveTheScalar`,
+`FixStability_LongValueWithCommentBehindIt_KeepsTheCommentAndIsStable`,
+`LineLengthRule_Fix_NoSingleSpaceToBreakAt_RewritesAsQuotedScalar`,
 `LineLengthRule_Fix_LiteralScalar_IsRewrittenAsDoubleQuotedScalar`,
 `LineLengthRule_Fix_LiteralScalarWithTrailingBlankLines_KeepsThem`,
 `LineLengthRule_Fix_LiteralScalarWithHeaderComment_KeepsTheComment`,
@@ -149,8 +154,8 @@ and surrogate pairs are not split, trailing spaces are kept, and every width rou
 `QuotedScalarWriter_Write_ManySurrogatePairs_AreNotSplitAcrossLines`, `QuotedScalarWriter_Write_TrailingSpaces_AreKept`,
 and `QuotedScalarWriter_Write_MixedValue_RoundTripsAtEveryWidth`.
 
-**Quoted writer lines**: A line feed in the value ends a line of the scalar, so that each line of a text is a line of the
-scalar, and a line of the text that is longer than the width is still broken. Tested by
+**Quoted writer lines**: A line feed in the value ends a line of the scalar, so that each line of a text is a line of
+the scalar, and a line of the text that is longer than the width is still broken. Tested by
 `QuotedScalarWriter_Write_LineFeed_EndsTheLineOfTheText` and
 `QuotedScalarWriter_Write_LongLineOfAText_IsStillBrokenToTheLimit`.
 
@@ -158,10 +163,12 @@ scalar, and a line of the text that is longer than the width is still broken. Te
 rule are kept when the values stay the same and replaced by the rewrite when they change, the text that follows the
 rewrite goes with its last edit, the rewrite is planned once for a scalar and keeps the limit of the context, an edit
 that breaks the text is never kept, and null arguments are rejected. Tested by
-`ScalarTextFixer_ScalarAt_Offset_FindsOnlyScalarsThatSpanLines`, `ScalarTextFixer_Fix_EditsThatKeepTheValue_AreReturned`,
-`ScalarTextFixer_Fix_EditsThatChangeTheValue_AreReplacedByARewrite`, `ScalarTextFixer_Fix_Appended_FollowsTheRewriteOnly`,
-`ScalarTextFixer_Fix_SameScalarTwice_GivesTheSameRewrite`, `ScalarTextFixer_Fix_LineLimitOfTheContext_LimitsTheRewrite`,
-`ScalarTextFixer_Fix_EditThatBreaksTheText_IsNotKept`, and `ScalarTextFixer_NullArguments_ThrowArgumentNullException`.
+`ScalarTextFixer_ScalarAt_Offset_FindsOnlyScalarsThatSpanLines`,
+`ScalarTextFixer_Fix_EditsThatKeepTheValue_AreReturned`,
+`ScalarTextFixer_Fix_EditsThatChangeTheValue_AreReplacedByARewrite`,
+`ScalarTextFixer_Fix_Appended_FollowsTheRewriteOnly`, `ScalarTextFixer_Fix_SameScalarTwice_GivesTheSameRewrite`,
+`ScalarTextFixer_Fix_LineLimitOfTheContext_LimitsTheRewrite`, `ScalarTextFixer_Fix_EditThatBreaksTheText_IsNotKept`, and
+`ScalarTextFixer_NullArguments_ThrowArgumentNullException`.
 
 **Quoted writer widths**: The line terminator separates the lines, the first line length and the indent are respected, a
 line needs room for a character beside the quote or the backslash, no room gives `null`, a value that exactly fills a
@@ -177,7 +184,12 @@ line is one line, and a value one character too wide uses two. Tested by
 
 **Only long lines, and unbreakable lines**: Two long lines have one fix each, a document with nothing to do is
 unchanged, a mixed document is clean and stable, astral characters count once, documents are fixed independently, and a
-key that is too long stays a problem. Tested by `LineLengthRule_Analyze_TwoLongLines_HaveOneFixEach`,
-`LineLengthRule_Fix_NothingToDo_LeavesTheTextUnchanged`, `LineLengthRule_Fix_MixedDocument_IsCleanAndStable`,
-`LineLengthRule_Fix_AstralCharacters_AreCountedOnce`, `LineLengthRule_Fix_SeveralDocuments_AreFixedIndependently`, and
-`LineLengthRule_Fix_UnbreakableItem_StaysAndRemainsAsUnfixableProblem`.
+key that is not simple stays a problem, while a long key becomes an explicit key. Tested by
+`LineLengthRule_Analyze_TwoLongLines_HaveOneFixEach`, `LineLengthRule_Fix_NothingToDo_LeavesTheTextUnchanged`,
+`LineLengthRule_Fix_MixedDocument_IsCleanAndStable`, `LineLengthRule_Fix_AstralCharacters_AreCountedOnce`,
+`LineLengthRule_Fix_SeveralDocuments_AreFixedIndependently`,
+`LineLengthRule_Fix_UnbreakableItem_StaysAndRemainsAsUnfixableProblem`,
+`LineLengthRule_Fix_LongKeyThatIsNotSimple_StaysAndRemainsAsUnfixableProblem`,
+`LineLengthRule_Fix_LongKey_BecomesExplicitQuotedKey`,
+`CommentWrapper_Plan_ListItemOfOneLongWord_PutsTheWordOnItsOwnLine`, and
+`LineLengthRule_Fix_CommentListItemThatIsOneLongWord_PutsTheWordOnItsOwnLine`.

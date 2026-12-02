@@ -81,13 +81,14 @@ surrogate pair before the run does not shift the edit. This scenario is tested b
 **TrailingSpacesRule_Analyze_BlockScalarContent_IsRewrittenAsQuotedScalar**: The trailing spaces of block scalar content
 are part of the value, so the scalar is written as a double-quoted scalar with the same value, one line of the text on
 each line; a line of spaces that is not longer than the indentation of the scalar is an empty line and is deleted; a
-longer one is content and is written as an escape; the header line is fixed by deletion; the comment of the header
-stays behind the quoted scalar; the lines stay within the line length of the context; and the result is stable. This
-scenario is tested by `TrailingSpacesRule_Analyze_BlockScalarContent_IsRewrittenAsQuotedScalar`,
+longer one is content and is written as an escape; the header line is fixed by deletion; the comment of the header stays
+behind the quoted scalar; the lines stay within the line length of the context; and the result is stable. This scenario
+is tested by `TrailingSpacesRule_Analyze_BlockScalarContent_IsRewrittenAsQuotedScalar`,
 `TrailingSpacesRule_Analyze_SeveralLinesOfABlockScalar_KeepTheirLines`,
 `TrailingSpacesRule_Analyze_EmptyLineInsideBlockScalar_HasADeletionAsItsFix`,
 `TrailingSpacesRule_Analyze_BlankLineInsideBlockScalarWithContent_IsRewrittenAsQuotedScalar`,
-`TrailingSpacesRule_Analyze_BlockScalarHeader_HasAFix`, `TrailingSpacesRule_Analyze_BlockScalarWithHeaderComment_KeepsTheComment`,
+`TrailingSpacesRule_Analyze_BlockScalarHeader_HasAFix`,
+`TrailingSpacesRule_Analyze_BlockScalarWithHeaderComment_KeepsTheComment`,
 `TrailingSpacesRule_Analyze_BlockScalarWithLineLimit_WritesLinesWithinTheLimit`,
 `TrailingSpacesRule_Fix_BlockScalarContent_IsWrittenAsQuotedScalar`, and
 `TrailingSpacesRule_Fix_BlockScalarContent_IsStable`.

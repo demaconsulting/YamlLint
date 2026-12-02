@@ -44,9 +44,9 @@ about what is wrong.
 insertion conflicts with a replacement only when it lies strictly inside it, so touching is fine; two replacements
 conflict when their ranges intersect.
 
-**FixContext.For(document, maxLineLength)**: The terminator of the first line that has one, because a document of mixed endings is
-normalized by the `new-lines` rule, and a line feed when there is none (also for a lone carriage return, which is not a
-line terminator).
+**FixContext.For(document, maxLineLength)**: The terminator of the first line that has one, because a document of mixed
+endings is normalized by the `new-lines` rule, and a line feed when there is none (also for a lone carriage return,
+which is not a line terminator).
 
 How a rule becomes fixable: see the checklist in the design of the `Fixing` subsystem.
 

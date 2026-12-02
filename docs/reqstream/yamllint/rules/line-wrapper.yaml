@@ -90,6 +90,18 @@ sections:
                   - CommentWrapper_Plan_ListItem_IsWrappedWithAHangingIndent
                   - CommentWrapper_Plan_ListItemContinuation_ReceivesTheOverflow
 
+              - id: YamlLint-LineWrapper-CommentListUrl
+                title: >-
+                  The LineWrapper shall split a comment that is a list item with one word that is longer than the
+                  limit into a line with the marker and a line with the word, when the rule accepts the word on its own
+                  line.
+                justification: |
+                  The rule accepts a long word only when no space follows the comment marker, so the word has to leave
+                  the line of the list marker.
+                tests:
+                  - CommentWrapper_Plan_ListItemOfOneLongWord_PutsTheWordOnItsOwnLine
+                  - LineLengthRule_Fix_CommentListItemThatIsOneLongWord_PutsTheWordOnItsOwnLine
+
               - id: YamlLint-LineWrapper-CommentCode
                 title: >-
                   The LineWrapper shall break a comment that is commented-out YAML at its spaces with a hanging indent
@@ -350,13 +362,24 @@ sections:
 
               - id: YamlLint-LineWrapper-Unbreakable
                 title: >-
-                  The LineWrapper shall give no fix for a line whose content cannot be shortened, such as a key that is
-                  too long or an alias.
+                  The LineWrapper shall give no fix for a line whose content cannot be shortened, such as an alias, an
+                  anchor, a tag, or a key that is not simple.
                 justification: |
-                  An implicit key, an alias, and an anchor or a tag must stay in one piece, so the problem stays for the
-                  user.
+                  An alias, an anchor, and a tag must stay in one piece, and a key in a flow collection or behind a
+                  sequence entry cannot be rewritten as an explicit key, so the problem stays for the user.
                 tests:
                   - LineLengthRule_Fix_UnbreakableItem_StaysAndRemainsAsUnfixableProblem
+                  - LineLengthRule_Fix_LongKeyThatIsNotSimple_StaysAndRemainsAsUnfixableProblem
+
+              - id: YamlLint-LineWrapper-LongKey
+                title: >-
+                  The LineWrapper shall rewrite a key that is too long as an explicit key with a double-quoted scalar
+                  with escaped line breaks and the colon on the next line, so that the key stays the same.
+                justification: |
+                  A key cannot be broken over lines in its implicit form, but the explicit form can, and the loaded
+                  data does not change.
+                tests:
+                  - LineLengthRule_Fix_LongKey_BecomesExplicitQuotedKey
 
               - id: YamlLint-LineWrapper-ScalarAt
                 title: >-

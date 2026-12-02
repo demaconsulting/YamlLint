@@ -55,5 +55,5 @@ writes it into the line that it adds; a null document is rejected. Tested by `Fi
 `FixContext_For_EmptyDocument_UsesLineFeed`, `FixContext_For_LoneCarriageReturnOnly_UsesLineFeed`,
 `FixContext_For_TerminatedLines_UsesTheFirstTerminator`, `FixContext_Constructor_NewLine_IsKept`,
 `FixContext_For_UsedByRule_WritesTheDocumentsTerminator`, `FixContext_MaxLineLength_DefaultAndGiven_AreKept`,
-`FixContext_For_WithLimit_KeepsLimitAndTerminator`, `FixContext_For_WithoutLimitOrWithNullDocument_IsUnlimitedOrThrows`, and
-`FixContext_For_NullDocument_ThrowsArgumentNullException`.
+`FixContext_For_WithLimit_KeepsLimitAndTerminator`, `FixContext_For_WithoutLimitOrWithNullDocument_IsUnlimitedOrThrows`,
+and `FixContext_For_NullDocument_ThrowsArgumentNullException`.

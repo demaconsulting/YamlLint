@@ -63,15 +63,17 @@ the `new-lines` rule converts the endings to CRLF or to those of the platform. T
 `YamlFixer_FixText_SyntaxError_IsReturnedUnchangedWithSyntaxProblem`.
 
 **Fixed point**: The text that a fix returns is not changed by fixing it again, and the pass limit is not the reason a
-fix stops, for a long run of comments whose indentation depends on each other, a trailing comma in a flow collection,
-a paragraph of long comments, and scalars whose whitespace or blank lines are part of their value. Tested by
-`FixStability_CommentsOfWrongIndentation_AreFixedInOnePass`, `FixStability_TrailingCommaInFlowCollection_ConvergesAndStays`,
-`FixStability_LongCommentParagraph_IsWrappedOnce`, `FixStability_CommentsWithUrlsListsAndCode_AreWrappedAndStable`,
+fix stops, for a long run of comments whose indentation depends on each other, a trailing comma in a flow collection, a
+paragraph of long comments, and scalars whose whitespace or blank lines are part of their value. Tested by
+`FixStability_CommentsOfWrongIndentation_AreFixedInOnePass`,
+`FixStability_TrailingCommaInFlowCollection_ConvergesAndStays`, `FixStability_LongCommentParagraph_IsWrappedOnce`,
+`FixStability_CommentsWithUrlsListsAndCode_AreWrappedAndStable`,
 `FixStability_BlockScalarsWithSpacesAndBlankLines_AreWrittenOnceAndStay`, and
 `YamlFixer_FixText_BlankLinesInsideBlockScalar_AreWrittenAsEscapes`.
 
 **Refused fixes**: A fix that changes the data is refused with a reason, and the other fixes of the text are applied.
-Blank lines inside a block scalar are not refused, because the fix writes the scalar with escapes. Tested by `YamlFixer_FixText_FixThatChangesData_IsRefusedWithReason`,
+Blank lines inside a block scalar are not refused, because the fix writes the scalar with escapes. Tested by
+`YamlFixer_FixText_FixThatChangesData_IsRefusedWithReason`,
 `YamlFixer_FixText_BlankLinesInsideBlockScalar_AreWrittenAsEscapes`, and
 `YamlFixer_FixText_RefusedFixAmongOtherFixes_OtherFixesAreApplied`.
 

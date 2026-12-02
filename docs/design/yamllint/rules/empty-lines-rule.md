@@ -40,8 +40,8 @@ as one), so that the allowed number of blank lines is left and the terminator of
 run that is inside a block scalar or a scalar that spans lines is handed to a `ScalarTextFixer` (see *LineWrapper*): the
 deletion is kept when it leaves the values of the scalars as they are (for instance the blank lines after a clipped
 block scalar), and otherwise the scalar is written as a double-quoted scalar with the same value, which has no blank
-lines. The fixes are in the layout phase, need no data relaxation, and the descriptor states the fixability full. A `null` document or context throws
-`ArgumentNullException` when the method is called.
+lines. The fixes are in the layout phase, need no data relaxation, and the descriptor states the fixability full. A
+`null` document or context throws `ArgumentNullException` when the method is called.
 
 #### Error Handling
 

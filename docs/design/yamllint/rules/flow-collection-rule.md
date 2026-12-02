@@ -55,11 +55,11 @@ edit that replaces the gap by the allowed number of spaces; it exists only where
 collection that spans lines is fixed only where its tokens share a line. A finding about a forbidden collection is
 yielded first and without edits, because turning a flow collection into a block collection is more than a fix of
 spacing; the finding about the spaces after a forbidden opening token is not made, as in `Check`. The fixes are in the
-layout phase and need no data relaxation. When the finding is too many spaces before a closing token and the token before
-them is a comma, the edit replaces the comma and the gap by the allowed spaces, because the `commas` rule asks for a
-space after the comma and the two fixes would otherwise undo each other; the trailing comma does not change what the
-collection loads to. The descriptor of each subclass states the fixability partial. A `null`
-document or context throws `ArgumentNullException` when the method is called.
+layout phase and need no data relaxation. When the finding is too many spaces before a closing token and the token
+before them is a comma, the edit replaces the comma and the gap by the allowed spaces, because the `commas` rule asks
+for a space after the comma and the two fixes would otherwise undo each other; the trailing comma does not change what
+the collection loads to. The descriptor of each subclass states the fixability partial. A `null` document or context
+throws `ArgumentNullException` when the method is called.
 
 #### Error Handling
 

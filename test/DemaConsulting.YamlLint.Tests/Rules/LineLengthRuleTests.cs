@@ -547,15 +547,15 @@ public class LineLengthRuleTests
     [InlineData("key: 'aaa bbb ccc ddd eee fff ggg hhh iii jjj'\n", 20, true)]
     [InlineData("key: \"aaa bbb ccc ddd eee fff ggg hhh iii jjj\"\n", 20, true)]
     [InlineData("key: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n", 20, true)]
-    [InlineData("averyveryverylongkeynamethatiswaytoolongforline: 1\n", 20, false)]
-    [InlineData("averyveryverylongkeyname: aaa bbb ccc\n", 20, false)]
+    [InlineData("averyveryverylongkeynamethatiswaytoolongforline: 1\n", 20, true)]
+    [InlineData("averyveryverylongkeyname: aaa bbb ccc\n", 20, true)]
     [InlineData("key: *averyveryverylongaliasnamethatiswaytoolong\n", 20, false)]
     [InlineData("key: !averyveryverylongtagnamethatiswaytoolong aaa\n", 20, false)]
     [InlineData("a: | # c\n  aaa bbb ccc ddd eee fff ggg hhh iii\n", 20, true)]
     [InlineData("# see https://example.com/aaaaaaaaaaaaaaaaaaaaaaaa for more\n", 20, true)]
     [InlineData("# - aaa bbb ccc ddd eee fff ggg hhh\n", 20, true)]
     [InlineData("# some_key: singleword_and_more_text_here\n", 20, true)]
-    [InlineData("# - https://example.com/aaaaaaaaaaaaaaaaaaaaaaaa\n", 20, false)]
+    [InlineData("# - https://example.com/aaaaaaaaaaaaaaaaaaaaaaaa\n", 20, true)]
     [InlineData("#!/usr/bin/env some long interpreter line here\n", 20, false)]
     [InlineData("# yamllint disable rule:comments rule:colons rule:commas\n", 20, false)]
     public void LineLengthRule_Analyze_LongLine_IsFixableOrReportedOnly(string text, int max, bool fixable)
@@ -729,7 +729,6 @@ public class LineLengthRuleTests
     [Theory]
     [InlineData("# yamllint disable rule:comments rule:colons rule:commas\na: 1\n")]
     [InlineData("#!/usr/bin/env some long interpreter line here\na: 1\n")]
-    [InlineData("# - https://example.com/aaaaaaaaaaaaaaaaaaaaaaaa\na: 1\n")]
     [InlineData("#no space after the number sign and a long text\na: 1\n")]
     public void LineLengthRule_Fix_CommentThatIsNotProse_StaysAndRemainsAsUnfixableProblem(string text)
     {
@@ -796,7 +795,7 @@ public class LineLengthRuleTests
     [InlineData("- key: |\n    aaa bbb ccc ddd eee fff ggg hhh iii\n  other: 1\n", "- key: \"aaa bbb \\\n    ccc ddd eee \\\n    fff ggg hhh \\\n    iii\\n\"\n  other: 1\n")]
     [InlineData("a: |\r\n  aaa bbb ccc ddd eee fff ggg hhh iii\r\nb: 1\r\n", "a: \"aaa bbb ccc \\\r\n  ddd eee fff ggg \\\r\n  hhh iii\\n\"\r\nb: 1\r\n")]
     [InlineData("a: |\n  aaa bbb ccc ddd eee fff ggg hhh iii\n  jjj kkk lll mmm nnn ooo ppp qqq rrr\n", "a: \"aaa bbb ccc \\\n  ddd eee fff ggg \\\n  hhh iii\\n\\\n  jjj kkk lll mmm \\\n  nnn ooo ppp qqq \\\n  rrr\\n\"\n")]
-    [InlineData("averylongkeynameherexxxxxx: |\n  aaa bbb ccc ddd eee fff\n", "averylongkeynameherexxxxxx:\n  \"aaa bbb ccc \\\n  ddd eee fff\\n\"\n")]
+    [InlineData("averylongkeynamexxx: |\n  aaa bbb ccc ddd eee fff\n", "averylongkeynamexxx:\n  \"aaa bbb ccc \\\n  ddd eee fff\\n\"\n")]
     public void LineLengthRule_Fix_LiteralScalar_IsRewrittenAsDoubleQuotedScalar(string text, string expected)
     {
         // Arrange: a literal scalar whose content is longer than the limit of 20
@@ -806,6 +805,63 @@ public class LineLengthRuleTests
 
         // Assert: the quoted scalar with line continuations
         Assert.Equal(expected, rewrittenLiteral);
+    }
+
+    /// <summary>
+    ///     Validates that a key that is too long becomes an explicit key with a double-quoted scalar with escaped line
+    ///     breaks, so that the key is the same.
+    /// </summary>
+    [Theory]
+    [InlineData("averyveryverylongkeynamethatiswaytoolongforline: 1\n", "? \"averyveryverylon\\\n  gkeynamethatisway\\\n  toolongforline\"\n: 1\n")]
+    [InlineData("a:\n  averyveryverylongkeyname: |\n    text\n", "a:\n  ? \"averyveryveryl\\\n    ongkeyname\"\n  : |\n    text\n")]
+    [InlineData("averyveryverylongkeyname: aaa bbb ccc\r\n", "? \"averyveryverylon\\\r\n  gkeyname\"\r\n: aaa bbb ccc\r\n")]
+    public void LineLengthRule_Fix_LongKey_BecomesExplicitQuotedKey(string text, string expected)
+    {
+        // Arrange: a key that is longer than the limit of 20
+
+        // Act: fix with only this rule enabled (the shared checks verify that the key and value are the same)
+        var explicitKey = FixedLines(text, 20);
+
+        // Assert: the explicit key with the colon on the next line
+        Assert.Equal(expected, explicitKey);
+    }
+
+    /// <summary>
+    ///     Validates that a key that is longer than the limit but is not a simple block key stays and remains a
+    ///     problem that is not fixable: a key in a flow mapping and a key behind a sequence entry.
+    /// </summary>
+    [Theory]
+    [InlineData("- averyveryverylongkeyname: 1\n")]
+    [InlineData("{averyveryverylongkeyname: 1}\n")]
+    public void LineLengthRule_Fix_LongKeyThatIsNotSimple_StaysAndRemainsAsUnfixableProblem(string text)
+    {
+        // Arrange: a long key that is not at the start of its line in a block mapping
+
+        // Act: fix with only this rule enabled
+        var unbreakable = FixSupport.FixOnly(text, "line-length", Max(20));
+
+        // Assert: unchanged, and the problem is reported as not fixable
+        Assert.Equal(text, unbreakable.FixedText);
+        Assert.False(Assert.Single(unbreakable.RemainingProblems).Fixable);
+    }
+
+    /// <summary>
+    ///     Validates that a list item in a comment that is one long word, such as a URL, keeps its marker on its line
+    ///     and puts the word on a line of its own, which the rule accepts.
+    /// </summary>
+    [Theory]
+    [InlineData("# - https://example.com/aaaaaaaaaaaaaaaaaaaaaaaa\na: 1\n", "# -\n# https://example.com/aaaaaaaaaaaaaaaaaaaaaaaa\na: 1\n")]
+    [InlineData("  #   - https://example.com/aaaaaaaaaaaaaaaaaaaaaaaa\na: 1\n", "  #   -\n  # https://example.com/aaaaaaaaaaaaaaaaaaaaaaaa\na: 1\n")]
+    [InlineData("# - https://example.com/aaaaaaaaaaaaaaaaaaaaaaaa\r\na: 1\r\n", "# -\r\n# https://example.com/aaaaaaaaaaaaaaaaaaaaaaaa\r\na: 1\r\n")]
+    public void LineLengthRule_Fix_CommentListItemThatIsOneLongWord_PutsTheWordOnItsOwnLine(string text, string expected)
+    {
+        // Arrange: a commented list item that is one URL, which the rule does not accept behind a marker
+
+        // Act: fix with only this rule enabled
+        var split = FixedLines(text, 20);
+
+        // Assert: the marker and the word are on separate lines, with the line ends of the file
+        Assert.Equal(expected, split);
     }
 
     /// <summary>
@@ -1127,16 +1183,14 @@ public class LineLengthRuleTests
 
     /// <summary>
     ///     Validates that things that must not be broken stay as they are and remain as problems that are not
-    ///     fixable: implicit keys, aliases, and long tags.
+    ///     fixable: aliases and long tags.
     /// </summary>
     [Theory]
-    [InlineData("averyveryverylongkeynamethatiswaytoolongforline: 1\n")]
-    [InlineData("averyveryverylongkeyname: aaa bbb ccc\n")]
     [InlineData("key: *averyveryverylongaliasnamethatiswaytoolong\n")]
     [InlineData("key: !averyveryverylongtagnamethatiswaytoolong aaa\n")]
     public void LineLengthRule_Fix_UnbreakableItem_StaysAndRemainsAsUnfixableProblem(string text)
     {
-        // Arrange: a line with a key, an alias, or a tag that is longer than the limit of 20
+        // Arrange: a line with an alias or a tag that is longer than the limit of 20
 
         // Act: fix with only this rule enabled
         var unbreakable = FixSupport.FixOnly(text, "line-length", Max(20));

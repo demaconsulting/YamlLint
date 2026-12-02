@@ -236,6 +236,26 @@ public class CommentWrapperTests
     }
 
     /// <summary>
+    ///     Validates that a list item that is one long word keeps its marker on a line and puts the word on a line of
+    ///     its own, which the rule accepts, and that a word that is not accepted there leaves the comment alone.
+    /// </summary>
+    [Theory]
+    [InlineData("# - https://example.com/aaaaaaaaaaaa", "\n", true, "# -\n# https://example.com/aaaaaaaaaaaa\nkey: 1\n")]
+    [InlineData("  #   - https://example.com/aaaaaaaaaaaa", "\r\n", true, "  #   -\n  # https://example.com/aaaaaaaaaaaa\nkey: 1\n")]
+    [InlineData("# - https://example.com/aaaaaaaaaaaa", "\n", false, "# - https://example.com/aaaaaaaaaaaa\nkey: 1\n")]
+    public void CommentWrapper_Plan_ListItemOfOneLongWord_PutsTheWordOnItsOwnLine(string line, string newLine, bool accepted, string expected)
+    {
+        // Arrange: a comment that is a list item with one long word, and a rule that accepts a line that is one word or none
+        var text = Yaml.Lines(line, "key: 1").Replace("\n", newLine, StringComparison.Ordinal);
+
+        // Act: wrap it with a limit that the word exceeds
+        var wrapped = Wrap(text, 1, 12, newLine, accepted ? piece => !piece.Trim(' ', '#').Contains(' ', StringComparison.Ordinal) : _ => false);
+
+        // Assert: the marker and the word are on separate lines when the rule accepts the word
+        Assert.Equal(expected.Replace("\n", newLine, StringComparison.Ordinal), wrapped);
+    }
+
+    /// <summary>
     ///     Validates that the continuation lines of a list item are filled again with the overflow, and that the
     ///     next list item is left alone.
     /// </summary>

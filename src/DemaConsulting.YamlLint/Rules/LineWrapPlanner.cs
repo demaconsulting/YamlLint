@@ -463,9 +463,14 @@ internal sealed class LineWrapPlanner
             }
         }
 
-        if (tokenIndex < 0 || !IsWrappableScalar(tokenIndex))
+        if (tokenIndex < 0)
         {
             return [];
+        }
+
+        if (!IsWrappableScalar(tokenIndex))
+        {
+            return PlanLongKey(line, tokenIndex);
         }
 
         var scalar = _tokens[tokenIndex];
@@ -491,6 +496,48 @@ internal sealed class LineWrapPlanner
 
         var rewrite = RewriteAsQuoted(tokenIndex);
         return rewrite.Count > 0 ? rewrite : edits;
+    }
+
+    /// <summary>
+    ///     Plans the rewrite of a key that is too long as an explicit key: a double-quoted scalar with escaped line
+    ///     breaks behind a question mark, and the colon on the next line.
+    /// </summary>
+    /// <param name="line">The line.</param>
+    /// <param name="tokenIndex">The index of the token that crosses the limit.</param>
+    /// <returns>The edits; empty when the token is not a key that can be rewritten.</returns>
+    private List<TextEdit> PlanLongKey(SourceLine line, int tokenIndex)
+    {
+        var key = _tokens[tokenIndex];
+
+        // Only the simple form is rewritten: a single-line scalar that starts its line in a block mapping, directly followed by the colon
+        if (key.Kind != TokenKind.Scalar
+            || key.IsBlockScalar
+            || key.Start.Line != key.End.Line
+            || tokenIndex + 1 >= _tokens.Count
+            || _tokens[tokenIndex + 1].Kind != TokenKind.Value
+            || _tokens[tokenIndex + 1].Start.Line != key.End.Line
+            || FlowDepthAt(key.Start.Index) > 0
+            || key.Start.Index - line.StartIndex != LeadingSpaces(line.Text))
+        {
+            return [];
+        }
+
+        var value = GetScalarValue(key.End.Index);
+        if (value is null || (value.IsPlain && !value.IsTagged && !ScalarKeepsText(value.Text)))
+        {
+            return [];
+        }
+
+        var indent = key.Start.Index - line.StartIndex;
+        var quoted = QuotedScalarWriter.Write(value.Text, indent + ScalarIndent, indent + ScalarIndent, _max, _newLine);
+        if (quoted is null)
+        {
+            return [];
+        }
+
+        var indicator = _tokens[tokenIndex + 1];
+        var replacement = "? " + quoted + _newLine + new string(' ', indent) + ":";
+        return [TextEdit.Replace(key.Start.Index, indicator.End.Index, replacement)];
     }
 
     /// <summary>

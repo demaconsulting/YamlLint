@@ -30,7 +30,7 @@ table in [[rules]].
 | Rule | Fixable | What is left for you |
 | --- | --- | --- |
 | `trailing-spaces` | yes | |
-| `line-length` | partial | Long keys, aliases, anchors, tags, a list item that is one long URL. |
+| `line-length` | partial | Aliases, anchors, tags, comments that are directives. |
 | `new-line-at-end-of-file` | yes | |
 | `new-lines` | yes | |
 | `empty-lines` | yes | |

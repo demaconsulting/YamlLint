@@ -61,11 +61,11 @@ public class FixCommandTests
     private const string ForbidDocumentStartData = "{extends: default, rules: {document-start: {present: false}}}";
 
     /// <summary>
-    ///     A file with a trailing-spaces problem in line 2 and a key of 99 characters in line 3 that no fix can
-    ///     wrap.
+    ///     A file with a trailing-spaces problem in line 2 and an anchor of 96 characters in line 3 that no fix
+    ///     can wrap.
     /// </summary>
     private static readonly string LongKeyYaml =
-        "---\nkey: value   \n" + new string('a', 96) + ": 1\n";
+        "---\nkey: value   \nother: &" + new string('a', 96) + " 1\n";
 
     /// <summary>
     ///     A file with five problems that a fix repairs: document-start, trailing-spaces, hyphens, commas, and
@@ -262,7 +262,7 @@ public class FixCommandTests
     [Fact]
     public void FixCommand_RunAsync_RemainingError_ReportsItAndExitsOne()
     {
-        // Arrange: a file with a fixable problem and a key that is too long to wrap
+        // Arrange: a file with a fixable problem and an anchor that is too long to wrap
         using var sandbox = new LintSandbox();
         sandbox.Write(".yamllint.yaml", DefaultConfiguration);
         sandbox.Write("a.yaml", LongKeyYaml);
@@ -275,7 +275,7 @@ public class FixCommandTests
         Assert.StartsWith("---\nkey: value\n", Read(sandbox, "a.yaml"));
         var output = Out(sandbox);
         Assert.Contains("a.yaml: fixed 1 problem (trailing-spaces 1)\nFixed 1 problem in 1 file.\n", output);
-        Assert.Contains("  3:81  error    line too long (99 > 80 characters)  (line-length)\n", output);
+        Assert.Contains("  3:81  error    line too long (106 > 80 characters)  (line-length)\n", output);
         Assert.Contains("1 problem: 1 error, 0 warnings in 1 file\n", output);
         Assert.Contains("Rule help: yamllint help line-length\n", output);
     }
@@ -314,7 +314,7 @@ public class FixCommandTests
         int expected,
         bool reported)
     {
-        // Arrange: a file with a fixable problem and a long key that remains as a warning
+        // Arrange: a file with a fixable problem and a long anchor that remains as a warning
         using var sandbox = new LintSandbox();
         sandbox.Write("a.yaml", LongKeyYaml);
 
@@ -432,7 +432,7 @@ public class FixCommandTests
     {
         // Arrange: a file whose only problem is a warning that no fix repairs
         using var sandbox = new LintSandbox();
-        sandbox.Write("a.yaml", "---\n" + new string('a', 96) + ": 1\n");
+        sandbox.Write("a.yaml", "---\nother: &" + new string('a', 96) + " 1\n");
 
         // Act: execute the operation being tested
         var exitCode = Fix("--dry-run", "-d", WarningData, "a.yaml");
