@@ -127,7 +127,7 @@ internal sealed class EmptyLinesRule : IFixableRule
         foreach (var line in document.Lines)
         {
             // Only a blank line that ends with a terminator can end a run
-            if (line.Text.Length == 0 && line.Terminator.Length > 0 && !ContinuesRun(text, offset))
+            if (line.Text.Length == 0 && line.Terminator.Length > 0 && !ContinuesRun(text, offset + line.Terminator.Length))
             {
                 var fix = CheckRunEnd(text, offset, line, fixer);
                 if (fix is not null)
@@ -141,15 +141,15 @@ internal sealed class EmptyLinesRule : IFixableRule
     }
 
     /// <summary>
-    ///     Determines whether the line after a blank line is a blank line with the same kind of terminator, so
-    ///     that the run goes on and only its last line is reported.
+    ///     Determines whether the line after a blank line is a blank line too, whatever kind of terminator each
+    ///     has, so that the run goes on and only its last line is reported.
     /// </summary>
     /// <param name="text">The text of the document.</param>
-    /// <param name="offset">The offset of the blank line in the text.</param>
+    /// <param name="next">The offset of the line after the blank line in the text.</param>
     /// <returns><see langword="true"/> when the run continues; otherwise <see langword="false"/>.</returns>
-    private static bool ContinuesRun(string text, int offset) =>
-        text.AsSpan(offset).StartsWith("\n\n", StringComparison.Ordinal)
-        || text.AsSpan(offset).StartsWith("\r\n\r\n", StringComparison.Ordinal);
+    private static bool ContinuesRun(string text, int next) =>
+        text.AsSpan(next).StartsWith("\n", StringComparison.Ordinal)
+        || text.AsSpan(next).StartsWith("\r\n", StringComparison.Ordinal);
 
     /// <summary>
     ///     Counts the blank lines of the run that ends with the blank line at an offset and compares the count
@@ -166,16 +166,11 @@ internal sealed class EmptyLinesRule : IFixableRule
         // ends the line before the run
         var start = offset;
         var blankLines = 0;
-        while (start >= 2 && text[start - 2] == '\r' && text[start - 1] == '\n')
-        {
-            blankLines++;
-            start -= 2;
-        }
-
+        // One whole terminator per step, so that line feeds and carriage return pairs can alternate
         while (start >= 1 && text[start - 1] == '\n')
         {
             blankLines++;
-            start--;
+            start -= start >= 2 && text[start - 2] == '\r' ? 2 : 1;
         }
 
         var limit = _max;

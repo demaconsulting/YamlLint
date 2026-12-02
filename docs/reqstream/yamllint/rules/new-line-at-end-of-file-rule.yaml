@@ -31,13 +31,21 @@ sections:
 
               - id: YamlLint-NewLineAtEndOfFileRule-Options
                 title: >-
-                  The NewLineAtEndOfFileRule shall accept no options and shall report any option as unknown,
-                  and shall reject a missing document.
+                  The NewLineAtEndOfFileRule shall accept no options and shall report any option as unknown.
                 justification: |
                   The rule has no options, and a misspelled or invented option must be reported instead of
                   silently ignored.
                 tests:
                   - NewLineAtEndOfFileRule_Create_Options_AcceptsNoneAndRejectsAny
+
+              - id: YamlLint-NewLineAtEndOfFileRule-NullDocument
+                title: >-
+                  The NewLineAtEndOfFileRule shall throw an argument null exception when the document given to its
+                  check is null.
+                justification: |
+                  A missing document is a programming error of the caller, and it must show at the call.
+                tests:
+                  - NewLineAtEndOfFileRule_Check_NullDocument_ThrowsArgumentNullException
 
               - id: YamlLint-NewLineAtEndOfFileRule-FixAppend
                 title: >-
@@ -61,15 +69,20 @@ sections:
               - id: YamlLint-NewLineAtEndOfFileRule-FixData
                 title: >-
                   The NewLineAtEndOfFileRule shall write a block scalar that ends the text as a double-quoted scalar
-                  with
-                  the same value when the line break after its last line would change the value, and keep the form of a
-                  block scalar or of a multi-line scalar whose value does not change.
+                  with the same value when the line break after its last line would change the value.
                 justification: |
                   The line break after the last line of a block scalar can be part of its value, so the scalar is
-                  spelled
-                  with escapes to keep the data.
+                  spelled with escapes to keep the data.
                 tests:
                   - NewLineAtEndOfFileRule_Fix_BlockScalarAtEndOfText_IsWrittenAsQuotedScalar
+
+              - id: YamlLint-NewLineAtEndOfFileRule-FixDataKeepsForm
+                title: >-
+                  The NewLineAtEndOfFileRule shall keep the form of a block scalar or of a multi-line scalar that
+                  ends the text when the line break after its last line does not change the value.
+                justification: |
+                  A scalar whose value stays the same needs no rewrite, and a minimal change is easier to review.
+                tests:
                   - NewLineAtEndOfFileRule_Fix_StrippedBlockScalarAtEndOfText_KeepsItsForm
                   - NewLineAtEndOfFileRule_Fix_MultiLineScalarAtEndOfText_KeepsItsForm
 

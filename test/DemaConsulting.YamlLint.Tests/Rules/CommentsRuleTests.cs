@@ -555,25 +555,56 @@ public class CommentsRuleTests
     }
 
     /// <summary>
-    ///     Validates the defaults: the starting space is required, shebangs are ignored, and two spaces are required
-    ///     before an inline comment.
+    ///     Validates the default of <c>require-starting-space</c>: the starting space is required.
     /// </summary>
     [Fact]
     public void CommentsRule_Check_NoOptions_UsesTheDefaults()
     {
-        // Arrange: a shebang, a comment without a starting space, and comments one and two spaces from content
-        var text = Yaml.Lines("#!/bin/sh", "#x", "a: 1 # c", "b: 2  # d");
+        // Arrange: a comment without a starting space
+        const string text = "#x\n";
 
-        // Act: check with the defaults, and with the defaults given explicitly
+        // Act: check with the defaults, and with the default given explicitly
         var byDefault = Check(text);
-        var explicitly = Check(
-            text,
-            ("require-starting-space", OptionValue.Boolean(true)),
-            ("ignore-shebangs", OptionValue.Boolean(true)),
-            ("min-spaces-from-content", OptionValue.Integer(2)));
+        var explicitly = Check(text, ("require-starting-space", OptionValue.Boolean(true)));
 
-        // Assert: the same two findings either way
-        Assert.Equal([new RuleFinding(2, 2, MissingSpace), new RuleFinding(3, 6, TooFew(2))], byDefault);
+        // Assert: the same finding either way
+        Assert.Equal([new RuleFinding(1, 2, MissingSpace)], byDefault);
+        Assert.Equal(byDefault, explicitly);
+    }
+
+    /// <summary>
+    ///     Validates the default of <c>ignore-shebangs</c>: a shebang on the first line is accepted.
+    /// </summary>
+    [Fact]
+    public void CommentsRule_Check_NoOptions_IgnoresShebangs()
+    {
+        // Arrange: a shebang on the first line
+        var text = Yaml.Lines("#!/bin/sh", "a: 1");
+
+        // Act: check with the defaults, and with the default given explicitly
+        var byDefault = Check(text);
+        var explicitly = Check(text, ("ignore-shebangs", OptionValue.Boolean(true)));
+
+        // Assert: nothing is reported either way
+        Assert.Empty(byDefault);
+        Assert.Empty(explicitly);
+    }
+
+    /// <summary>
+    ///     Validates the default of <c>min-spaces-from-content</c>: two spaces are required before an inline comment.
+    /// </summary>
+    [Fact]
+    public void CommentsRule_Check_NoOptions_RequiresTwoSpacesFromContent()
+    {
+        // Arrange: comments one and two spaces from content
+        var text = Yaml.Lines("a: 1 # c", "b: 2  # d");
+
+        // Act: check with the defaults, and with the default given explicitly
+        var byDefault = Check(text);
+        var explicitly = Check(text, ("min-spaces-from-content", OptionValue.Integer(2)));
+
+        // Assert: only the first comment is reported either way
+        Assert.Equal([new RuleFinding(1, 6, TooFew(2))], byDefault);
         Assert.Equal(byDefault, explicitly);
     }
 

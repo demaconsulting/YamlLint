@@ -219,8 +219,30 @@ public class MappingKeyReaderTests
         Assert.Multiple(
             () => Assert.NotNull(stream.Failure),
             () => Assert.Equal(stream.CheckedCount, mapping.EndTokenIndex),
-            () => Assert.Equal(["a", "b", "c", "d"], Keys(mapping)),
+            () => Assert.Equal(["a", "b", "c", "?"], Keys(mapping)),
             () => Assert.Equal(stream.CheckedCount, mapping.Entries[^1].EndTokenIndex));
+    }
+
+    /// <summary>
+    ///     Validates that a key whose scalar is not among the checked tokens has no key text, because the scanner
+    ///     can still hold back what the scalar is.
+    /// </summary>
+    [Fact]
+    public void MappingKeyReader_Read_KeyScalarBeyondTheCheckedTokens_HasNoKeyText()
+    {
+        // Arrange: a key at the end of the checked tokens, whose scalar is one of the last two tokens
+        var (stream, mappings) = Read("a: 1\nb: 'x\n");
+
+        // Act: nothing more
+
+        // Assert: the first key is read; the last entry is there but without a key text and scalar
+        var mapping = Assert.Single(mappings);
+        var last = mapping.Entries[^1];
+        Assert.Multiple(
+            () => Assert.NotNull(stream.Failure),
+            () => Assert.Equal(["a", "?"], Keys(mapping)),
+            () => Assert.True(last.KeyTokenIndex < stream.CheckedCount),
+            () => Assert.Equal(-1, last.ScalarTokenIndex));
     }
 
     /// <summary>

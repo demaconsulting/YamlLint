@@ -271,8 +271,8 @@ units of the subsystem are stateless or immutable and safe for concurrent use. T
 bound, and perform no I/O; they cannot be canceled, and the linting engine observes cancellation between files.
 
 The subsystem uses .NET base class library types, and YamlDotNet inside `TokenStream` and `ScalarQuoting` only; no type
-of YamlDotNet appears in another unit or in a public signature. Its public types are `RuleCatalog`, `OptionValue`, and
-`OptionKind`; everything else is internal to the library.
+of YamlDotNet appears in another unit or in a public signature. Its public types are `RuleCatalog`, `OptionValue`,
+`OptionKind`, and `RuleFixability`; everything else is internal to the library.
 
 #### Known Differences from yamllint
 

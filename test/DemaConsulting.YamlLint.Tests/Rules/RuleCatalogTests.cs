@@ -365,24 +365,57 @@ public class RuleCatalogTests
     }
 
     /// <summary>
-    ///     Validates the fixability of every implemented rule that can fix problems, by identifier.
+    ///     The fixability that each implemented rule documents, by identifier.
     /// </summary>
+    private static readonly Dictionary<string, RuleFixability> ExpectedFixability = new(StringComparer.Ordinal)
+    {
+        ["anchors"] = RuleFixability.Partial,
+        ["braces"] = RuleFixability.Partial,
+        ["brackets"] = RuleFixability.Partial,
+        ["colons"] = RuleFixability.Full,
+        ["commas"] = RuleFixability.Full,
+        ["comments"] = RuleFixability.Full,
+        ["comments-indentation"] = RuleFixability.Full,
+        ["document-end"] = RuleFixability.Partial,
+        ["document-start"] = RuleFixability.Partial,
+        ["empty-lines"] = RuleFixability.Full,
+        ["empty-values"] = RuleFixability.Partial,
+        ["float-values"] = RuleFixability.Partial,
+        ["hyphens"] = RuleFixability.Full,
+        ["indentation"] = RuleFixability.Partial,
+        ["key-duplicates"] = RuleFixability.Partial,
+        ["key-ordering"] = RuleFixability.Partial,
+        ["line-length"] = RuleFixability.Partial,
+        ["new-line-at-end-of-file"] = RuleFixability.Full,
+        ["new-lines"] = RuleFixability.Full,
+        ["octal-values"] = RuleFixability.Partial,
+        ["quoted-strings"] = RuleFixability.Partial,
+        ["trailing-spaces"] = RuleFixability.Full,
+        ["truthy"] = RuleFixability.Full,
+    };
+
+    /// <summary>
+    ///     Provides the expected fixability of every implemented rule as test data.
+    /// </summary>
+    /// <returns>One row per rule, with the identifier and the fixability.</returns>
+    public static TheoryData<string, RuleFixability> ExpectedFixabilityRows()
+    {
+        var rows = new TheoryData<string, RuleFixability>();
+        foreach (var (id, fixability) in ExpectedFixability)
+        {
+            rows.Add(id, fixability);
+        }
+
+        return rows;
+    }
+
+    /// <summary>
+    ///     Validates the exact fixability of every implemented rule, by identifier.
+    /// </summary>
+    /// <param name="ruleId">The identifier of the rule.</param>
+    /// <param name="expected">The fixability that the rule documents.</param>
     [Theory]
-    [InlineData("trailing-spaces", RuleFixability.Full)]
-    [InlineData("empty-lines", RuleFixability.Full)]
-    [InlineData("document-start", RuleFixability.Partial)]
-    [InlineData("document-end", RuleFixability.Partial)]
-    [InlineData("braces", RuleFixability.Partial)]
-    [InlineData("brackets", RuleFixability.Partial)]
-    [InlineData("line-length", RuleFixability.Partial)]
-    [InlineData("indentation", RuleFixability.Partial)]
-    [InlineData("new-line-at-end-of-file", RuleFixability.Full)]
-    [InlineData("new-lines", RuleFixability.Full)]
-    [InlineData("colons", RuleFixability.Full)]
-    [InlineData("commas", RuleFixability.Full)]
-    [InlineData("hyphens", RuleFixability.Full)]
-    [InlineData("comments", RuleFixability.Full)]
-    [InlineData("comments-indentation", RuleFixability.Full)]
+    [MemberData(nameof(ExpectedFixabilityRows))]
     public void RuleCatalog_GetFixability_ImplementedRule_ReturnsItsFixability(string ruleId, RuleFixability expected)
     {
         // Arrange: the identifier of an implemented rule
@@ -392,6 +425,24 @@ public class RuleCatalogTests
 
         // Assert: the fixability the rule documents
         Assert.Equal(expected, fixability);
+    }
+
+    /// <summary>
+    ///     Validates that the expected fixabilities cover exactly the implemented rules, so that a new rule cannot
+    ///     go without an expectation.
+    /// </summary>
+    [Fact]
+    public void RuleCatalog_GetFixability_ExpectedRows_CoverTheImplementedRules()
+    {
+        // Arrange: the identifiers of the implemented rules
+        var implemented = RuleCatalog.RuleIds.Where(RuleCatalog.IsImplemented).Order(StringComparer.Ordinal).ToList();
+
+        // Act: take the identifiers that the expectations name
+        var expected = ExpectedFixability.Keys.Order(StringComparer.Ordinal).ToList();
+
+        // Assert: the same 23 rules
+        Assert.Equal(implemented, expected);
+        Assert.Equal(23, expected.Count);
     }
 
     /// <summary>

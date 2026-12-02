@@ -40,37 +40,77 @@ sections:
 
               - id: YamlLint-YamlLinter-TextSettings
                 title: >-
-                  The YamlLinter shall apply the levels, the disabled rules, and the options of the settings
-                  when it lints a text.
+                  The YamlLinter shall apply the levels of the settings when it lints a text.
                 justification: |
                   The settings describe what a run checks, and a text must be checked as a file would be.
                 tests:
                   - YamlLinter_LintText_RelaxedPreset_ReportsLineLengthAsWarning
+
+              - id: YamlLint-YamlLinter-TextDisabledRules
+                title: >-
+                  The YamlLinter shall not run the rules that the settings disable when it lints a text.
+                justification: |
+                  The settings describe what a run checks, and a text must be checked as a file would be.
+                tests:
                   - YamlLinter_LintText_RuleDisabledInSettings_ReportsNothing
+
+              - id: YamlLint-YamlLinter-TextRuleOptions
+                title: >-
+                  The YamlLinter shall apply the options of the rules in the settings when it lints a text.
+                justification: |
+                  The settings describe what a run checks, and a text must be checked as a file would be.
+                tests:
                   - YamlLinter_LintText_RuleOptionsInSettings_ChangeResult
 
               - id: YamlLint-YamlLinter-TextSyntax
                 title: >-
-                  The YamlLinter shall report a syntax error of a text as a problem, also when a directive
-                  disables all rules.
+                  The YamlLinter shall report a syntax error of a text as a problem.
+                justification: |
+                  A text that does not parse must be reported as such.
+                tests:
+                  - YamlLinter_LintText_InvalidYaml_ReportsSyntaxAndLineRuleProblems
+
+              - id: YamlLint-YamlLinter-TextSyntaxDirective
+                title: >-
+                  The YamlLinter shall report a syntax error of a text as a problem also when a directive disables all
+                  rules.
                 justification: |
                   A text that does not parse must be reported as such, whatever the directives say.
                 tests:
-                  - YamlLinter_LintText_InvalidYaml_ReportsSyntaxAndLineRuleProblems
                   - YamlLinter_LintText_DisableAllThenSyntaxError_SyntaxStillReported
 
               - id: YamlLint-YamlLinter-TextDirectives
                 title: >-
-                  The YamlLinter shall honor the directive comments of a text: ranges, single lines, and the
-                  whole text, and not text inside a block scalar.
+                  The YamlLinter shall honor the directive comments of a text that disable rules for a range of lines.
+                justification: |
+                  A text is linted the way the same content in a file would be, so its directives must work.
+                tests:
+                  - YamlLinter_LintText_DisableEnableRange_SuppressesLinesInBetween
+                  - YamlLinter_LintText_DisableAll_SuppressesEveryRuleUntilEnable
+
+              - id: YamlLint-YamlLinter-TextDirectiveLines
+                title: >-
+                  The YamlLinter shall honor the directive comments of a text that disable rules for a single line.
                 justification: |
                   A text is linted the way the same content in a file would be, so its directives must work.
                 tests:
                   - YamlLinter_LintText_TrailingDisableLine_SuppressesItsLine
                   - YamlLinter_LintText_OwnLineDisableLine_SuppressesNextLineOnly
-                  - YamlLinter_LintText_DisableEnableRange_SuppressesLinesInBetween
-                  - YamlLinter_LintText_DisableAll_SuppressesEveryRuleUntilEnable
+
+              - id: YamlLint-YamlLinter-TextDirectiveFile
+                title: >-
+                  The YamlLinter shall honor the directive comment of a text that disables rules for the whole text.
+                justification: |
+                  A text is linted the way the same content in a file would be, so its directives must work.
+                tests:
                   - YamlLinter_LintText_DisableFile_SuppressesEverything
+
+              - id: YamlLint-YamlLinter-TextDirectiveBlockScalar
+                title: >-
+                  The YamlLinter shall not honor directive text that is inside a block scalar of a text.
+                justification: |
+                  Text of a block scalar is data and not a comment, so it must not suppress problems.
+                tests:
                   - YamlLinter_LintText_DirectiveTextInBlockScalar_DoesNotSuppress
 
               - id: YamlLint-YamlLinter-TextByteOrderMark
@@ -169,14 +209,28 @@ sections:
 
               - id: YamlLint-YamlLinter-FilesChecked
                 title: >-
-                  The YamlLinter shall count in the result the files that it read and checked, whether or not
-                  they have problems, and not the paths that are failures; a linted text counts as one file.
+                  The YamlLinter shall count in the result the files that it read and checked, whether or not they have
+                  problems.
                 justification: |
-                  Callers report how many files were checked, and a failure is a file that was not checked.
+                  Callers report how many files were checked.
                 tests:
                   - YamlLinter_LintFilesAsync_CleanFile_IsCountedAsChecked
+
+              - id: YamlLint-YamlLinter-FilesCheckedNotFailures
+                title: >-
+                  The YamlLinter shall not count in the result the paths that are failures as checked files.
+                justification: |
+                  A failure is a file that was not checked.
+                tests:
                   - YamlLinter_LintFilesAsync_MissingPathAndInvalidEncoding_AreFailuresAndRunContinues
                   - YamlLinter_LintFilesAsync_LockedFile_IsFailure
+
+              - id: YamlLint-YamlLinter-TextChecked
+                title: >-
+                  The YamlLinter shall count a linted text as one checked file.
+                justification: |
+                  A text is linted like a file, and callers add up the counts of their runs.
+                tests:
                   - YamlLinter_LintText_AnyText_CountsOneCheckedFile
 
               - id: YamlLint-YamlLinter-LintFiles
@@ -212,10 +266,18 @@ sections:
 
               - id: YamlLint-YamlLinter-FilesRuleIgnore
                 title: >-
-                  The YamlLinter shall match the ignore patterns of each rule against the path of a file
-                  relative to the settings root, and not apply them to a file outside the root.
+                  The YamlLinter shall match the ignore patterns of each rule against the path of a file relative to
+                  the settings root.
                 justification: |
                   Rule ignore patterns are relative to the configuration, as in yamllint.
+                tests:
+                  - YamlLinter_LintFilesAsync_RuleIgnore_RelativeToRootAndNeverOutsideIt
+
+              - id: YamlLint-YamlLinter-FilesRuleIgnoreOutside
+                title: >-
+                  The YamlLinter shall not apply the ignore patterns of a rule to a file outside the settings root.
+                justification: |
+                  A path outside the root has no position relative to the configuration, so no pattern can match it.
                 tests:
                   - YamlLinter_LintFilesAsync_RuleIgnore_RelativeToRootAndNeverOutsideIt
 
@@ -263,12 +325,20 @@ sections:
 
               - id: YamlLint-YamlLinter-FileFailures
                 title: >-
-                  The YamlLinter shall report a path that does not exist and a file that cannot be read as
-                  failures that name the file as shown to users.
+                  The YamlLinter shall report a path that does not exist as a failure that names the path as shown to
+                  users.
                 justification: |
                   A run that could not check everything must say so.
                 tests:
                   - YamlLinter_LintFilesAsync_MissingPathAndInvalidEncoding_AreFailuresAndRunContinues
+
+              - id: YamlLint-YamlLinter-UnreadableFailures
+                title: >-
+                  The YamlLinter shall report a file that cannot be read as a failure that names the file as shown to
+                  users.
+                justification: |
+                  A run that could not check everything must say so.
+                tests:
                   - YamlLinter_LintFilesAsync_LockedFile_IsFailure
 
               - id: YamlLint-YamlLinter-DecodeFailures
@@ -309,13 +379,26 @@ sections:
 
               - id: YamlLint-YamlLinter-ProblemFixable
                 title: >-
-                  The YamlLinter shall mark a problem as fixable when its rule has a fix for it, and shall not mark a
-                  problem fixable that no fix exists for, including the problem of a syntax error.
+                  The YamlLinter shall mark a problem as fixable when its rule has a fix for it.
                 justification: |
                   Consumers tell the user which problems a fix run will repair, and the answer must be true.
                 tests:
                   - YamlLinter_LintText_FixableFlag_IsTrueOnlyForProblemsWithFix
                   - YamlLinter_LintText_MissingDocumentStart_IsFixable
-                  - YamlLinter_LintText_ForbiddenFlowMapping_IsNotFixable
                   - YamlLinter_LintText_TrailingSpacesInBlockScalar_IsFixable
+
+              - id: YamlLint-YamlLinter-ProblemNotFixable
+                title: >-
+                  The YamlLinter shall not mark a problem as fixable when no fix exists for it.
+                justification: |
+                  Consumers tell the user which problems a fix run will repair, and the answer must be true.
+                tests:
+                  - YamlLinter_LintText_ForbiddenFlowMapping_IsNotFixable
+
+              - id: YamlLint-YamlLinter-SyntaxNotFixable
+                title: >-
+                  The YamlLinter shall not mark the problem of a syntax error as fixable.
+                justification: |
+                  A file that does not parse cannot be repaired by a fix run.
+                tests:
                   - YamlLinter_LintText_SyntaxProblem_IsNotFixable

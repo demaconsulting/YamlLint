@@ -687,8 +687,7 @@ public abstract class FlowCollectionRuleTests
     }
 
     /// <summary>
-    ///     Validates that the defaults forbid nothing, allow no space inside, and check an empty collection like any
-    ///     other.
+    ///     Validates that the defaults forbid nothing.
     /// </summary>
     [Fact]
     public void FlowCollectionRule_Create_NoOptions_UsesDefaults()
@@ -698,13 +697,43 @@ public abstract class FlowCollectionRuleTests
         // Act: create the rule
         var creation = Create();
 
-        // Assert: a rule and no problems; a collection with one space inside is reported, an empty one with one too
+        // Assert: a rule and no problems; collections are not forbidden
         Assert.Empty(creation.Problems);
         Assert.NotNull(creation.Rule);
-        Assert.Equal(2, Check("{ a }\n").Count);
-        Assert.Single(Check("{ }\n"));
         Assert.Empty(Check("{a}\n"));
         Assert.Empty(Check("{}\n"));
+    }
+
+    /// <summary>
+    ///     Validates that the defaults allow no space inside a collection.
+    /// </summary>
+    [Fact]
+    public void FlowCollectionRule_Create_NoOptions_AllowsNoSpaceInside()
+    {
+        // Arrange: no options
+
+        // Act: check a collection with one space inside each border, with the rule created without options
+        var findings = Check("{ a }\n");
+
+        // Assert: both spaces are reported
+        Assert.Equal(2, findings.Count);
+    }
+
+    /// <summary>
+    ///     Validates that the defaults hold an empty collection to the same limit as the other collections.
+    /// </summary>
+    [Fact]
+    public void FlowCollectionRule_Create_NoOptions_ChecksEmptyCollectionLikeOthers()
+    {
+        // Arrange: no options
+
+        // Act: check an empty collection with a space inside and one without
+        var withSpace = Check("{ }\n");
+        var withoutSpace = Check("{}\n");
+
+        // Assert: the space is reported and the empty collection without it is not
+        Assert.Single(withSpace);
+        Assert.Empty(withoutSpace);
     }
 
     /// <summary>

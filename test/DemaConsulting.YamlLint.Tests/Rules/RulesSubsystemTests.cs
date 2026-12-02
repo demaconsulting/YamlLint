@@ -641,6 +641,27 @@ public class RulesSubsystemTests
     }
 
     /// <summary>
+    ///     Validates that the float-values rule, which reports nothing without an option, is independent of the other
+    ///     rules: with an option on, a document that violates only it is clean for all the others.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_FloatValuesRule_OptionEnabledSingleViolation_OnlyThatRuleReports()
+    {
+        // Arrange: a document with one decimal without a digit before the point
+        var document = SourceDocument.Create(Yaml.Lines("---", "a: .5", "b: 2", "..."));
+        var numeral = new Dictionary<string, OptionValue> { ["require-numeral-before-decimal"] = OptionValue.Boolean(true) };
+        var noOptions = new Dictionary<string, OptionValue>();
+
+        // Act: check with float-values and its option, and with every other implemented rule without options
+        var results = RuleCatalog.ImplementedRuleIds.ToDictionary(
+            id => id,
+            id => RuleCatalog.Create(id, id == "float-values" ? numeral : noOptions).Rule!.Check(document).ToList());
+
+        // Assert: only float-values reports
+        Assert.All(results, r => Assert.Equal(r.Key == "float-values", r.Value.Count > 0));
+    }
+
+    /// <summary>
     ///     Validates that the rules for the values of scalars report the expected findings on one document that
     ///     violates each of them.
     /// </summary>
