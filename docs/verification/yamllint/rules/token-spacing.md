@@ -45,6 +45,10 @@ by `TokenSpacing_Between_LimitsOff_ReportsNothing`.
 **TokenSpacing_Between_TokensOnDifferentLines_ReportsNothing**: Two tokens that are not on the same line are never
 reported. This scenario is tested by `TokenSpacing_Between_TokensOnDifferentLines_ReportsNothing`.
 
+**TokenSpacing_Between_BlockScalarBeforeToken_ReportsNothing**: A block scalar followed by a token on the next line,
+such as an explicit value indicator, is never reported. This scenario is tested by
+`TokenSpacing_Between_BlockScalarBeforeToken_ReportsNothing`.
+
 **TokenSpacing_Between_BothLimitsViolated_ReportsTooMany**: When the gap violates both limits, the maximum is
 reported. This scenario is tested by `TokenSpacing_Between_BothLimitsViolated_ReportsTooMany`.
 

@@ -15,4 +15,8 @@ package YamlLint_SyntaxChecker {
 
     // The text is parsed with the YamlDotNet event parser
     dependency SyntaxChecker to OtsDependencies::YamlDotNet;
+    // The tokens of the document are read to find a tab where a block collection starts
+    dependency SyntaxChecker to YamlLint_SourceDocument::SourceDocument;
+    // Which exceptions of the YAML library are failures of the text is decided in one place
+    dependency SyntaxChecker to YamlLint_TokenStream::TokenStream;
 }

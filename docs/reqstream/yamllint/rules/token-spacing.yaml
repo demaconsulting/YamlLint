@@ -60,6 +60,15 @@ sections:
                 tests:
                   - TokenSpacing_Between_TokensOnDifferentLines_ReportsNothing
 
+              - id: YamlLint-TokenSpacing-BlockScalar
+                title: >-
+                  The TokenSpacing unit shall report nothing when the first token is a block scalar.
+                justification: |
+                  A block scalar takes the indentation of the line that follows it, so yamllint sees no spaces
+                  between it and a token that starts that line, such as the colon of an explicit value.
+                tests:
+                  - TokenSpacing_Between_BlockScalarBeforeToken_ReportsNothing
+
               - id: YamlLint-TokenSpacing-BothViolated
                 title: >-
                   The TokenSpacing unit shall report the message for too many characters when the gap is outside

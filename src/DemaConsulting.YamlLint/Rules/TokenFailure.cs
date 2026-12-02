@@ -52,4 +52,23 @@ internal sealed class TokenFailure
     ///     Gets the reason of the failure, for diagnostics.
     /// </summary>
     public string Message { get; }
+
+    /// <summary>
+    ///     Determines whether an exception that the YAML library throws while it scans or parses a text is a
+    ///     failure of that text, which the callers turn into a problem or a refusal, and never let escape.
+    /// </summary>
+    /// <param name="exception">The exception. Must not be <see langword="null"/>.</param>
+    /// <returns>
+    ///     <see langword="true"/> for every exception except the ones that say the process is in trouble (out of
+    ///     memory, an access violation): the library signals a bad text with a
+    ///     <c>YamlException</c>, a plain <see cref="InvalidOperationException"/>, an
+    ///     <see cref="ArgumentException"/> (a tag that is not a valid URI), and sometimes with other exception types
+    ///     for text that it does not expect.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="exception"/> is <see langword="null"/>.</exception>
+    public static bool IsParserFailure(Exception exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        return exception is not (OutOfMemoryException or AccessViolationException or OperationCanceledException);
+    }
 }

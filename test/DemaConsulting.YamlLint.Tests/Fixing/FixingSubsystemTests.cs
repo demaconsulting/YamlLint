@@ -180,6 +180,52 @@ public class FixingSubsystemTests
     }
 
     /// <summary>
+    ///     Validates that no text, however malformed, makes the fixer throw, that a text that does not parse is not
+    ///     modified, and that a text that parses still parses after the fix.
+    /// </summary>
+    [Fact]
+    public void FixingSubsystem_EdgeInputs_NeverThrowAndNeverBreakTheText()
+    {
+        // Arrange: the edge cases, every prefix of a rich document, and that document with one character inserted
+        // at every position, with every rule enabled
+        var texts = EdgeInputs.All;
+
+        // Act and Assert: fix each text; no exception, and the parse state is kept
+        Assert.NotEmpty(texts);
+        foreach (var text in texts)
+        {
+            var fixedFile = YamlFixer.FixText(text, "a.yaml", EdgeInputs.AllRules);
+            var wasInvalid = YamlLinter.LintText(text, "a.yaml", EdgeInputs.AllRules).Problems.Any(p => p.RuleId == "syntax");
+            var isInvalid = YamlLinter.LintText(fixedFile.FixedText, "a.yaml", EdgeInputs.AllRules).Problems.Any(p => p.RuleId == "syntax");
+            if (wasInvalid)
+            {
+                Assert.True(text == fixedFile.FixedText, $"a text that does not parse was changed: {text}");
+            }
+            else
+            {
+                Assert.False(isInvalid, $"the fix broke the text: {text}");
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Validates that a verbatim tag that is not a URI is left alone and reported as a syntax problem.
+    /// </summary>
+    [Fact]
+    public void FixingSubsystem_TagThatIsNotAUri_IsNotModifiedAndReported()
+    {
+        // Arrange: verbatim tags from the YAML specification examples, one of which is not a valid URI
+        const string text = "- !<!> foo\n- !<$:?> bar\n";
+
+        // Act: fix
+        var fixedFile = YamlFixer.FixText(text, "a.yaml", YamlLintSettings.Default);
+
+        // Assert: unchanged, and the syntax problem is reported
+        Assert.Multiple(
+            () => Assert.Equal(text, fixedFile.FixedText),
+            () => Assert.Contains(fixedFile.RemainingProblems, problem => problem.RuleId == "syntax"));
+    }
+    /// <summary>
     ///     Validates that a file that does not parse is not modified.
     /// </summary>
     [Fact]

@@ -584,6 +584,35 @@ public class TokenStreamTests
     }
 
     /// <summary>
+    ///     Validates that the empty key of a mapping entry without a key does not start before the token that precedes
+    ///     it, and sits where the entry starts.
+    /// </summary>
+    [Theory]
+    [InlineData(": a\n: b\n")]
+    [InlineData("a: 1\n: b\n")]
+    [InlineData("- : a\n  : b\n")]
+    public void TokenStream_Read_EntriesWithoutKey_KeepStartOffsetsOrdered(string text)
+    {
+        // Arrange: a mapping whose entries have an empty key (YAML 1.2)
+
+        // Act: read the token view
+        var stream = Read(text);
+
+        // Assert: the offsets never decrease, and a key without text sits at the start of its value indicator
+        Assert.Null(stream.Failure);
+        for (var i = 1; i < stream.Tokens.Count; i++)
+        {
+            Assert.True(stream.Tokens[i - 1].Start.Index <= stream.Tokens[i].Start.Index, $"token {i} of {stream.Tokens.Count}");
+        }
+
+        foreach (var (token, index) in stream.Tokens.Select((t, i) => (t, i)).Where(p => p.t.Kind == TokenKind.Key && !p.t.IsExplicitKey && p.i + 1 < stream.Tokens.Count))
+        {
+            Assert.True(token.Start.Index <= stream.Tokens[index + 1].Start.Index);
+            Assert.Equal(token.Start.Index, token.End.Index);
+        }
+    }
+
+    /// <summary>
     ///     Validates that the start offsets of the tokens never decrease and every offset is the same as its
     ///     line and column, for every YAML file of the repository.
     /// </summary>
@@ -711,6 +740,43 @@ public class TokenStreamTests
         // Act and Assert: construction throws, naming the message
         var exception = Assert.Throws<ArgumentNullException>(() => new TokenFailure(position, null!));
         Assert.Equal("message", exception.ParamName);
+    }
+
+    /// <summary>
+    ///     Validates which exceptions of the YAML library count as a failure of the text.
+    /// </summary>
+    [Theory]
+    [InlineData(typeof(InvalidOperationException), true)]
+    [InlineData(typeof(ArgumentException), true)]
+    [InlineData(typeof(FormatException), true)]
+    [InlineData(typeof(IndexOutOfRangeException), true)]
+    [InlineData(typeof(NullReferenceException), true)]
+    [InlineData(typeof(OutOfMemoryException), false)]
+    [InlineData(typeof(AccessViolationException), false)]
+    [InlineData(typeof(OperationCanceledException), false)]
+    public void TokenFailure_IsParserFailure_ExceptionType_DecidesWhetherItIsATextFailure(Type type, bool expected)
+    {
+        // Arrange: an exception of the type
+        var exception = (Exception)Activator.CreateInstance(type)!;
+
+        // Act: ask
+        var isFailure = TokenFailure.IsParserFailure(exception);
+
+        // Assert: only the exceptions that say the process is in trouble are not failures of the text
+        Assert.Equal(expected, isFailure);
+    }
+
+    /// <summary>
+    ///     Validates that a missing exception is rejected.
+    /// </summary>
+    [Fact]
+    public void TokenFailure_IsParserFailure_NullException_ThrowsArgumentNullException()
+    {
+        // Arrange and act: ask about no exception
+        var exception = Assert.Throws<ArgumentNullException>(() => TokenFailure.IsParserFailure(null!));
+
+        // Assert: the parameter is named
+        Assert.Equal("exception", exception.ParamName);
     }
 
     /// <summary>

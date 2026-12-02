@@ -27,11 +27,13 @@ namespace DemaConsulting.YamlLint.Rules;
 /// <remarks>
 ///     The recognized form is: optional indentation, optional sequence markers (<c>- </c>), a key that is a plain,
 ///     single-quoted, or double-quoted scalar, a colon followed by a space or the end of the line, and a value that
-///     is a plain, single-quoted, or double-quoted scalar. The key and the value are found by scanning the text of
-///     the one line, without a YAML parser, so the rule does not depend on one. Anything else (flow collections,
-///     anchors, aliases, tags, block scalars, explicit keys, comments, a missing value, a quoted scalar that is
-///     not closed on the line, or a double-quoted scalar with an escape sequence that YAML does not define, such as
-///     <c>\q</c>) is not recognized, so a line that is not valid YAML never hides a line-length problem. The class is stateless and safe for concurrent use.
+///     is a plain, single-quoted, or double-quoted scalar, a block scalar header (<c>|</c> or <c>&gt;-</c>), or a
+///     flow collection that holds an entry whose value is such a scalar. The key and the value are found by
+///     scanning the text of the one line, without a YAML parser, so the rule does not depend on one. Anything else
+///     (anchors, aliases, tags, explicit keys, comments, a missing value, a flow collection without an entry
+///     whose value is a scalar, a quoted scalar that is not closed on the line, or a double-quoted scalar with an
+///     escape sequence that YAML does not define, such as <c>\q</c>) is not recognized, so a line that is not valid
+///     YAML never hides a line-length problem. The class is stateless and safe for concurrent use.
 /// </remarks>
 internal static class InlineMappingScanner
 {
@@ -66,9 +68,160 @@ internal static class InlineMappingScanner
         }
 
         var value = SkipSpaces(text, colon + 1);
-        return value < text.Length && IsScalarStart(text, value) && text.IndexOf(' ', value) < 0;
+        if (value >= text.Length)
+        {
+            return false;
+        }
+
+        // A block scalar header such as "|" or ">-" is the scalar that the tokenizer of yamllint finds, and a flow
+        // collection is searched for the first entry whose value is a scalar
+        return text[value] switch
+        {
+            '|' or '>' => IsBlockScalarHeader(text, value),
+            '[' or '{' => FlowValueIsNonBreakable(text, value),
+            _ => IsScalarStart(text, value) && text.IndexOf(' ', value) < 0
+        };
     }
 
+    /// <summary>
+    ///     Determines whether the rest of a line is a block scalar header: the indicator, then at most a chomping
+    ///     indicator and an indentation indicator in either order, and nothing else.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="index">The index of the <c>|</c> or <c>&gt;</c>.</param>
+    /// <returns><see langword="true"/> when the header is valid and ends the line.</returns>
+    private static bool IsBlockScalarHeader(string text, int index)
+    {
+        var chomping = false;
+        var indentation = false;
+        for (var i = index + 1; i < text.Length; i++)
+        {
+            var c = text[i];
+            if (c is '+' or '-' && !chomping)
+            {
+                chomping = true;
+            }
+            else if (c is >= '1' and <= '9' && !indentation)
+            {
+                indentation = true;
+            }
+            else
+            {
+                // A space (a comment may follow), a repeated indicator, or any other character
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    ///     Finds, in a flow collection that ends the line, the first value indicator whose value is a scalar, and
+    ///     checks that the rest of the line from that scalar has no space, as yamllint does when it reads the
+    ///     tokens of the line.
+    /// </summary>
+    /// <remarks>
+    ///     The scan follows the scanner of yamllint: a colon is a value indicator inside a flow collection wherever a
+    ///     token starts, and outside one only when a space or the end of the line follows it, and a plain scalar ends at a
+    ///     flow indicator only inside a flow collection. A question mark inside a flow collection is a key indicator.
+    /// </remarks>
+    /// <param name="text">The text.</param>
+    /// <param name="index">The index of the <c>[</c> or <c>{</c> that starts the collection.</param>
+    /// <returns><see langword="true"/> when such a scalar is found and no space follows its start.</returns>
+    private static bool FlowValueIsNonBreakable(string text, int index)
+    {
+        var i = index;
+        var depth = 0;
+        while (i < text.Length)
+        {
+            var c = text[i];
+            if (c is '[' or '{')
+            {
+                depth++;
+                i++;
+            }
+            else if (c is ']' or '}')
+            {
+                depth = Math.Max(0, depth - 1);
+                i++;
+            }
+            else if (c is ' ' or ',' || (c == '?' && depth > 0))
+            {
+                // A question mark inside a flow collection is a key indicator, whatever follows it
+                i++;
+            }
+            else if (c is '"' or '\'')
+            {
+                i = ScanQuoted(text, i);
+                if (i < 0)
+                {
+                    return false;
+                }
+            }
+            else if (c == ':' && (depth > 0 || EndsOrSpaceFollows(text, i)))
+            {
+                // A value indicator: the next token must be a scalar
+                var next = SkipSpaces(text, i + 1);
+                if (next >= text.Length)
+                {
+                    return false;
+                }
+
+                if (text[next] is '[' or ']' or '{' or '}' or ',' || (text[next] == '?' && depth > 0))
+                {
+                    i = next;
+                    continue;
+                }
+
+                var isScalar = text[next] is '"' or '\'' ? ScanQuoted(text, next) >= 0 : IsScalarStart(text, next);
+                return isScalar && text.IndexOf(' ', next) < 0;
+            }
+            else
+            {
+                i = ScanPlain(text, i, depth > 0);
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    ///     Scans a plain scalar of the tokens that follow a key.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="index">The index of the first character of the scalar.</param>
+    /// <param name="inFlow">Whether the scalar is inside a flow collection.</param>
+    /// <returns>
+    ///     The index after the scalar, which ends at a colon followed by a space or the end (inside a flow collection
+    ///     also by a flow indicator), at a flow indicator inside a flow collection, or at a comment, which ends the line.
+    /// </returns>
+    private static int ScanPlain(string text, int index, bool inFlow)
+    {
+        var i = index + 1;
+        while (i < text.Length)
+        {
+            var c = text[i];
+            if (inFlow && c is '[' or ']' or '{' or '}' or ',')
+            {
+                break;
+            }
+
+            if (c == ':' && (i + 1 >= text.Length || text[i + 1] == ' ' || (inFlow && text[i + 1] is '[' or ']' or '{' or '}' or ',')))
+            {
+                break;
+            }
+
+            if (c == ' ' && i + 1 < text.Length && text[i + 1] == '#')
+            {
+                // A comment ends the line for the purpose of the scan
+                return text.Length;
+            }
+
+            i++;
+        }
+
+        return i;
+    }
     /// <summary>
     ///     Skips spaces.
     /// </summary>

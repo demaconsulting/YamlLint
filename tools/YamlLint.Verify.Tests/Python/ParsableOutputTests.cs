@@ -110,8 +110,27 @@ public class ParsableOutputTests
         // Act: parse it
         var problem = Assert.Single(ParsableOutput.Parse(output, out var stray));
 
-        // Assert: the message is joined; the rule of the last line counts as part of the text
-        Assert.Contains("first part second part (syntax)", problem.Message, StringComparison.Ordinal);
+        // Assert: the message is joined, and the rule that ends the last line is the rule of the problem
+        Assert.Equal("first part second part", problem.Message);
+        Assert.Equal("syntax", problem.Rule);
+        Assert.Empty(stray);
+    }
+
+    /// <summary>
+    ///     Validates that a continuation line without a rule keeps the problem without a rule.
+    /// </summary>
+    [Fact]
+    public void ParsableOutput_Parse_ContinuationLineWithoutRule_HasNoRule()
+    {
+        // Arrange: a problem without a rule whose message continues on the next line
+        const string output = "f.yaml:1:1: [error] first part\n  second part (a, b)\n";
+
+        // Act: parse it
+        var problem = Assert.Single(ParsableOutput.Parse(output, out var stray));
+
+        // Assert: the message is joined, and parentheses that are not a rule id stay in the message
+        Assert.Equal("first part second part (a, b)", problem.Message);
+        Assert.Equal(string.Empty, problem.Rule);
         Assert.Empty(stray);
     }
 

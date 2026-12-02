@@ -67,6 +67,13 @@ duplicate and a change of a value are refused. This scenario is tested by
 unchanged, with no pass, and its syntax problem and the other problems are not fixable. This scenario is tested by
 `FixingSubsystem_SyntaxErrorText_IsNotModified`.
 
+**FixingSubsystem_EdgeInputs_NeverThrowAndNeverBreakTheText**: The same texts as for the linter are fixed with every
+rule enabled; no text throws, a text that does not parse comes back unchanged, and a text that parses still parses. This
+scenario is tested by `FixingSubsystem_EdgeInputs_NeverThrowAndNeverBreakTheText`.
+
+**FixingSubsystem_TagThatIsNotAUri_IsNotModifiedAndReported**: A text with a verbatim tag that is not a valid URI comes
+back unchanged with its syntax problem. This scenario is tested by
+`FixingSubsystem_TagThatIsNotAUri_IsNotModifiedAndReported`.
 **FixingSubsystem_SyntaxErrorFile_IsNotModified**: A file that does not parse next to a file that can be fixed is not
 written and reports its syntax problem, while the other file is written. This scenario is tested by
 `FixingSubsystem_SyntaxErrorFile_IsNotModified`.

@@ -281,6 +281,7 @@ sections:
               - YamlLint-TokenStream-Failure
               - YamlLint-TokenStream-FailurePosition
               - YamlLint-TokenStream-FailureWithoutPosition
+              - YamlLint-TokenStream-FailureOfAnyKind
               - YamlLint-TokenStream-FailureRepeated
               - YamlLint-TokenStream-CheckLag
               - YamlLint-TokenStream-Complete
@@ -376,6 +377,7 @@ sections:
               - YamlLint-TokenSpacing-TooFew
               - YamlLint-TokenSpacing-WithinLimits
               - YamlLint-TokenSpacing-OtherLine
+              - YamlLint-TokenSpacing-BlockScalar
               - YamlLint-TokenSpacing-BothViolated
               - YamlLint-TokenSpacing-Arguments
               - YamlLint-TokenSpacing-Neighbors
@@ -384,6 +386,7 @@ sections:
               - YamlLint-ColonsRule-After
               - YamlLint-ColonsRule-QuestionMark
               - YamlLint-ColonsRule-OtherLine
+              - YamlLint-ColonsRule-AfterBlockScalar
               - YamlLint-ColonsRule-KeyKinds
               - YamlLint-ColonsRule-AliasKey
               - YamlLint-ColonsRule-ValueKinds

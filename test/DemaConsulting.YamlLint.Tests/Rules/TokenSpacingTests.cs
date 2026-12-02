@@ -155,6 +155,27 @@ public class TokenSpacingTests
     }
 
     /// <summary>
+    ///     Validates that a block scalar followed by a token on the line after it is never reported, because the
+    ///     block scalar takes the indentation of that line.
+    /// </summary>
+    [Theory]
+    [InlineData("x:\n  ? |\n    a\n  :\n")]
+    [InlineData("x:\n  ? >\n    a\n  :  b\n")]
+    public void TokenSpacing_Between_BlockScalarBeforeToken_ReportsNothing(string text)
+    {
+        // Arrange: a block scalar key and the value indicator on the line after it, with spaces before it
+        var tokens = SourceDocument.Create(text).Tokens.Tokens;
+        var index = tokens.ToList().FindIndex(t => t.IsBlockScalar);
+        var (first, second) = (tokens[index], tokens[index + 1]);
+
+        // Act: check the gap with limits that every gap violates
+        var finding = TokenSpacing.Between(first, second, 99, 0, TooFew, TooMany);
+
+        // Assert: nothing is reported
+        Assert.Null(finding);
+    }
+
+    /// <summary>
     ///     Validates that, when the gap violates both limits, the maximum is reported.
     /// </summary>
     [Fact]

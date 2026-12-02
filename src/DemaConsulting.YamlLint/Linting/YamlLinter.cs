@@ -33,8 +33,7 @@ namespace DemaConsulting.YamlLint.Linting;
 ///         selects the files (the paths of the request, the YAML file patterns and the ignore patterns of the
 ///         settings), reads and decodes each one, and lints it. Both create the enabled rules from the
 ///         settings first and throw an <see cref="ArgumentException"/> that lists every invalid option, so a
-///         bad configuration is reported before anything is checked. A rule that is enabled but not yet
-///         implemented is accepted and not checked. Get the settings from
+///         bad configuration is reported before anything is checked. Get the settings from
 ///         <c>SettingsResolver.ResolveAsync</c>, which also gives the <c>SettingsRoot</c> that the request needs; the
 ///         example in <c>DemaConsulting.YamlLint.Linting</c> (the namespace documentation) shows the whole path
 ///         from configuration discovery to an exit code.

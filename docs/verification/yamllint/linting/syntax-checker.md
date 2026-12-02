@@ -24,13 +24,14 @@ N/A - standard test environment.
   period.
 - A failure without a position or reason gives a finding on line 1 whose message names the flow collection that was
   left open, with its line and column.
-- A `null` text is rejected.
+- A `null` text and a `null` document are rejected.
 
 #### Test Scenarios
 
-**SyntaxChecker_Check_WellFormedYaml_ReturnsNull**: Eight well-formed texts, including the empty text, a comment,
-several documents, flow collections, a block scalar with a hash, duplicate keys, and an undefined alias, give no
-finding. This scenario is tested by `SyntaxChecker_Check_WellFormedYaml_ReturnsNull`.
+**SyntaxChecker_Check_WellFormedYaml_ReturnsNull**: Well-formed texts, including the empty text, a comment, several
+documents, flow collections, a block scalar with a hash, duplicate keys, an undefined alias, and a tab between an
+indicator and a scalar, a flow collection, or a comment, give no finding. This scenario is tested by
+`SyntaxChecker_Check_WellFormedYaml_ReturnsNull`.
 
 **SyntaxChecker_Check_BadIndentation_ReportsPositionAndMessage**: A mapping whose third line is indented by one space is
 reported at line 3, column 2 with the message `syntax error: while parsing a block mapping, did not find expected
@@ -46,6 +47,10 @@ break. This scenario is tested by `SyntaxChecker_Check_UnclosedQuote_ReportsPars
 **SyntaxChecker_Check_TabIndentation_ReportsErrorOnTheLine**: A second line that starts with a tab is reported on
 one of the lines of the text. This scenario is tested by `SyntaxChecker_Check_TabIndentation_ReportsErrorOnTheLine`.
 
+**SyntaxChecker_Check_TabBeforeBlockCollection_ReportsTheTab**: A tab between a hyphen, a question mark, or a colon and
+a block sequence or block mapping that starts on the same line is reported at the tab, in nested and in compact forms.
+This scenario is tested by `SyntaxChecker_Check_TabBeforeBlockCollection_ReportsTheTab`.
+
 **SyntaxChecker_Check_FailureWithoutPosition_FallsBackToLastEventAndNamesOpenFlowCollection**: A flow sequence that
 makes the parser fail without a position or reason is reported on line 1 with a message that says that the flow
 collection starting at line 1, column 4 is not closed. This scenario is tested by
@@ -55,5 +60,5 @@ collection starting at line 1, column 4 is not closed. This scenario is tested b
 the YAML library rejects with an argument exception, is reported as a syntax problem on line 1 and does not stop the
 checker. This scenario is tested by `SyntaxChecker_Check_TagRejectedByScanner_ReportsSyntaxProblem`.
 
-**SyntaxChecker_Check_NullText_ThrowsArgumentNullException**: A `null` text is rejected. This scenario is tested by
-`SyntaxChecker_Check_NullText_ThrowsArgumentNullException`.
+**SyntaxChecker_Check_NullText_ThrowsArgumentNullException**: A `null` text and a `null` document are rejected. This
+scenario is tested by `SyntaxChecker_Check_NullText_ThrowsArgumentNullException`.

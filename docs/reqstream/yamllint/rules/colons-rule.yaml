@@ -55,6 +55,16 @@ sections:
                 tests:
                   - ColonsRule_Check_NeighborOnAnotherLine_ReportsNothing
 
+              - id: YamlLint-ColonsRule-AfterBlockScalar
+                title: >-
+                  The ColonsRule shall report nothing for the indentation of a value indicator that follows a block
+                  scalar key on the line after it.
+                justification: |
+                  A block scalar takes the indentation of the line that follows it, so yamllint sees no spaces before
+                  an explicit value indicator that starts that line.
+                tests:
+                  - ColonsRule_Check_NeighborOnAnotherLine_ReportsNothing
+
               - id: YamlLint-ColonsRule-KeyKinds
                 title: >-
                   The ColonsRule shall check the colon of a key that is an alias, an anchor, a tag, a quoted

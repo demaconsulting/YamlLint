@@ -59,9 +59,7 @@ internal static class DocumentLinter
     /// </summary>
     /// <param name="settings">The settings. Must not be <see langword="null"/>.</param>
     /// <returns>
-    ///     One configured rule for each enabled rule that this version implements, in the order of
-    ///     <see cref="RuleCatalog.RuleIds"/>. A rule that is enabled but not implemented is accepted and
-    ///     skipped.
+    ///     One configured rule for each enabled rule, in the order of <see cref="RuleCatalog.RuleIds"/>.
     /// </returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="settings"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
@@ -82,13 +80,16 @@ internal static class DocumentLinter
                 continue;
             }
 
-            // Creation reports every invalid option of the rule at once
+            // Creation reports every invalid option of the rule at once; every rule of the catalog is implemented, so
+            // a creation without a rule always has problems
             var creation = RuleCatalog.Create(id, ruleSettings.Options);
-            problems.AddRange(creation.Problems.Select(problem => Describe(id, problem)));
-            if (creation.Rule is not null)
+            if (creation.Rule is null)
             {
-                rules.Add(new ConfiguredRule(creation.Rule, ruleSettings.Level, ruleSettings.Ignore));
+                problems.AddRange(creation.Problems.Select(problem => Describe(id, problem)));
+                continue;
             }
+
+            rules.Add(new ConfiguredRule(creation.Rule, ruleSettings.Level, ruleSettings.Ignore));
         }
 
         if (problems.Count > 0)
@@ -162,7 +163,7 @@ internal static class DocumentLinter
 
         // The syntax problem is not a rule: the rule directives and the ignore patterns do not apply to it
         (int Line, int Column)? syntaxPosition = null;
-        if (SyntaxChecker.Check(document.Text) is { } syntax)
+        if (SyntaxChecker.Check(document) is { } syntax)
         {
             problems.Add(new LintProblem(displayPath, syntax.Line, syntax.Column, RuleLevel.Error, SyntaxRuleId, syntax.Message));
             syntaxPosition = (syntax.Line, syntax.Column);

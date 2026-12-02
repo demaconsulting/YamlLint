@@ -326,7 +326,14 @@ internal sealed class SuppressionSet
             throw new UsageException($"{where}: 'reason' is required.");
         }
 
-        return new SuppressionEntry(kind, rule, config, path, line, contains, reason);
+        try
+        {
+            return new SuppressionEntry(kind, rule, config, path, line, contains, reason);
+        }
+        catch (ArgumentException ex) when (path is not null)
+        {
+            throw new UsageException($"{where}: {ex.Message}");
+        }
     }
 
     /// <summary>

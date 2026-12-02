@@ -179,11 +179,7 @@ internal static class ScalarQuoting
                 tokens.Add(scanner.Current!);
             }
         }
-        catch (YamlException)
-        {
-            return false;
-        }
-        catch (InvalidOperationException)
+        catch (Exception exception) when (TokenFailure.IsParserFailure(exception))
         {
             return false;
         }

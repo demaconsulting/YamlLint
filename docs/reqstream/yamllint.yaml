@@ -334,6 +334,19 @@ sections:
           - YamlLint_Lint_InvalidYaml_ReportsSyntaxProblem
           - YamlLint_Lint_DisableFileDirective_SkipsSyntaxCheck
 
+      - id: YamlLint-System-NeverThrows
+        title: >-
+          The library shall not throw for the text of a file, however malformed, when it lints or fixes it.
+        tags: [system]
+        justification: |
+          An application that embeds the library lints and fixes files that it does not control; an exception for
+          one text would stop its run. A text that is not valid YAML is reported as a problem, and never an error of
+          the library.
+        children:
+          - YamlLint-Linting-NeverThrows
+          - YamlLint-Fixing-NeverThrows
+        tests:
+          - YamlLint_LintAndFix_EdgeInputs_NeverThrow
       - id: YamlLint-System-SyntaxAndLineRules
         title: >-
           The library shall check the line-based rules of a file that does not parse and return their

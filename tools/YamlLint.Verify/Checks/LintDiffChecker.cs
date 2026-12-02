@@ -33,7 +33,9 @@ namespace DemaConsulting.YamlLint.Verify.Checks;
 ///         for problems that are otherwise the same and a difference is informational. Problems of rules that the
 ///         library does not check are counted per rule but never compared. A file that both call invalid YAML is
 ///         <see cref="PairBucket.SyntaxError"/>: its other differences are informational, because the two parsers
-///         recover differently. A file that only one calls invalid is a <see cref="FindingKind.SyntaxMismatch"/>.
+///         recover differently. A file that only one calls invalid is a <see cref="FindingKind.SyntaxMismatch"/>,
+///         and its other differences are informational too, because a side that stops at a syntax error checks no
+///         token after it, and yamllint drops the one problem at the error.
 ///     </para>
 ///     <para>
 ///         Pure and thread-safe; it neither reads files nor runs Python.
@@ -83,13 +85,17 @@ internal static class LintDiffChecker
         var findings = new List<Finding>();
         var matches = new Dictionary<string, int>(StringComparer.Ordinal);
 
-        // The other problems are compared whatever the syntax result is; they only count as failures in a valid file
-        var syntaxFile = oursSyntax.Count > 0 && theirsSyntax.Count > 0;
+        // The other problems are compared whatever the syntax result is; they only count as failures in a file that both
+        // call valid. Where either side stops at a syntax error the two do not read the same document: the side that
+        // stops checks no token after the error and yamllint drops the one problem at the error, so every difference
+        // in such a file is informational, and the syntax disagreement itself is the finding
+        var syntaxFile = oursSyntax.Count > 0 || theirsSyntax.Count > 0;
+        var bothSyntax = oursSyntax.Count > 0 && theirsSyntax.Count > 0;
         var oursOthers = ours.Where(static p => p.RuleId != SyntaxRule).Select(static p => new Side(p.Line, p.Column, p.RuleId, p.Level.ToString().ToLowerInvariant(), p.Message)).ToList();
         var theirsOthers = theirs.Where(p => p.Rule != SyntaxRule && implementedRules.Contains(p.Rule)).Select(static p => new Side(p.Line, p.Column, p.Rule, p.Level, p.Message)).ToList();
         CompareSides(path, config, oursOthers, theirsOthers, syntaxFile, findings, matches);
 
-        if (syntaxFile)
+        if (bothSyntax)
         {
             // Both parsers reject the file; where they stop can differ, which is informational
             if (oursSyntax[0].Line != theirsSyntax[0].Line)
@@ -126,7 +132,7 @@ internal static class LintDiffChecker
     /// <param name="config">The name of the configuration.</param>
     /// <param name="ours">The problems of the library.</param>
     /// <param name="theirs">The problems of yamllint.</param>
-    /// <param name="syntaxFile">Whether both call the file invalid, which makes differences informational.</param>
+    /// <param name="syntaxFile">Whether either side calls the file invalid, which makes differences informational.</param>
     /// <param name="findings">Receives the findings.</param>
     /// <param name="matches">Receives the number of matching problems per rule.</param>
     private static void CompareSides(

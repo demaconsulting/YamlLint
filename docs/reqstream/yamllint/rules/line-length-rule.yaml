@@ -50,7 +50,8 @@ sections:
                 title: >-
                   The LineLengthRule shall, when the option allow-non-breakable-inline-mappings is true, also
                   accept a line that is a block mapping entry whose value is a plain or quoted scalar without
-                  spaces, and shall then also allow non-breakable words.
+                  spaces, a block scalar header, or a flow collection with an entry whose value is such a scalar,
+                  and shall then also allow non-breakable words.
                 justification: |
                   A mapping entry with a long URL as its value has a space after the colon and cannot be split
                   either. yamllint accepts such entries when asked to, and the option implies the one for

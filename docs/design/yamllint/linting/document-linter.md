@@ -24,14 +24,14 @@ The unit has no state.
 
 **Configure(settings)**: Creates the rules of the enabled settings.
 
-- *Returns*: one `ConfiguredRule` for each enabled rule that this version implements, in catalog order.
+- *Returns*: one `ConfiguredRule` for each enabled rule, in catalog order.
 - *Preconditions*: `settings` is not `null`.
-- *Postconditions*: a rule that is enabled but not implemented is skipped; if any option of any enabled rule is
-  invalid, an `ArgumentException` is thrown whose message lists every problem, naming the rule and the option.
+- *Postconditions*: if any option of any enabled rule is invalid, an `ArgumentException` is thrown whose message lists
+  every problem, naming the rule and the option.
 
 Algorithm: for each rule name in catalog order, read its settings; skip a rule that is not enabled; create the rule
-through the catalog with the explicit options; collect the option problems of all rules; throw one exception
-for all problems at the end.
+through the catalog with the explicit options; a creation that gives no rule has option problems (every rule of the
+catalog is implemented), which are collected; throw one exception for all problems at the end.
 
 **Lint(document, displayPath, ignorePath, rules)**: Checks a document.
 
