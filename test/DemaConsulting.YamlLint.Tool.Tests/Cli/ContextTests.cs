@@ -839,6 +839,45 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test that the boundary exit codes 0 and 1 are accepted.
+    /// </summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void Context_RequestExitCode_LowerBoundaryCodes_AreAccepted(int requested)
+    {
+        // Arrange: a context without errors
+        using var context = Context.Create([]);
+
+        // Act: request a documented exit code
+        context.RequestExitCode(requested);
+
+        // Assert: the requested code is the exit code
+        Assert.Equal(requested, context.ExitCode);
+    }
+
+    /// <summary>
+    ///     Test that an exit code outside 0, 1, and 2 is rejected and leaves the exit code unchanged.
+    /// </summary>
+    [Theory]
+    [InlineData(-1)]
+    [InlineData(3)]
+    [InlineData(int.MinValue)]
+    [InlineData(int.MaxValue)]
+    public void Context_RequestExitCode_OutOfRange_ThrowsAndKeepsExitCode(int requested)
+    {
+        // Arrange: a context without errors
+        using var context = Context.Create([]);
+
+        // Act: request an undocumented exit code
+        var exception = Assert.Throws<ArgumentOutOfRangeException>(() => context.RequestExitCode(requested));
+
+        // Assert: the parameter is named and the exit code is still success
+        Assert.Equal("exitCode", exception.ParamName);
+        Assert.Equal(0, context.ExitCode);
+    }
+
+    /// <summary>
     ///     Test that the highest requested exit code wins, and a lower request does not lower it.
     /// </summary>
     [Fact]

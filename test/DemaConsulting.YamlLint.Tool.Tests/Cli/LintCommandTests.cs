@@ -381,14 +381,51 @@ public class LintCommandTests
         using var sandbox = new LintSandbox();
         sandbox.Write(".yamllint.yaml", DefaultConfiguration);
         File.WriteAllBytes(Path.Combine(sandbox.Root, "bad.yaml"), [0x6B, 0x3A, 0x20, 0xFF, 0xFE, 0xFD, 0x0A]);
-        sandbox.Write("good.yaml", LintSandbox.CleanYaml);
+        sandbox.Write("good.yaml", LintSandbox.TrailingSpacesYaml);
 
         // Act: execute the operation being tested
         var exitCode = Lint();
 
-        // Assert: the failure names the file
+        // Assert: the failure names the file, and the other file was still linted
         Assert.Equal(1, exitCode);
         Assert.Contains("bad.yaml", sandbox.Error);
+        Assert.Contains("good.yaml", sandbox.Output);
+        Assert.Contains("(trailing-spaces)", sandbox.Output);
+    }
+
+    /// <summary>
+    ///     Test that a file that is not valid text is listed in the JSON report as a file failure, and that the
+    ///     other files are still linted.
+    /// </summary>
+    [Fact]
+    public void LintCommand_Run_FileWithInvalidEncodingWithJson_ListsFailureAndLintsOtherFiles()
+    {
+        // Arrange: a file with bytes that are not UTF-8 and a file with a problem, which sorts after it
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", DefaultConfiguration);
+        File.WriteAllBytes(Path.Combine(sandbox.Root, "bad.yaml"), [0x6B, 0x3A, 0x20, 0xFF, 0xFE, 0xFD, 0x0A]);
+        sandbox.Write("good.yaml", LintSandbox.TrailingSpacesYaml);
+
+        // Act: execute the operation being tested
+        var exitCode = Lint("-f", "json");
+
+        // Assert: one file failure for the bad file, no position, and the problem of the other file
+        Assert.Equal(1, exitCode);
+        using var document = JsonDocument.Parse(sandbox.Output);
+        var failures = document.RootElement.GetProperty("failures");
+        Assert.Equal(1, failures.GetArrayLength());
+        Assert.Equal("file", failures[0].GetProperty("kind").GetString());
+        Assert.Equal("bad.yaml", failures[0].GetProperty("file").GetString());
+        Assert.False(failures[0].TryGetProperty("line", out _));
+        Assert.NotEqual(string.Empty, failures[0].GetProperty("message").GetString());
+        var problems = document.RootElement.GetProperty("problems").EnumerateArray().ToList();
+        Assert.NotEmpty(problems);
+        Assert.DoesNotContain(problems, problem => problem.GetProperty("file").GetString() == "bad.yaml");
+        Assert.Contains(
+            problems,
+            problem => problem.GetProperty("file").GetString() == "good.yaml" &&
+                       problem.GetProperty("rule").GetString() == "trailing-spaces");
+        Assert.Equal(1, document.RootElement.GetProperty("summary").GetProperty("failures").GetInt32());
     }
 
     /// <summary>

@@ -48,6 +48,9 @@ sections:
           - YamlLintTool-Program-HelpFooter
           - YamlLintTool-Program-HelpInstall
           - YamlLintTool-Cli-HelpTopics
+          - YamlLintTool-Cli-HelpIndex
+          - YamlLintTool-Cli-HelpAliases
+          - YamlLintTool-Cli-HelpFixingTopic
         tests:
           - YamlLintTool_HelpTopics_HelpVerb_ListsTopics
           - YamlLintTool_HelpTopics_InstallGuidance_NamesToolPackage
@@ -60,6 +63,7 @@ sections:
           and from the exit code 1 of a failed tool run.
         children:
           - YamlLintTool-Program-HelpCommand
+          - YamlLintTool-Cli-HelpUnknownTopic
         tests:
           - YamlLintTool_HelpTopics_UnknownTopic_ReturnsUsageError
 
@@ -377,6 +381,19 @@ sections:
           - YamlLintTool-Cli-LintExitCodes
         tests:
           - YamlLintTool_LintFile_Clean_ExitsZero
+          - YamlLintTool_Strict_WarningsOnly_ExitsTwo
+
+      - id: YamlLintTool-System-ExitCodeRange
+        title: The tool shall exit only with code 0, 1, or 2.
+        tags: [system]
+        justification: |
+          Build pipelines and scripts rely on the three documented exit codes; any other value would
+          be a contract break they cannot interpret.
+        children:
+          - YamlLintTool-Cli-ExitCodeRange
+        tests:
+          - YamlLintTool_LintFile_Clean_ExitsZero
+          - YamlLintTool_LintFile_WithProblem_ReportsAndExitsOne
           - YamlLintTool_Strict_WarningsOnly_ExitsTwo
 
       - id: YamlLintTool-System-ExitCodeErrors

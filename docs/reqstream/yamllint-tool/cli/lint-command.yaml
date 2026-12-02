@@ -166,6 +166,7 @@ sections:
                   - LintCommand_Run_MissingPath_ReportsFailureAndLintsOtherPaths
                   - LintCommand_Run_MissingPathWithJson_ListsFileFailure
                   - LintCommand_Run_FileWithInvalidEncoding_ReportsFailureAndExitsOne
+                  - LintCommand_Run_FileWithInvalidEncodingWithJson_ListsFailureAndLintsOtherFiles
 
               - id: YamlLintTool-LintCommand-NoFiles
                 title: >-

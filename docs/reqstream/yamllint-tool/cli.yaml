@@ -139,11 +139,33 @@ sections:
             title: The Cli subsystem shall return a non-zero exit code on failure.
             justification: |
               Callers (scripts, CI/CD pipelines) must be able to detect failure conditions
-              programmatically via the process exit code.
+              programmatically via the process exit code. The failures that count are an unknown
+              argument, a lint run with an error-level problem, a configuration error, a log file that
+              cannot be written, and a fix run that leaves a problem or, with `--dry-run`, would change a
+              file.
             children:
               - YamlLintTool-Context-ExitCode
             tests:
               - CliSubsystem_InvalidArgs_ContextAndProgram_RejectsUnknownArgumentsAndExitsNonZero
+              - CliSubsystem_ExitCodeFlow_ErrorProblem_ExitsOne
+              - CliSubsystem_ExitCodeFlow_StrictWarnings_ExitsTwoUnlessHidden
+              - CliSubsystem_ConfigFlow_InvalidConfiguration_ReportsPositionedErrorAndExitsOne
+              - CliSubsystem_LogFlow_LogWriteFails_FailsRunWithoutException
+              - CliSubsystem_FixFlow_SyntaxError_LeavesFileAndExitsOne
+              - CliSubsystem_FixFlow_RemainingWarnings_ExitCodeFollowsStrictAndNoWarnings
+              - CliSubsystem_FixFlow_DryRun_ShowsDiffLeavesFileAndExitsOne
+
+          - id: YamlLintTool-Cli-ExitCodeRange
+            title: The Cli subsystem shall exit only with code 0, 1, or 2.
+            justification: |
+              The three exit codes are the documented contract of the tool; a request for any other code
+              is a defect and must not reach the caller of the tool.
+            children:
+              - YamlLintTool-Context-ExitCodeRange
+            tests:
+              - CliSubsystem_ExitCodeFlow_CleanRun_ExitsZero
+              - CliSubsystem_ExitCodeFlow_ErrorProblem_ExitsOne
+              - CliSubsystem_ExitCodeFlow_StrictWarnings_ExitsTwoUnlessHidden
 
           - id: YamlLintTool-Cli-ResultAlias
             title: The Cli subsystem shall accept `--result` as a legacy alias for `--results` when parsing arguments.
@@ -166,14 +188,56 @@ sections:
               - YamlLintTool-HelpCommand-InstallInstructions
               - YamlLintTool-HelpCommand-GettingStartedInstall
               - YamlLintTool-HelpCommand-InstallWarnings
+            tests:
+              - CliSubsystem_HelpCommand_TopicRequested_PrintsTopic
+
+          - id: YamlLintTool-Cli-HelpIndex
+            title: >-
+              The Cli subsystem shall print an index of the root help topics with the command of each when the
+              `help` command is given no topic.
+            justification: |
+              A user or an AI agent that knows nothing but the tool must be able to discover every topic from
+              the tool itself.
+            children:
+              - YamlLintTool-HelpCommand-HelpVerb
+            tests:
+              - CliSubsystem_HelpCommand_NoTopic_PrintsIndexOfAllRootTopics
+
+          - id: YamlLintTool-Cli-HelpUnknownTopic
+            title: >-
+              The Cli subsystem shall answer the `help` command with exit code 2 and a suggestion when the
+              topic is unknown.
+            justification: |
+              A mistyped topic must be told from a successful answer, and the suggestion leads to the topic
+              that was meant.
+            children:
+              - YamlLintTool-HelpCommand-TopicSuggestions
+            tests:
+              - CliSubsystem_HelpCommand_UnknownTopic_ExitsTwoWithSuggestion
+
+          - id: YamlLintTool-Cli-HelpAliases
+            title: The Cli subsystem shall print the topic that a likely name or alias stands for.
+            justification: |
+              Users and AI agents guess names such as `format` or `install`; the help must find the topic they
+              mean.
+            children:
               - YamlLintTool-HelpCommand-TopicLookup
               - YamlLintTool-HelpCommand-TopicAliases
-              - YamlLintTool-HelpCommand-TopicSuggestions
+            tests:
+              - CliSubsystem_HelpCommand_TopicAlias_PrintsTheAliasedTopic
+
+          - id: YamlLintTool-Cli-HelpFixingTopic
+            title: >-
+              The Cli subsystem shall print the `fixing` help topic, its child topics, and its examples.
+            justification: |
+              The automatic repair of files is a main function of the tool and needs a tutorial and a reference
+              with worked examples in the installed help.
+            children:
               - YamlLintTool-HelpCommand-FixingTopic
               - YamlLintTool-HelpCommand-FixingChildTopics
               - YamlLintTool-HelpCommand-FixingExamples
             tests:
-              - CliSubsystem_HelpCommand_TopicRequested_PrintsTopic
+              - CliSubsystem_HelpCommand_FixingTopic_PrintsTopicChildAndExample
 
           - id: YamlLintTool-Cli-LintPaths
             title: The Cli subsystem shall lint the files and directories given as arguments.

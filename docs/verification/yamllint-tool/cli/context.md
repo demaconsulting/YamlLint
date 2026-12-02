@@ -202,6 +202,14 @@ of the same names.
 **Context_RequestExitCode_Two_ExitCodeIsTwo**: After `RequestExitCode(2)` on a context without
 errors, `ExitCode` is 2. This scenario is tested by `Context_RequestExitCode_Two_ExitCodeIsTwo`.
 
+**Context_RequestExitCode_LowerBoundaryCodes_AreAccepted**: Requests of 0 and 1 are accepted and
+`ExitCode` equals the request. This scenario is tested by
+`Context_RequestExitCode_LowerBoundaryCodes_AreAccepted`.
+
+**Context_RequestExitCode_OutOfRange_ThrowsAndKeepsExitCode**: Requests of -1, 3, `int.MinValue`,
+and `int.MaxValue` throw `ArgumentOutOfRangeException` for `exitCode` and leave `ExitCode` at 0.
+This scenario is tested by `Context_RequestExitCode_OutOfRange_ThrowsAndKeepsExitCode`.
+
 **Context_RequestExitCode_LowerAfterHigher_KeepsHighest**: A request of 1 after a request of 2
 leaves `ExitCode` at 2. This scenario is tested by
 `Context_RequestExitCode_LowerAfterHigher_KeepsHighest`.
