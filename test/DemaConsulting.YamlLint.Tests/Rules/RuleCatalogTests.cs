@@ -124,7 +124,7 @@ public class RuleCatalogTests
 
         // Act: try to change the list through every mutable interface it offers
         Assert.IsNotType<string[]>(list);
-        var asList = Assert.IsAssignableFrom<IList<string>>(list);
+        var asList = Assert.IsType<IList<string>>(list, exactMatch: false);
         Assert.True(asList.IsReadOnly);
         Assert.Throws<NotSupportedException>(() => asList[0] = "changed");
         Assert.Throws<NotSupportedException>(() => asList.Add("extra"));

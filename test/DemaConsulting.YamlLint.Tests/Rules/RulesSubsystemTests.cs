@@ -247,8 +247,8 @@ public class RulesSubsystemTests
     public void RulesSubsystem_Catalog_Lists_CannotBeChangedByCallers()
     {
         // Arrange: the lists of known and implemented rules
-        var known = Assert.IsAssignableFrom<IList<string>>(RuleCatalog.RuleIds);
-        var implemented = Assert.IsAssignableFrom<IList<string>>(RuleCatalog.ImplementedRuleIds);
+        var known = Assert.IsType<IList<string>>(RuleCatalog.RuleIds, exactMatch: false);
+        var implemented = Assert.IsType<IList<string>>(RuleCatalog.ImplementedRuleIds, exactMatch: false);
 
         // Act and assert: both are read-only, and a rule is created from an implemented name as before
         Assert.True(known.IsReadOnly);
@@ -1464,7 +1464,7 @@ public class RulesSubsystemTests
     private static void AssertFixRemovesTheFindingsAndKeepsTheData(string ruleId, string text, Dictionary<string, OptionValue> options)
     {
         // Arrange: the rule created through the catalog and the document that it reports
-        var rule = Assert.IsAssignableFrom<IFixableRule>(RuleCatalog.Create(ruleId, options).Rule);
+        var rule = Assert.IsType<IFixableRule>(RuleCatalog.Create(ruleId, options).Rule, exactMatch: false);
         var document = SourceDocument.Create(text);
 
         // Act: analyze the document and apply the edits of all fixes
@@ -1495,8 +1495,8 @@ public class RulesSubsystemTests
         var document = SourceDocument.Create("a: {b: 1}\nc: [1, 2]\n");
 
         // Act: analyze the document with both rules
-        var braces = Assert.IsAssignableFrom<IFixableRule>(RuleCatalog.Create("braces", options).Rule).Analyze(document, FixContext.For(document)).ToList();
-        var brackets = Assert.IsAssignableFrom<IFixableRule>(RuleCatalog.Create("brackets", options).Rule).Analyze(document, FixContext.For(document)).ToList();
+        var braces = Assert.IsType<IFixableRule>(RuleCatalog.Create("braces", options).Rule, exactMatch: false).Analyze(document, FixContext.For(document)).ToList();
+        var brackets = Assert.IsType<IFixableRule>(RuleCatalog.Create("brackets", options).Rule, exactMatch: false).Analyze(document, FixContext.For(document)).ToList();
 
         // Assert: each rule reports its collection and has no fix for it
         Assert.Multiple(

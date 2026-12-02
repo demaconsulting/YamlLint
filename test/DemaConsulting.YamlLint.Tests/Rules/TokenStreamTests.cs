@@ -668,8 +668,8 @@ public class TokenStreamTests
         // Act: try to change both lists through the mutable interfaces they offer
         Assert.IsNotType<List<SourceToken>>(stream.Tokens);
         Assert.IsNotType<List<SourceComment>>(stream.Comments);
-        var tokens = Assert.IsAssignableFrom<IList<SourceToken>>(stream.Tokens);
-        var comments = Assert.IsAssignableFrom<IList<SourceComment>>(stream.Comments);
+        var tokens = Assert.IsType<IList<SourceToken>>(stream.Tokens, exactMatch: false);
+        var comments = Assert.IsType<IList<SourceComment>>(stream.Comments, exactMatch: false);
         Assert.True(tokens.IsReadOnly);
         Assert.True(comments.IsReadOnly);
         Assert.Throws<NotSupportedException>(() => tokens.Clear());

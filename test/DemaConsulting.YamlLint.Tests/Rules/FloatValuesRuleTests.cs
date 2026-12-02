@@ -834,8 +834,8 @@ public class FloatValuesRuleTests
 
         // Assert: the text is unchanged and the problem is reported
         Assert.Equal(text, fixedFile.FixedText);
-        Assert.Single(fixedFile.RemainingProblems);
-        Assert.False(fixedFile.RemainingProblems[0].Fixable);
+        var remaining = Assert.Single(fixedFile.RemainingProblems);
+        Assert.False(remaining.Fixable);
     }
 
     /// <summary>

@@ -602,7 +602,7 @@ public class RuleOptionsTests
 
         // Act: try every way to change the content through the returned list
         Assert.IsNotType<string[]>(list);
-        var asList = Assert.IsAssignableFrom<IList<string>>(list);
+        var asList = Assert.IsType<IList<string>>(list, exactMatch: false);
         Assert.True(asList.IsReadOnly);
         Assert.Throws<NotSupportedException>(() => asList[0] = "changed");
 
@@ -671,7 +671,7 @@ public class RuleOptionsTests
 
         // Act / Assert: null options and null known names are rejected
         Assert.Throws<ArgumentNullException>(() => new OptionReader(null!));
-        Assert.Throws<ArgumentNullException>(() => new OptionReader(Options(), (string[])null!));
+        Assert.Throws<ArgumentNullException>(() => new OptionReader(Options(), null!));
     }
 
     /// <summary>

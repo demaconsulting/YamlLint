@@ -630,7 +630,7 @@ public class LintingSubsystemTests
     {
         // Arrange: a file in the encoding, behind its byte order mark, with a trailing space on line 2
         using var temp = new TempDirectory();
-        var bytes = (byte[])[.. encoding.GetPreamble(), .. encoding.GetBytes("a: 1\nb: 2 \n")];
+        byte[] bytes = [.. encoding.GetPreamble(), .. encoding.GetBytes("a: 1\nb: 2 \n")];
         await File.WriteAllBytesAsync(temp.Combine("a.yaml"), bytes, TestContext.Current.CancellationToken);
 
         // Act: lint the file
@@ -670,7 +670,7 @@ public class LintingSubsystemTests
     public void LintingSubsystem_EncodedFile_EncodesBackToTheSameEncodingAndMark(Encoding encoding)
     {
         // Arrange: the bytes of a file in the encoding, behind its byte order mark
-        var bytes = (byte[])[.. encoding.GetPreamble(), .. encoding.GetBytes("a: \u00E9\n")];
+        byte[] bytes = [.. encoding.GetPreamble(), .. encoding.GetBytes("a: \u00E9\n")];
 
         // Act: decode the file and encode the text again
         var decoded = SourceReader.TryDecode(bytes, out var text, out var error);
@@ -692,7 +692,7 @@ public class LintingSubsystemTests
     {
         // Arrange: the bytes of a UTF-16 file, and a text with an unpaired surrogate
         var encoding = new UnicodeEncoding(false, true);
-        var bytes = (byte[])[.. encoding.GetPreamble(), .. encoding.GetBytes("a: 1\n")];
+        byte[] bytes = [.. encoding.GetPreamble(), .. encoding.GetBytes("a: 1\n")];
 
         // Act: encode the text back
         var encoded = SourceReader.TryEncode("a: \uD800\n", bytes, out var written, out var error);
