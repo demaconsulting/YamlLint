@@ -314,7 +314,7 @@ public class SettingsModelTests
         {
             // Act: try to change the list through every mutable interface it offers
             Assert.IsNotType<string[]>(settings.YamlFiles);
-            var asList = Assert.IsAssignableFrom<IList<string>>(settings.YamlFiles);
+            var asList = Assert.IsType<IList<string>>(settings.YamlFiles, exactMatch: false);
             Assert.True(asList.IsReadOnly);
             Assert.Throws<NotSupportedException>(() => asList[0] = "changed");
         }

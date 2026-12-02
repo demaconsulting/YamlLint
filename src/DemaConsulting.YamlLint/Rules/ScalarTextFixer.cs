@@ -184,7 +184,8 @@ internal sealed class ScalarTextFixer
         var values = new List<string>();
         try
         {
-            var parser = new Parser(new StringReader(text));
+            using var reader = new StringReader(text);
+            var parser = new Parser(reader);
             while (parser.MoveNext())
             {
                 if (parser.Current is Scalar scalar)

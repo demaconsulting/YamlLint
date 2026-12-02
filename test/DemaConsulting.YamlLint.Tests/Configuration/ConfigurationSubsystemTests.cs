@@ -621,8 +621,8 @@ public class ConfigurationSubsystemTests
         var preset = YamlLintSettings.Default;
 
         // Act: try to change the returned collections through their mutable interfaces
-        var files = Assert.IsAssignableFrom<IList<string>>(preset.YamlFiles);
-        var rules = Assert.IsAssignableFrom<IDictionary<string, RuleSettings>>(preset.Rules);
+        var files = Assert.IsType<IList<string>>(preset.YamlFiles, exactMatch: false);
+        var rules = Assert.IsType<IDictionary<string, RuleSettings>>(preset.Rules, exactMatch: false);
 
         // Assert: they are read-only, every rule has settings, and a new instance enables nothing
         Assert.True(files.IsReadOnly);

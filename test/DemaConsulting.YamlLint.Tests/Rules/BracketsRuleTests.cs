@@ -163,7 +163,7 @@ public class BracketsRuleTests : FlowCollectionRuleTests
 
         // Act and assert: partial, because forbidden collections cannot be rewritten
         Assert.Equal(RuleFixability.Partial, BracketsRule.Descriptor.Fixability);
-        Assert.IsAssignableFrom<IFixableRule>(Create().Rule);
+        Assert.IsType<IFixableRule>(Create().Rule, exactMatch: false);
     }
 
     /// <summary>

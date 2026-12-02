@@ -46,7 +46,8 @@ public class QuotedScalarWriterTests
     /// <returns>The value of the scalar.</returns>
     private static string Parse(string scalar)
     {
-        var parser = new Parser(new StringReader("key: " + scalar));
+        using var reader = new StringReader("key: " + scalar);
+        var parser = new Parser(reader);
         string? value = null;
         var scalars = 0;
         while (parser.MoveNext())

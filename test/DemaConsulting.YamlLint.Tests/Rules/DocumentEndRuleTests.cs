@@ -419,8 +419,8 @@ public class DocumentEndRuleTests
         // Assert: one finding at the end of the text, one insertion at the end of the text
         var fix = Assert.Single(fixes);
         Assert.Equal(new RuleFinding(line, 1, Missing), fix.Finding);
-        Assert.Single(fix.Edits);
-        Assert.Equal(text.Length, fix.Edits[0].Start);
+        var edit = Assert.Single(fix.Edits);
+        Assert.Equal(text.Length, edit.Start);
         Assert.Equal(expected, RuleFixing.Apply(text, fixes));
     }
 

@@ -56,7 +56,7 @@ public class SourceDocumentTests
 
         // Act: try to change the lines through every mutable interface the list offers
         Assert.IsNotType<List<SourceLine>>(document.Lines);
-        var asList = Assert.IsAssignableFrom<IList<SourceLine>>(document.Lines);
+        var asList = Assert.IsType<IList<SourceLine>>(document.Lines, exactMatch: false);
         Assert.True(asList.IsReadOnly);
         Assert.Throws<NotSupportedException>(() => asList.Clear());
         Assert.Throws<NotSupportedException>(() => asList.Add(new SourceLine(3, "c", "\n")));

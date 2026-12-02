@@ -168,7 +168,8 @@ internal static class ScalarQuoting
         var tokens = new List<Token>();
         try
         {
-            var scanner = new Scanner(new StringReader("key: " + value), skipComments: true);
+            using var reader = new StringReader("key: " + value);
+            var scanner = new Scanner(reader, skipComments: true);
             while (scanner.MoveNext())
             {
                 if (scanner.Current is Error)
@@ -242,10 +243,10 @@ internal static class ScalarQuoting
 
             // Printable characters of the YAML character set; a line break (U+2028, U+2029) and a tab do not qualify
             var code = rune.Value;
-            var printable = (code >= 0x20 && code <= 0x7E)
-                || (code >= 0xA0 && code <= 0xD7FF)
-                || (code >= 0xE000 && code <= 0xFFFD)
-                || (code >= 0x10000 && code <= 0x10FFFF);
+            var printable = code is (>= 0x20 and <= 0x7E)
+                or (>= 0xA0 and <= 0xD7FF)
+                or (>= 0xE000 and <= 0xFFFD)
+                or (>= 0x10000 and <= 0x10FFFF);
             if (!printable || code is 0x2028 or 0x2029)
             {
                 return false;

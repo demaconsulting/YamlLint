@@ -128,7 +128,8 @@ internal static partial class YamlDataModel
     /// <returns>The root node of every document.</returns>
     private static IEnumerable<Node> ReadDocuments(string text)
     {
-        var parser = new Parser(new StringReader(text));
+        using var reader = new StringReader(text);
+        var parser = new Parser(reader);
         var anchors = new Dictionary<string, Node>(StringComparer.Ordinal);
         var open = new Stack<Node>();
         Node? root = null;

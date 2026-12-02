@@ -66,7 +66,7 @@ internal static class RuleFixing
     public static IFixableRule Create(RuleDescriptor descriptor, params (string Name, OptionValue Value)[] options)
     {
         var creation = descriptor.Create(options.ToDictionary(o => o.Name, o => o.Value));
-        return Assert.IsAssignableFrom<IFixableRule>(creation.Rule);
+        return Assert.IsType<IFixableRule>(creation.Rule, exactMatch: false);
     }
 
     /// <summary>

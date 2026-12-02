@@ -200,16 +200,14 @@ public class SelfTestSubsystemTests
             }
 
             // Act: run validation with JUnit XML output
-            using (var junitContext = Context.Create(junitArgs))
-            {
-                Validation.Run(junitContext);
+            using var junitContext = Context.Create(junitArgs);
+            Validation.Run(junitContext);
 
-                // Assert: verify validation completed and JUnit XML result file was generated with standard format
-                Assert.True(junitContext.Validate, "Context should have validate flag set for JUnit run");
-                Assert.Equal(0, junitContext.ExitCode);
-                Assert.True(File.Exists(junitFile), "JUnit file should be generated");
-                ResultsFileAssert.AssertJUnit(junitFile);
-            }
+            // Assert: verify validation completed and JUnit XML result file was generated with standard format
+            Assert.True(junitContext.Validate, "Context should have validate flag set for JUnit run");
+            Assert.Equal(0, junitContext.ExitCode);
+            Assert.True(File.Exists(junitFile), "JUnit file should be generated");
+            ResultsFileAssert.AssertJUnit(junitFile);
         }
         finally
         {

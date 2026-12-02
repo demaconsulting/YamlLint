@@ -162,7 +162,7 @@ internal sealed class CommasRule : IFixableRule
                 // A trailing comma that touches the closing token cannot be satisfied together with the rules for
                 // braces and brackets (one wants a space after it, the other forbids it), so the fix removes the
                 // comma, which does not change what the collection loads to
-                var closes = next is not null && next.Kind is TokenKind.FlowSequenceEnd or TokenKind.FlowMappingEnd;
+                var closes = next?.Kind is TokenKind.FlowSequenceEnd or TokenKind.FlowMappingEnd;
                 yield return closes && after.Value.IsFixable && after.Value.Finding.Message.StartsWith("too few", StringComparison.Ordinal)
                     ? RuleFix.Of(after.Value.Finding, TextEdit.Delete(token.Start.Index, token.End.Index))
                     : after.Value;

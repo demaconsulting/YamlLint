@@ -465,7 +465,7 @@ public class HelpCommandTests
 
         // Act: ask for a topic that does not exist
         var answered = command.TryRun(["help", wrong], out var exitCode);
-        var text = output.ToString() + error.ToString();
+        var text = $"{output}{error}";
         var suggestions = Regex.Matches(text, "Did you mean '([^']+)'").Select(match => match.Groups[1].Value).ToList();
 
         // Assert: the command answered with a failure, there is a suggestion, and each suggestion prints a card

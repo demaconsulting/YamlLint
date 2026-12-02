@@ -246,7 +246,7 @@ public class SettingsLocatorTests
 
         // Act: try to change the list through every mutable interface it offers
         Assert.IsNotType<string[]>(SettingsLocator.FileNames);
-        var asList = Assert.IsAssignableFrom<IList<string>>(SettingsLocator.FileNames);
+        var asList = Assert.IsType<IList<string>>(SettingsLocator.FileNames, exactMatch: false);
         Assert.True(asList.IsReadOnly);
         Assert.Throws<NotSupportedException>(() => asList[0] = ".yamllint.yaml");
 

@@ -512,8 +512,8 @@ public class CliSubsystemTests
         // Assert: the command answered, failed with exit code 2, and suggested the fixing topic
         Assert.True(answered);
         Assert.Equal(2, exitCode);
-        Assert.Contains("Did you mean", output.ToString() + error.ToString());
-        Assert.Contains("fixing", output.ToString() + error.ToString());
+        Assert.Contains("Did you mean", $"{output}{error}");
+        Assert.Contains("fixing", $"{output}{error}");
     }
 
     /// <summary>

@@ -197,7 +197,8 @@ internal sealed class TokenStream
         var scanned = new List<Token>();
         failureIndex = 0;
         failureMessage = null;
-        var scanner = new Scanner(new StringReader(text), skipComments: false);
+        using var reader = new StringReader(text);
+        var scanner = new Scanner(reader, skipComments: false);
         try
         {
             while (scanner.MoveNext())

@@ -83,7 +83,7 @@ internal sealed class PairRunner
     /// <summary>
     ///     Serializes the progress lines.
     /// </summary>
-    private readonly object _progressLock = new();
+    private readonly Lock _progressLock = new();
 
     /// <summary>
     ///     Initializes a new instance of the <see cref="PairRunner"/> class.

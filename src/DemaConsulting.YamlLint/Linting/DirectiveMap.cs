@@ -189,7 +189,8 @@ internal sealed partial class DirectiveMap
         var comments = new List<(int Line, int Column)>();
         try
         {
-            var scanner = new Scanner(new StringReader(text), skipComments: false);
+            using var reader = new StringReader(text);
+            var scanner = new Scanner(reader, skipComments: false);
             while (scanner.MoveNext())
             {
                 // On some invalid input the scanner reports an error token and then keeps reporting error

@@ -395,9 +395,8 @@ internal sealed class LineWrapPlanner
     /// <returns>The first line of the scalar that ends before the comment on a line after it started; otherwise <paramref name="line"/>.</returns>
     private SourceLine FindEntryStart(SourceLine line, int commentStart)
     {
-        foreach (var index in _tokensByLine.GetValueOrDefault(line.Number) ?? [])
+        foreach (var token in (_tokensByLine.GetValueOrDefault(line.Number) ?? []).Select(index => _tokens[index]))
         {
-            var token = _tokens[index];
             if (token.Kind == TokenKind.Scalar
                 && token.Start.Line < line.Number
                 && token.End.Line == line.Number
@@ -933,7 +932,8 @@ internal sealed class LineWrapPlanner
             _scalarValues = [];
             try
             {
-                var parser = new Parser(new StringReader(_document.Text));
+                using var reader = new StringReader(_document.Text);
+                var parser = new Parser(reader);
                 while (parser.MoveNext())
                 {
                     if (parser.Current is Scalar scalar)

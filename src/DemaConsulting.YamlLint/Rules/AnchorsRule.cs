@@ -220,9 +220,8 @@ internal sealed class AnchorsRule : IFixableRule
     {
         var anchor = stream.Tokens[map.Anchors[declaration].TokenIndex];
         var edits = new List<TextEdit> { TextEdit.Replace(anchor.Start.Index, anchor.End.Index, "&" + name) };
-        foreach (var alias in map.Aliases.Where(a => a.DeclarationIndex == declaration))
+        foreach (var token in map.Aliases.Where(a => a.DeclarationIndex == declaration).Select(a => stream.Tokens[a.TokenIndex]))
         {
-            var token = stream.Tokens[alias.TokenIndex];
             edits.Add(TextEdit.Replace(token.Start.Index, token.End.Index, "*" + name));
         }
 

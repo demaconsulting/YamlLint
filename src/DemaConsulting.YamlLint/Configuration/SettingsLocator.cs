@@ -84,13 +84,10 @@ public static class SettingsLocator
 
         while (directory is not null)
         {
-            foreach (var name in Names)
+            var found = Names.Select(name => Path.Combine(directory, name)).FirstOrDefault(File.Exists);
+            if (found is not null)
             {
-                var candidate = Path.Combine(directory, name);
-                if (File.Exists(candidate))
-                {
-                    return candidate;
-                }
+                return found;
             }
 
             directory = Path.GetDirectoryName(directory);

@@ -46,7 +46,8 @@ public class YamlDotNetTests
     /// <returns>The events in stream order.</returns>
     private static List<ParsingEvent> ReadEvents(string yaml)
     {
-        var parser = new Parser(new StringReader(yaml));
+        using var reader = new StringReader(yaml);
+        var parser = new Parser(reader);
         var events = new List<ParsingEvent>();
         while (parser.MoveNext())
         {
@@ -72,7 +73,8 @@ public class YamlDotNetTests
     /// <returns>The tokens read in stream order.</returns>
     private static List<Token> ReadTokens(string yaml, out Exception? failure)
     {
-        var scanner = new Scanner(new StringReader(yaml), skipComments: false);
+        using var reader = new StringReader(yaml);
+        var scanner = new Scanner(reader, skipComments: false);
         var tokens = new List<Token>();
         failure = null;
         try
@@ -98,7 +100,8 @@ public class YamlDotNetTests
     private static YamlMappingNode LoadRootMapping(string yaml)
     {
         var stream = new YamlStream();
-        stream.Load(new StringReader(yaml));
+        using var reader = new StringReader(yaml);
+        stream.Load(reader);
         return Assert.IsType<YamlMappingNode>(stream.Documents[0].RootNode);
     }
 
@@ -360,7 +363,8 @@ public class YamlDotNetTests
     {
         // Arrange: a plain scalar on one line followed by a mapping key on the next
         const string yaml = "# first\nword\nkey: value\n";
-        var scanner = new Scanner(new StringReader(yaml), skipComments: false);
+        using var reader = new StringReader(yaml);
+        var scanner = new Scanner(reader, skipComments: false);
         var tokens = new List<Token>();
 
         // Act: read a bounded number of tokens, far more than the text can hold
@@ -430,9 +434,10 @@ public class YamlDotNetTests
         // Arrange: the same key twice
         const string yaml = "a: 1\nb: 2\na: 3\n";
         var stream = new YamlStream();
+        using var reader = new StringReader(yaml);
 
         // Act: load the node model
-        var exception = Assert.ThrowsAny<YamlException>(() => stream.Load(new StringReader(yaml)));
+        var exception = Assert.ThrowsAny<YamlException>(() => stream.Load(reader));
 
         // Assert: the position is the second occurrence of the key (line 3, column 1)
         Assert.Equal((3L, 1L), (exception.Start.Line, exception.Start.Column));
@@ -449,9 +454,10 @@ public class YamlDotNetTests
     {
         // Arrange: the stream is supplied by the data
         var stream = new YamlStream();
+        using var reader = new StringReader(yaml);
 
         // Act: load the node model
-        stream.Load(new StringReader(yaml));
+        stream.Load(reader);
 
         // Assert: no document is present
         Assert.Empty(stream.Documents);
@@ -583,7 +589,8 @@ public class YamlDotNetTests
     /// <returns>The tokens in stream order, including error tokens; an exception ends the list.</returns>
     private static List<Token> ReadTokensBounded(string yaml)
     {
-        var scanner = new Scanner(new StringReader(yaml), skipComments: false);
+        using var reader = new StringReader(yaml);
+        var scanner = new Scanner(reader, skipComments: false);
         var tokens = new List<Token>();
         try
         {
