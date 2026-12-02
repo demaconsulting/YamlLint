@@ -1070,6 +1070,7 @@ sections:
               on, or repeat, those of another.
             tests:
               - RulesSubsystem_ImplementedRules_SingleViolation_OnlyThatRuleReports
+              - RulesSubsystem_FloatValuesRule_OptionEnabledSingleViolation_OnlyThatRuleReports
 
           - id: YamlLint-Rules-RuleOptions
             title: >-
