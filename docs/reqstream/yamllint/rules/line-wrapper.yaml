@@ -402,7 +402,8 @@ sections:
               - id: YamlLint-LineWrapper-ScalarFixRewrites
                 title: >-
                   The LineWrapper shall replace the edits of a rule for a scalar that spans lines by the rewrite of the
-                  scalar as a double-quoted scalar when the edits would change its value, plan that rewrite once for each
+                  scalar as a double-quoted scalar when the edits would change its value, plan that rewrite once for
+                  each
                   scalar, write the text that follows the scalar with the last edit, and keep the lines within the
                   limit that the context gives.
                 justification: |

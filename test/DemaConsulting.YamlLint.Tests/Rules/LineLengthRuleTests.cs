@@ -795,7 +795,7 @@ public class LineLengthRuleTests
     [InlineData("- key: |\n    aaa bbb ccc ddd eee fff ggg hhh iii\n  other: 1\n", "- key: \"aaa bbb \\\n    ccc ddd eee \\\n    fff ggg hhh \\\n    iii\\n\"\n  other: 1\n")]
     [InlineData("a: |\r\n  aaa bbb ccc ddd eee fff ggg hhh iii\r\nb: 1\r\n", "a: \"aaa bbb ccc \\\r\n  ddd eee fff ggg \\\r\n  hhh iii\\n\"\r\nb: 1\r\n")]
     [InlineData("a: |\n  aaa bbb ccc ddd eee fff ggg hhh iii\n  jjj kkk lll mmm nnn ooo ppp qqq rrr\n", "a: \"aaa bbb ccc \\\n  ddd eee fff ggg \\\n  hhh iii\\n\\\n  jjj kkk lll mmm \\\n  nnn ooo ppp qqq \\\n  rrr\\n\"\n")]
-    [InlineData("averylongkeynamexxx: |\n  aaa bbb ccc ddd eee fff\n", "averylongkeynamexxx:\n  \"aaa bbb ccc \\\n  ddd eee fff\\n\"\n")]
+    [InlineData("a long key name: |\n  aaa bbb ccc ddd eee fff\n", "a long key name:\n  \"aaa bbb ccc \\\n  ddd eee fff\\n\"\n")]
     public void LineLengthRule_Fix_LiteralScalar_IsRewrittenAsDoubleQuotedScalar(string text, string expected)
     {
         // Arrange: a literal scalar whose content is longer than the limit of 20
@@ -812,9 +812,9 @@ public class LineLengthRuleTests
     ///     breaks, so that the key is the same.
     /// </summary>
     [Theory]
-    [InlineData("averyveryverylongkeynamethatiswaytoolongforline: 1\n", "? \"averyveryverylon\\\n  gkeynamethatisway\\\n  toolongforline\"\n: 1\n")]
-    [InlineData("a:\n  averyveryverylongkeyname: |\n    text\n", "a:\n  ? \"averyveryveryl\\\n    ongkeyname\"\n  : |\n    text\n")]
-    [InlineData("averyveryverylongkeyname: aaa bbb ccc\r\n", "? \"averyveryverylon\\\r\n  gkeyname\"\r\n: aaa bbb ccc\r\n")]
+    [InlineData("the key of this mapping is rather long: 1\n", "? \"the key of \\\n  this mapping is \\\n  rather long\"\n: 1\n")]
+    [InlineData("a:\n  the key of this mapping: |\n    text\n", "a:\n  ? \"the key of \\\n    this mapping\"\n  : |\n    text\n")]
+    [InlineData("the key of this mapping: aaa bbb ccc\r\n", "? \"the key of \\\r\n  this mapping\"\r\n: aaa bbb ccc\r\n")]
     public void LineLengthRule_Fix_LongKey_BecomesExplicitQuotedKey(string text, string expected)
     {
         // Arrange: a key that is longer than the limit of 20

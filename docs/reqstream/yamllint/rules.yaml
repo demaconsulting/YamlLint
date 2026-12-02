@@ -1314,6 +1314,7 @@ sections:
               - YamlLint-LineWrapper-CommentLeftAlone
               - YamlLint-LineWrapper-CommentUrl
               - YamlLint-LineWrapper-CommentList
+              - YamlLint-LineWrapper-CommentListUrl
               - YamlLint-LineWrapper-CommentCode
               - YamlLint-LineWrapper-CommentLongWord
               - YamlLint-LineWrapper-CommentBorder
@@ -1335,6 +1336,7 @@ sections:
               - YamlLint-LineWrapper-QuotedWriterWidth
               - YamlLint-LineWrapper-OnlyLongLines
               - YamlLint-LineWrapper-Unbreakable
+              - YamlLint-LineWrapper-LongKey
               - YamlLint-LineWrapper-ScalarAt
               - YamlLint-LineWrapper-ScalarFixKeepsValue
               - YamlLint-LineWrapper-ScalarFixRewrites

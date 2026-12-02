@@ -105,7 +105,8 @@ sections:
               - id: YamlLint-TrailingSpacesRule-FixBlockScalar
                 title: >-
                   The TrailingSpacesRule shall write a block scalar as a double-quoted scalar with the same value, one
-                  line of the text on each line of the scalar, when a line of its content has trailing whitespace that is
+                  line of the text on each line of the scalar, when a line of its content has trailing whitespace that
+                  is
                   part of the value, and shall delete the whitespace of an empty line of the scalar, and of the header
                   line, without rewriting it.
                 justification: |
