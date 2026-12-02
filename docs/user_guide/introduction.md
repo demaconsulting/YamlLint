@@ -171,10 +171,10 @@ These rules have a fix (the help card of each rule says exactly what is left):
 
 | Rule | Fixable | What the fix does |
 | --- | --- | --- |
-| `trailing-spaces` | partial | Removes the trailing whitespace; not inside block scalars, where it is the value |
+| `trailing-spaces` | yes | Removes the trailing whitespace; in a block scalar the scalar is rewritten with the same value |
 | `new-line-at-end-of-file` | yes | Adds the line break that the file already uses |
 | `new-lines` | yes | Gives every line the expected terminator |
-| `empty-lines` | partial | Removes surplus blank lines; not where they are part of a scalar |
+| `empty-lines` | yes | Removes surplus blank lines; in a multi-line scalar the scalar is rewritten with the same value |
 | `document-start`, `document-end` | partial | Adds or removes the marker; a marker that separates two documents stays |
 | `colons`, `commas`, `hyphens` | yes | Sets the gaps to the allowed spaces; nested blocks and commas move along |
 | `braces`, `brackets` | partial | Sets the spaces inside; a forbidden collection is not rewritten |
@@ -197,8 +197,15 @@ and a value that does not fit behind its key moves to the next line. A flow coll
 comment behind content moves to a line of its own above it. When none of these makes the lines fit (a word longer than
 the limit, when the rule does not accept long words, or a literal block scalar), the value is rewritten as a
 double-quoted scalar with escaped line continuations. A key that is too long becomes an explicit key with a
-double-quoted scalar, and a list item in a comment that is one long URL puts the URL on a line of its own. An alias, an
-anchor, a tag, and a number that is too long stay.
+double-quoted scalar, the header of a block scalar that does not fit behind its key moves to the line below it, and a
+list item in a comment that is one long URL puts the URL on a line of its own. An alias, an anchor, a tag, and a number
+that is too long stay.
+
+What stays after `--fix` is limited to YAML that does not parse, and to a few rare forms where the only fix would change
+what a loader reads: a document marker `---` that would add a document to a file of only `...` markers, a space before a
+colon after a tag with no key (`!!null : a`), the empty key of `{ : }`, the odd indentation of tabs or of the explicit
+key forms `? a` and `: b` that follow each other, `.nan` and `.inf` that `float-values` forbids, a double-quoted string
+with an escape that single quotes cannot hold, and an alias that is not declared.
 
 Fixing is the same engine for the library: `YamlFixer.FixText` and `YamlFixer.FixFilesAsync` in the
 `DemaConsulting.YamlLint.Fixing` namespace give a `FixedFile` or a `FixResult` with the applied and refused fixes and

@@ -63,9 +63,8 @@ N/A - standard test environment.
 - The options that cannot be used together are reported by name through the catalog, a list of patterns is accepted
   as an option, and a string that loads the same without quotes is reported as redundantly quoted while a string that
   needs its quotes is not.
-- The rule `indentation` has no fix yet and states no fixability, and the catalog reports none; the other rules that
-  report problems state `Full` or `Partial` and implement the fix contract, with the fix of each problem or without one
-  where no spelling keeps the data.
+- Every rule that reports problems states `Full` or `Partial` and implements the fix contract, with the fix of each
+  problem or without one where no spelling keeps the data.
 
 ### Test Scenarios
 

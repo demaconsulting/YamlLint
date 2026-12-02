@@ -248,9 +248,9 @@ disabled, ignored for the file, or switched off by a `# yamllint` directive does
 
 | Rule | Fixable | What is fixed, and what is left |
 | --- | --- | --- |
-| `trailing-spaces` | partial | Trailing whitespace is removed, except inside block scalars (it is their value) |
+| `trailing-spaces` | yes | Trailing whitespace is removed; in a block scalar the scalar is rewritten with the same value |
 | `new-line-at-end-of-file`, `new-lines` | yes | The line break is added; every line gets the expected terminator |
-| `empty-lines` | partial | Surplus blank lines are removed, except where they are part of a scalar |
+| `empty-lines` | yes | Surplus blank lines are removed; in a multi-line scalar the scalar is rewritten with the same value |
 | `document-start`, `document-end` | partial | Markers are added or removed; a marker that separates documents stays |
 | `colons`, `commas`, `hyphens` | yes | Gaps are set to the allowed number of spaces; nested blocks move with a hyphen |
 | `braces`, `brackets` | partial | Spaces inside are fixed; `forbid` findings are left |

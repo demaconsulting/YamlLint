@@ -77,14 +77,15 @@ namespace DemaConsulting.YamlLint.Rules;
 ///     <para>
 ///         <b>Fixability.</b> <c>RuleCatalog.GetFixability</c> tells how much of what a rule reports the fixer (see
 ///         <c>DemaConsulting.YamlLint.Fixing</c>) can fix, as a <c>RuleFixability</c>: <c>Full</c> for
-///         <c>new-line-at-end-of-file</c>, <c>new-lines</c>, <c>colons</c>, <c>commas</c>, <c>hyphens</c>,
-///         <c>comments</c>, and <c>comments-indentation</c>; <c>Partial</c> for <c>trailing-spaces</c> (not inside block
-///         scalars), <c>empty-lines</c> (not inside scalars), <c>document-start</c> and <c>document-end</c> (not a
-///         marker that separates documents), <c>braces</c> and <c>brackets</c> (not a forbidden collection), and
-///         <c>line-length</c> (not a key that is too long, an alias, or a comment that is a list, a URL, a directive,
-///         or commented-out YAML); and <c>None</c> for the other 9 rules (<c>anchors</c>, <c>empty-values</c>,
-///         <c>float-values</c>, <c>indentation</c>, <c>key-duplicates</c>, <c>key-ordering</c>, <c>octal-values</c>,
-///         <c>quoted-strings</c>, and <c>truthy</c>), which are not fixed yet. The help card of each rule says the same as <c>Fixable: yes</c>, <c>partial</c>, or <c>no</c>.
+///         <c>trailing-spaces</c>, <c>new-line-at-end-of-file</c>, <c>new-lines</c>, <c>empty-lines</c>,
+///         <c>colons</c>, <c>commas</c>, <c>hyphens</c>, <c>comments</c>, <c>comments-indentation</c>, and
+///         <c>truthy</c>; and <c>Partial</c> for the other 13 rules: <c>document-start</c> and <c>document-end</c> (not a
+///         marker that separates documents), <c>braces</c> and <c>brackets</c> (not a forbidden collection),
+///         <c>indentation</c> (not the lines of a block scalar that differ in indentation), <c>line-length</c> (not an
+///         alias, an anchor, a tag, or a directive), <c>octal-values</c>, <c>float-values</c>, <c>empty-values</c>,
+///         <c>key-duplicates</c>, <c>key-ordering</c>, <c>quoted-strings</c>, and <c>anchors</c> (not the cases in which
+///         loaders disagree or the value would change). No rule is <c>None</c>: only YAML that does not parse is
+///         never fixed. The help card of each rule says the same as <c>Fixable: yes</c> or <c>partial</c>.
 ///     </para>
 ///     <para>
 ///         <b>Valid option values.</b> Every option of an implemented rule is checked when settings are loaded or when
