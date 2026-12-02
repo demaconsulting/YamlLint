@@ -438,9 +438,9 @@ public class EmptyLinesRuleTests
     /// </summary>
     [Theory]
     [InlineData("a: 1\n\n\n\nb: 2\n", 4, 3, 7, 8)]
-    [InlineData("a\n\n\n\n\n\nb\n", 6, 5, 4, 7)]
-    [InlineData("a\r\n\r\n\r\n\r\nb\r\n", 4, 3, 7, 9)]
-    [InlineData("a\r\n\r\n\r\n\r\n\r\n\r\nb\r\n", 6, 5, 7, 13)]
+    [InlineData("a: 1\n\n\n\n\n\nb: 2\n", 6, 5, 7, 10)]
+    [InlineData("a: 1\r\n\r\n\r\n\r\nb: 2\r\n", 4, 3, 10, 12)]
+    [InlineData("a: 1\r\n\r\n\r\n\r\n\r\n\r\nb: 2\r\n", 6, 5, 10, 16)]
     public void EmptyLinesRule_Analyze_RunTooLong_DeletesTheSurplusTerminatorsAtTheEnd(string text, int line, int count, int start, int end)
     {
         // Arrange: a run of blank lines in the middle of a document, longer than the default maximum of two
@@ -458,14 +458,14 @@ public class EmptyLinesRuleTests
     ///     leaves exactly the limit.
     /// </summary>
     [Theory]
-    [InlineData(0, 0, "a\nb\n", false)]
-    [InlineData(0, 1, "a\n\nb\n", true)]
-    [InlineData(1, 1, "a\n\nb\n", false)]
-    [InlineData(1, 2, "a\n\n\nb\n", true)]
-    [InlineData(2, 2, "a\n\n\nb\n", false)]
-    [InlineData(2, 3, "a\n\n\n\nb\n", true)]
-    [InlineData(5, 5, "a\n\n\n\n\n\nb\n", false)]
-    [InlineData(5, 6, "a\n\n\n\n\n\n\nb\n", true)]
+    [InlineData(0, 0, "a: 1\nb: 2\n", false)]
+    [InlineData(0, 1, "a: 1\n\nb: 2\n", true)]
+    [InlineData(1, 1, "a: 1\n\nb: 2\n", false)]
+    [InlineData(1, 2, "a: 1\n\n\nb: 2\n", true)]
+    [InlineData(2, 2, "a: 1\n\n\nb: 2\n", false)]
+    [InlineData(2, 3, "a: 1\n\n\n\nb: 2\n", true)]
+    [InlineData(5, 5, "a: 1\n\n\n\n\n\nb: 2\n", false)]
+    [InlineData(5, 6, "a: 1\n\n\n\n\n\n\nb: 2\n", true)]
     public void EmptyLinesRule_Analyze_MaxBoundary_LeavesExactlyTheLimit(int max, int blanks, string text, bool expectFix)
     {
         // Arrange: a run of the given number of blank lines in the middle of a document
@@ -476,7 +476,7 @@ public class EmptyLinesRuleTests
 
         // Assert: nothing at the limit; above it the run is cut to the limit
         Assert.Equal(expectFix, fixes.Count == 1);
-        Assert.Equal("a\n" + new string('\n', Math.Min(blanks, max)) + "b\n", RuleFixing.Apply(text, fixes));
+        Assert.Equal("a: 1\n" + new string('\n', Math.Min(blanks, max)) + "b: 2\n", RuleFixing.Apply(text, fixes));
     }
 
     /// <summary>
@@ -572,13 +572,13 @@ public class EmptyLinesRuleTests
     public void EmptyLinesRule_Analyze_MixedTerminatorsInRun_AreCutFromTheEnd()
     {
         // Arrange: a run of three blank lines with a line feed, a pair, and a line feed
-        const string text = "a\r\n\n\r\n\nb\r\n";
+        const string text = "a: 1\r\n\n\r\n\nb: 2\r\n";
 
         // Act: analyze with the defaults
         var fixes = Analyze(text);
 
         // Assert: the terminator of the last blank line goes
-        Assert.Equal("a\r\n\n\r\nb\r\n", RuleFixing.Apply(text, fixes));
+        Assert.Equal("a: 1\r\n\n\r\nb: 2\r\n", RuleFixing.Apply(text, fixes));
     }
 
     /// <summary>
@@ -612,7 +612,7 @@ public class EmptyLinesRuleTests
         // Act and assert: phase, relaxation, and the named null arguments
         Assert.Equal(FixPhase.Layout, rule.Phase);
         Assert.Equal(DataRelaxation.None, rule.Relaxation);
-        Assert.Equal(RuleFixability.Partial, EmptyLinesRule.Descriptor.Fixability);
+        Assert.Equal(RuleFixability.Full, EmptyLinesRule.Descriptor.Fixability);
         Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!, FixContext.Default)).ParamName);
         Assert.Equal("context", Assert.Throws<ArgumentNullException>(() => rule.Analyze(document, null!)).ParamName);
     }
@@ -660,28 +660,26 @@ public class EmptyLinesRuleTests
     }
 
     /// <summary>
-    ///     Validates that blank lines that are part of a scalar are refused by the guard, because deleting them
-    ///     would change the data, and that the problem remains.
+    ///     Validates that blank lines that are part of the value of a scalar are fixed by writing the scalar as a
+    ///     double-quoted scalar that has the same value and no blank lines.
     /// </summary>
     [Theory]
-    [InlineData("a: |\n  x\n\n\n\n  y\nb: 1\n")]
-    [InlineData("a: >\n  x\n\n\n\n  y\nb: 1\n")]
-    [InlineData("a: \"x\n\n\n\n  y\"\n")]
-    [InlineData("a: 'x\n\n\n\n  y'\n")]
-    [InlineData("a: x\n\n\n\n  y\n")]
-    [InlineData("a: |+\n  x\n\n\n\n")]
-    public void EmptyLinesRule_Fix_BlankLinesInsideScalar_AreRefusedAndStay(string text)
+    [InlineData("a: |\n  x\n\n\n\n  y\nb: 1\n", "a: \"x\\n\\\n  \\n\\\n  \\n\\\n  \\n\\\n  y\\n\"\nb: 1\n")]
+    [InlineData("a: >\n  x\n\n\n\n  y\nb: 1\n", "a: \"x\\n\\\n  \\n\\\n  \\n\\\n  y\\n\"\nb: 1\n")]
+    [InlineData("a: 'x\n\n\n\n  y'\n", "a: \"x\\n\\\n  \\n\\\n  \\n\\\n  y\"\n")]
+    [InlineData("a: x\n\n\n\n  y\n", "a: \"x\\n\\\n  \\n\\\n  \\n\\\n  y\"\n")]
+    [InlineData("a: |+\n  x\n\n\n\n", "a: \"x\\n\\\n  \\n\\\n  \\n\\\n  \\n\"\n")]
+    public void EmptyLinesRule_Fix_BlankLinesInsideScalar_AreWrittenAsEscapes(string text, string expected)
     {
         // Arrange: a run of three blank lines that is part of the value of a scalar
 
         // Act: fix with only this rule enabled (the shared checks verify that the data is unchanged)
         var fixedFile = FixSupport.FixOnly(text, "empty-lines");
 
-        // Assert: the text stays, one fix was refused, and the problem is still reported
-        Assert.Equal(text, fixedFile.FixedText);
-        var refused = Assert.Single(fixedFile.RefusedFixes);
-        Assert.Equal("empty-lines", refused.RuleId);
-        Assert.Equal("empty-lines", Assert.Single(fixedFile.RemainingProblems).RuleId);
+        // Assert: the scalar is written with escapes, nothing was refused, and nothing remains
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RefusedFixes);
+        Assert.Empty(fixedFile.RemainingProblems);
     }
 
     /// <summary>

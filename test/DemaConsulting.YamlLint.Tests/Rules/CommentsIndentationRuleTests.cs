@@ -476,7 +476,7 @@ public class CommentsIndentationRuleTests
     }
 
     /// <summary>
-    ///     Validates that consecutive comments are fixed to the indentation of the first of them, in the end.
+    ///     Validates that consecutive comments are fixed to the indentation of the first of them in one pass.
     /// </summary>
     [Fact]
     public void CommentsIndentationRule_Analyze_ConsecutiveComments_FollowTheFirstOne()
@@ -487,10 +487,46 @@ public class CommentsIndentationRuleTests
         // Act: analyze
         var fixes = Analyze(text);
 
-        // Assert: both are reported, the first moves to the next content, the second is judged against the
-        // first as it was written
+        // Assert: both are reported, and both are fixed at once: the first moves to the next content, the second
+        // follows where the first goes
         Assert.Equal([3, 4], fixes.Select(f => f.Finding.Line));
-        Assert.Equal("a:\n  b: 1\n# c1\n # c2\nc: 2\n", RuleFixing.Apply(text, fixes));
+        Assert.Equal("a:\n  b: 1\n# c1\n# c2\nc: 2\n", RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates that the comments after a comment that moves move with it, although they are not reported
+    ///     themselves, and that the move is part of the fix of the first comment.
+    /// </summary>
+    [Fact]
+    public void CommentsIndentationRule_Analyze_CommentsThatFollowAMovedComment_MoveWithIt()
+    {
+        // Arrange: three comments with the same wrong indentation
+        const string text = "a:\n  b: 1\n # c1\n # c2\n # c3\nc: 2\n";
+
+        // Act: analyze
+        var fixes = Analyze(text);
+
+        // Assert: only the first is reported, and its fix moves all three
+        Assert.Equal([3], fixes.Select(f => f.Finding.Line));
+        Assert.Equal("a:\n  b: 1\n# c1\n# c2\n# c3\nc: 2\n", RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates that a reported comment that is already where the comment before it goes has a fix that
+    ///     changes nothing.
+    /// </summary>
+    [Fact]
+    public void CommentsIndentationRule_Analyze_CommentAlreadyWhereTheFirstGoes_IsReportedAndStays()
+    {
+        // Arrange: the first comment is nearer to the content before it, the second is already there
+        const string text = "a:\n  b:\n    c: 1\n   # c1\n    # c2\nd: 2\n";
+
+        // Act: analyze
+        var fixes = Analyze(text);
+
+        // Assert: both are reported, and the text after the fixes has them both at the content before
+        Assert.Equal([4, 5], fixes.Select(f => f.Finding.Line));
+        Assert.Equal("a:\n  b:\n    c: 1\n    # c1\n    # c2\nd: 2\n", RuleFixing.Apply(text, fixes));
     }
 
     /// <summary>

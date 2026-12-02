@@ -802,6 +802,43 @@ public class CommasRuleTests
     }
 
     /// <summary>
+    ///     Validates that a comma that touches the closing bracket or brace is deleted by its fix, which does not
+    ///     change what the collection loads to, instead of getting a space that the rules for braces and brackets
+    ///     would not accept.
+    /// </summary>
+    [Theory]
+    [InlineData("[a, b,]\n", 5, 6)]
+    [InlineData("{a: 1,}\n", 5, 6)]
+    [InlineData("a: [x, y,]\n", 8, 9)]
+    public void CommasRule_Analyze_TrailingCommaBeforeClosingToken_IsDeleted(string text, int start, int end)
+    {
+        // Arrange: a collection whose last comma is directly followed by the closing token
+
+        // Act: analyze with the defaults
+        var fix = Assert.Single(Analyze(text));
+
+        // Assert: the finding is too few spaces after the comma, and the edit deletes the comma
+        Assert.Equal("too few spaces after comma", fix.Finding.Message);
+        Assert.Equal([TextEdit.Delete(start, end)], fix.Edits);
+    }
+
+    /// <summary>
+    ///     Validates that a comma that is not trailing gets the missing space as before.
+    /// </summary>
+    [Fact]
+    public void CommasRule_Analyze_CommaBeforeAnEntry_GetsTheMissingSpace()
+    {
+        // Arrange: a comma that is followed by an entry without a space
+        const string text = "[a,b]\n";
+
+        // Act: analyze with the defaults
+        var fix = Assert.Single(Analyze(text));
+
+        // Assert: the edit inserts the space by replacing the empty gap
+        Assert.Equal([TextEdit.Replace(3, 3, " ")], fix.Edits);
+    }
+
+    /// <summary>
     ///     Validates that the fix repairs the spacing around commas end to end.
     /// </summary>
     [Theory]
@@ -817,6 +854,11 @@ public class CommasRuleTests
     [InlineData("[a # first\n , b # second\n , c]\n", "[a, # first\n  b, # second\n  c]\n")]
     [InlineData("a: ['x ,y' ,z]\n", "a: ['x ,y', z]\n")]
     [InlineData("a: x ,y\n", "a: x ,y\n")]
+    [InlineData("a: [x, y,]\n", "a: [x, y]\n")]
+    [InlineData("a: {x: 1, y: 2,}\n", "a: {x: 1, y: 2}\n")]
+    [InlineData("a: [x ,y ,]\n", "a: [x, y]\n")]
+    [InlineData("a: [x, y,\n]\n", "a: [x, y,\n]\n")]
+    [InlineData("a: [x, y, ]\n", "a: [x, y, ]\n")]
     [InlineData("", "")]
     public void CommasRule_Fix_Spacing_IsRepaired(string text, string expected)
     {

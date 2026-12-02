@@ -29,7 +29,9 @@ method is called.
 `Analyze`. The edit appends the line terminator of the context at the end of the text: the terminator that the document
 already uses, or a line feed when it has none, so that a fix does not mix line endings. The fix is in the layout phase,
 needs no data relaxation, and the descriptor states the fixability full. When the text ends in a block scalar the final
-line break can be part of its value; the fixing engine checks the data and refuses a fix that would change it. A `null`
+line break can be part of its value; the fix is handed to a `ScalarTextFixer` (see *LineWrapper*), which keeps the
+insertion when it leaves the values of the scalars as they are, and otherwise writes the scalar as a double-quoted
+scalar with the same value followed by the terminator. A `null`
 document or context throws `ArgumentNullException` when the method is called.
 
 #### Error Handling

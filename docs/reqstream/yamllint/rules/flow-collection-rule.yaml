@@ -372,6 +372,18 @@ sections:
                   - FlowCollectionRule_Analyze_MultiLineCollection_IsFixedOnlyWhereTheTokensShareALine
                   - FlowCollectionRule_Analyze_OtherKindInside_IsNotTouched
 
+              - id: YamlLint-FlowCollectionRule-FixTrailingComma
+                title: >-
+                  The FlowCollectionRule shall remove a trailing comma together with the spaces between it and the closing
+                  token when the spaces are too many, and keep the comma when the allowed number of spaces is not zero.
+                justification: |
+                  The rule for commas asks for a space after a comma, so leaving the comma would make the two fixes undo
+                  each other; removing it keeps the data of the collection.
+                tests:
+                  - FlowCollectionRule_Fix_SpacesBehindTrailingComma_RemoveTheCommaToo
+                  - FlowCollectionRule_Fix_OneSpaceInsideAllowed_KeepsTheTrailingComma
+                  - FlowCollectionRule_Fix_TooManySpacesBehindTrailingCommaWithOneAllowed_KeepsOneSpaceAndTheComma
+
               - id: YamlLint-FlowCollectionRule-FixContract
                 title: >-
                   The FlowCollectionRule shall apply its fixes in the layout phase without a data relaxation, and shall

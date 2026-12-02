@@ -368,8 +368,8 @@ public class RuleCatalogTests
     ///     Validates the fixability of every implemented rule that can fix problems, by identifier.
     /// </summary>
     [Theory]
-    [InlineData("trailing-spaces", RuleFixability.Partial)]
-    [InlineData("empty-lines", RuleFixability.Partial)]
+    [InlineData("trailing-spaces", RuleFixability.Full)]
+    [InlineData("empty-lines", RuleFixability.Full)]
     [InlineData("document-start", RuleFixability.Partial)]
     [InlineData("document-end", RuleFixability.Partial)]
     [InlineData("braces", RuleFixability.Partial)]

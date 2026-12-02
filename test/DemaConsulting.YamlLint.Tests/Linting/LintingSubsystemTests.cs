@@ -604,7 +604,7 @@ public class LintingSubsystemTests
         // Assert: only the first trailing space has a fix, and nothing in a text with a syntax error has one
         Assert.Multiple(
             () => Assert.Equal(
-                [("trailing-spaces", 1, true), ("braces", 2, false), ("trailing-spaces", 4, false)],
+                [("trailing-spaces", 1, true), ("braces", 2, false), ("trailing-spaces", 4, true)],
                 problems.Select(problem => (problem.RuleId, problem.Line, problem.Fixable))),
             () => Assert.Contains(invalidProblems, problem => problem.RuleId == "syntax"),
             () => Assert.All(invalidProblems, problem => Assert.False(problem.Fixable)));

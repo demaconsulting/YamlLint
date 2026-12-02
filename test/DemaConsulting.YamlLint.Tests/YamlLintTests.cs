@@ -1031,13 +1031,13 @@ public class YamlLintTests
         var settings = YamlLintSettings.Default.WithRule("truthy", RuleSettings.Disable());
         var fixedFile = YamlFixer.FixText(text, "a.yaml", settings);
 
-        // Assert: only the spacing changed, and the trailing space inside the block scalar is a problem that stays
-        var remaining = Assert.Single(fixedFile.RemainingProblems);
+        // Assert: only the spacing changed, and the block scalar with the trailing space was written as a quoted scalar
+        // that has the same text
         Assert.Multiple(
             () => Assert.Equal(
-                Yaml.Lines("---", "flag: yes", "mode: 010", "quoted: '010'", "base: &b {x: 1}", "copy: *b", "text: |", "  keep" + Yaml.Spaces(2), "  me"),
+                Yaml.Lines("---", "flag: yes", "mode: 010", "quoted: '010'", "base: &b {x: 1}", "copy: *b", "text: \"keep" + Yaml.Spaces(2) + "\\n\\", "  me\\n\""),
                 fixedFile.FixedText),
-            () => Assert.Equal(("trailing-spaces", 8, false), (remaining.RuleId, remaining.Line, remaining.Fixable)));
+            () => Assert.Empty(fixedFile.RemainingProblems));
     }
 
     /// <summary>
@@ -1187,7 +1187,7 @@ public class YamlLintTests
         // Assert: only the first trailing space can be fixed, and no problem of a text that does not parse can
         Assert.Multiple(
             () => Assert.Equal(
-                [("trailing-spaces", 1, true), ("braces", 2, false), ("trailing-spaces", 4, false)],
+                [("trailing-spaces", 1, true), ("braces", 2, false), ("trailing-spaces", 4, true)],
                 problems.Select(problem => (problem.RuleId, problem.Line, problem.Fixable))),
             () => Assert.NotEmpty(invalid),
             () => Assert.All(invalid, problem => Assert.False(problem.Fixable)));

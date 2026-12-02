@@ -148,20 +148,21 @@ sections:
 
               - id: YamlLint-EmptyLinesRule-FixScalars
                 title: >-
-                  The EmptyLinesRule shall leave the blank lines inside a block scalar or a multi-line quoted scalar
-                  alone, because they are data, and shall fix the blank lines after the scalar.
+                  The EmptyLinesRule shall write a block scalar, or a plain or quoted scalar that spans lines, as a
+                  double-quoted scalar with the same value when the blank lines of a run inside it are part of the
+                  value, and shall delete the blank lines after a scalar whose value does not include them.
                 justification: |
-                  A fix must not change what the file loads to, and in a scalar every blank line counts.
+                  A fix must not change what the file loads to, and in many scalars every blank line counts, so the only
+                  way to shorten the run is to spell the lines as escapes.
                 tests:
-                  - EmptyLinesRule_Fix_BlankLinesInsideScalar_AreRefusedAndStay
+                  - EmptyLinesRule_Fix_BlankLinesInsideScalar_AreWrittenAsEscapes
                   - EmptyLinesRule_Fix_BlankLinesBetweenBlockScalarAndNextKey_AreRemoved
 
               - id: YamlLint-EmptyLinesRule-FixFixability
                 title: >-
-                  The EmptyLinesRule shall state its fixability as partial.
+                  The EmptyLinesRule shall state its fixability as full.
                 justification: |
-                  A run of blank lines inside a scalar is left for the user, and the help of the rule and the problems
-                  that it reports say so.
+                  Every problem that the rule reports has a fix, and the help of the rule says so.
                 tests:
                   - EmptyLinesRule_Analyze_Contract_PhaseRelaxationAndNullArguments
 

@@ -102,6 +102,11 @@ internal sealed class LineLengthRule : IFixableRule
     /// <inheritdoc/>
     public string Id => "line-length";
 
+    /// <summary>
+    ///     Gets the longest allowed line, in code points.
+    /// </summary>
+    public int MaxLength => _max;
+
     /// <inheritdoc/>
     public FixPhase Phase => FixPhase.Wrapping;
 

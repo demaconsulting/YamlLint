@@ -615,16 +615,17 @@ public class DocumentLinterTests
     [Fact]
     public void DocumentLinter_Analyze_FindingWithoutFix_IsNotFixableAndHasNoPlannedFix()
     {
-        // Arrange: trailing spaces inside a block scalar, which are data and have no fix
-        var text = Yaml.Lines("a: |", "  keep" + Yaml.Spaces(2));
+        // Arrange: a flow mapping that the rule forbids, which cannot be fixed without rewriting it
+        var text = Yaml.Lines("a: {b: 1}");
+        var settings = new YamlLintSettings().WithRule("braces", RuleSettings.Enable(RuleLevel.Error, ("forbid", OptionValue.Boolean(true))));
 
         // Act: analyze
-        var analysis = AnalyzeText(text, Enabling("trailing-spaces"));
+        var analysis = AnalyzeText(text, settings);
 
         // Assert: the problem is reported, marked as not fixable, and there is no fix
         var problem = Assert.Single(analysis.Problems);
         Assert.Multiple(
-            () => Assert.Equal("trailing-spaces", problem.RuleId),
+            () => Assert.Equal("braces", problem.RuleId),
             () => Assert.False(problem.Fixable),
             () => Assert.Empty(analysis.Fixes));
     }

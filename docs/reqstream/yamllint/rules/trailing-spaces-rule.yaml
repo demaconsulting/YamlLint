@@ -104,22 +104,48 @@ sections:
 
               - id: YamlLint-TrailingSpacesRule-FixBlockScalar
                 title: >-
-                  The TrailingSpacesRule shall give no fix for a line that is content of a block scalar, because its
-                  spaces are data, and shall fix the header line of the scalar.
+                  The TrailingSpacesRule shall write a block scalar as a double-quoted scalar with the same value, one
+                  line of the text on each line of the scalar, when a line of its content has trailing whitespace that is
+                  part of the value, and shall delete the whitespace of an empty line of the scalar, and of the header
+                  line, without rewriting it.
                 justification: |
-                  A fix must not change what the file loads to, and in a block scalar every space counts.
+                  A fix must not change what the file loads to, and in a block scalar every space of a text line
+                  counts, so the only way to remove the trailing spaces from the file is to spell them as escapes.
                 tests:
-                  - TrailingSpacesRule_Analyze_BlockScalarContent_HasNoFix
-                  - TrailingSpacesRule_Analyze_BlankLineInsideBlockScalar_HasNoFixButLineAfterHasOne
+                  - TrailingSpacesRule_Analyze_BlockScalarContent_IsRewrittenAsQuotedScalar
+                  - TrailingSpacesRule_Analyze_SeveralLinesOfABlockScalar_KeepTheirLines
+                  - TrailingSpacesRule_Analyze_EmptyLineInsideBlockScalar_HasADeletionAsItsFix
+                  - TrailingSpacesRule_Analyze_BlankLineInsideBlockScalarWithContent_IsRewrittenAsQuotedScalar
                   - TrailingSpacesRule_Analyze_BlockScalarHeader_HasAFix
-                  - TrailingSpacesRule_Fix_BlockScalarContent_StaysAndRemainsAsUnfixableProblem
+                  - TrailingSpacesRule_Fix_BlockScalarContent_IsWrittenAsQuotedScalar
+                  - TrailingSpacesRule_Fix_BlockScalarContent_IsStable
+
+              - id: YamlLint-TrailingSpacesRule-FixBlockScalarComment
+                title: >-
+                  The TrailingSpacesRule shall keep the comment in the header of a block scalar that it writes as a
+                  double-quoted scalar, behind the quoted scalar, and keep the lines of the quoted scalar within the
+                  line length that the context gives.
+                justification: |
+                  The rewrite must not lose a comment, and must not create lines that the line-length rule reports.
+                tests:
+                  - TrailingSpacesRule_Analyze_BlockScalarWithHeaderComment_KeepsTheComment
+                  - TrailingSpacesRule_Analyze_BlockScalarWithLineLimit_WritesLinesWithinTheLimit
+
+              - id: YamlLint-TrailingSpacesRule-FixMultiLineScalar
+                title: >-
+                  The TrailingSpacesRule shall delete the trailing whitespace inside a plain or quoted scalar that spans
+                  lines when the value stays the same, and write the scalar as a double-quoted scalar when the
+                  whitespace is part of the value, such as an escaped tab.
+                justification: |
+                  The trailing whitespace of a folded line is dropped by a loader, but an escaped one is not.
+                tests:
+                  - TrailingSpacesRule_Analyze_MultiLineScalar_KeepsItsValue
 
               - id: YamlLint-TrailingSpacesRule-FixFixability
                 title: >-
-                  The TrailingSpacesRule shall state its fixability as partial.
+                  The TrailingSpacesRule shall state its fixability as full.
                 justification: |
-                  Some trailing whitespace, the content of block scalars, is left for the user, and the help of the rule
-                  and the problems that it reports say so.
+                  Every problem that the rule reports has a fix, and the help of the rule says so.
                 tests:
                   - TrailingSpacesRule_Analyze_Contract_PhaseRelaxationAndNullArguments
 

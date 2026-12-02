@@ -93,13 +93,28 @@ internal sealed class CommentsIndentationRule : IFixableRule
     ///     Finds the comments on lines of their own that are not indented like the content around them and the
     ///     edits that indent them.
     /// </summary>
+    /// <remarks>
+    ///     A comment that follows another comment has to be indented like that one, so moving a comment moves
+    ///     the comments that follow it in the same gap along with it: their edits belong to the fix of the
+    ///     comment that caused the move, and a comment that is only moved along has no finding of its own. This
+    ///     way the fixed text is clean after one pass, however long the run of comments is.
+    /// </remarks>
     /// <param name="document">The document.</param>
     /// <returns>The fixes in comment order.</returns>
-    private static IEnumerable<RuleFix> AnalyzeComments(SourceDocument document)
+    private static List<RuleFix> AnalyzeComments(SourceDocument document)
     {
         var stream = document.Tokens;
-        foreach (var comment in stream.Comments)
+        var comments = stream.Comments;
+
+        // The indentation that each comment has after the fixes
+        var finalIndent = new int[comments.Count];
+        var owners = new List<(RuleFinding Finding, List<TextEdit> Edits)>();
+        for (var i = 0; i < comments.Count; i++)
         {
+            var comment = comments[i];
+            var indent = comment.Start.Column - 1;
+            finalIndent[i] = indent;
+
             // A comment on the line of content is not checked, and neither is the first comment after a block
             // scalar, because the scalar can be indented as its author wants
             if (comment.IsInline || (comment.FollowsBlockScalar && comment.PreviousInGap < 0))
@@ -118,25 +133,50 @@ internal sealed class CommentsIndentationRule : IFixableRule
                 previous = next;
             }
 
-            // A comment that follows another comment of its own line has to be indented like that one
-            if (comment.PreviousInGap >= 0 && !stream.Comments[comment.PreviousInGap].IsInline)
+            // A comment that follows another comment of its own line has to be indented like that one: as it is
+            // for the finding, and as it will be after the fixes for the edit
+            var currentPrevious = previous;
+            if (comment.PreviousInGap >= 0 && !comments[comment.PreviousInGap].IsInline)
             {
-                previous = stream.Comments[comment.PreviousInGap].Start.Column - 1;
+                previous = comments[comment.PreviousInGap].Start.Column - 1;
+                currentPrevious = finalIndent[comment.PreviousInGap];
             }
 
-            var indent = comment.Start.Column - 1;
-            if (indent != previous && indent != next)
+            var isFinding = indent != previous && indent != next;
+            var needsMove = indent != currentPrevious && indent != next;
+            if (!isFinding && !needsMove)
             {
-                // The fix moves the comment to the nearer of the two accepted indentations, to the content after
-                // it when both are as near
-                var target = Math.Abs(indent - previous) < Math.Abs(indent - next) ? previous : next;
-                var line = document.Lines[comment.Start.Line - 1];
-                var finding = new RuleFinding(comment.Start.Line, comment.Start.Column, "comment not indented like content");
-                yield return RuleFix.Of(finding, TextEdit.Replace(line.StartIndex, comment.Start.Index, new string(' ', target)));
+                continue;
+            }
+
+            // The fix moves the comment to the nearer of the two accepted indentations, to the content after
+            // it when both are as near
+            var line = document.Lines[comment.Start.Line - 1];
+            TextEdit edit;
+            if (needsMove)
+            {
+                var target = Math.Abs(indent - currentPrevious) < Math.Abs(indent - next) ? currentPrevious : next;
+                finalIndent[i] = target;
+                edit = TextEdit.Replace(line.StartIndex, comment.Start.Index, new string(' ', target));
+            }
+            else
+            {
+                // The comment before it moves to where this one is, which settles the finding without a change
+                edit = TextEdit.Replace(line.StartIndex, comment.Start.Index, document.Text[line.StartIndex..comment.Start.Index]);
+            }
+
+            if (isFinding)
+            {
+                owners.Add((new RuleFinding(comment.Start.Line, comment.Start.Column, "comment not indented like content"), [edit]));
+            }
+            else
+            {
+                owners[^1].Edits.Add(edit);
             }
         }
-    }
 
+        return [.. owners.Select(owner => new RuleFix(owner.Finding, owner.Edits))];
+    }
     /// <summary>
     ///     Counts the spaces that start a line.
     /// </summary>

@@ -37,9 +37,10 @@ accepted. (5) Report when the count is larger than the limit.
 **Analyze(document, context)**: Yields one fix for each run that `Check` reports, which returns the findings of
 `Analyze`. The edit deletes the surplus line terminators from the end of the run (a carriage return and line feed counts
 as one), so that the allowed number of blank lines is left and the terminator of the line in front of the run stays. A
-run that is inside a block scalar or a multi-line quoted scalar has a fix too, but the blank lines are data there: the
-fixing engine finds that the data would change, refuses the fix, and the problem stays. The fixes are in the layout
-phase, need no data relaxation, and the descriptor states the fixability partial. A `null` document or context throws
+run that is inside a block scalar or a scalar that spans lines is handed to a `ScalarTextFixer` (see *LineWrapper*): the
+deletion is kept when it leaves the values of the scalars as they are (for instance the blank lines after a clipped
+block scalar), and otherwise the scalar is written as a double-quoted scalar with the same value, which has no blank
+lines. The fixes are in the layout phase, need no data relaxation, and the descriptor states the fixability full. A `null` document or context throws
 `ArgumentNullException` when the method is called.
 
 #### Error Handling

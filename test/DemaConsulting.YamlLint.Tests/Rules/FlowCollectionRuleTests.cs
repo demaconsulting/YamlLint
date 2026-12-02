@@ -1074,6 +1074,60 @@ public abstract class FlowCollectionRuleTests
     }
 
     /// <summary>
+    ///     Validates that spaces between a trailing comma and the closing token are removed together with the comma,
+    ///     because the rule for commas wants a space after the comma, and the two fixes would undo each other.
+    /// </summary>
+    [Theory]
+    [InlineData("a: {b: 1, }\n", "a: {b: 1}\n")]
+    [InlineData("a: {b: 1,   }\n", "a: {b: 1}\n")]
+    [InlineData("a: {b: 1, c: 2, }\r\n", "a: {b: 1, c: 2}\r\n")]
+    [InlineData("a: [ {b: 1, } ]\n", "a: [ {b: 1} ]\n")]
+    [InlineData("a: {b: 1,}\n", "a: {b: 1,}\n")]
+    [InlineData("a: {\n  b: 1,\n}\n", "a: {\n  b: 1,\n}\n")]
+    public void FlowCollectionRule_Fix_SpacesBehindTrailingComma_RemoveTheCommaToo(string text, string expected)
+    {
+        // Arrange: a collection with a trailing comma that is followed by spaces, or by nothing, or by a line break
+
+        // Act: fix with only this rule enabled
+        var fixedFile = FixSupport.FixOnly(Map(text), Descriptor.Id);
+
+        // Assert: the comma goes with the spaces, and nothing else changes
+        Assert.Equal(Map(expected), fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+    }
+
+    /// <summary>
+    ///     Validates that the space that one space inside wants behind a trailing comma is kept, so that the comma stays.
+    /// </summary>
+    [Fact]
+    public void FlowCollectionRule_Fix_OneSpaceInsideAllowed_KeepsTheTrailingComma()
+    {
+        // Arrange: a collection with a trailing comma and one space inside it
+
+        // Act: fix with one space allowed inside
+        var fixedFile = FixSupport.FixOnly(Map("a: { b: 1, }\n"), Descriptor.Id, RuleFixing.Int("min-spaces-inside", 1), RuleFixing.Int("max-spaces-inside", 1));
+
+        // Assert: nothing to fix
+        Assert.Equal(Map("a: { b: 1, }\n"), fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+    }
+
+    /// <summary>
+    ///     Validates that two spaces behind a trailing comma become the one space that is allowed, without removing the comma.
+    /// </summary>
+    [Fact]
+    public void FlowCollectionRule_Fix_TooManySpacesBehindTrailingCommaWithOneAllowed_KeepsOneSpaceAndTheComma()
+    {
+        // Arrange: a collection with a trailing comma and three spaces inside it
+
+        // Act: fix with one space allowed inside
+        var fixedFile = FixSupport.FixOnly(Map("a: { b: 1,   }\n"), Descriptor.Id, RuleFixing.Int("min-spaces-inside", 1), RuleFixing.Int("max-spaces-inside", 1));
+
+        // Assert: the replacement of the comma and the gap by one space leaves the collection without its comma
+        Assert.Equal(Map("a: { b: 1 }\n"), fixedFile.FixedText);
+    }
+
+    /// <summary>
     ///     Validates that the options are honored by the fix end to end.
     /// </summary>
     [Fact]

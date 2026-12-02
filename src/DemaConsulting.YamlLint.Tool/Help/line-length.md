@@ -102,8 +102,10 @@ characters passes. It is an error in the `default` preset and a warning in the
 **Fixable:** partial. `yamllint --fix` wraps the line without changing the
 value: comments are re-wrapped, plain, quoted, and folded text breaks at single
 spaces, flow collections break after commas, and as a last resort a value
-becomes a double-quoted scalar. Long keys, aliases, anchors, tags, list items,
-URLs, directives, and commented-out code are left. See [[fixing]].
+becomes a double-quoted scalar. A URL in a comment is a word that stays whole,
+list items and commented-out YAML are wrapped with a hanging indent, and a
+comment behind a value moves above it. Long keys, aliases, anchors, tags, a
+list item that is one long URL, and directives are left. See [[fixing]].
 
 | Option | Default | Meaning |
 | --- | --- | --- |

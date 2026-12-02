@@ -31,12 +31,18 @@ never changes the value that the YAML loads to.
 **What it does.**
 
 - A comment on its own line is wrapped at spaces, keeping its number sign and
-  indentation. A bare `#` line separates paragraphs.
+  indentation. A bare `#` line separates paragraphs. A URL is a word and is
+  never broken. A list item (`- `, `* `, `1. `) is wrapped with a hanging
+  indent under its text, and commented-out YAML (`# key: value`) with a
+  hanging indent of two spaces. A word that is longer than the limit stays
+  whole, and gives up the spaces that indent it when the rule then accepts it.
 - A plain, single-quoted, or double-quoted scalar breaks at single spaces. YAML
   folds the break back into one space, so the value is the same. A folded block
   scalar (`>`) breaks at spaces too.
 - A flow collection (`[a, b]` or `{a: 1}`) breaks after commas.
-- A comment after a value moves to the line above it, when the value then fits.
+- A comment after a value, or after the header of a block scalar, moves to the
+  line above it, when the value then fits; a comment after the last line of a
+  scalar that spans lines moves above the first line of the scalar.
 - A value that cannot start behind its key moves to the next line.
 - As a last resort a value becomes a double-quoted scalar with `\` at the end
   of its lines. The tool does this for a long word when the rule does not allow
@@ -46,8 +52,9 @@ never changes the value that the YAML loads to.
 **What it leaves.** These lines stay as problems; `yamllint help line-length`
 says how to fix them by hand:
 
-- A comment that is a list, holds a URL, is a directive, or is commented-out
-  code such as `# key: value`.
+- A comment that is a directive or a shebang, a list item that is one long URL,
+  and a comment that is one long word after the number sign when the rule does
+  not accept it.
 - A key, an alias (`*name`), an anchor, or a tag: they are never broken.
 - A line that the data check refuses to change.
 

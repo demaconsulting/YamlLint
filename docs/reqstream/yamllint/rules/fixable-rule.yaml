@@ -107,6 +107,18 @@ sections:
                   - FixContext_Constructor_NewLine_IsKept
                   - FixContext_For_UsedByRule_WritesTheDocumentsTerminator
 
+              - id: YamlLint-FixableRule-ContextLineLength
+                title: >-
+                  The FixableRule shall give the context of a document the longest line that the line-length rule allows,
+                  or no limit when the rule is off.
+                justification: |
+                  A fix that writes new lines, such as the rewrite of a scalar, must not write lines that the line-length
+                  rule would report.
+                tests:
+                  - FixContext_MaxLineLength_DefaultAndGiven_AreKept
+                  - FixContext_For_WithLimit_KeepsLimitAndTerminator
+                  - FixContext_For_WithoutLimitOrWithNullDocument_IsUnlimitedOrThrows
+
               - id: YamlLint-FixableRule-ContextNullArguments
                 title: >-
                   The FixableRule shall reject a null document when it creates the context of a document with an

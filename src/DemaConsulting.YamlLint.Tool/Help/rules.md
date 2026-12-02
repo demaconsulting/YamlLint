@@ -80,7 +80,7 @@ the column `relaxed`; `disabled` means that the preset leaves the rule off.
 | `comments-indentation` | warning | disabled | yes: [[comments-indentation]] | yes |
 | `document-end` | disabled | disabled | yes: [[document-end]] | partial |
 | `document-start` | warning | disabled | yes: [[document-start]] | partial |
-| `empty-lines` | error | warning | yes: [[empty-lines]] | partial |
+| `empty-lines` | error | warning | yes: [[empty-lines]] | yes |
 | `empty-values` | disabled | disabled | yes: [[empty-values]] | no |
 | `float-values` | disabled | disabled | yes: [[float-values]] | no |
 | `hyphens` | error | warning | yes: [[hyphens]] | yes |
@@ -92,7 +92,7 @@ the column `relaxed`; `disabled` means that the preset leaves the rule off.
 | `new-lines` | error | error | yes: [[new-lines]] | yes |
 | `octal-values` | disabled | disabled | yes: [[octal-values]] | no |
 | `quoted-strings` | disabled | disabled | yes: [[quoted-strings]] | no |
-| `trailing-spaces` | error | error | yes: [[trailing-spaces]] | partial |
+| `trailing-spaces` | error | error | yes: [[trailing-spaces]] | yes |
 | `truthy` | warning | disabled | yes: [[truthy]] | no |
 
 **Fixable.** `yamllint --fix` repairs the problems of a rule when the column

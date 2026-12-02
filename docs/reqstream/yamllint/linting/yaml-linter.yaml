@@ -316,5 +316,6 @@ sections:
                 tests:
                   - YamlLinter_LintText_FixableFlag_IsTrueOnlyForProblemsWithFix
                   - YamlLinter_LintText_MissingDocumentStart_IsFixable
-                  - YamlLinter_LintText_TrailingSpacesInBlockScalar_IsNotFixable
+                  - YamlLinter_LintText_ForbiddenFlowMapping_IsNotFixable
+                  - YamlLinter_LintText_TrailingSpacesInBlockScalar_IsFixable
                   - YamlLinter_LintText_SyntaxProblem_IsNotFixable

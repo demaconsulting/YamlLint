@@ -65,9 +65,12 @@ space. The rule is an error in the `default` and `relaxed` presets.
 **Reported as** `trailing spaces` at the line and at the column of the first
 trailing character: `name: demo` followed by three spaces, after the line `---`, is `2:11`.
 
-**Fixable:** partial. `yamllint --fix` removes the spaces and tabs. The lines
-of a block scalar (`|` or `>`) are not changed, because the spaces are part of
-the text; they are still reported. See [[fixing]].
+**Fixable:** yes. `yamllint --fix` removes the spaces and tabs. In a block
+scalar (`|` or `>`) the spaces of a text line are part of the value, so the
+scalar is written as a double-quoted scalar with the same value, one line of
+the text on each line; the spaces become escapes and stay data. A line of
+spaces that is not longer than the indentation of the scalar is an empty line,
+and its spaces are deleted. See [[fixing]].
 
 **Options.** None. A configuration that gives this rule an option is an error.
 
@@ -91,8 +94,9 @@ items:
    `sed -i 's/[[:space:]]*$//' file.yaml` on Linux and macOS, or
    `(Get-Content file.yaml) -replace '\s+$' | Set-Content file.yaml` in
    PowerShell. Set your editor to trim trailing whitespace on save.
-2. Do not trim inside a block scalar (`|` or `>`) whose value needs the
-   spaces. Switch the rule off around that block instead:
+2. A block scalar (`|` or `>`) whose value needs the spaces keeps them in the
+   fix, as escapes in a double-quoted scalar. To keep the block form instead,
+   switch the rule off around that block:
 
 ```yaml
 # yamllint disable rule:trailing-spaces

@@ -42,9 +42,14 @@ The column is computed with `SourceLine.ColumnOf`, so a character outside the Ba
 **Analyze(document, context)**: Yields one fix for each finding that `Check` reports, in line order; `Check` returns the
 findings of `Analyze`, so the report and the fix cannot disagree. The edit of a finding deletes the whole run of
 trailing whitespace of the line, from the character that the finding names to the end of the line text, in UTF-16
-offsets. A line that is content of a block scalar (`BlockScalarContent.Lines`) is reported without edits, because its
-spaces are data, and a blank line inside the scalar is as well; the line of the scalar header is fixed. The fixes are
-in the layout phase and need no data relaxation, and the descriptor states the fixability partial.
+offsets. Trailing whitespace inside a scalar that spans lines may be part of its value (block scalar content, an escaped
+tab in a quoted scalar). For such a finding the rule asks a `ScalarTextFixer` (see *LineWrapper*) for the edits: the
+deletion of all the trailing whitespace of the scalar when applying it leaves the values of the scalars as they are (an
+empty line of a block scalar, folded lines of a plain or quoted scalar, the header line), and otherwise the rewrite of
+the scalar as a double-quoted scalar with escapes, one line of the text on each line of the scalar, within the line
+length that the context gives, with the comment of a block scalar header kept behind it. All findings of the scalar get
+the same fix, and the first that is applied settles the others. `Check` only reports and plans no edits. The fixes are
+in the layout phase and need no data relaxation, and the descriptor states the fixability full.
 
 #### Error Handling
 

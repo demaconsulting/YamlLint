@@ -297,22 +297,61 @@ public class NewLineAtEndOfFileRuleTests
     }
 
     /// <summary>
-    ///     Validates that the text of a block scalar that ends the document is fixed or refused, but that the data
-    ///     is never changed.
+    ///     Validates that a block scalar that ends the document and whose value would change with a final line
+    ///     terminator is written as a double-quoted scalar, and that the terminator is added after it.
     /// </summary>
-    [Fact]
-    public void NewLineAtEndOfFileRule_Fix_BlockScalarAtEndOfText_NeverChangesTheData()
+    [Theory]
+    [InlineData("a: |\n  x", "a: \"x\"\n")]
+    [InlineData("a: >\n  x", "a: \"x\"\n")]
+    [InlineData("a: |+\n  x", "a: \"x\"\n")]
+    [InlineData("a: |\n  x\n  y", "a: \"x\\n\\\n  y\"\n")]
+    [InlineData("a: |\r\n  x", "a: \"x\"\r\n")]
+    public void NewLineAtEndOfFileRule_Fix_BlockScalarAtEndOfText_IsWrittenAsQuotedScalar(string text, string expected)
     {
-        // Arrange: a literal scalar whose last line has no terminator
-        const string text = "a: |\n  x";
+        // Arrange: a block scalar whose last line has no terminator, so that its value has no final line break
 
         // Act: fix with only this rule enabled; the shared checks verify that the loaded data is the same
         var fixedFile = FixSupport.FixOnly(text, "new-line-at-end-of-file");
 
-        // Assert: either the terminator was added, or the fix was refused and the text stayed
-        Assert.True(
-            fixedFile.FixedText == "a: |\n  x\n" || (fixedFile.FixedText == text && fixedFile.RefusedFixes.Count > 0),
-            "The terminator must be added or the fix refused.");
+        // Assert: the terminator was added without changing the value, and nothing was refused
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RefusedFixes);
+        Assert.Empty(fixedFile.RemainingProblems);
+    }
+
+    /// <summary>
+    ///     Validates that a block scalar whose value does not end with a line break keeps its form, because the
+    ///     terminator does not change it.
+    /// </summary>
+    [Fact]
+    public void NewLineAtEndOfFileRule_Fix_StrippedBlockScalarAtEndOfText_KeepsItsForm()
+    {
+        // Arrange: a stripped literal scalar whose last line has no terminator
+        const string text = "a: |-\n  x";
+
+        // Act: fix with only this rule enabled
+        var fixedFile = FixSupport.FixOnly(text, "new-line-at-end-of-file");
+
+        // Assert: only the terminator is added
+        Assert.Equal("a: |-\n  x\n", fixedFile.FixedText);
+    }
+
+    /// <summary>
+    ///     Validates that a scalar that spans lines and ends the document keeps its form when the terminator does not
+    ///     change its value.
+    /// </summary>
+    [Theory]
+    [InlineData("a: x\n  y", "a: x\n  y\n")]
+    [InlineData("a: \"x\n  y\"", "a: \"x\n  y\"\n")]
+    public void NewLineAtEndOfFileRule_Fix_MultiLineScalarAtEndOfText_KeepsItsForm(string text, string expected)
+    {
+        // Arrange: a plain or quoted scalar over two lines, without a final terminator
+
+        // Act: fix with only this rule enabled
+        var fixedFile = FixSupport.FixOnly(text, "new-line-at-end-of-file");
+
+        // Assert: only the terminator is added
+        Assert.Equal(expected, fixedFile.FixedText);
     }
 
     /// <summary>

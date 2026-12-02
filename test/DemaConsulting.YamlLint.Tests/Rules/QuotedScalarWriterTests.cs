@@ -475,4 +475,43 @@ public class QuotedScalarWriterTests
         Assert.Equal("value", Assert.Throws<ArgumentNullException>(() => QuotedScalarWriter.Write(null!, 0, 0, 80, "\n")).ParamName);
         Assert.Equal("newLine", Assert.Throws<ArgumentNullException>(() => QuotedScalarWriter.Write("a", 0, 0, 80, null!)).ParamName);
     }
+
+    /// <summary>
+    ///     Validates that a line that ends with an escaped line feed ends the line of the text, so that the lines of
+    ///     a text stay lines of the scalar, and that the value is the same.
+    /// </summary>
+    [Theory]
+    [InlineData("one\ntwo", "\"one\\n\\\n  two\"")]
+    [InlineData("one\ntwo\n", "\"one\\n\\\n  two\\n\"")]
+    [InlineData("one\n\ntwo", "\"one\\n\\\n  \\n\\\n  two\"")]
+    [InlineData("one\n two", "\"one\\n\\\n  \\ two\"")]
+    [InlineData("\n", "\"\\n\"")]
+    public void QuotedScalarWriter_Write_LineFeed_EndsTheLineOfTheText(string value, string expected)
+    {
+        // Arrange: a text of several lines, written with room for all of it on a line
+
+        // Act: write it
+        var written = QuotedScalarWriter.Write(value, KeyLength, 2, 80, "\n");
+
+        // Assert: one line of the text on each line of the scalar, and the value is the same
+        Assert.Equal(expected, written);
+        Assert.Equal(value, Parse(written!));
+    }
+
+    /// <summary>
+    ///     Validates that a line of the text that is longer than the limit is still broken to the limit.
+    /// </summary>
+    [Fact]
+    public void QuotedScalarWriter_Write_LongLineOfAText_IsStillBrokenToTheLimit()
+    {
+        // Arrange: two lines of text of which the first is longer than the limit
+        var value = "aaaa bbbb cccc dddd eeee ffff\nshort";
+
+        // Act: write it with a limit of 20
+        var written = WriteAndParse(value, 20);
+
+        // Assert: no line is longer than the limit and the line feed still ends a line
+        Assert.All(written.Split('\n'), line => Assert.True(line.Length <= 20, line));
+        Assert.Contains("\\n\\", written, StringComparison.Ordinal);
+    }
 }

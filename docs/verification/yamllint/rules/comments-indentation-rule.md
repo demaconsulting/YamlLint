@@ -116,6 +116,13 @@ them, and the second comment after a block scalar is checked. This scenario is t
 `CommentsIndentationRule_Analyze_ConsecutiveComments_FollowTheFirstOne` and
 `CommentsIndentationRule_Analyze_SecondCommentAfterBlockScalar_IsChecked`.
 
+**CommentsIndentationRule_Analyze_CommentsThatFollowAMovedComment_MoveWithIt**: The comments after a comment that moves
+move with it in its fix and are not reported when they are fine as written, and a reported comment that already stands
+where its predecessor goes has a fix that changes nothing, so that a run of any length is fixed in one pass. This
+scenario is tested by `CommentsIndentationRule_Analyze_CommentsThatFollowAMovedComment_MoveWithIt`,
+`CommentsIndentationRule_Analyze_CommentAlreadyWhereTheFirstGoes_IsReportedAndStays`,
+`FixStability_CommentsOfWrongIndentation_AreFixedInOnePass`, and `FixStability_CommentsBeforeDeeperContent_MoveTogether`.
+
 **CommentsIndentationRule_Analyze_Contract_PhaseRelaxationAndNullArguments**: The fixes are in the layout phase without
 a data relaxation, the descriptor states the fixability full, and a null document or context is rejected by the call.
 This scenario is tested by `CommentsIndentationRule_Analyze_Contract_PhaseRelaxationAndNullArguments`.

@@ -120,7 +120,23 @@ sections:
                   and why.
                 tests:
                   - YamlFixer_FixText_FixThatChangesData_IsRefusedWithReason
-                  - YamlFixer_FixText_BlankLinesInsideBlockScalar_AreRefused
+
+              - id: YamlLint-YamlFixer-TextFixedPoint
+                title: >-
+                  The YamlFixer shall return a text that fixing again leaves as it is, without the pass limit being the
+                  reason it stopped, also for a long run of comments whose indentation depends on each other, a trailing
+                  comma in a flow collection, a paragraph of long comments, and scalars whose whitespace or blank lines are
+                  part of their value.
+                justification: |
+                  A fix that needs a second run, or that stops at the pass limit with work left, makes the result depend on
+                  how often the tool ran, which a build that checks the result cannot accept.
+                tests:
+                  - FixStability_CommentsOfWrongIndentation_AreFixedInOnePass
+                  - FixStability_TrailingCommaInFlowCollection_ConvergesAndStays
+                  - FixStability_LongCommentParagraph_IsWrappedOnce
+                  - FixStability_CommentsWithUrlsListsAndCode_AreWrappedAndStable
+                  - FixStability_BlockScalarsWithSpacesAndBlankLines_AreWrittenOnceAndStay
+                  - YamlFixer_FixText_BlankLinesInsideBlockScalar_AreWrittenAsEscapes
 
               - id: YamlLint-YamlFixer-TextRefusedOthers
                 title: >-

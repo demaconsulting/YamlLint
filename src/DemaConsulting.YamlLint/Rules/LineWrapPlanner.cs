@@ -186,7 +186,7 @@ internal sealed class LineWrapPlanner
         // A comment on a line of its own is prose to re-wrap
         if (_ownLineComments.ContainsKey(line.Number))
         {
-            var edit = CommentWrapper.Plan(_document, _ownLineComments, line, _max, _newLine);
+            var edit = CommentWrapper.Plan(_document, _ownLineComments, line, _max, _newLine, _isAccepted);
             return edit is null ? [] : [edit.Value];
         }
 
@@ -196,6 +196,25 @@ internal sealed class LineWrapPlanner
         return block.Token is not null ? PlanBlockScalar(line, block.Index, block.Token) : PlanContent(line);
     }
 
+    /// <summary>
+    ///     Plans the rewrite of a scalar that spans lines as a double-quoted scalar with escaped line breaks, for a
+    ///     fix that cannot keep its form, such as the removal of whitespace that is part of its text.
+    /// </summary>
+    /// <param name="token">The scalar token. Must not be <see langword="null"/>.</param>
+    /// <returns>The edits; empty when the value cannot be rewritten.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="token"/> is <see langword="null"/>.</exception>
+    public IReadOnlyList<TextEdit> PlanScalarRewrite(SourceToken token)
+    {
+        ArgumentNullException.ThrowIfNull(token);
+
+        var index = LastTokenBefore(token.Start.Index + 1);
+        if (index < 0 || _tokens[index].Start.Index != token.Start.Index || _tokens[index].Kind != TokenKind.Scalar)
+        {
+            return [];
+        }
+
+        return token.IsBlockScalar ? RewriteBlockAsQuoted(index, token) : RewriteAsQuoted(index);
+    }
     /// <summary>
     ///     Counts the spaces that start a text.
     /// </summary>
@@ -301,10 +320,12 @@ internal sealed class LineWrapPlanner
     {
         var text = line.Text;
 
-        // A comment behind content that fits moves to a line of its own above the content
-        if (_inlineComments.TryGetValue(line.Number, out var comment) && !IsDirective(comment.Text))
+        // A comment behind content that fits moves to a line of its own above the content; when the content is
+        // the end of a scalar that started on an earlier line, the comment moves above that line
+        var inline = FindInlineComment(line);
+        if (inline is { } comment && !IsDirective(comment.Text))
         {
-            var contentEnd = comment.Start.Index - line.StartIndex;
+            var contentEnd = comment.Start;
             while (contentEnd > 0 && text[contentEnd - 1] is ' ' or '\t')
             {
                 contentEnd--;
@@ -312,9 +333,10 @@ internal sealed class LineWrapPlanner
 
             if (GreedyBreaker.CodePoints(text, 0, contentEnd) <= _max)
             {
+                var anchor = FindEntryStart(line, comment.Start);
                 return
                 [
-                    TextEdit.Insert(line.StartIndex, new string(' ', LeadingSpaces(text)) + comment.Text + _newLine),
+                    TextEdit.Insert(anchor.StartIndex, new string(' ', LeadingSpaces(anchor.Text)) + comment.Text + _newLine),
                     TextEdit.Delete(line.StartIndex + contentEnd, line.StartIndex + text.Length)
                 ];
             }
@@ -332,6 +354,60 @@ internal sealed class LineWrapPlanner
         }
 
         return PlanScalar(line, excess);
+    }
+
+    /// <summary>
+    ///     Finds a comment that follows content on a line: a comment of the token stream, or the comment in the
+    ///     header of a block scalar, which the token stream leaves out.
+    /// </summary>
+    /// <param name="line">The line.</param>
+    /// <returns>The index in the line where the comment starts and its text; <see langword="null"/> when there is none.</returns>
+    private (int Start, string Text)? FindInlineComment(SourceLine line)
+    {
+        if (_inlineComments.TryGetValue(line.Number, out var comment))
+        {
+            return (comment.Start.Index - line.StartIndex, comment.Text);
+        }
+
+        var header = _blockScalars.FirstOrDefault(entry => entry.Token.Start.Line == line.Number);
+        if (header.Token is null)
+        {
+            return null;
+        }
+
+        // A number sign after white space starts the comment; the indicator and its modifiers come first
+        for (var i = header.Token.Start.Index - line.StartIndex + 1; i < line.Text.Length; i++)
+        {
+            if (line.Text[i] == '#' && line.Text[i - 1] is ' ' or '\t')
+            {
+                return (i, line.Text[i..].TrimEnd());
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    ///     Finds the line that a comment behind content moves above: the line on which the content starts.
+    /// </summary>
+    /// <param name="line">The line of the comment.</param>
+    /// <param name="commentStart">The index in the line where the comment starts.</param>
+    /// <returns>The first line of the scalar that ends before the comment on a line after it started; otherwise <paramref name="line"/>.</returns>
+    private SourceLine FindEntryStart(SourceLine line, int commentStart)
+    {
+        foreach (var index in _tokensByLine.GetValueOrDefault(line.Number) ?? [])
+        {
+            var token = _tokens[index];
+            if (token.Kind == TokenKind.Scalar
+                && token.Start.Line < line.Number
+                && token.End.Line == line.Number
+                && token.End.Index <= line.StartIndex + commentStart)
+            {
+                return _document.Lines[token.Start.Line - 1];
+            }
+        }
+
+        return line;
     }
 
     /// <summary>
@@ -659,8 +735,14 @@ internal sealed class LineWrapPlanner
         var header = _document.Lines[token.Start.Line - 1];
         var startColumn = token.Start.Index - header.StartIndex;
 
-        // The header is the indicator and its modifiers; a comment in the header would be lost
+        // The header is the indicator and its modifiers, and may have a comment, which stays behind the scalar
         var headerText = header.Text[startColumn..].TrimEnd();
+        var comment = FindInlineComment(header);
+        if (comment is { } found)
+        {
+            headerText = header.Text[startColumn..found.Start].TrimEnd();
+        }
+
         if (value is null || headerText.Length == 0 || headerText.Skip(1).Any(character => !(char.IsAsciiDigit(character) || character is '-' or '+')))
         {
             return [];
@@ -668,7 +750,7 @@ internal sealed class LineWrapPlanner
 
         // The line breaks after the last text line, and the blank lines that follow, stay as they are
         var region = _document.Text[token.Start.Index..token.End.Index];
-        var tail = region[region.TrimEnd('\r', '\n').Length..];
+        var tail = (comment is { } kept ? "  " + kept.Text : string.Empty) + region[region.TrimEnd('\r', '\n').Length..];
         var indent = ContinuationIndent(header.Text, startColumn);
         return WriteQuoted(tokenIndex, token.Start.Index, token.End.Index, tail, value.Text, header, startColumn, indent);
     }

@@ -551,10 +551,11 @@ public class LineLengthRuleTests
     [InlineData("averyveryverylongkeyname: aaa bbb ccc\n", 20, false)]
     [InlineData("key: *averyveryverylongaliasnamethatiswaytoolong\n", 20, false)]
     [InlineData("key: !averyveryverylongtagnamethatiswaytoolong aaa\n", 20, false)]
-    [InlineData("a: | # c\n  aaa bbb ccc ddd eee fff ggg hhh iii\n", 20, false)]
-    [InlineData("# see https://example.com/aaaaaaaaaaaaaaaaaaaaaaaa for more\n", 20, false)]
-    [InlineData("# - aaa bbb ccc ddd eee fff ggg hhh\n", 20, false)]
-    [InlineData("# some_key: singleword_and_more_text_here\n", 20, false)]
+    [InlineData("a: | # c\n  aaa bbb ccc ddd eee fff ggg hhh iii\n", 20, true)]
+    [InlineData("# see https://example.com/aaaaaaaaaaaaaaaaaaaaaaaa for more\n", 20, true)]
+    [InlineData("# - aaa bbb ccc ddd eee fff ggg hhh\n", 20, true)]
+    [InlineData("# some_key: singleword_and_more_text_here\n", 20, true)]
+    [InlineData("# - https://example.com/aaaaaaaaaaaaaaaaaaaaaaaa\n", 20, false)]
     [InlineData("#!/usr/bin/env some long interpreter line here\n", 20, false)]
     [InlineData("# yamllint disable rule:comments rule:colons rule:commas\n", 20, false)]
     public void LineLengthRule_Analyze_LongLine_IsFixableOrReportedOnly(string text, int max, bool fixable)
@@ -721,16 +722,14 @@ public class LineLengthRuleTests
     }
 
     /// <summary>
-    ///     Validates that comments that are not prose stay as they are and remain as problems that are not
-    ///     fixable: URLs, list items, directives, commented-out YAML, and shebangs.
+    ///     Validates that comments that must not be re-wrapped stay as they are and remain as problems that are not
+    ///     fixable: directives, shebangs, a comment without a space after the number sign, and a list item that is
+    ///     one long word.
     /// </summary>
     [Theory]
-    [InlineData("# see https://example.com/aaaaaaaaaaaaaaaaaaaaaaaa for more\na: 1\n")]
-    [InlineData("# - aaa bbb ccc ddd eee fff ggg hhh\na: 1\n")]
-    [InlineData("# 1. aaa bbb ccc ddd eee fff ggg hhh\na: 1\n")]
     [InlineData("# yamllint disable rule:comments rule:colons rule:commas\na: 1\n")]
-    [InlineData("# some_key: singleword_and_more_text_here\na: 1\n")]
     [InlineData("#!/usr/bin/env some long interpreter line here\na: 1\n")]
+    [InlineData("# - https://example.com/aaaaaaaaaaaaaaaaaaaaaaaa\na: 1\n")]
     [InlineData("#no space after the number sign and a long text\na: 1\n")]
     public void LineLengthRule_Fix_CommentThatIsNotProse_StaysAndRemainsAsUnfixableProblem(string text)
     {
@@ -796,7 +795,7 @@ public class LineLengthRuleTests
     [InlineData("- |\n  aaa bbb ccc ddd eee fff ggg hhh iii\n- b\n", "- \"aaa bbb ccc \\\n  ddd eee fff ggg \\\n  hhh iii\\n\"\n- b\n")]
     [InlineData("- key: |\n    aaa bbb ccc ddd eee fff ggg hhh iii\n  other: 1\n", "- key: \"aaa bbb \\\n    ccc ddd eee \\\n    fff ggg hhh \\\n    iii\\n\"\n  other: 1\n")]
     [InlineData("a: |\r\n  aaa bbb ccc ddd eee fff ggg hhh iii\r\nb: 1\r\n", "a: \"aaa bbb ccc \\\r\n  ddd eee fff ggg \\\r\n  hhh iii\\n\"\r\nb: 1\r\n")]
-    [InlineData("a: |\n  aaa bbb ccc ddd eee fff ggg hhh iii\n  jjj kkk lll mmm nnn ooo ppp qqq rrr\n", "a: \"aaa bbb ccc \\\n  ddd eee fff ggg \\\n  hhh iii\\njjj \\\n  kkk lll mmm nnn \\\n  ooo ppp qqq rrr\\n\"\n")]
+    [InlineData("a: |\n  aaa bbb ccc ddd eee fff ggg hhh iii\n  jjj kkk lll mmm nnn ooo ppp qqq rrr\n", "a: \"aaa bbb ccc \\\n  ddd eee fff ggg \\\n  hhh iii\\n\\\n  jjj kkk lll mmm \\\n  nnn ooo ppp qqq \\\n  rrr\\n\"\n")]
     [InlineData("averylongkeynameherexxxxxx: |\n  aaa bbb ccc ddd eee fff\n", "averylongkeynameherexxxxxx:\n  \"aaa bbb ccc \\\n  ddd eee fff\\n\"\n")]
     public void LineLengthRule_Fix_LiteralScalar_IsRewrittenAsDoubleQuotedScalar(string text, string expected)
     {
@@ -815,7 +814,7 @@ public class LineLengthRuleTests
     /// </summary>
     [Theory]
     [InlineData("a: |\n  aaa bbb ccc ddd eee fff ggg hhh iii\n\n\nb: 1\n", "a: \"aaa bbb ccc \\\n  ddd eee fff ggg \\\n  hhh iii\\n\"\n\n\nb: 1\n")]
-    [InlineData("a: |+\n  aaa bbb ccc ddd eee fff ggg hhh iii\n\n\nb: 1\n", "a: \"aaa bbb ccc \\\n  ddd eee fff ggg \\\n  hhh iii\\n\\n\\n\"\n\n\nb: 1\n")]
+    [InlineData("a: |+\n  aaa bbb ccc ddd eee fff ggg hhh iii\n\n\nb: 1\n", "a: \"aaa bbb ccc \\\n  ddd eee fff ggg \\\n  hhh iii\\n\\\n  \\n\\\n  \\n\"\n\n\nb: 1\n")]
     public void LineLengthRule_Fix_LiteralScalarWithTrailingBlankLines_KeepsThem(string text, string expected)
     {
         // Arrange: a literal scalar followed by two blank lines, clipped and kept
@@ -828,11 +827,11 @@ public class LineLengthRuleTests
     }
 
     /// <summary>
-    ///     Validates that a block scalar whose header has a comment has no fix, because the comment would be lost,
-    ///     and that the problem stays.
+    ///     Validates that the comment in the header of a block scalar stays behind the quoted scalar that replaces
+    ///     the block, and moves above the entry when it makes the last line too long.
     /// </summary>
     [Fact]
-    public void LineLengthRule_Fix_LiteralScalarWithHeaderComment_HasNoFix()
+    public void LineLengthRule_Fix_LiteralScalarWithHeaderComment_KeepsTheComment()
     {
         // Arrange: a literal scalar with a comment on its header line
         const string text = "a: | # note\n  aaa bbb ccc ddd eee fff ggg hhh iii\n";
@@ -840,11 +839,45 @@ public class LineLengthRuleTests
         // Act: fix with only this rule enabled
         var fixedFile = FixSupport.FixOnly(text, "line-length", Max(20));
 
-        // Assert: unchanged, one problem that is not fixable
-        Assert.Equal(text, fixedFile.FixedText);
-        Assert.False(Assert.Single(fixedFile.RemainingProblems).Fixable);
+        // Assert: nothing is left to report, the comment was kept, and the value is the same text
+        Assert.Empty(fixedFile.RemainingProblems);
+        Assert.Contains("# note", fixedFile.FixedText, StringComparison.Ordinal);
+        Assert.StartsWith("a: \"aaa bbb ccc", fixedFile.FixedText, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    ///     Validates that a comment behind the header of a block scalar moves above the entry when the header is
+    ///     too long with it.
+    /// </summary>
+    [Fact]
+    public void LineLengthRule_Fix_HeaderCommentOnLongHeader_MovesAboveTheEntry()
+    {
+        // Arrange: a literal scalar whose header is too long because of its comment
+        const string text = "key: |   # a note that makes the line long\n  aaa\n";
+
+        // Act: fix with only this rule enabled
+        var fixedFile = FixSupport.FixOnly(text, "line-length", Max(20));
+
+        // Assert: the comment is above the entry
+        Assert.Equal("# a note that makes\n# the line long\nkey: |\n  aaa\n", fixedFile.FixedText);
+    }
+
+    /// <summary>
+    ///     Validates that a comment behind the last line of a scalar that spans lines moves above the first line of
+    ///     the scalar, not into the scalar.
+    /// </summary>
+    [Fact]
+    public void LineLengthRule_Fix_CommentBehindMultiLineScalar_MovesAboveTheScalar()
+    {
+        // Arrange: a quoted scalar over two lines whose last line is too long because of a comment
+        const string text = "key: \"aaa bbb\n  ccc\"  # a note\n";
+
+        // Act: fix with only this rule enabled
+        var fixedFile = FixSupport.FixOnly(text, "line-length", Max(14));
+
+        // Assert: the comment is above the key
+        Assert.Equal("# a note\nkey: \"aaa bbb\n  ccc\"\n", fixedFile.FixedText);
+    }
     /// <summary>
     ///     Validates that plain scalars are broken at single spaces, and that the continuation lines are indented
     ///     two spaces behind the content of the line that the scalar starts on.

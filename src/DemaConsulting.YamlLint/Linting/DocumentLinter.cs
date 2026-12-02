@@ -170,7 +170,9 @@ internal static class DocumentLinter
 
         // The rules run on the lines and on the tokens that were read before the syntax error, whether or not
         // the text is well-formed YAML
-        var context = FixContext.For(document);
+        var context = FixContext.For(
+            document,
+            rules.Select(configured => configured.Rule).OfType<LineLengthRule>().FirstOrDefault()?.MaxLength ?? FixContext.Unlimited);
         foreach (var configured in rules)
         {
             if (ignorePath is not null && configured.Ignore is { } ignore && ignore.IsIgnored(ignorePath))

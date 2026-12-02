@@ -29,11 +29,11 @@ table in [[rules]].
 
 | Rule | Fixable | What is left for you |
 | --- | --- | --- |
-| `trailing-spaces` | partial | The lines of a block scalar. |
-| `line-length` | partial | Long keys, aliases, anchors, tags, list items, URLs. |
+| `trailing-spaces` | yes | |
+| `line-length` | partial | Long keys, aliases, anchors, tags, a list item that is one long URL. |
 | `new-line-at-end-of-file` | yes | |
 | `new-lines` | yes | |
-| `empty-lines` | partial | Blank lines inside a multi-line scalar. |
+| `empty-lines` | yes | |
 | `document-start` | partial | A marker that separates documents. |
 | `document-end` | partial | A marker that cannot go without changing the data. |
 | `colons` | yes | |

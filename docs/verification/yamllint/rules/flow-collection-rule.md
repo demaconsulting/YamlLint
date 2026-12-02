@@ -177,6 +177,13 @@ limits for an empty collection apply to a collection with nothing inside. This s
 `FlowCollectionRule_Analyze_Options_SetTheTargetSpaces`,
 `FlowCollectionRule_Analyze_EmptyCollection_UsesTheEmptyOptions`, and `FlowCollectionRule_Fix_Options_AreHonored`.
 
+**FlowCollectionRule_Fix_SpacesBehindTrailingComma_RemoveTheCommaToo**: Spaces between a trailing comma and the closing
+token are replaced together with the comma by the allowed spaces, the comma stays when one space is allowed, and a
+trailing comma without spaces or before a line break is not a finding. This scenario is tested by
+`FlowCollectionRule_Fix_SpacesBehindTrailingComma_RemoveTheCommaToo`,
+`FlowCollectionRule_Fix_OneSpaceInsideAllowed_KeepsTheTrailingComma`, and
+`FlowCollectionRule_Fix_TooManySpacesBehindTrailingCommaWithOneAllowed_KeepsOneSpaceAndTheComma`.
+
 **FlowCollectionRule_Analyze_Forbidden_HasNoEdit**: A forbidden collection is reported without an edit, before the
 findings about its spaces, and stays in the text. This scenario is tested by
 `FlowCollectionRule_Analyze_Forbidden_HasNoEdit`,

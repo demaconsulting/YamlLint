@@ -4,7 +4,8 @@
 
 The pieces of the wrapping policy are verified at two levels. `GreedyBreaker`, `CommentWrapper`, and
 `QuotedScalarWriter` are pure functions, verified with unit tests in `GreedyBreakerTests.cs`, `CommentWrapperTests.cs`,
-and `QuotedScalarWriterTests.cs`, which pass strings or documents and assert on the break points, the edit, or the
+and `QuotedScalarWriterTests.cs`, and `ScalarTextFixer` is verified with unit tests in `ScalarTextFixerTests.cs` that
+build it for a text and apply the edits that it gives, which pass strings or documents and assert on the break points, the edit, or the
 written text; the tests of the quoted writer also check that the written scalar loads to the original value at every
 width. The planner `LineWrapPlanner` has no tests of its own: it is internal to the `line-length` rule and is verified
 through the rule in `LineLengthRuleTests.cs`, with documents built by the `Yaml` helper and the fix helpers `RuleFixing`
@@ -18,8 +19,11 @@ N/A - standard test environment.
 #### Acceptance Criteria
 
 - All unit tests pass with zero failures.
-- A long comment is re-wrapped with its prefix kept and its paragraph flowing; lists, URLs, directives, commented-out
-  code, and shebangs are left alone; words longer than the limit stay whole.
+- A long comment is re-wrapped with its prefix kept and its paragraph flowing; a URL is a word that is not broken, a
+  list item and commented-out YAML get a hanging indent; directives and shebangs are left alone; words longer than the
+  limit stay whole and give up the spaces that indent them when the rule then accepts the line.
+- A scalar that spans lines keeps the edits of a rule when its value stays the same and is otherwise written as a
+  double-quoted scalar, one line of the text on each line, within the limit of the context.
 - The breaker fills pieces as full as possible, counts the indent and code points, isolates a single long word, and does
   not break a piece of several words at a distant candidate.
 - Folded, plain, and quoted scalars are broken at single spaces with the value kept; a value that does not fit behind
@@ -45,15 +49,24 @@ prose, and a line that is not a comment; only the lines of the paragraph that ch
 `CommentWrapper_Plan_IndentedComment_KeepsTheIndentation`, `CommentWrapper_Plan_ParagraphOfManyLines_IsFilledAgain`, and
 `CommentWrapper_Plan_CommentBetweenContent_EditCoversOnlyTheCommentLines`.
 
-**Comments left alone**: A comment that fits, a list item, a URL, a directive, commented-out YAML, a shebang or a
-comment without a space, a prefix without words, and one long word give no edit; a note with a colon and a hyphen in
-prose are wrapped. Tested by `CommentWrapper_Plan_CommentThatFits_ReturnsNull`,
-`CommentWrapper_Plan_ListItem_IsLeftAlone`, `CommentWrapper_Plan_UrlInComment_IsLeftAlone`,
-`CommentWrapper_Plan_Directive_IsLeftAlone`, `CommentWrapper_Plan_CommentedOutYaml_IsLeftAlone`,
+**Comments left alone**: A comment that fits, a directive, a key without a value, a shebang or a comment without a
+space, a prefix without words, and one long word give no edit; a note with a colon and a hyphen in prose are wrapped.
+Tested by `CommentWrapper_Plan_CommentThatFits_ReturnsNull`, `CommentWrapper_Plan_Directive_IsLeftAlone`,
+`CommentWrapper_Plan_CommentedOutKeyWithoutValue_IsLeftAlone`,
 `CommentWrapper_Plan_ShebangOrNoSpaceAfterNumberSign_IsLeftAlone`, `CommentWrapper_Plan_PrefixWithoutWords_IsLeftAlone`,
 `CommentWrapper_Plan_OnlyOneLongWord_ReturnsNull`, `CommentWrapper_Plan_NotReallyAListItem_IsWrapped`,
 `CommentWrapper_Plan_NoteWithColonAndSeveralWords_IsWrapped`, and
 `LineLengthRule_Fix_CommentThatIsNotProse_StaysAndRemainsAsUnfixableProblem`.
+
+**URLs, lists, commented-out YAML, long words, and borders in comments**: A URL is kept whole and the words around it
+are wrapped, a list item is wrapped with a hanging indent and takes the overflow in its continuation lines, commented-out
+YAML is broken with a hanging indent of two spaces, the spaces that indent a long word are given up when the rule then
+accepts the line, and a border of number signs that is too wide is narrowed. Tested by
+`CommentWrapper_Plan_UrlInComment_IsAWordThatIsNotBroken`, `CommentWrapper_Plan_ListItem_IsWrappedWithAHangingIndent`,
+`CommentWrapper_Plan_ListItemContinuation_ReceivesTheOverflow`,
+`CommentWrapper_Plan_CommentedOutYaml_IsBrokenWithAHangingIndent`,
+`CommentWrapper_Plan_LongWordAfterExtraSpaces_GivesUpTheSpacesWhenAccepted`,
+`CommentWrapper_Plan_BorderTooWide_GivesUpSpaces`, and `CommentWrapper_Plan_BorderThatCannotFit_IsLeftAlone`.
 
 **Comment words**: A long word stays whole, runs of blanks collapse, code points count once, the line ending of the
 document is used, a last line without a terminator is wrapped, and null arguments are rejected. Tested by
@@ -114,11 +127,13 @@ quoted, a comment moves above its content only when the content fits, and a dire
 `LineLengthRule_Fix_DirectiveCommentBehindContent_IsNotMoved`.
 
 **Last resort through the rule**: A value without a space to break at, a literal scalar (also with trailing blank
-lines), and a value that the rule does not accept as a word are rewritten as a double-quoted scalar; a block scalar with
-a header comment has no fix. Tested by `LineLengthRule_Fix_NoSingleSpaceToBreakAt_RewritesAsQuotedScalar`,
+lines), and a value that the rule does not accept as a word are rewritten as a double-quoted scalar; the comment in the
+header of a block scalar stays behind the quoted scalar, or moves above the entry when it makes the last line too long.
+Tested by `LineLengthRule_Fix_HeaderCommentOnLongHeader_MovesAboveTheEntry`,
+`LineLengthRule_Fix_CommentBehindMultiLineScalar_MovesAboveTheScalar`, `FixStability_LongValueWithCommentBehindIt_KeepsTheCommentAndIsStable`, `LineLengthRule_Fix_NoSingleSpaceToBreakAt_RewritesAsQuotedScalar`,
 `LineLengthRule_Fix_LiteralScalar_IsRewrittenAsDoubleQuotedScalar`,
 `LineLengthRule_Fix_LiteralScalarWithTrailingBlankLines_KeepsThem`,
-`LineLengthRule_Fix_LiteralScalarWithHeaderComment_HasNoFix`,
+`LineLengthRule_Fix_LiteralScalarWithHeaderComment_KeepsTheComment`,
 `LineLengthRule_Fix_NonBreakableWordsNotAllowed_RewritesAsQuotedScalar`, and
 `LineLengthRule_Analyze_NonBreakableWordsNotAllowed_RewritesTheValueAsQuoted`.
 
@@ -133,6 +148,20 @@ and surrogate pairs are not split, trailing spaces are kept, and every width rou
 `QuotedScalarWriter_Write_ManyEscapes_AreNotSplitAcrossLines`,
 `QuotedScalarWriter_Write_ManySurrogatePairs_AreNotSplitAcrossLines`, `QuotedScalarWriter_Write_TrailingSpaces_AreKept`,
 and `QuotedScalarWriter_Write_MixedValue_RoundTripsAtEveryWidth`.
+
+**Quoted writer lines**: A line feed in the value ends a line of the scalar, so that each line of a text is a line of the
+scalar, and a line of the text that is longer than the width is still broken. Tested by
+`QuotedScalarWriter_Write_LineFeed_EndsTheLineOfTheText` and
+`QuotedScalarWriter_Write_LongLineOfAText_IsStillBrokenToTheLimit`.
+
+**Scalars that span lines (ScalarTextFixer)**: The scalar at an offset is found only when it spans lines, the edits of a
+rule are kept when the values stay the same and replaced by the rewrite when they change, the text that follows the
+rewrite goes with its last edit, the rewrite is planned once for a scalar and keeps the limit of the context, an edit
+that breaks the text is never kept, and null arguments are rejected. Tested by
+`ScalarTextFixer_ScalarAt_Offset_FindsOnlyScalarsThatSpanLines`, `ScalarTextFixer_Fix_EditsThatKeepTheValue_AreReturned`,
+`ScalarTextFixer_Fix_EditsThatChangeTheValue_AreReplacedByARewrite`, `ScalarTextFixer_Fix_Appended_FollowsTheRewriteOnly`,
+`ScalarTextFixer_Fix_SameScalarTwice_GivesTheSameRewrite`, `ScalarTextFixer_Fix_LineLimitOfTheContext_LimitsTheRewrite`,
+`ScalarTextFixer_Fix_EditThatBreaksTheText_IsNotKept`, and `ScalarTextFixer_NullArguments_ThrowArgumentNullException`.
 
 **Quoted writer widths**: The line terminator separates the lines, the first line length and the indent are respected, a
 line needs room for a character beside the quote or the backslash, no room gives `null`, a value that exactly fills a

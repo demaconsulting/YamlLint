@@ -135,6 +135,11 @@ it is fixed. This scenario is tested by `CommasRule_Analyze_CommaStartsLine_Move
 `CommasRule_Analyze_CommaStartsLineWithComment_StaysBeforeTheComment`, and
 `CommasRule_Analyze_CommaStartsLineAndBeforeOff_OnlyTheGapAfterIsChecked`.
 
+**CommasRule_Analyze_TrailingCommaBeforeClosingToken_IsDeleted**: A comma that touches the closing bracket or brace is
+deleted, and a comma before an entry gets the missing space. This scenario is tested by
+`CommasRule_Analyze_TrailingCommaBeforeClosingToken_IsDeleted`, `CommasRule_Analyze_CommaBeforeAnEntry_GetsTheMissingSpace`,
+`CommasRule_Fix_Spacing_IsRepaired`, and `FixStability_TrailingCommaInFlowCollection_ConvergesAndStays`.
+
 **CommasRule_Analyze_Contract_PhaseRelaxationAndNullArguments**: The fixes are in the layout phase without a data
 relaxation, the descriptor states the fixability full, and a null document or context is rejected by the call. This
 scenario is tested by `CommasRule_Analyze_Contract_PhaseRelaxationAndNullArguments`.

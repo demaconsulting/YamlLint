@@ -60,12 +60,16 @@ sections:
 
               - id: YamlLint-NewLineAtEndOfFileRule-FixData
                 title: >-
-                  The NewLineAtEndOfFileRule shall not change the data of a text that ends in a block scalar.
+                  The NewLineAtEndOfFileRule shall write a block scalar that ends the text as a double-quoted scalar with
+                  the same value when the line break after its last line would change the value, and keep the form of a
+                  block scalar or of a multi-line scalar whose value does not change.
                 justification: |
-                  The line break after the last line of a block scalar can be part of its value, so the fix is checked
-                  against the data and refused when it would change it.
+                  The line break after the last line of a block scalar can be part of its value, so the scalar is spelled
+                  with escapes to keep the data.
                 tests:
-                  - NewLineAtEndOfFileRule_Fix_BlockScalarAtEndOfText_NeverChangesTheData
+                  - NewLineAtEndOfFileRule_Fix_BlockScalarAtEndOfText_IsWrittenAsQuotedScalar
+                  - NewLineAtEndOfFileRule_Fix_StrippedBlockScalarAtEndOfText_KeepsItsForm
+                  - NewLineAtEndOfFileRule_Fix_MultiLineScalarAtEndOfText_KeepsItsForm
 
               - id: YamlLint-NewLineAtEndOfFileRule-FixFixability
                 title: >-

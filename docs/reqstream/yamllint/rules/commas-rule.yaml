@@ -244,6 +244,19 @@ sections:
                   - CommasRule_Analyze_CommaStartsLineWithComment_StaysBeforeTheComment
                   - CommasRule_Analyze_CommaStartsLineAndBeforeOff_OnlyTheGapAfterIsChecked
 
+              - id: YamlLint-CommasRule-FixTrailingComma
+                title: >-
+                  The CommasRule shall fix a comma that touches the closing bracket or brace by deleting the comma.
+                justification: |
+                  The rules for braces and brackets forbid the space that a space after the comma would need, and a
+                  collection loads to the same data without its trailing comma, so deleting it is the one fix that
+                  satisfies all the rules and stays stable.
+                tests:
+                  - CommasRule_Analyze_TrailingCommaBeforeClosingToken_IsDeleted
+                  - CommasRule_Analyze_CommaBeforeAnEntry_GetsTheMissingSpace
+                  - CommasRule_Fix_Spacing_IsRepaired
+                  - FixStability_TrailingCommaInFlowCollection_ConvergesAndStays
+
               - id: YamlLint-CommasRule-FixFixability
                 title: >-
                   The CommasRule shall state its fixability as full.

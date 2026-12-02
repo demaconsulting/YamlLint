@@ -49,7 +49,7 @@ tokenizer of yamllint accepts, such as a key that is a flow collection, are not 
 findings of `Analyze`; the edits of a fix belong to the one line. The unit creates one `LineWrapPlanner` for the
 document (see *LineWrapper*), with the limit `max`, the test of acceptance of the rule, and the terminator of the
 context, and asks it for the edits that shorten each long line that the rule does not accept. A line that the planner
-cannot shorten without changing the data, such as a long key, an alias, or a block scalar with a comment in its header,
+cannot shorten without changing the data, such as a long key, an alias, or a list item in a comment that is one long URL,
 is reported without edits. The fixes are in the wrapping phase, the last of a pass, so that lines that the other fixes
 make short enough are not wrapped; they need no data relaxation, and the descriptor states the fixability partial. A
 `null` document or context throws `ArgumentNullException` when the method is called.
