@@ -1,0 +1,86 @@
+# Migrating from Python yamllint
+
+YamlLint is a .NET replacement for Python's yamllint, and for yamlfix when it fixes files. It keeps the configuration
+format, the rule names and options, the messages, and the `# yamllint` directives of yamllint, so a project can move
+without rewriting its configuration. This chapter lists what stays the same, what is different on the command line, how
+`--fix` replaces yamlfix, and the known differences in the checks. Both tools use the command name `yamllint`; see
+*Installation* for how to keep them apart.
+
+## What Stays the Same
+
+- **Configuration files.** `.yamllint`, `.yamllint.yaml`, and `.yamllint.yml` are found the same way, in the current
+  directory and then each parent, and use the same keys: `extends` (`default` or `relaxed`, or another file), `rules`,
+  `ignore`, `ignore-from-file`, and `yaml-files`.
+- **Rules.** All 23 rules have the names, options, defaults, levels, messages, and positions of yamllint 1.38.
+- **Directives.** `# yamllint disable`, `enable`, `disable-line`, and `disable-file`, with `rule:<id>` words, work in
+  the same way.
+- **Formats and exit codes.** The `standard`, `parsable`, and `github` formats, `-c`, `-d`, `-s`, `--no-warnings`, and
+  `--list-files` behave as in yamllint, and the exit codes are 0, 1, and 2 (warnings only, with `--strict`).
+
+## Command-Line Differences
+
+- **More formats.** `-f json` is added. The `colored` and `auto` formats of yamllint are not supported; `standard` is
+  the default and prints no colors.
+- **No standard input.** The `-` argument that reads YAML from standard input is not supported; pass file or folder
+  paths.
+- **Configuration search.** The search for a configuration file does not stop at the home directory, and the
+  `YAMLLINT_CONFIG_FILE` environment variable and the user-level configuration file are not consulted. The `locale`
+  key is accepted and not used.
+- **More options.** `--fix`, `--dry-run`, `--silent`, `--log`, `--validate`, `--results`, `--depth`, and the `help`
+  command are added.
+- **Messages.** `standard` prints a summary and pointers to `yamllint help <rule>` after the problems.
+
+## Replacing yamlfix
+
+`yamllint --fix` does the work of yamlfix with the rules of the configuration that lints the files. There is no
+separate formatter configuration: the rules and options in `.yamllint.yaml` decide what is fixed, so a file that is
+fixed also lints clean for the problems that have a fix. A rule that is disabled, a file that a rule ignores, and a line
+that a directive switches off are not changed. The settings of yamlfix are not read; express the style that you want
+as yamllint rules, for example `quoted-strings`, `line-length`, `indentation`, and `document-start`.
+
+`--fix` refuses any fix that would change what the YAML loads to, and never changes a file that does not parse. Use
+`yamllint --fix --dry-run .` to review the changes first, and see *Fixing Files* for what is fixed.
+
+## Moving a Project
+
+1. Install the tool in a local tool manifest (see *Installation*).
+2. Run `yamllint .` with the existing configuration, and compare the problems with those of the Python tool. Differences
+   are the cases listed under *Known Differences*.
+3. Run `yamllint --fix --dry-run .` to review the fixes, then `yamllint --fix .` to apply them.
+4. Replace the CI step with `yamllint --strict .`, or with `yamllint -f github --strict .` for annotations.
+
+## Known Differences
+
+The rules report the message and position of Python's yamllint 1.38. The differences that are known are these:
+
+- A file that does not parse is checked up to the error, and a few findings near the error can differ: yamllint holds
+  back the last tokens before an error, and the YAML parser of this tool is stricter in some places (for example a
+  comment that follows a plain scalar and is followed by more text) and reports its error earlier.
+- The YAML parser accepts a bare document after `...` and a tab after a value (`a:<tab>1`), where yamllint reports a
+  syntax error; the rules check such files.
+- A single line without a final line break gets line 1 from `document-end`, where yamllint reports line 0.
+- A comment on the last line of a file that has no final line break is checked, where yamllint can miss it.
+- A carriage return that is not followed by a line feed, at the end of a file, is not a line break for the line rules,
+  and the YAML parser reads it as one.
+- A value below -1 for an option that counts spaces is a configuration error; yamllint accepts it and then reports
+  every line. The same holds for a `spaces` of `indentation` below 1.
+- With `check-multi-line-strings`, a blank line with a carriage return inside a multi-line scalar is not a continuation
+  line for `indentation`, where yamllint reports it as not indented in a file with carriage return line feed endings.
+- An unquoted list for `truthy: allowed-values` (`[true, false]`) is accepted, where yamllint reads booleans and
+  rejects the configuration.
+- The scanner of the YAML parser reads `{key:}` and `[key:]` as a plain key that ends with a colon; the rules for
+  truthy, octal, and float values check the key without the colon, and `empty-values` treats `{key:}` as an empty value,
+  as yamllint does.
+- `key-ordering` compares keys by Unicode code point, as yamllint documents. Python on Windows compares characters
+  outside the Basic Multilingual Plane by their UTF-16 units, so it can order such keys differently. The `locale`
+  option of yamllint, which sorts by locale, is not supported.
+- The patterns of `ignored-keys`, `extra-required`, and `extra-allowed` are .NET regular expressions, searched anywhere
+  in the text. They agree with Python's for common patterns, but a pattern with Python-only syntax, such as
+  `(?P<name>...)`, is a configuration error. A pattern that cannot finish in two seconds does not match.
+- `quoted-strings` decides that a string needs quotes with the scanner of this tool, so a string with an unusual
+  character, such as a raw U+0085, can be decided differently. `anchors` accepts more characters in an anchor name than
+  yamllint, and the rules after a character that only one of the scanners rejects are checked differently.
+- `required: only-when-needed` treats a string that holds a tab as needing quotes, as yamllint does; `0o7` is a number.
+- `required: only-when-needed` does not report the quotes of a string in a flow collection that has a question mark,
+  starts or ends with a colon, or (for a key) has a colon: yamllint reports them, but a loader reads the text without
+  quotes as something else, so no fix could settle the report.

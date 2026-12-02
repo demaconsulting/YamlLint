@@ -1,4 +1,4 @@
-# YamlLint
+# ![YamlLint: YAML linting and fixing for .NET][hero]
 
 [![GitHub forks][badge-forks]][link-forks]
 [![GitHub stars][badge-stars]][link-stars]
@@ -9,440 +9,161 @@
 [![Security][badge-security]][link-security]
 [![NuGet][badge-nuget]][link-nuget]
 
-YamlLint is a YAML linter and fixer for .NET, delivered as the `DemaConsulting.YamlLint` .NET library and the
-`DemaConsulting.YamlLint.Tool` .NET tool (command `yamllint`), which is a thin command-line front-end over the
-library.
+YamlLint is a .NET replacement for Python's yamllint and yamlfix. It lints and fixes YAML with all 23 yamllint rules,
+reads the same `.yamllint.yaml` configuration, and needs no Python. It is delivered as the `DemaConsulting.YamlLint`
+library and the `DemaConsulting.YamlLint.Tool` .NET tool (command `yamllint`).
 
-YamlLint is being developed as a .NET equivalent of Python's yamllint and yamlfix: it lints YAML files, reading
-yamllint-compatible `.yamllint.yaml` configuration, so a project can lint its YAML without installing Python, and
-`yamllint --fix` fixes what it can without changing what the YAML loads to.
+The diagram below shows the workflow: you give YamlLint YAML files and optional settings, run it locally, in CI, or
+from an AI agent, and use its problems, fixes, and exit code.
 
-**Status**: under active development. This version lints with all 23 of yamllint's rules: the line rules
-(`line-length`, `trailing-spaces`, `new-line-at-end-of-file`, `new-lines`, and `empty-lines`), the rules for
-document markers, spacing, indentation, flow collections, and comments (`document-start`, `document-end`, `colons`,
-`commas`, `hyphens`, `indentation`, `braces`, `brackets`, `comments`, and `comments-indentation`), and the rules for
-anchors, keys, and values (`anchors`, `key-duplicates`, `key-ordering`, `quoted-strings`, `truthy`, `octal-values`,
-`float-values`, and `empty-values`). It also reports YAML that does not parse. All 23 of them have a fix (`--fix`), some
-partly; YAML that does not parse is never changed. More fixes are coming.
-
-The diagram below shows the workflow: prepare the YAML files and an optional `.yamllint.yaml`, run `yamllint`
-locally, in CI, or from an AI agent, read the problems in one of four formats together with the exit code, and use
-them to fix the files, gate a pipeline, or annotate a GitHub pull request.
-
-![YamlLint workflow: prepare YAML files and an optional .yamllint.yaml, run yamllint, get problems in standard,
-parsable, github, or json format with an exit code, then fix the files, gate CI, show GitHub annotations, or let AI
-agents read the rule help][workflow]
+![YamlLint workflow in four steps. Prepare inputs: YAML files, an optional .yamllint.yaml, the yaml-files patterns, and
+yamllint comment directives. Run yamllint, optionally with --fix, on files and folders, with a config file or preset, a
+report format, and --strict, locally, in CI, or from AI agents. Get the outputs: problems as file:line:col, one of four
+formats, a helpCommand in json that names the rule help, and an exit code of 0, 1, or 2. Use them to fix the files with
+--fix or by hand, as a CI quality gate, for GitHub annotations, and for AI agents that read the rule help. Tool
+qualification evidence comes from yamllint --validate --results results.trx.][workflow]
 
 ## Features
 
-The project currently provides:
+YamlLint provides:
 
-- **YAML Linting**: Lints files and folders with all 23 yamllint rules (lines, document markers, spacing around
-  colons, commas, and hyphens, indentation, flow collections, comments, anchors, keys, and values),
-  yamllint-compatible configuration (presets,
-  `extends`, `ignore`, `yaml-files`, per-rule levels and options), and `# yamllint` directive comments
-- **Four Report Formats**: `standard`, `parsable`, `github` (workflow annotations), and `json`, with exit codes
-  for CI (`--strict`, `--no-warnings`)
-- **YAML Fixing**: `yamllint --fix` repairs the problems that have a fix (spacing, trailing spaces, line endings,
-  document markers, comments, and long lines, which it re-wraps), verifies after every pass that the YAML still
-  loads to the same data, refuses and reports a fix that would change it, never touches a file that does not parse,
-  keeps encoding and line endings, and writes only the files that changed; `--dry-run` shows the diff instead
-- **Embeddable Library**: `DemaConsulting.YamlLint` offers the same engine to applications, safe to use from
-  many threads and supporting cancellation
-- **API Reference**: A generated Markdown API reference in the library package's `api/` folder, organized for
-  gradual disclosure so a developer or a coding agent reads one small page at a time
-- **Self-Validation**: Built-in validation tests with TRX/JUnit output
-- **Built-in Help**: `yamllint help` serves Markdown help cards ([DemaConsulting.HelpCards][link-helpcards])
-  with runnable examples, search, and JSON output for AI agents
-- **Multi-Platform Support**: Builds and runs on Windows, Linux, and macOS
-- **Modern Runtime Support**: The library targets .NET 10 and .NET 11; the tool targets .NET 10
-- **Comprehensive CI/CD**: GitHub Actions workflows with quality checks, builds, and
-  integration tests
-- **Linting Enforcement**: LintMark, TextLint, and yamllint enforced on every CI run
-- **Continuous Compliance**: Compliance evidence generated automatically on every CI run, following
-  the [Continuous Compliance][link-continuous-compliance] methodology
-- **SonarCloud Integration**: Quality gate and security analysis on every build
-- **Documentation Generation**: Automated build notes, user guide, code quality reports,
-  requirements, justifications, and trace matrix
-- **Requirements Traceability**: Requirements linked to passing tests with auto-generated trace matrix
+- 📏 **All 23 Rules**: Checks every yamllint rule, from line length and spacing to indentation, anchors, and quoting
+- 🔧 **Auto-Fix**: `--fix` repairs all 23 rules, 10 fully and 13 partially, and re-wraps long lines
+- 🛡️ **Data Guard**: Refuses any fix that would change what the YAML loads to, and never touches broken files
+- 👀 **Dry Run**: `--fix --dry-run` previews the fixes as a unified diff and exits 1 when a file would change
+- 🔄 **yamllint Compatible**: Reads `.yamllint.yaml` with `extends`, presets, `rules`, `ignore`, and `yaml-files`
+- 🙈 **Directive Comments**: Honors `# yamllint disable`, `enable`, `disable-line`, and `disable-file`
+- 📋 **Four Report Formats**: `standard`, `parsable`, `github` annotations, and `json` with a `fixable` flag
+- 🤖 **AI Agent Friendly**: JSON problems carry a `helpCommand` that points at the help for the rule
+- 💡 **Built-in Help**: `yamllint help` serves a help card for each rule and topic, with runnable examples
+- 🧩 **Embeddable Library**: Lints and fixes from your own .NET code, thread-safe and cancelable
+- 📖 **API Reference**: Ships as Markdown inside the library package, for developers and coding agents
+- ✅ **Self-Validation**: Built-in validation tests with TRX and JUnit output
+- 🖥️ **Multi-Platform Support**: Builds and runs on Windows, Linux, macOS
+- ⚙️ **Multi-Runtime Support**: The library targets .NET 10 and 11, and the tool targets .NET 10
+- 🔁 **Comprehensive CI/CD**: GitHub Actions workflows for quality checks, builds, tests
+- 🛡️ **Continuous Compliance**: CI generates evidence using [Continuous Compliance][link-continuous-compliance]
 
 ## Installation
 
-The command-line tool is the NuGet package **`DemaConsulting.YamlLint.Tool`** (the command is `yamllint`). Install it in
-a local tool manifest, which is the recommended way for a repository, and run it with `dotnet yamllint`:
+Install the tool in a local tool manifest, the recommended way for a repository, and run it as `dotnet yamllint`:
 
 ```bash
 dotnet new tool-manifest
 dotnet tool install DemaConsulting.YamlLint.Tool
-dotnet yamllint --version
 ```
 
-For CI or for one machine, install it globally and run it as `yamllint`:
+Or install it globally, for CI or one machine, and run it as `yamllint`:
 
 ```bash
 dotnet tool install --global DemaConsulting.YamlLint.Tool
-yamllint --version
 ```
 
-> **Do not install the wrong package.** `DemaConsulting.YamlLint` (without `.Tool`) is the library, which cannot be
-> installed as a tool, and `pip install yamllint` installs Python's yamllint, a different program with the same command
-> name. If both Python's tool and this tool are installed globally, the one earlier on `PATH` runs, so prefer the local
-> tool manifest and `dotnet yamllint`, or install this tool with `--tool-path <dir>` and run it by full path.
-
-The reusable library is published separately as the `DemaConsulting.YamlLint` NuGet package, for applications
-that want to embed YamlLint rather than run the command-line tool (see Using the Library below):
+Python's yamllint uses the same command name, so prefer the local manifest if both are installed. To embed YamlLint in
+an application, add the library instead:
 
 ```bash
 dotnet add package DemaConsulting.YamlLint
 ```
 
-## Usage
+## Getting Started
 
 ```bash
-# Lint the YAML files of the current directory (no banner; a clean run prints nothing)
+# Lint the YAML files under the current directory (a clean run prints nothing)
 yamllint
 
-# Lint a folder and a file
+# Lint specific files and folders
 yamllint src/ config.yaml
 
-# Use a specific configuration file, or a preset or inline YAML configuration
-yamllint -c ci/yamllint.yaml .
-yamllint -d relaxed .
-
-# Choose the report format: standard (default), parsable, github, or json
-yamllint -f json .
-
-# Exit with 2 when only warnings are found, or hide warnings
-yamllint --strict .
-yamllint --no-warnings .
-
-# List the files that would be linted, without linting them
-yamllint --list-files .
-
-# Fix the problems that have a fix, or show the changes as a diff without writing (exit 1 if any file would change)
+# Fix what can be fixed, then report what remains
 yamllint --fix .
+
+# Preview the fixes as a unified diff, writing nothing (exit 1 if any file would change)
 yamllint --fix --dry-run .
 
-# Display version and help
-yamllint --version
-yamllint --help
+# Annotate a GitHub pull request, and fail on warnings too
+yamllint -f github --strict .
 
-# List the built-in help topics, then read one (rule topics explain each problem)
+# List the help topics, then read the card for one rule
 yamllint help
-yamllint help getting-started
 yamllint help line-length
-
-# Run self-validation, and save the results (--result is an accepted alias for --results)
-yamllint --validate
-yamllint --validate --results results.trx
-yamllint --validate --result results.xml
-
-# Set heading depth for embedded validation output
-yamllint --validate --depth 2
-
-# Silent mode with logging
-yamllint --silent --log output.log
 ```
 
-## Command-Line Options
-
-| Option | Description |
-| --- | --- |
-| `[paths...]` | Files and folders to lint (default: the current directory) |
-| `-c`, `--config <file>` | Use this configuration file |
-| `-d`, `--config-data <data>` | Use a preset (`default`, `relaxed`) or YAML configuration text; not with `-c` |
-| `-f`, `--format <format>` | Report format: `standard`, `parsable`, `github`, or `json` (default: `standard`) |
-| `-s`, `--strict` | Exit with code 2 when only warnings are found |
-| `--no-warnings` | Do not report warnings |
-| `--list-files` | List the files that would be linted, and exit |
-| `--fix` | Fix the problems that have a fix, and report the others; the exit code follows the remaining problems |
-| `--dry-run` | With `--fix`: show the changes as a unified diff and write nothing; exit 1 when any file would change |
-| `-v`, `--version` | Display version information |
-| `-?`, `-h`, `--help` | Display help message |
-| `--silent` | Suppress console output |
-| `--validate` | Run self-validation |
-| `--results <file>`, `--result <file>` | Write results to `.trx` (TRX) or `.xml` (JUnit XML) file. |
-| `--depth <#>` | Set heading depth for markdown output (default: 1) |
-| `--log <file>` | Write output to log file |
-| `--` | End of options; the arguments that follow are paths |
-
-## Configuration
-
-YamlLint reads the configuration format of Python's yamllint. When no option names a configuration, the tool
-searches the current directory and then its parents for `.yamllint.yaml`, `.yamllint.yml`, or `.yamllint` (the
-nearest folder wins) and uses the `default` preset when it finds none. `-c <file>` uses one file, and `-d` takes a
-preset name or the YAML text of a configuration. A configuration without `extends` starts with no rule enabled,
-so begin it with `extends: default`:
+A minimal `.yamllint.yaml`:
 
 ```yaml
 extends: default
-
-# Files to skip: .gitignore patterns, relative to this file
 ignore: |
   generated/
-  *.min.yaml
-
 rules:
   line-length:
     max: 120
     level: warning
-  trailing-spaces: disable
 ```
 
-The configuration keys are `extends` (`default`, `relaxed`, or another file), `rules`, `ignore`,
-`ignore-from-file`, `yaml-files` (default `*.yaml`, `*.yml`, `.yamllint`), and `locale`. A rule is set to `enable`,
-`disable`, or a mapping with `level` (`error` or `warning`), its options, and a per-rule `ignore`. Every error in
-a configuration is listed with its line and column, and nothing is linted until the configuration is fixed.
+The exit code is `0` when there is no error, `1` for errors, and `2` for warnings only with `--strict`, so
+`yamllint --strict .` works as a CI gate.
 
-To accept one known exception, add a directive comment to the file: `# yamllint disable-line rule:line-length`
-for a line, `# yamllint disable` and `# yamllint enable` (optionally with `rule:<id>` words) for a range, and
-`# yamllint disable-file` on the first line for the whole file.
+## Library Quick Start
 
-## Supported Rules
-
-These 23 rules report problems in this version, and each has a help topic (`yamllint help <rule>`):
-
-| Rule | Checks | Level in `default` |
-| --- | --- | --- |
-| `line-length` | Lines longer than `max` (default 80) characters | error |
-| `trailing-spaces` | Spaces or tabs at the end of a line | error |
-| `new-line-at-end-of-file` | A missing line break at the end of the file | error |
-| `new-lines` | Line break style (`unix`, `dos`, or `platform`) | error |
-| `empty-lines` | Too many blank lines (also at the start and end) | error |
-| `document-start` | A document that has no `---` marker (or has one, with `present: false`) | warning |
-| `document-end` | A document that has no `...` marker (or has one, with `present: false`) | disabled |
-| `colons` | Too many spaces before or after a colon, or after a question mark | error |
-| `commas` | Too many spaces before a comma, too few or too many after it | error |
-| `hyphens` | Too many spaces after the hyphen of a list entry | error |
-| `indentation` | Lines that are not indented consistently (options `spaces`, `indent-sequences`) | error |
-| `braces` | Forbidden flow mappings, or spaces inside `{` and `}` | error |
-| `brackets` | Forbidden flow sequences, or spaces inside `[` and `]` | error |
-| `comments` | A comment without a space after `#`, or too close to its content | warning |
-| `comments-indentation` | A comment that is not indented like the content around it | warning |
-| `truthy` | Plain `yes`, `no`, `on`, `off`, and other spellings of booleans that are not allowed | warning |
-| `octal-values` | Plain numbers such as `010` and `0o10` that a loader may read as octal | disabled |
-| `float-values` | Floats such as `.5`, `10e-6`, `.nan`, and `.inf`, when an option forbids them | disabled |
-| `empty-values` | Mapping values and list entries with no content | disabled |
-| `anchors` | Aliases of undeclared anchors, repeated anchors, and (with an option) unused anchors | error |
-| `key-duplicates` | A key that a mapping has more than once | error |
-| `key-ordering` | Mapping keys that are not in alphabetical order | disabled |
-| `quoted-strings` | Strings that are not quoted (or not quoted as the options require) | disabled |
-
-In addition, the always-on `syntax` problem reports YAML that cannot be parsed.
-
-Every rule has a fix, some of them partly: see the table below for what stays.
-`yamllint help rules` always shows what the installed version checks and fixes.
-
-The rules read the same YAML tokens as yamllint, with a few known differences, such as files that do not parse,
-which are checked only up to the error; see the user guide.
-
-## Fixing
-
-`yamllint --fix` fixes the problems that have a fix, so that no manual cleanup is needed for them, and reports the
-rest. It loops: lint, apply the fixes of the pass at once, check that the YAML loads to the same data as before
-(YAML 1.1, like yamllint's loader: `yes` and `true` are the same value, a plain `8` and a quoted `"8"` are not),
-and repeat until no fixable problem is left. A pass that would change the data is not applied; its fixes are
-listed as `not fixed`. A file that does not parse is never changed. Encoding, byte order mark, and line endings are
-kept, a file is written (through a temporary file in its folder) only when its text changed, and a rule that is
-disabled, ignored for the file, or switched off by a `# yamllint` directive does not change anything.
-
-| Rule | Fixable | What is fixed, and what is left |
-| --- | --- | --- |
-| `trailing-spaces` | yes | Trailing whitespace is removed; a block scalar is rewritten with the same value |
-| `new-line-at-end-of-file`, `new-lines` | yes | The line break is added; every line gets the expected terminator |
-| `empty-lines` | yes | Surplus blank lines are removed; a multi-line scalar is rewritten with the same value |
-| `document-start`, `document-end` | partial | Markers are added or removed; a marker that separates documents stays |
-| `colons`, `commas`, `hyphens` | yes | Gaps are set to the allowed number of spaces; nested blocks move with a hyphen |
-| `braces`, `brackets` | partial | Spaces inside are fixed; `forbid` findings are left |
-| `comments`, `comments-indentation` | yes | Missing spaces are added; comments are re-indented |
-| `line-length` | partial | Wraps comments, scalars, and flow collections; see the details below |
-| `indentation` | partial | Lines are re-indented with their blocks; block scalar lines with other indentation stay |
-| `truthy` | yes | `yes`, `On`, and `off` become `true`, `true`, and `false` (the first allowed word) |
-| `octal-values` | partial | `010` becomes `8`, `0o10` becomes `'0o10'`; `%YAML 1.2` documents are left |
-| `float-values` | partial | `.5` becomes `0.5`, `1.0e-3` becomes `0.001`; `.nan` and `.inf` are left |
-| `empty-values` | partial | `null` is written after the colon or hyphen; the key of `{key:}` is left |
-| `key-duplicates` | partial | The last entry of a repeated key is kept, earlier ones are removed; merge keys are left |
-| `key-ordering` | partial | Entries are sorted with their comments; only the order of the keys changes |
-| `quoted-strings` | partial | Quotes are added, changed, or removed, keeping the value; some values are left |
-| `anchors` | partial | Repeated anchors are renamed with their aliases, unused ones removed; undeclared aliases stay |
-
-For `line-length`, comments are re-wrapped, scalars are wrapped at spaces, flow collections are split after commas,
-and a value that cannot be wrapped is rewritten as a double-quoted scalar; a long key becomes an explicit key; aliases,
-anchors, tags, and directives are left.
-
-`yamllint --fix --dry-run` shows the changes as a unified diff, writes nothing, and exits 1 when any file would
-change, so it can gate a pipeline. With `--format json`, every problem has a `fixable` field and a fix run adds a
-`fix` object. See `yamllint help fixing`, and the library entry point `YamlFixer` in the
-`DemaConsulting.YamlLint.Fixing` namespace.
-
-## Output Formats and Exit Codes
-
-Problems are reported in the format of `--format`:
-
-```text
-bad.yaml:2:11: [error] trailing spaces (trailing-spaces)
-bad.yaml:3:81: [error] line too long (98 > 80 characters) (line-length)
-```
-
-The example is the `parsable` format. `standard` groups the problems by file with a summary, `github` prints
-`::error file=...` workflow annotations, and `json` prints one document with a `summary`, the `problems` (each with
-a `helpCommand` that explains its rule), the `failures`, and `help` pointers.
-
-| Exit code | Meaning |
-| --- | --- |
-| 0 | No error-level problem (warnings do not fail the run unless `--strict` is given) |
-| 1 | Error-level problems, a configuration error, a file that could not be read, or a wrong command line |
-| 2 | Only warnings were found and `--strict` is set (`yamllint help` also uses 2 for an unknown topic) |
-
-## Using YamlLint with AI Agents
-
-An agent that has only the installed tool can learn it from the tool itself: `yamllint help` lists the topics,
-`yamllint help <topic>` prints one with runnable examples, `yamllint help --search <words>` finds a topic, and
-`--json` prints any help answer as JSON. Run the linter with `--format json`: every problem names its rule and carries
-a `helpCommand` such as `yamllint help line-length`, which explains the rule and how to fix the file.
-
-## Using the Library
-
-The `DemaConsulting.YamlLint` package performs the same linting without the command line. `YamlLinter` is the entry
-point. `SettingsResolver` finds and loads the configuration that applies to a directory exactly as the tool does (an
-explicit file or data, else the nearest `.yamllint`, `.yamllint.yaml`, or `.yamllint.yml` of the directory or its
-parents, else the defaults) and gives the `SettingsRoot` that the ignore patterns are relative to. Configuration errors
-and unreadable files are returned in the results rather than thrown:
+Resolve the configuration the way the tool does, lint the files, and fix a string:
 
 ```csharp
 using DemaConsulting.YamlLint.Configuration;
+using DemaConsulting.YamlLint.Fixing;
 using DemaConsulting.YamlLint.Linting;
 
-var workingDirectory = Directory.GetCurrentDirectory();
-var resolved = await SettingsResolver.ResolveAsync(workingDirectory, cancellationToken: cancellationToken);
+// Find .yamllint.yaml like the tool does; configuration problems are returned, not thrown
+var dir = Directory.GetCurrentDirectory();
+var resolved = await SettingsResolver.ResolveAsync(dir);
 if (!resolved.Succeeded)
 {
-    foreach (var diagnostic in resolved.Diagnostics)
-    {
-        Console.Error.WriteLine(diagnostic);
-    }
-
+    resolved.Diagnostics.ToList().ForEach(Console.Error.WriteLine);
     return 1;
 }
 
-var result = await YamlLinter.LintFilesAsync(
-    new LintFilesRequest
-    {
-        Settings = resolved.Settings!,
-        Paths = ["src"],
-        WorkingDirectory = workingDirectory,
-        SettingsRoot = resolved.SettingsRoot
-    },
-    cancellationToken);
-
+// Lint files and folders; problems and unreadable files are reported in the result
+var result = await YamlLinter.LintFilesAsync(new LintFilesRequest
+{
+    Settings = resolved.Settings!, Paths = ["src"], WorkingDirectory = dir, SettingsRoot = resolved.SettingsRoot
+});
 foreach (var problem in result.Problems)
 {
     Console.WriteLine($"{problem.FilePath}:{problem.Line}:{problem.Column}: {problem.RuleId}: {problem.Message}");
 }
 
-foreach (var failure in result.Failures)
-{
-    Console.Error.WriteLine($"{failure.Path}: {failure.Message}");
-}
-
-return result.ErrorCount > 0 || result.Failures.Count > 0 ? 1 : 0;
+// Fix a string without changing what the YAML loads to
+Console.Write(YamlFixer.FixText("key:   value   \n", "app.yaml", resolved.Settings!).FixedText);
+return result.ErrorCount > 0 ? 1 : 0;
 ```
 
-`YamlLinter.LintText` lints a string. The settings, results, and the linter are immutable or stateless, so one
-settings instance can be used from many threads at once, and `LintFilesAsync` honors its `CancellationToken` by
-throwing `OperationCanceledException` (it may be a `TaskCanceledException`); a token that is already canceled cancels
-the run before any file is checked. Files are linted in a deterministic order: the paths in the order given, and the
-files below a folder in ordinal order of their relative path.
+The API reference ships inside the package as Markdown, one small page at a time. Start at `api/api.md`.
 
-`YamlFixer` (namespace `DemaConsulting.YamlLint.Fixing`) fixes with the same settings: `FixText` fixes a string and
-gives a `FixedFile` (the text before and after, the applied and refused fixes, the remaining problems, and
-`ToUnifiedDiff()`), and `FixFilesAsync` fixes the files of a `FixFilesRequest` and writes the ones that changed
-(`WriteChanges = false` is a dry run). `LintProblem.Fixable` tells for every problem of a lint run whether the fixer
-has a fix for it:
+## Learn More
 
-```csharp
-using DemaConsulting.YamlLint.Configuration;
-using DemaConsulting.YamlLint.Fixing;
+The [User Guide][link-guide] covers everything else:
 
-FixedFile fixedFile = YamlFixer.FixText("key:   value   \n", "config/app.yaml", YamlLintSettings.Default);
-Console.Write(fixedFile.FixedText); // key: value
-```
+- [Installation][link-guide-installation]
+- [Command-line options, report formats, and exit codes][link-guide-usage]
+- [Configuration][link-guide-configuration]
+- [The 23 rules][link-guide-rules]
+- [Fixing files][link-guide-fixing]
+- [Using the library][link-guide-library]
+- [Using YamlLint with AI agents][link-guide-ai-agents]
+- [Migrating from Python yamllint][link-guide-migrating]
+- [Examples][link-guide-examples]
+- [Continuous compliance and self-validation][link-guide-compliance]
 
-### API Reference
+## Self-Validation
 
-The API reference ships **inside the `DemaConsulting.YamlLint` NuGet package**, in the package's `api/` folder, as
-Markdown generated from the XML doc comments by [ApiMark][link-apimark] and organized for gradual disclosure, so a
-developer or a coding agent can read one small page at a time. Start at `api/api.md` (the index, one row per
-namespace), open a namespace page for an overview, the common usage steps, and a complete example, then follow the
-links to type and member pages. For example, `DemaConsulting.YamlLint.Linting` shows the whole path from configuration
-discovery to an exit code, and `DemaConsulting.YamlLint.Configuration` shows how to resolve, load, and change
-settings. To read it from a restored package, open the package folder in the NuGet global-packages cache (for example
-`~/.nuget/packages/demaconsulting.yamllint/<version>/api/api.md`), or unzip the `.nupkg`. The same files are in the
-repository's source tree at `src/DemaConsulting.YamlLint/api/` after a build, and the XML documentation file that
-IntelliSense uses ships next to the assembly.
-
-## Error Handling
-
-Unrecognized arguments cause the tool to print an error message to standard error and exit
-with a non-zero exit code. For example:
-
-```text
-Error: Unsupported argument '--unknown'
-```
-
-This behavior enables CI/CD pipelines to detect and surface misconfiguration failures
-automatically.
-
-## Self Validation
-
-Running self-validation produces a report containing the following information:
-
-```text
-# DEMA Consulting YamlLint Tool
-
-| Information         | Value                                              |
-| :------------------ | :------------------------------------------------- |
-| Tool Version        | <version>                                          |
-| Machine Name        | <machine-name>                                     |
-| OS Version          | <os-version>                                       |
-| DotNet Runtime      | <dotnet-runtime-version>                           |
-| Time Stamp          | <timestamp> UTC                                    |
-
-✓ YamlLintTool_VersionDisplay - Passed
-✓ YamlLintTool_HelpDisplay - Passed
-✓ YamlLintTool_LintDetectsProblems - Passed
-✓ YamlLintTool_LintAcceptsCleanFile - Passed
-✓ YamlLintTool_LintHonorsConfiguration - Passed
-✓ YamlLintTool_FixRepairsProblems - Passed
-
-Total Tests: 6
-Passed: 6
-Failed: 0
-```
-
-Each test in the report proves:
-
-- **`YamlLintTool_VersionDisplay`** - `--version` outputs a valid version string.
-- **`YamlLintTool_HelpDisplay`** - `--help` outputs usage and options information.
-- **`YamlLintTool_LintDetectsProblems`** - linting a file with trailing spaces and a line over 80 characters
-  reports both problems and exits with code 1.
-- **`YamlLintTool_LintAcceptsCleanFile`** - linting a clean file reports nothing and exits with code 0.
-- **`YamlLintTool_LintHonorsConfiguration`** - a configuration file that makes `line-length` a warning and
-  disables `trailing-spaces`, with `--strict`, reports only the warning and exits with code 2.
-- **`YamlLintTool_FixRepairsProblems`** - `--fix` removes the trailing spaces from a file and wraps its long line,
-  exits with code 0, and the fixed file lints clean.
-
-Use `--depth <#>` to control the heading level of the validation output (default: `1`).
-This is useful when embedding validation output into a larger markdown document:
+Run the built-in validation tests, and optionally save the results as TRX or JUnit. The tests check the version and
+help output, a clean file, a file with deliberate problems, a configuration file, and `--fix`, each in an isolated
+temporary folder, so a passing run is evidence that the installed tool works:
 
 ```bash
-# Embed validation at heading level 2
-yamllint --validate --depth 2
+yamllint --validate
+yamllint --validate --results results.trx
 ```
-
-See the [User Guide][link-guide] for more details on the self-validation tests.
-
-On validation failure the tool will exit with a non-zero exit code.
 
 ## Documentation
 
@@ -452,12 +173,7 @@ Generated documentation includes:
 - **User Guide**: Comprehensive usage documentation
 - **Code Quality Report**: CodeQL and SonarCloud analysis results
 - **Requirements**: Functional and non-functional requirements
-- **Requirements Justifications**: Detailed requirement rationale
-- **Trace Matrix**: Requirements to test traceability
-
-The development tool `tools/YamlLint.Verify` (not shipped) compares the library with Python yamllint over a corpus of
-real-world YAML and checks that fixes keep the data and comments; see
-[CONTRIBUTING.md](https://github.com/demaconsulting/YamlLint/blob/main/CONTRIBUTING.md) for how to run it.
+- **Verification**: Requirement-to-test mapping and verification evidence design
 
 ## Contributing
 
@@ -471,6 +187,7 @@ Copyright (c) DEMA Consulting. Licensed under the MIT License. See [LICENSE][lin
 By contributing to this project, you agree that your contributions will be licensed under the MIT License.
 
 <!-- Badge References -->
+[hero]: https://raw.githubusercontent.com/demaconsulting/YamlLint/main/docs/images/hero.png
 [workflow]: https://raw.githubusercontent.com/demaconsulting/YamlLint/main/docs/images/workflow.png
 [badge-forks]: https://img.shields.io/github/forks/demaconsulting/YamlLint?style=plastic
 [badge-stars]: https://img.shields.io/github/stars/demaconsulting/YamlLint?style=plastic
@@ -490,7 +207,15 @@ By contributing to this project, you agree that your contributions will be licen
 [link-quality]: https://sonarcloud.io/dashboard?id=demaconsulting_YamlLint
 [link-security]: https://sonarcloud.io/dashboard?id=demaconsulting_YamlLint
 [link-nuget]: https://www.nuget.org/packages/DemaConsulting.YamlLint.Tool
-[link-guide]: https://github.com/demaconsulting/YamlLint/blob/main/docs/user_guide/introduction.md
 [link-continuous-compliance]: https://github.com/demaconsulting/ContinuousCompliance
-[link-helpcards]: https://www.nuget.org/packages/DemaConsulting.HelpCards
-[link-apimark]: https://github.com/demaconsulting/ApiMark
+[link-guide]: https://github.com/demaconsulting/YamlLint/blob/main/docs/user_guide/introduction.md
+[link-guide-installation]: https://github.com/demaconsulting/YamlLint/blob/main/docs/user_guide/installation.md
+[link-guide-usage]: https://github.com/demaconsulting/YamlLint/blob/main/docs/user_guide/usage.md
+[link-guide-configuration]: https://github.com/demaconsulting/YamlLint/blob/main/docs/user_guide/configuration.md
+[link-guide-rules]: https://github.com/demaconsulting/YamlLint/blob/main/docs/user_guide/rules.md
+[link-guide-fixing]: https://github.com/demaconsulting/YamlLint/blob/main/docs/user_guide/fixing.md
+[link-guide-library]: https://github.com/demaconsulting/YamlLint/blob/main/docs/user_guide/library.md
+[link-guide-ai-agents]: https://github.com/demaconsulting/YamlLint/blob/main/docs/user_guide/ai-agents.md
+[link-guide-migrating]: https://github.com/demaconsulting/YamlLint/blob/main/docs/user_guide/migrating-from-python-yamllint.md
+[link-guide-examples]: https://github.com/demaconsulting/YamlLint/blob/main/docs/user_guide/examples.md
+[link-guide-compliance]: https://github.com/demaconsulting/YamlLint/blob/main/docs/user_guide/continuous-compliance.md
