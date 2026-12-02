@@ -534,6 +534,38 @@ public class DataSnapshotTests
     }
 
     /// <summary>
+    ///     Validates that the duplicate keys relaxation alone does not allow unique keys to change their order.
+    /// </summary>
+    [Fact]
+    public void DataSnapshot_IsEquivalentTo_UniqueKeysReorderedWithDuplicateKeysRelaxation_ReturnsFalse()
+    {
+        // Arrange: a mapping and the same mapping with its unique keys in another order
+        const string first = "b: 2\na: 1\n";
+        const string reordered = "a: 1\nb: 2\n";
+
+        // Act and assert: different with the duplicate keys relaxation, equivalent only with the key order relaxation
+        Assert.Multiple(
+            () => Assert.False(Equivalent(first, reordered, DataRelaxation.DuplicateKeys)),
+            () => Assert.True(Equivalent(first, reordered, DataRelaxation.KeyOrder)),
+            () => Assert.True(Equivalent(first, reordered, DataRelaxation.DuplicateKeys | DataRelaxation.KeyOrder)));
+    }
+
+    /// <summary>
+    ///     Validates that removing a duplicate key and moving another key at once is detected with the duplicate keys relaxation alone.
+    /// </summary>
+    [Fact]
+    public void DataSnapshot_IsEquivalentTo_DuplicateKeyRemovedAndKeysReordered_ReturnsFalseWithDuplicateKeysRelaxation()
+    {
+        // Arrange: a mapping that repeats a key, and the mapping that keeps the last value but moves it to the front
+        const string duplicated = "a: 1\nb: 2\na: 3\n";
+        const string moved = "a: 3\nb: 2\n";
+
+        // Act and assert: the remaining key keeps the place of its last occurrence only
+        Assert.Multiple(
+            () => Assert.False(Equivalent(duplicated, moved, DataRelaxation.DuplicateKeys)),
+            () => Assert.True(Equivalent(duplicated, moved, DataRelaxation.DuplicateKeys | DataRelaxation.KeyOrder)));
+    }
+    /// <summary>
     ///     Validates that keeping the first value of a duplicate key is not the same data, as a loader keeps the last.
     /// </summary>
     [Fact]

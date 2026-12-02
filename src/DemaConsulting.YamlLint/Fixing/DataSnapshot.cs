@@ -91,10 +91,10 @@ internal sealed class DataSnapshot
     /// </summary>
     /// <param name="other">The other snapshot. Must not be <see langword="null"/>.</param>
     /// <param name="relaxation">
-    ///     The differences that are allowed. With <see cref="DataRelaxation.KeyOrder"/> or
-    ///     <see cref="DataRelaxation.DuplicateKeys"/> the entries of a mapping are compared without regard to
-    ///     their order, and with <see cref="DataRelaxation.DuplicateKeys"/> a key that occurs more than once
-    ///     counts once, with its last value.
+    ///     The differences that are allowed. With <see cref="DataRelaxation.KeyOrder"/> the entries of a mapping
+    ///     are compared without regard to their order, and with <see cref="DataRelaxation.DuplicateKeys"/> a key
+    ///     that occurs more than once counts once, with its last value, at the place of that last occurrence;
+    ///     the duplicate keys relaxation alone does not allow the order of the keys to change.
     /// </param>
     /// <returns><see langword="true"/> when both snapshots describe the same data.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="other"/> is <see langword="null"/>.</exception>
@@ -285,13 +285,21 @@ internal sealed class DataSnapshot
                 entries.Add((_children[i].Describe(context), _children[i + 1].Describe(context)));
             }
 
-            // A loader keeps the last value of a repeated key, and the key order is only data when it is kept
+            // A loader keeps the last value of a repeated key; the entries that remain keep their order, so this
+            // relaxation alone never allows a change of the order of the keys
             if (relaxation.HasFlag(DataRelaxation.DuplicateKeys))
             {
-                entries = [.. entries.GroupBy(entry => entry.Key, StringComparer.Ordinal).Select(group => group.Last())];
+                var lastIndex = new Dictionary<string, int>(StringComparer.Ordinal);
+                for (var i = 0; i < entries.Count; i++)
+                {
+                    lastIndex[entries[i].Key] = i;
+                }
+
+                entries = [.. entries.Where((entry, index) => lastIndex[entry.Key] == index)];
             }
 
-            if (relaxation != DataRelaxation.None)
+            // The order of the entries is data unless the key order relaxation allows another order
+            if (relaxation.HasFlag(DataRelaxation.KeyOrder))
             {
                 entries = [.. entries.OrderBy(entry => entry.Key, StringComparer.Ordinal)];
             }

@@ -93,22 +93,32 @@ internal sealed class TextEditor
     /// <param name="edits">The edits, against <paramref name="text"/>, in any order. Must not be <see langword="null"/>.</param>
     /// <returns>The text with every edit applied.</returns>
     /// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">Thrown when an edit is outside the text or two edits conflict.</exception>
+    /// <exception cref="ArgumentException">
+    ///     Thrown when an edit has a negative start or length, starts behind the end of the text, extends behind
+    ///     the end of the text (also when the sum of start and length would overflow), or when two edits conflict.
+    /// </exception>
     public static string Apply(string text, IEnumerable<TextEdit> edits)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(edits);
 
+        // Every range is checked before it is used: the end of an edit is computed from the length, which must not overflow
+        var ordered = edits.ToList();
+        if (ordered.Any(edit => !Fits(text, edit)))
+        {
+            throw new ArgumentException("An edit has a negative position or length, or lies outside the text.", nameof(edits));
+        }
+
         // An insertion at an offset comes before a replacement that starts there
-        var ordered = edits.OrderBy(edit => edit.Start).ThenBy(edit => edit.Length).ToList();
+        ordered = [.. ordered.OrderBy(edit => edit.Start).ThenBy(edit => edit.Length)];
         var builder = new StringBuilder(text.Length);
         var position = 0;
         for (var i = 0; i < ordered.Count; i++)
         {
             var edit = ordered[i];
-            if (edit.Start < position || edit.Length < 0 || edit.End > text.Length)
+            if (edit.Start < position)
             {
-                throw new ArgumentException("An edit is outside the text or conflicts with another edit.", nameof(edits));
+                throw new ArgumentException("An edit conflicts with another edit.", nameof(edits));
             }
 
             if (i > 0 && edit.ConflictsWith(ordered[i - 1]))
@@ -133,10 +143,17 @@ internal sealed class TextEditor
     public static bool IsNoOp(string text, TextEdit edit)
     {
         ArgumentNullException.ThrowIfNull(text);
-        return edit.Start >= 0
-            && edit.End <= text.Length
-            && text.AsSpan(edit.Start, edit.Length).SequenceEqual(edit.Replacement);
+        return Fits(text, edit) && text.AsSpan(edit.Start, edit.Length).SequenceEqual(edit.Replacement);
     }
+
+    /// <summary>
+    ///     Determines whether the range of an edit lies inside a text, without computing a sum that could overflow.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="edit">The edit.</param>
+    /// <returns><see langword="true"/> when the start and the length are not negative and the range ends at or before the end of the text.</returns>
+    private static bool Fits(string text, TextEdit edit) =>
+        edit.Start >= 0 && edit.Length >= 0 && edit.Start <= text.Length && edit.Length <= text.Length - edit.Start;
 
     /// <summary>
     ///     Finds the position at which an edit belongs in the sorted list of accepted edits.

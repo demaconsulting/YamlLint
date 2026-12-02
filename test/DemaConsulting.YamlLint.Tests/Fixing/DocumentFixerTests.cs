@@ -92,6 +92,26 @@ public class DocumentFixerTests
                 : []);
 
     /// <summary>
+    ///     Creates a rule that replaces the first occurrence of a text by another text, while the text occurs.
+    /// </summary>
+    /// <param name="id">The rule identifier.</param>
+    /// <param name="from">The text that the rule replaces.</param>
+    /// <param name="to">The replacement.</param>
+    /// <param name="relaxation">The data relaxation that the rule declares.</param>
+    /// <returns>The rule.</returns>
+    private static FakeFixableRule ReplacingFirst(string id, string from, string to, DataRelaxation relaxation) =>
+        new(
+            id,
+            FixPhase.Layout,
+            relaxation,
+            (document, _) =>
+            {
+                var offset = document.Text.IndexOf(from, StringComparison.Ordinal);
+                return offset < 0
+                    ? []
+                    : [RuleFix.Of(FakeFixableRule.FindingAt(document.Text, offset, id + " found"), TextEdit.Replace(offset, offset + from.Length, to))];
+            });
+    /// <summary>
     ///     Creates a rule that makes the first line one character longer, until it has five characters.
     /// </summary>
     /// <param name="onAnalyze">An action that is called every time the rule checks a document.</param>
@@ -547,7 +567,7 @@ public class DocumentFixerTests
     [Theory]
     [InlineData(false, false, false)]
     [InlineData(true, false, true)]
-    [InlineData(false, true, true)]
+    [InlineData(false, true, false)]
     [InlineData(true, true, true)]
     public void DocumentFixer_Fix_KeyReordering_NeedsKeyOrderRelaxation(bool keyOrder, bool duplicateKeys, bool expectedApplied)
     {
@@ -558,13 +578,77 @@ public class DocumentFixerTests
         // Act: fix
         var outcome = Fix(text, Fakes(rule));
 
-        // Assert: applied with the relaxation, refused without it
+        // Assert: applied with the key order relaxation, refused without it (the duplicate keys relaxation is no permission to reorder)
         Assert.Multiple(
             () => Assert.Equal(expectedApplied ? "a: 1\nb: 2\n" : text, outcome.Text),
             () => Assert.Equal(expectedApplied ? 1 : 0, outcome.Applied.Count),
             () => Assert.Equal(expectedApplied ? 0 : 1, outcome.Refused.Count));
     }
 
+    /// <summary>
+    ///     Validates that the relaxation of one rule does not let the unrelaxed fix of another rule reorder keys.
+    /// </summary>
+    [Fact]
+    public void DocumentFixer_Fix_MixedRelaxedAndUnrelaxedFixes_OnlyRelaxedFixMayChangeTheData()
+    {
+        // Arrange: two mappings; the rule that declares the key order relaxation sorts the first one, and a
+        // rule without a relaxation sorts the second one in the same pass
+        const string text = "m:\n  b: 2\n  a: 1\nn:\n  d: 4\n  c: 3\n";
+        var relaxed = ReplacingFirst("order", "  b: 2\n  a: 1\n", "  a: 1\n  b: 2\n", DataRelaxation.KeyOrder);
+        var unrelaxed = ReplacingFirst("sneaky", "  d: 4\n  c: 3\n", "  c: 3\n  d: 4\n", DataRelaxation.None);
+
+        // Act: fix
+        var outcome = Fix(text, Fakes(relaxed, unrelaxed));
+
+        // Assert: the relaxed fix is applied, the unrelaxed one is refused because it changes the key order
+        Assert.Multiple(
+            () => Assert.Equal("m:\n  a: 1\n  b: 2\nn:\n  d: 4\n  c: 3\n", outcome.Text),
+            () => Assert.Equal(["order"], outcome.Applied.Select(applied => applied.RuleId)),
+            () => Assert.Equal(["sneaky"], outcome.Refused.Select(refusedFix => refusedFix.RuleId)));
+    }
+
+    /// <summary>
+    ///     Validates that fixes of different rules that declare different relaxations each keep to their own declaration.
+    /// </summary>
+    [Fact]
+    public void DocumentFixer_Fix_FixesOfRulesWithOtherRelaxations_EachNeedTheirOwnRelaxation()
+    {
+        // Arrange: one rule sorts a mapping and declares only duplicate keys; another removes a duplicate
+        // key and declares the key order relaxation only
+        const string text = "m:\n  b: 2\n  a: 1\nn:\n  e: 1\n  e: 2\n";
+        var sorting = ReplacingFirst("order", "  b: 2\n  a: 1\n", "  a: 1\n  b: 2\n", DataRelaxation.DuplicateKeys);
+        var deduplicating = ReplacingFirst("dedupe", "  e: 1\n  e: 2\n", "  e: 2\n", DataRelaxation.KeyOrder);
+
+        // Act: fix
+        var outcome = Fix(text, Fakes(sorting, deduplicating));
+
+        // Assert: both fixes are refused, because neither rule declared what its fix changes
+        Assert.Multiple(
+            () => Assert.Equal(text, outcome.Text),
+            () => Assert.Empty(outcome.Applied),
+            () => Assert.Equal(2, outcome.Refused.Count));
+    }
+
+    /// <summary>
+    ///     Validates that fixes of different rules are all applied when each declares the relaxation that it needs.
+    /// </summary>
+    [Fact]
+    public void DocumentFixer_Fix_FixesOfRulesWithTheirOwnRelaxations_AreAppliedTogether()
+    {
+        // Arrange: one rule sorts a mapping and another removes a duplicate key, each declaring what it needs
+        const string text = "m:\n  b: 2\n  a: 1\nn:\n  e: 1\n  e: 2\n";
+        var sorting = ReplacingFirst("order", "  b: 2\n  a: 1\n", "  a: 1\n  b: 2\n", DataRelaxation.KeyOrder);
+        var deduplicating = ReplacingFirst("dedupe", "  e: 1\n  e: 2\n", "  e: 2\n", DataRelaxation.DuplicateKeys);
+
+        // Act: fix
+        var outcome = Fix(text, Fakes(sorting, deduplicating));
+
+        // Assert: both are applied in the first pass
+        Assert.Multiple(
+            () => Assert.Equal("m:\n  a: 1\n  b: 2\nn:\n  e: 2\n", outcome.Text),
+            () => Assert.Equal(1, outcome.Passes),
+            () => Assert.Empty(outcome.Refused));
+    }
     /// <summary>
     ///     Validates that the removal of a duplicate key is refused unless the rule declares that it may remove duplicates.
     /// </summary>
