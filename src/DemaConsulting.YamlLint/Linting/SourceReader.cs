@@ -111,22 +111,40 @@ internal static class SourceReader
     ///     The bytes that the text was decoded from; they decide the encoding and the byte order mark. Must not
     ///     be <see langword="null"/>.
     /// </param>
-    /// <returns>
-    ///     The bytes of the text: the byte order mark of <paramref name="original"/> when it has one, followed by
-    ///     the text in the same encoding (UTF-8 when there was no mark).
-    /// </returns>
+    /// <param name="bytes">
+    ///     Receives the byte order mark of <paramref name="original"/> when it has one, followed by the text in
+    ///     the same encoding (UTF-8 when there was no mark); empty when encoding fails.
+    /// </param>
+    /// <param name="error">
+    ///     Receives a message that tells a user why the text cannot be encoded (an unpaired surrogate);
+    ///     <see langword="null"/> when encoding succeeds.
+    /// </param>
+    /// <returns><see langword="true"/> when the text was encoded; <see langword="false"/> otherwise.</returns>
     /// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
-    public static byte[] Encode(string text, byte[] original)
+    public static bool TryEncode(string text, byte[] original, out byte[] bytes, [NotNullWhen(false)] out string? error)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(original);
 
-        var (encoding, markLength, _) = Detect(original);
-        var body = encoding.GetBytes(text);
-        var result = new byte[markLength + body.Length];
-        original.AsSpan(0, markLength).CopyTo(result);
-        body.CopyTo(result, markLength);
-        return result;
+        var (encoding, markLength, name) = Detect(original);
+        byte[] body;
+        try
+        {
+            body = encoding.GetBytes(text);
+        }
+        catch (EncoderFallbackException)
+        {
+            // Only an unpaired surrogate cannot be encoded; replacing it would change the file
+            bytes = [];
+            error = $"the text cannot be encoded as {name}";
+            return false;
+        }
+
+        bytes = new byte[markLength + body.Length];
+        original.AsSpan(0, markLength).CopyTo(bytes);
+        body.CopyTo(bytes, markLength);
+        error = null;
+        return true;
     }
 
     /// <summary>

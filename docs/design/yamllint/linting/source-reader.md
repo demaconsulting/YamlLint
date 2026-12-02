@@ -31,24 +31,29 @@ holds for every supported encoding. Invalid bytes include a lone surrogate or an
 a value above the last code point or an incomplete value in UTF-32. The name in the message is the web name of the
 encoding in upper case: `UTF-8`, `UTF-16`, `UTF-16BE`, `UTF-32`, or `UTF-32BE`.
 
-**Encode(text, original)**: Encodes a text for writing a file back.
+**TryEncode(text, original, bytes, error)**: Encodes a text for writing a file back.
 
-- *Parameters*: the text to encode, and the bytes that the text was decoded from.
-- *Returns*: the bytes of the text in the encoding of the original, behind the same byte order mark.
-- *Preconditions*: neither argument is `null`.
-- *Postconditions*: decoding the result gives the text again; the result starts with the byte order mark of the original
-  when it had one.
+- *Parameters*: the text to encode; the bytes that the text was decoded from; the encoded bytes (output); the message
+  that tells why encoding failed (output).
+- *Returns*: `true` when the text was encoded.
+- *Preconditions*: neither the text nor the original is `null`.
+- *Postconditions*: on success decoding the bytes gives the text again and the bytes start with the byte order mark of
+  the original when it had one; on failure the bytes are empty and the error names the encoding.
 
 Algorithm: detect the encoding of the original bytes with the same table as `TryDecode`; the result is the bytes of the
 mark that was found (none for an original without a mark, which is UTF-8, and for an empty original) followed by the
 text encoded with that encoding. A doubled mark in the original is written once, because decoding removed both. An
-original with invalid bytes and no mark is encoded as UTF-8.
+original with invalid bytes and no mark is encoded as UTF-8. The encodings reject a character that cannot be encoded,
+which is an unpaired surrogate (a text read from a file cannot have one, but a fix could create it), with an exception
+instead of substituting a replacement character, because a replacement would change the file; the exception is caught
+and reported as `false`.
 
 #### Error Handling
 
-A `null` array throws `ArgumentNullException`, also for `Encode`, which has no other failure mode. Invalid bytes are
-reported as `false` with the message
-`the file is not valid <encoding> text`. Nothing else is thrown.
+A `null` argument throws `ArgumentNullException`, also for `TryEncode`. Invalid bytes are reported as `false` with the
+message `the file is not valid <encoding> text`. A text with an unpaired surrogate is reported by `TryEncode` as `false`
+with the message `the text cannot be encoded as <encoding>`, and the fixer records it as a failure of that file and does
+not write it. Nothing else is thrown.
 
 #### Dependencies
 
@@ -57,4 +62,4 @@ reported as `false` with the message
 #### Callers
 
 - **YamlLinter** — decodes each file that `LintFilesAsync` reads.
-- **YamlFixer** (fixing subsystem) — decodes each file that it fixes and encodes the fixed text with `Encode`.
+- **YamlFixer** (fixing subsystem) — decodes each file that it fixes and encodes the fixed text with `TryEncode`.

@@ -81,9 +81,10 @@ problem are linted together; two failures, one checked file, and one problem res
 invalid bytes names the encoding (UTF-8). This scenario is tested by
 `LintingSubsystem_MissingAndInvalidFiles_DoNotStopRun`.
 
-**LintingSubsystem_UnreadableFile_IsFailureAndDoesNotStopRun**: A file that another stream holds open exclusively and
-a file with a problem are linted together; the held file is a failure whose message starts with "cannot read the file",
-and the other file is checked. This scenario is tested by `LintingSubsystem_UnreadableFile_IsFailureAndDoesNotStopRun`.
+**LintingSubsystem_UnreadableFile_IsFailureAndDoesNotStopRun**: A file that cannot be read (held open exclusively on
+Windows, with all permissions removed on other systems, and skipped where the user can read it anyway) and a file with a
+problem are linted together; the unreadable file is a failure whose message starts with "cannot read the file", and the
+other file is checked. This scenario is tested by `LintingSubsystem_UnreadableFile_IsFailureAndDoesNotStopRun`.
 
 **LintingSubsystem_InvalidOptions_AreReportedTogetherBeforeAnyFileIsChecked**: Settings with invalid options for
 three rules are given to `LintText` and `LintFilesAsync`; both throw an exception whose message names all three
@@ -157,3 +158,7 @@ scenario is tested by `LintingSubsystem_Problems_AreMarkedFixableOnlyWhenARuleCa
 **LintingSubsystem_EncodedFile_EncodesBackToTheSameEncodingAndMark**: A file in each encoding with a byte order mark is
 decoded and its text encoded again, which gives the bytes of the file. This scenario is tested by
 `LintingSubsystem_EncodedFile_EncodesBackToTheSameEncodingAndMark`.
+
+**LintingSubsystem_TextThatCannotBeEncoded_IsReportedNotThrown**: A text with an unpaired surrogate is not encoded: the
+call reports a failure that names the encoding, returns no bytes, and does not throw. This scenario is tested by
+`LintingSubsystem_TextThatCannotBeEncoded_IsReportedNotThrown`.

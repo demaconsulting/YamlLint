@@ -479,11 +479,15 @@ public class LintingSubsystemTests
     [Fact]
     public async Task LintingSubsystem_UnreadableFile_IsFailureAndDoesNotStopRun()
     {
-        // Arrange: a file that another stream holds open exclusively, and a file with a problem
+        // Arrange: a file that cannot be read (held open exclusively on Windows, without permissions elsewhere)
+        // and a file with a problem
         using var temp = new TempDirectory();
         var lockedPath = temp.WriteFile("locked.yaml", "a: 1\n");
         temp.WriteFile("bad.yaml", "a: 1 \n");
-        using var hold = new FileStream(lockedPath, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        using var release = MakeUnreadable(lockedPath);
+
+        // The set-up must really prevent reading, which a user with all permissions (such as root) defeats
+        Assert.SkipWhen(CanRead(lockedPath), "The file cannot be made unreadable on this machine, or the user may read it anyway.");
 
         // Act: lint the directory
         var result = await YamlLinter.LintFilesAsync(
@@ -497,6 +501,60 @@ public class LintingSubsystemTests
             () => Assert.StartsWith("cannot read the file", failure.Message, StringComparison.Ordinal),
             () => Assert.Equal(1, result.FilesChecked),
             () => Assert.Equal(["bad.yaml"], result.Problems.Select(p => p.FilePath)));
+    }
+
+    /// <summary>
+    ///     Makes a file unreadable for the current user in the way that the operating system supports: an
+    ///     exclusive lock on Windows, which ignores permissions of the owner, and no permissions elsewhere, because
+    ///     the other systems ignore sharing modes.
+    /// </summary>
+    /// <param name="path">The full path of the file.</param>
+    /// <returns>An object that makes the file readable again when it is disposed.</returns>
+    private static IDisposable MakeUnreadable(string path)
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        }
+
+        var original = File.GetUnixFileMode(path);
+        File.SetUnixFileMode(path, UnixFileMode.None);
+        return new RestoreMode(path, original);
+    }
+
+    /// <summary>
+    ///     Determines whether a file can be read right now.
+    /// </summary>
+    /// <param name="path">The full path of the file.</param>
+    /// <returns><see langword="true"/> when the file can be opened for reading.</returns>
+    private static bool CanRead(string path)
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            return true;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    ///     Restores the permissions of a file when disposed, so that the temporary folder can be deleted.
+    /// </summary>
+    /// <param name="path">The full path of the file.</param>
+    /// <param name="mode">The permissions to restore.</param>
+    private sealed class RestoreMode(string path, UnixFileMode mode) : IDisposable
+    {
+        /// <inheritdoc />
+        public void Dispose()
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                File.SetUnixFileMode(path, mode);
+            }
+        }
     }
 
     /// <summary>
@@ -616,13 +674,34 @@ public class LintingSubsystemTests
 
         // Act: decode the file and encode the text again
         var decoded = SourceReader.TryDecode(bytes, out var text, out var error);
-        var encoded = SourceReader.Encode(text, bytes);
+        var encoded = SourceReader.TryEncode(text, bytes, out var written, out var encodeError);
 
         // Assert: the bytes are the same, so a file that is fixed keeps its encoding and mark
         Assert.Multiple(
             () => Assert.True(decoded, error),
+            () => Assert.True(encoded, encodeError),
             () => Assert.Equal("a: \u00E9\n", text),
-            () => Assert.Equal(bytes, encoded));
+            () => Assert.Equal(bytes, written));
+    }
+
+    /// <summary>
+    ///     Validates that a text that cannot be encoded is reported as a failure and does not throw.
+    /// </summary>
+    [Fact]
+    public void LintingSubsystem_TextThatCannotBeEncoded_IsReportedNotThrown()
+    {
+        // Arrange: the bytes of a UTF-16 file, and a text with an unpaired surrogate
+        var encoding = new UnicodeEncoding(false, true);
+        var bytes = (byte[])[.. encoding.GetPreamble(), .. encoding.GetBytes("a: 1\n")];
+
+        // Act: encode the text back
+        var encoded = SourceReader.TryEncode("a: \uD800\n", bytes, out var written, out var error);
+
+        // Assert: a failure that names the encoding, with no bytes
+        Assert.Multiple(
+            () => Assert.False(encoded),
+            () => Assert.Empty(written),
+            () => Assert.Equal("the text cannot be encoded as UTF-16", error));
     }
 
     /// <summary>

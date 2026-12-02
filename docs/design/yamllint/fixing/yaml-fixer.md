@@ -53,10 +53,11 @@ starts). Resolve the working directory and the settings root, and select the fil
 linter does. For each selected file in order: check the cancellation token; read and decode the bytes
 (`YamlLinter.TryReadBytesAsync`, which records a failure and skips the file when it cannot); run `DocumentFixer.Fix`
 with the path relative to the settings root for the ignore patterns; when the text changed and writing is requested,
-encode the fixed text with `SourceReader.Encode` using the original bytes and write it. The write goes to a hidden
-temporary file in the same folder, takes the permissions of the original on systems that have them, and replaces the
-original with `File.Move` (overwrite), so a failure leaves the original in place and deletes the temporary file; the
-failure becomes a `FileFailure` and the `FixedFile` still carries the fixed text with `WasWritten` false.
+encode the fixed text with `SourceReader.TryEncode` using the original bytes and write it (a text that cannot be encoded
+is a failure of that file and is not written). The write goes to a hidden temporary file in the same folder, takes the
+permissions of the original on systems that have them, and replaces the original with `File.Move` (overwrite), so a
+failure leaves the original in place and deletes the temporary file; the failure becomes a `FileFailure` and the
+`FixedFile` still carries the fixed text with `WasWritten` false.
 
 **FixedFile.ToUnifiedDiff()**: Returns `UnifiedDiff.Create` of the display path and the two texts, or the empty string
 when the file did not change.
