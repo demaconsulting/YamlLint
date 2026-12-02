@@ -160,7 +160,7 @@ public class NewLineAtEndOfFileRuleTests
     }
 
     /// <summary>
-    ///     Validates that the rule has its identifier, accepts no options, and rejects a null document.
+    ///     Validates that the rule has its identifier and accepts no options.
     /// </summary>
     [Fact]
     public void NewLineAtEndOfFileRule_Create_Options_AcceptsNoneAndRejectsAny()
@@ -177,7 +177,19 @@ public class NewLineAtEndOfFileRuleTests
         Assert.Equal("new-line-at-end-of-file", created.Rule?.Id);
         Assert.Null(rejected.Rule);
         Assert.Equal("type", Assert.Single(rejected.Problems).OptionName);
-        Assert.Throws<ArgumentNullException>(() => created.Rule!.Check(null!));
+    }
+
+    /// <summary>
+    ///     Validates that the rule rejects a null document.
+    /// </summary>
+    [Fact]
+    public void NewLineAtEndOfFileRule_Check_NullDocument_ThrowsArgumentNullException()
+    {
+        // Arrange: the rule created with no options
+        var rule = NewLineAtEndOfFileRule.Descriptor.Create(new Dictionary<string, OptionValue>()).Rule!;
+
+        // Act and assert: a null document is rejected, naming the parameter
+        Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Check(null!)).ParamName);
     }
 
     /// <summary>

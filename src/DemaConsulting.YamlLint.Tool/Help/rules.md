@@ -97,8 +97,8 @@ the column `relaxed`; `disabled` means that the preset leaves the rule off.
 
 **Fixable.** `yamllint --fix` repairs the problems of a rule when the column
 says `yes`, and repairs most of them when it says `partial`; each rule card
-says what is left. The rule `indentation` says `no`: its problems are
-reported but `--fix` leaves them. See [[fixing]].
+says what is left. The rule `indentation` says `partial`: it re-indents the
+lines it can move safely and leaves the rest reported. See [[fixing]].
 
 **How to change a rule.**
 

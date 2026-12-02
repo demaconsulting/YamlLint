@@ -58,6 +58,7 @@ sections:
               - YamlLint-DocumentLinter-SyntaxAlwaysOn
               - YamlLint-DocumentLinter-SyntaxNotSuppressed
               - YamlLint-YamlLinter-TextSyntax
+              - YamlLint-YamlLinter-TextSyntaxDirective
             tests:
               - LintingSubsystem_InvalidYaml_ReportsSyntaxProblemAndLineRulesStillRun
               - LintingSubsystem_Directives_SuppressByRuleLineAndFile
@@ -136,6 +137,9 @@ sections:
               - YamlLint-DirectiveMap-DisablePlacement
               - YamlLint-DocumentLinter-DirectiveSuppression
               - YamlLint-YamlLinter-TextDirectives
+              - YamlLint-YamlLinter-TextDirectiveLines
+              - YamlLint-YamlLinter-TextDirectiveFile
+              - YamlLint-YamlLinter-TextDirectiveBlockScalar
             tests:
               - LintingSubsystem_Directives_SuppressByRuleLineAndFile
               - LintingSubsystem_DirectiveRangesAndScalarText_SuppressOnlyInRealComments
@@ -217,6 +221,7 @@ sections:
               A disabled rule is off.
             children:
               - YamlLint-DocumentLinter-DisabledRules
+              - YamlLint-YamlLinter-TextDisabledRules
             tests:
               - LintingSubsystem_LevelsDisabledRulesAndRuleIgnore_AreHonored
 
@@ -233,6 +238,7 @@ sections:
               - YamlLint-DocumentLinter-RuleIgnoreOutsideRoot
               - YamlLint-YamlLinter-TextRuleIgnore
               - YamlLint-YamlLinter-FilesRuleIgnore
+              - YamlLint-YamlLinter-FilesRuleIgnoreOutside
             tests:
               - LintingSubsystem_LevelsDisabledRulesAndRuleIgnore_AreHonored
 
@@ -309,6 +315,8 @@ sections:
               a run that checked everything.
             children:
               - YamlLint-YamlLinter-FilesChecked
+              - YamlLint-YamlLinter-FilesCheckedNotFailures
+              - YamlLint-YamlLinter-TextChecked
             tests:
               - LintingSubsystem_ConfigurationFile_LintsSelectedFiles
               - LintingSubsystem_MissingAndInvalidFiles_DoNotStopRun
@@ -366,6 +374,7 @@ sections:
               A run that could not check everything must say so.
             children:
               - YamlLint-YamlLinter-FileFailures
+              - YamlLint-YamlLinter-UnreadableFailures
               - YamlLint-YamlLinter-FailureOrder
             tests:
               - LintingSubsystem_MissingAndInvalidFiles_DoNotStopRun
@@ -392,6 +401,7 @@ sections:
               - YamlLint-YamlLinter-LintTextTokenRules
               - YamlLint-YamlLinter-TextByteOrderMark
               - YamlLint-YamlLinter-TextNullArguments
+              - YamlLint-YamlLinter-TextRuleOptions
             tests:
               - LintingSubsystem_ImplementedRules_EachReportsThroughEngine
               - LintingSubsystem_Problems_AreOrderedAndCounted
@@ -434,6 +444,8 @@ sections:
               - YamlLint-DocumentLinter-AnalyzeSuppression
               - YamlLint-DocumentLinter-AnalyzeNullArguments
               - YamlLint-YamlLinter-ProblemFixable
+              - YamlLint-YamlLinter-ProblemNotFixable
+              - YamlLint-YamlLinter-SyntaxNotFixable
             tests:
               - LintingSubsystem_Problems_AreMarkedFixableOnlyWhenARuleCanFixThem
 

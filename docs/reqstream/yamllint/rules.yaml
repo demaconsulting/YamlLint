@@ -50,6 +50,8 @@ sections:
               - YamlLint-RuleOptions-ValueImmutable
               - YamlLint-RuleCatalog-ValidateOptions
               - YamlLint-RuleCatalog-NotImplementedOptions
+            tests:
+              - RulesSubsystem_ImplementedRules_ValidOptionValue_IsAcceptedThroughCatalog
 
           - id: YamlLint-Rules-InvalidOptions
             title: >-
@@ -70,10 +72,12 @@ sections:
               - YamlLint-HyphensRule-OptionsInvalid
               - YamlLint-FlowCollectionRule-ForbidInvalid
               - YamlLint-FlowCollectionRule-LimitsInvalid
+              - YamlLint-FlowCollectionRule-LimitsRange
               - YamlLint-RuleOptions-ForbidChoiceInvalid
               - YamlLint-RuleOptions-IntegerOrWordInvalid
               - YamlLint-RuleOptions-BooleanOrWordInvalid
               - YamlLint-CommentsRule-OptionsInvalid
+              - YamlLint-CommentsRule-OptionsRange
               - YamlLint-IndentationRule-SpacesInvalid
               - YamlLint-IndentationRule-IndentSequencesInvalid
               - YamlLint-IndentationRule-StringsInvalid
@@ -295,6 +299,7 @@ sections:
               - YamlLint-FlowCollectionRule-SyntaxError
               - YamlLint-FlowCollectionRule-SyntaxErrorNothingSettled
               - YamlLint-CommentsRule-SyntaxError
+              - YamlLint-CommentsRule-SyntaxErrorNothingSettled
               - YamlLint-CommentsIndentationRule-SyntaxError
               - YamlLint-IndentationRule-SyntaxError
               - YamlLint-PlainScalarScanner-SyntaxError
@@ -502,6 +507,7 @@ sections:
               - YamlLint-FlowCollectionRule-SameKind
               - YamlLint-FlowCollectionRule-OtherKind
               - YamlLint-FlowCollectionRule-Compliant
+              - YamlLint-FlowCollectionRule-NoCollection
               - YamlLint-FlowCollectionRule-OtherLine
               - YamlLint-FlowCollectionRule-OtherLineKeepsOtherSide
               - YamlLint-FlowCollectionRule-LineEndings
@@ -557,6 +563,7 @@ sections:
               - YamlLint-CommentsRule-StartingSpaceOption
               - YamlLint-CommentsRule-ScalarContent
               - YamlLint-CommentsRule-Order
+              - YamlLint-CommentsRule-OrderWithinComment
               - YamlLint-CommentsRule-Compliant
               - YamlLint-CommentsRule-LastLine
               - YamlLint-CommentsRule-LineEndings
@@ -849,6 +856,7 @@ sections:
               - YamlLint-TrailingSpacesRule-CarriageReturn
               - YamlLint-TrailingSpacesRule-FormFeed
               - YamlLint-NewLineAtEndOfFileRule-Detect
+              - YamlLint-NewLineAtEndOfFileRule-NullDocument
               - YamlLint-NewLinesRule-Detect
               - YamlLint-NewLinesRule-Position
               - YamlLint-NewLinesRule-NoTerminator
@@ -1078,7 +1086,11 @@ sections:
               - YamlLint-CommasRule-Options
               - YamlLint-HyphensRule-Options
               - YamlLint-FlowCollectionRule-Options
+              - YamlLint-FlowCollectionRule-OptionsMaxDefault
+              - YamlLint-FlowCollectionRule-OptionsEmptyDefault
               - YamlLint-CommentsRule-Options
+              - YamlLint-CommentsRule-OptionsShebangDefault
+              - YamlLint-CommentsRule-OptionsSpacesDefault
               - YamlLint-CommentsIndentationRule-Options
               - YamlLint-IndentationRule-Options
               - YamlLint-BracesRule-Id
@@ -1158,6 +1170,8 @@ sections:
               - YamlLint-CommasRule-FixNullArguments
               - YamlLint-HyphensRule-FixNullArguments
               - YamlLint-FlowCollectionRule-FixContract
+              - YamlLint-FlowCollectionRule-FixRelaxation
+              - YamlLint-FlowCollectionRule-FixNullArguments
               - YamlLint-CommentsRule-FixNullArguments
               - YamlLint-CommentsIndentationRule-FixNullArguments
               - YamlLint-IndentationRule-FixNullArguments
@@ -1226,6 +1240,7 @@ sections:
               - YamlLint-NewLineAtEndOfFileRule-FixAppend
               - YamlLint-NewLineAtEndOfFileRule-FixTerminator
               - YamlLint-NewLineAtEndOfFileRule-FixData
+              - YamlLint-NewLineAtEndOfFileRule-FixDataKeepsForm
               - YamlLint-NewLinesRule-FixReplace
               - YamlLint-NewLinesRule-FixLeavesAlone
               - YamlLint-NewLinesRule-FixPlatform
@@ -1284,9 +1299,13 @@ sections:
               collections.
             children:
               - YamlLint-FlowCollectionRule-FixSpaces
+              - YamlLint-FlowCollectionRule-FixAllowedGap
               - YamlLint-FlowCollectionRule-FixOptions
+              - YamlLint-FlowCollectionRule-FixEmptyOptions
               - YamlLint-FlowCollectionRule-FixLines
+              - YamlLint-FlowCollectionRule-FixOtherKind
               - YamlLint-FlowCollectionRule-FixTrailingComma
+              - YamlLint-FlowCollectionRule-FixTrailingCommaKept
               - YamlLint-BracesRule-FixSpaces
               - YamlLint-BracketsRule-FixSpaces
             tests:
@@ -1300,6 +1319,7 @@ sections:
               user, and the report must say that no fix exists.
             children:
               - YamlLint-FlowCollectionRule-FixForbidden
+              - YamlLint-FlowCollectionRule-FixForbiddenFirst
               - YamlLint-BracesRule-FixForbidden
               - YamlLint-BracketsRule-FixForbidden
             tests:
@@ -1313,8 +1333,12 @@ sections:
               Comment style is part of the style of a file, and the fix must keep the text of the comment.
             children:
               - YamlLint-CommentsRule-FixStartingSpace
+              - YamlLint-CommentsRule-FixCompliant
+              - YamlLint-CommentsRule-FixShebang
               - YamlLint-CommentsRule-FixDistance
+              - YamlLint-CommentsRule-FixOwnLine
               - YamlLint-CommentsRule-FixBoth
+              - YamlLint-CommentsRule-FixStartingSpaceOff
               - YamlLint-CommentsIndentationRule-FixIndent
               - YamlLint-CommentsIndentationRule-FixConsecutive
               - YamlLint-CommentsIndentationRule-FixRunInOnePass
