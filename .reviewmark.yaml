@@ -76,6 +76,7 @@ reviews:
       - "docs/verification/introduction.md"
       - "docs/verification/yamllint.md"
       - "test/**/YamlLintTests.cs"
+      - "test/**/TestSupport/EdgeInputs.cs"
 
   - id: YamlLint-Design
     title: Review that YamlLint Design is Consistent and Complete
@@ -244,6 +245,7 @@ reviews:
       - "docs/verification/yamllint/linting.md"
       - "src/DemaConsulting.YamlLint/Linting/NamespaceDoc.cs"
       - "test/**/Linting/LintingSubsystemTests.cs"
+      - "test/**/TestSupport/EdgeInputs.cs"
       - "test/**/TestSupport/TempDirectory.cs"
       - "test/**/TestSupport/Yaml.cs"
       - "test/**/TestSupport/TestSettings.cs"
@@ -906,9 +908,11 @@ reviews:
       - "src/**/Rules/GreedyBreaker.cs"
       - "src/**/Rules/CommentWrapper.cs"
       - "src/**/Rules/QuotedScalarWriter.cs"
+      - "src/**/Rules/ScalarTextFixer.cs"
       - "test/**/Rules/GreedyBreakerTests.cs"
       - "test/**/Rules/CommentWrapperTests.cs"
       - "test/**/Rules/QuotedScalarWriterTests.cs"
+      - "test/**/Rules/ScalarTextFixerTests.cs"
 
   # YamlLint - Fixing
 
@@ -924,6 +928,8 @@ reviews:
       - "src/DemaConsulting.YamlLint/Fixing/NamespaceDoc.cs"
       - "test/**/Fixing/FixingSubsystemTests.cs"
       - "test/**/Fixing/FixInvariantTests.cs"
+      - "test/**/Fixing/FixStabilityTests.cs"
+      - "test/**/TestSupport/EdgeInputs.cs"
       - "test/**/TestSupport/FixSupport.cs"
       - "test/**/TestSupport/TempDirectory.cs"
       - "test/**/TestSupport/Yaml.cs"

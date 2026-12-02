@@ -785,7 +785,8 @@ sections:
               - YamlLint-QuotedStringsRule-ExtraRequired
               - YamlLint-QuotedStringsRule-Redundant
               - YamlLint-QuotedStringsRule-Needed
-              - YamlLint-QuotedStringsRule-NeededInFlow              - YamlLint-QuotedStringsRule-NeededQuoteType
+              - YamlLint-QuotedStringsRule-NeededInFlow
+              - YamlLint-QuotedStringsRule-NeededQuoteType
               - YamlLint-QuotedStringsRule-ExtraPatterns
               - YamlLint-QuotedStringsRule-Keys
               - YamlLint-QuotedStringsRule-Issues
@@ -809,7 +810,8 @@ sections:
               - YamlLint-ScalarQuoting-PlainReadable
               - YamlLint-ScalarQuoting-NotPlainReadable
               - YamlLint-ScalarQuoting-FlowIndicators
-              - YamlLint-ScalarQuoting-AmbiguousInFlow              - YamlLint-ScalarQuoting-Arguments
+              - YamlLint-ScalarQuoting-AmbiguousInFlow
+              - YamlLint-ScalarQuoting-Arguments
             tests:
               - RulesSubsystem_QuotedStrings_OnlyWhenNeeded_ReportsOnlyRedundantQuotes
 
@@ -1380,7 +1382,8 @@ sections:
               - YamlLint-LineWrapper-OnlyLongLines
               - YamlLint-LineWrapper-Unbreakable
               - YamlLint-LineWrapper-LongKey
-              - YamlLint-LineWrapper-BlockHeaderAndBracket              - YamlLint-LineWrapper-ScalarAt
+              - YamlLint-LineWrapper-BlockHeaderAndBracket
+              - YamlLint-LineWrapper-ScalarAt
               - YamlLint-LineWrapper-ScalarFixKeepsValue
               - YamlLint-LineWrapper-ScalarFixRewrites
             tests:

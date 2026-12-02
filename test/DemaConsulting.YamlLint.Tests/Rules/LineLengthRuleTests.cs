@@ -896,7 +896,7 @@ public class LineLengthRuleTests
     [Theory]
     [InlineData("a-key-of-19-chars-x: |\n  text\n", "a-key-of-19-chars-x:\n  |\n  text\n")]
     [InlineData("a-key-of-19-chars-x: |\r\n  text\r\n", "a-key-of-19-chars-x:\r\n  |\r\n  text\r\n")]
-    [InlineData("a:\n  a-key-of-16-chrs: >-\n    text\n", "a:\n  a-key-of-16-chrs:\n    >-\n    text\n")]
+    [InlineData("a:\n  a-key-of-16-chars: >-\n    text\n", "a:\n  a-key-of-16-chars:\n    >-\n    text\n")]
     public void LineLengthRule_Fix_BlockScalarHeaderBehindLongKey_MovesToItsOwnLine(string text, string expected)
     {
         // Arrange: a key that fits, followed by the header of a block scalar that reaches beyond the limit of 20

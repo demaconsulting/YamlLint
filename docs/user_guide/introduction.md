@@ -171,10 +171,10 @@ These rules have a fix (the help card of each rule says exactly what is left):
 
 | Rule | Fixable | What the fix does |
 | --- | --- | --- |
-| `trailing-spaces` | yes | Removes the trailing whitespace; in a block scalar the scalar is rewritten with the same value |
+| `trailing-spaces` | yes | Removes the trailing whitespace; a block scalar is rewritten with the same value |
 | `new-line-at-end-of-file` | yes | Adds the line break that the file already uses |
 | `new-lines` | yes | Gives every line the expected terminator |
-| `empty-lines` | yes | Removes surplus blank lines; in a multi-line scalar the scalar is rewritten with the same value |
+| `empty-lines` | yes | Removes surplus blank lines; a multi-line scalar is rewritten with the same value |
 | `document-start`, `document-end` | partial | Adds or removes the marker; a marker that separates two documents stays |
 | `colons`, `commas`, `hyphens` | yes | Sets the gaps to the allowed spaces; nested blocks and commas move along |
 | `braces`, `brackets` | partial | Sets the spaces inside; a forbidden collection is not rewritten |
