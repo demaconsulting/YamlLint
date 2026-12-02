@@ -237,25 +237,25 @@ commas, and hyphens, and `FlowCollectionRule`, measure the space between tokens 
 `TokenStream` for the tokens. `IndentationRule` reads the tokens and the text of the document, and also gives the
 indentation that it expects for every line to the library, for a fix. `BracesRule` and `BracketsRule` derive from
 `FlowCollectionRule`, which holds their algorithm and options. The comment rules read the comment view of `TokenStream`
-and the tokens around each comment; `CommentsIndentationRule` also reads the lines of `SourceDocument`.
-`TruthyRule`, `OctalValuesRule`, and `FloatValuesRule` read the plain scalars through `PlainScalarScanner`, which reads
-the text and the tokens, and `EmptyValuesRule` reads the kinds of neighboring tokens from `TokenStream`. The four
-value rules also give, through an internal `FindValues` method, the exact span of the text of each finding and the
-canonical replacement text that a fix writes there (`ValueEdit`, `ValueFinding`), and their fix is that replacement:
-`TruthyRule` writes `true` or `false` (or the first allowed word of the same meaning, or the tagged boolean),
-`OctalValuesRule` writes the value that YAML 1.1 loads and has no fix for a number in a `%YAML 1.2` document,
-`FloatValuesRule` writes the decimal with a zero or without an exponent only when `ScalarResolver` says that YAML 1.1
-loads the same value, and `EmptyValuesRule` inserts ` null` except for the key of `{key:}`, which the scanner reads with
-its colon. `KeyDuplicatesRule` and `KeyOrderingRule` read the mappings and keys of the token view through
-`MappingKeyReader`, and build their edits with `MappingEntryLayout`: the first removes the entry before a repeated key
-(and declares the relaxation of duplicate keys; it compares what a loader reads as the key with `ScalarResolver`, and
-leaves repeated merge keys), the second sorts the entries of a mapping with their comments (and declares the relaxation
-of the key order, in the layout phase). `AnchorsRule` reads the anchors and aliases itself and renames a duplicated
-anchor with its aliases or removes an unused one, and `QuotedStringsRule` decides with `ScalarQuoting` whether a string
-needs quotes and writes the new spelling with the one-line writers of `LineWrapper`; `ScalarQuoting` scans a candidate
-text with the YAML scanner, so it uses YamlDotNet too. `IndentationRule` re-indents lines with `IndentationLineMover` and
-`IndentationShifts`, leaving the lines of block scalars to `BlockScalarLines`. Every rule states `Full` when every finding
-has a fix and `Partial` when some kinds of finding stay without one.
+and the tokens around each comment; `CommentsIndentationRule` also reads the lines of `SourceDocument`. `TruthyRule`,
+`OctalValuesRule`, and `FloatValuesRule` read the plain scalars through `PlainScalarScanner`, which reads the text and
+the tokens, and `EmptyValuesRule` reads the kinds of neighboring tokens from `TokenStream`. The four value rules also
+give, through an internal `FindValues` method, the exact span of the text of each finding and the canonical replacement
+text that a fix writes there (`ValueEdit`, `ValueFinding`), and their fix is that replacement: `TruthyRule` writes
+`true` or `false` (or the first allowed word of the same meaning, or the tagged boolean), `OctalValuesRule` writes the
+value that YAML 1.1 loads and has no fix for a number in a `%YAML 1.2` document, `FloatValuesRule` writes the decimal
+with a zero or without an exponent only when `ScalarResolver` says that YAML 1.1 loads the same value, and
+`EmptyValuesRule` inserts ` null` except for the key of `{key:}`, which the scanner reads with its colon.
+`KeyDuplicatesRule` and `KeyOrderingRule` read the mappings and keys of the token view through `MappingKeyReader`, and
+build their edits with `MappingEntryLayout`: the first removes the entry before a repeated key (and declares the
+relaxation of duplicate keys; it compares what a loader reads as the key with `ScalarResolver`, and leaves repeated
+merge keys), the second sorts the entries of a mapping with their comments (and declares the relaxation of the key
+order, in the layout phase). `AnchorsRule` reads the anchors and aliases itself and renames a duplicated anchor with its
+aliases or removes an unused one, and `QuotedStringsRule` decides with `ScalarQuoting` whether a string needs quotes and
+writes the new spelling with the one-line writers of `LineWrapper`; `ScalarQuoting` scans a candidate text with the YAML
+scanner, so it uses YamlDotNet too. `IndentationRule` re-indents lines with `IndentationLineMover` and
+`IndentationShifts`, leaving the lines of block scalars to `BlockScalarLines`. Every rule states `Full` when every
+finding has a fix and `Partial` when some kinds of finding stay without one.
 
 A rule becomes fixable by implementing `IFixableRule`, which extends `ILintRule`: its one analysis yields every finding
 together with the edits that remove it, and its `Check` returns the findings of that analysis, so the report and the fix

@@ -49,8 +49,9 @@ comment that moves are planned against its new indentation, so that a run is fix
 comment that follows a moved comment without being reported itself gets its edit as part of the fix of the comment that
 moved, and a reported comment that already stands where its predecessor goes gets an edit that changes nothing. A
 comment at the end of a text that does not end with a line break is compared with the end of the text, which would move
-with the comment; its fix adds the line break and indents the comment as it would be indented with it. The fixes are in the layout phase, need no data relaxation, and the descriptor states
-the fixability full. A `null` document or context throws `ArgumentNullException` when the method is called.
+with the comment; its fix adds the line break and indents the comment as it would be indented with it. The fixes are in
+the layout phase, need no data relaxation, and the descriptor states the fixability full. A `null` document or context
+throws `ArgumentNullException` when the method is called.
 
 #### Error Handling
 
