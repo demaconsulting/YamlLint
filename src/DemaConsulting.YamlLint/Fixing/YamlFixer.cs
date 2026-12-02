@@ -157,11 +157,19 @@ public static class YamlFixer
                 request.Options,
                 cancellationToken);
 
-            // A file is written only when its text changed, and a dry run writes nothing
+            // A file is written only when its text changed, and a dry run writes nothing; a text that cannot be
+            // encoded in the encoding of the file is a failure of that file, and the file is left untouched
             var written = false;
             if (request.WriteChanges && !string.Equals(outcome.Text, text, StringComparison.Ordinal))
             {
-                written = TryWrite(file, SourceReader.Encode(outcome.Text, bytes), failures);
+                if (SourceReader.TryEncode(outcome.Text, bytes, out var encoded, out var encodeError))
+                {
+                    written = TryWrite(file, encoded, failures);
+                }
+                else
+                {
+                    failures.Add(new FileFailure(file.DisplayPath, $"cannot write the file: {encodeError}"));
+                }
             }
 
             files.Add(ToFixedFile(file.DisplayPath, text, outcome, written));

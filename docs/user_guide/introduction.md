@@ -17,9 +17,11 @@ configuration, so a project can lint and fix its YAML without installing Python.
 
 This version lints with all 23 of yamllint's rules (the line rules and the rules for document markers, spacing,
 indentation, flow collections, comments, anchors, keys, and the values of scalars) and reports YAML that cannot be
-parsed. `yamllint --fix` fixes the problems of all the rules, some partly, without changing what the YAML loads to (the
-one exception is the order of keys that `key-ordering` sorts); only YAML that cannot be parsed is left alone. More fixes
-are coming.
+parsed. `yamllint --fix` fixes the problems of all the rules, some of them partly. A fix never changes what the YAML
+loads to, with one deliberate exception: `key-ordering` reorders the keys of a mapping. A fix that would change the
+loaded data is refused and reported with its reason, while the other fixes are still applied; the problems that remain
+are reported. YAML that cannot be parsed is never changed: its `syntax` problem is reported and the file is left as it
+is.
 
 ## Scope
 

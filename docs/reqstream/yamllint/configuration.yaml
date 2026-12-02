@@ -150,17 +150,34 @@ sections:
 
           - id: YamlLint-Configuration-ExtendsErrors
             title: >-
-              The Configuration subsystem shall report an extended file that is missing, an invalid `extends`
-              value, and a cycle of files that extend each other as errors.
+              The Configuration subsystem shall report an extended file that is missing as an error.
             justification: |
-              A base configuration that is silently dropped would run a different lint than the user wrote, and
-              a cycle would never finish loading.
+              A base configuration that is silently dropped would run a different lint than the user wrote.
             children:
               - YamlLint-SettingsLoader-ExtendsMissingFile
-              - YamlLint-SettingsLoader-ExtendsInvalidValue
-              - YamlLint-SettingsLoader-ExtendsCycle
             tests:
               - ConfigurationSubsystem_ExtendsMissingFile_IsReported
+
+          - id: YamlLint-Configuration-ExtendsInvalidValue
+            title: >-
+              The Configuration subsystem shall report an `extends` value that is not a name or a path as an
+              error.
+            justification: |
+              An `extends` that cannot be understood would otherwise drop the base configuration silently.
+            children:
+              - YamlLint-SettingsLoader-ExtendsInvalidValue
+            tests:
+              - ConfigurationSubsystem_ExtendsInvalidValue_IsReported
+
+          - id: YamlLint-Configuration-ExtendsCycle
+            title: >-
+              The Configuration subsystem shall report a cycle of files that extend each other as an error.
+            justification: |
+              A cycle would never finish loading.
+            children:
+              - YamlLint-SettingsLoader-ExtendsCycle
+            tests:
+              - ConfigurationSubsystem_ExtendsCycle_IsReported
 
           - id: YamlLint-Configuration-KnownRules
             title: >-

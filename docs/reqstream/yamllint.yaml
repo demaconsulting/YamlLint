@@ -145,6 +145,8 @@ sections:
         children:
           - YamlLint-Configuration-ReportErrors
           - YamlLint-Configuration-ExtendsErrors
+          - YamlLint-Configuration-ExtendsInvalidValue
+          - YamlLint-Configuration-ExtendsCycle
           - YamlLint-Configuration-UnknownRule
           - YamlLint-Configuration-InvalidOption
           - YamlLint-Configuration-InvalidValues
@@ -675,6 +677,7 @@ sections:
         children:
           - YamlLint-Fixing-KeepsEncoding
           - YamlLint-Linting-Encode
+          - YamlLint-Linting-EncodeFailure
         tests:
           - YamlLint_Fix_Files_KeepEncodingByteOrderMarkAndLineEndings
 

@@ -109,9 +109,9 @@ sections:
                 justification: |
                   A file that is fixed must keep its encoding and its mark, so that the tools that read it still can.
                 tests:
-                  - SourceReader_Encode_OriginalUtf8WithoutMark_EncodesUtf8WithoutMark
-                  - SourceReader_Encode_OriginalWithByteOrderMark_KeepsEncodingAndMark
-                  - SourceReader_Encode_OriginalWithInvalidBytesAndNoMark_EncodesUtf8
+                  - SourceReader_TryEncode_OriginalUtf8WithoutMark_EncodesUtf8WithoutMark
+                  - SourceReader_TryEncode_OriginalWithByteOrderMark_KeepsEncodingAndMark
+                  - SourceReader_TryEncode_OriginalWithInvalidBytesAndNoMark_EncodesUtf8
 
               - id: YamlLint-SourceReader-EncodeEmpty
                 title: >-
@@ -120,8 +120,8 @@ sections:
                 justification: |
                   Fixing a file must never add or drop a mark, also for an empty file.
                 tests:
-                  - SourceReader_Encode_EmptyOriginal_EncodesUtf8WithoutMark
-                  - SourceReader_Encode_EmptyText_KeepsOnlyTheMark
+                  - SourceReader_TryEncode_EmptyOriginal_EncodesUtf8WithoutMark
+                  - SourceReader_TryEncode_EmptyText_KeepsOnlyTheMark
 
               - id: YamlLint-SourceReader-EncodeDoubledMark
                 title: >-
@@ -129,7 +129,17 @@ sections:
                 justification: |
                   The decoder removes both marks, and the encoder writes the one that the encoding needs.
                 tests:
-                  - SourceReader_Encode_OriginalWithDoubledMark_WritesOneMark
+                  - SourceReader_TryEncode_OriginalWithDoubledMark_WritesOneMark
+
+              - id: YamlLint-SourceReader-EncodeUnpairedSurrogate
+                title: >-
+                  The SourceReader shall report a text with an unpaired surrogate as an encoding failure whose
+                  message names the encoding, return no bytes, and not throw.
+                justification: |
+                  A character that cannot be encoded must not be replaced, because that would change the file.
+                tests:
+                  - SourceReader_TryEncode_UnpairedSurrogate_ReportsErrorNamingEncoding
+                  - SourceReader_TryEncode_SurrogatePair_Succeeds
 
               - id: YamlLint-SourceReader-EncodeNullArguments
                 title: >-
@@ -138,4 +148,4 @@ sections:
                 justification: |
                   A missing value is a caller error that must be reported at the call.
                 tests:
-                  - SourceReader_Encode_NullArguments_ThrowArgumentNullException
+                  - SourceReader_TryEncode_NullArguments_ThrowArgumentNullException

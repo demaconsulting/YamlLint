@@ -67,7 +67,7 @@ flowchart TD
 `YamlFixer` is the only unit with public behavior. For a text it configures the rules once with
 `DocumentLinter.Configure` and fixes one document. For files it configures the rules, selects the files with
 `FileSelector`, and for each file reads the bytes, decodes them with `SourceReader`, fixes the text with
-`DocumentFixer`, and, when the text changed and writing is requested, encodes it with `SourceReader.Encode` (the
+`DocumentFixer`, and, when the text changed and writing is requested, encodes it with `SourceReader.TryEncode` (the
 encoding and byte order mark of the original) and replaces the file through a temporary file in the same folder. The
 result of the loop is turned into a `FixedFile`; the diff of a dry run is created by `UnifiedDiff`.
 

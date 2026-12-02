@@ -451,3 +451,15 @@ sections:
               - YamlLint-SourceReader-EncodeNullArguments
             tests:
               - LintingSubsystem_EncodedFile_EncodesBackToTheSameEncodingAndMark
+
+          - id: YamlLint-Linting-EncodeFailure
+            title: >-
+              The Linting subsystem shall report a text that cannot be encoded, because it has an unpaired
+              surrogate, as a failure and shall not throw.
+            justification: |
+              A fix must never replace a character to make the text fit an encoding, and a failure to encode one
+              file must not stop the run.
+            children:
+              - YamlLint-SourceReader-EncodeUnpairedSurrogate
+            tests:
+              - LintingSubsystem_TextThatCannotBeEncoded_IsReportedNotThrown
