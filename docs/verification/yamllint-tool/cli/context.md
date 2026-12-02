@@ -23,9 +23,9 @@ N/A - standard test environment.
 
 #### Test Scenarios
 
-**Context_Create_NoArguments_ReturnsDefaultContext**: `Context.Create` is called with an empty
-argument array; all boolean flags are false, `ResultsFile` is null, `HeadingDepth` is 1, `Paths`
-is empty, `Format` is standard, and exit code is 0. This scenario is tested by
+**Context_Create_NoArguments_ReturnsDefaultContext**: `Context.Create` is called with an empty argument array; all
+boolean flags are false, `ResultsFile` is null, `HeadingDepth` is 1, `Paths` is empty, `Format` is standard (with no
+`GITHUB_ACTIONS` in the injected environment), and exit code is 0. This scenario is tested by
 `Context_Create_NoArguments_ReturnsDefaultContext`.
 
 **Context_Create_VersionFlag_SetsVersionTrue**: `Context.Create` is called with `["--version"]`;
@@ -191,8 +191,20 @@ scenario is tested by `Context_Create_OptionWithValue_WithoutValue_ThrowsArgumen
 `Format`. This scenario is tested by `Context_Create_FormatFlag_SetsFormat`.
 
 **Context_Create_FormatFlag_UnknownFormat_ThrowsArgumentExceptionListingFormats**: An unknown
-format name throws an `ArgumentException` that names the value and the four formats. This scenario
+format name throws an `ArgumentException` that names the value and the five values. This scenario
 is tested by `Context_Create_FormatFlag_UnknownFormat_ThrowsArgumentExceptionListingFormats`.
+
+**Context_Create_AutoFormat_UnderGitHubActions_IsGitHub**: With an injected environment that has
+`GITHUB_ACTIONS=true` (in any case), no format option and `-f auto` both give the `GitHub` format. This scenario is
+tested by `Context_Create_AutoFormat_UnderGitHubActions_IsGitHub`.
+
+**Context_Create_AutoFormat_OutsideGitHubActions_IsStandard**: With no `GITHUB_ACTIONS`, or a value other than
+`true`, the default and `-f auto` give `Standard`. This scenario is tested by
+`Context_Create_AutoFormat_OutsideGitHubActions_IsStandard`.
+
+**Context_Create_ExplicitFormat_UnderGitHubActions_IsUnchanged**: With `GITHUB_ACTIONS=true`, each explicit
+format name still gives its own format. This scenario is tested by
+`Context_Create_ExplicitFormat_UnderGitHubActions_IsUnchanged`.
 
 **Context_Create_StrictFlag_SetsStrict**, **Context_Create_NoWarningsFlag_SetsNoWarnings**, and
 **Context_Create_ListFilesFlag_SetsListFiles**: `-s`/`--strict`, `--no-warnings`, and

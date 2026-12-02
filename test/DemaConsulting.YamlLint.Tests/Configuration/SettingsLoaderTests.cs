@@ -536,6 +536,63 @@ public class SettingsLoaderTests
     }
 
     /// <summary>
+    ///     Validates that an unquoted word that YAML 1.1 reads as a boolean is an error in a list option, as in
+    ///     yamllint, at the item, with a message that asks for quotes.
+    /// </summary>
+    /// <param name="yaml">The configuration.</param>
+    /// <param name="line">The expected line.</param>
+    /// <param name="column">The expected column.</param>
+    /// <param name="quoted">The spelling that the message asks for.</param>
+    [Theory]
+    [InlineData("rules:\n  truthy:\n    allowed-values: [on, off]\n", 3, 22, "'on'")]
+    [InlineData("rules:\n  truthy:\n    allowed-values: ['true', false]\n", 3, 30, "'false'")]
+    [InlineData("rules:\n  truthy:\n    allowed-values: [true, false]\n", 3, 22, "'true'")]
+    [InlineData("rules:\n  truthy:\n    allowed-values:\n      - 'yes'\n      - No\n", 5, 9, "'No'")]
+    [InlineData("rules:\n  key-ordering:\n    ignored-keys: [OFF]\n", 3, 20, "'OFF'")]
+    [InlineData("rules:\n  quoted-strings:\n    extra-allowed: [on]\n", 3, 21, "'on'")]
+    [InlineData("rules:\n  truthy:\n    allowed-values: [1]\n", 3, 22, "'1'")]
+    public void SettingsLoader_Parse_UnquotedBooleanInListOption_IsErrorAtItem(string yaml, int line, int column, string quoted)
+    {
+        // Arrange and act: a list option with an unquoted boolean word or number
+        var diagnostic = Assert.Single(Fail(yaml));
+
+        // Assert: one error at the item that tells the user to quote it
+        Assert.Equal((line, column), (diagnostic.Line, diagnostic.Column));
+        Assert.Contains(quoted, diagnostic.Message, StringComparison.Ordinal);
+        Assert.Contains("must be a list of text values", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Validates that the same words are accepted in a list option when they are quoted.
+    /// </summary>
+    [Fact]
+    public void SettingsLoader_Parse_QuotedBooleanWordsInListOption_AreAcceptedAsText()
+    {
+        // Arrange and act: the words are quoted, as yamllint requires
+        var settings = Load(Lines("rules:", "  truthy:", "    allowed-values: ['on', \"off\", 'true', 'false']"));
+
+        // Assert: they are kept as text
+        Assert.Equal(OptionValue.List(["on", "off", "true", "false"]), settings.GetRule("truthy").Options["allowed-values"]);
+    }
+
+    /// <summary>
+    ///     Validates that the YAML 1.1 spellings of booleans are booleans for the options that take one, as in
+    ///     yamllint, and are not text where text is required.
+    /// </summary>
+    [Fact]
+    public void SettingsLoader_Parse_Yaml11BooleanSpellings_AreBooleansNotText()
+    {
+        // Arrange and act: a boolean option written as yes, and a text setting written as on
+        var settings = Load(Lines("rules:", "  truthy:", "    check-keys: No", "  document-start:", "    present: on"));
+        var diagnostic = Assert.Single(Fail("locale: on\n"));
+
+        // Assert: the option is a boolean, and the text setting is an error at its value
+        Assert.Equal(OptionValue.Boolean(false), settings.GetRule("truthy").Options["check-keys"]);
+        Assert.Equal(OptionValue.Boolean(true), settings.GetRule("document-start").Options["present"]);
+        Assert.Equal((1, 9), (diagnostic.Line, diagnostic.Column));
+    }
+
+    /// <summary>
     ///     Validates that a rule of a configuration must be known and that an implemented rule rejects an
     ///     unknown option, a wrong kind, and an out-of-range value, each at its position.
     /// </summary>

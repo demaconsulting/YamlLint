@@ -2,6 +2,8 @@
 title: Output formats and exit codes
 summary: The four report formats, the JSON fields, and what each exit code means.
 aliases:
+  - auto
+  - github-actions
   - formats
   - format
   - output
@@ -29,8 +31,8 @@ examples:
   - name: standard
     kind: command
     language: shell
-    description: The default format, for people. Exits 1.
-    content: '{{tool}} bad.yaml'
+    description: The format for people, and the default outside GitHub Actions. Exits 1.
+    content: '{{tool}} -f standard bad.yaml'
     exit: 1
     expect: '2:81  error    line too long (98 > 80 characters)  (line-length)'
   - name: parsable
@@ -73,12 +75,15 @@ examples:
     description: With --no-warnings the warning is hidden and does not count. Exits 0.
     content: '{{tool}} -d relaxed --strict --no-warnings bad.yaml'
 ---
-Choose the format with `-f` or `--format`. A clean run prints nothing in
+Choose the format with `-f` or `--format`. The default, `auto`, is `github`
+when the environment variable `GITHUB_ACTIONS` is `true` (as in a GitHub
+Actions step) and `standard` otherwise. The Python `yamllint` also chooses a
+colored format on a terminal; this tool has no colored format. A clean run prints nothing in
 `standard`, `parsable`, and `github`, and prints an object with empty lists in
 `json`. Problems go to the standard output; configuration and file errors
 also go to the error output.
 
-**standard** (default), for people:
+**standard**, for people:
 
 ```text
 bad.yaml

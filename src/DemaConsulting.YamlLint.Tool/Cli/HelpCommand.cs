@@ -48,7 +48,7 @@ internal sealed class HelpCommand
         "self-validation", "fixing", "line-length", "trailing-spaces", "new-line-at-end-of-file", "new-lines",
         "empty-lines", "document-start", "document-end", "colons", "commas", "hyphens", "braces", "brackets",
         "comments", "comments-indentation", "indentation", "truthy", "octal-values", "float-values", "empty-values",
-        "anchors", "key-duplicates", "key-ordering", "quoted-strings"
+        "anchors", "key-duplicates", "key-ordering", "quoted-strings", "migration"
     ];
 
     /// <summary>

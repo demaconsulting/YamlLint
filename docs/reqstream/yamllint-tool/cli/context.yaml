@@ -176,14 +176,27 @@ sections:
 
               - id: YamlLintTool-Context-FormatOption
                 title: >-
-                  The Context class shall parse `-f`/`--format` with the values standard, parsable, github, and
-                  json, and reject any other value with a message that names the four formats.
+                  The Context class shall parse `-f`/`--format` with the values auto, standard, parsable,
+                  github, and json, and reject any other value with a message that names the five values.
                 justification: |
                   A mistyped format must fail clearly and show the valid choices instead of silently
                   producing a different format.
                 tests:
                   - Context_Create_FormatFlag_SetsFormat
                   - Context_Create_FormatFlag_UnknownFormat_ThrowsArgumentExceptionListingFormats
+
+              - id: YamlLintTool-Context-FormatAuto
+                title: >-
+                  The Context class shall choose the github format for the format auto, which is the default, when
+                  the environment variable GITHUB_ACTIONS is true, and the standard format otherwise, and shall
+                  leave an explicitly named format unchanged.
+                justification: |
+                  A pipeline in GitHub Actions should show annotations without a flag, as with the Python yamllint,
+                  while a local run and an explicit choice keep their documented output.
+                tests:
+                  - Context_Create_AutoFormat_UnderGitHubActions_IsGitHub
+                  - Context_Create_AutoFormat_OutsideGitHubActions_IsStandard
+                  - Context_Create_ExplicitFormat_UnderGitHubActions_IsUnchanged
 
               - id: YamlLintTool-Context-LintOptions
                 title: The Context class shall parse the `-s`/`--strict`, `--no-warnings`, and `--list-files` flags.

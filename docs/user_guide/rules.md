@@ -62,7 +62,8 @@ with their defaults in parentheses:
 - `comments`: `require-starting-space` (`true`), `ignore-shebangs` (`true`), and `min-spaces-from-content` (2).
 - `comments-indentation`: no options.
 - `truthy`: `allowed-values` (`['true', 'false']`; a list of the 18 words `yes`, `Yes`, `YES`, `no`, `No`, `NO`,
-  `true`, `True`, `TRUE`, `false`, `False`, `FALSE`, `on`, `On`, `ON`, `off`, `Off`, `OFF`) and `check-keys` (`true`).
+  `true`, `True`, `TRUE`, `false`, `False`, `FALSE`, `on`, `On`, `ON`, `off`, `Off`, `OFF`; write them quoted, as
+  yamllint requires, because an unquoted `on` or `true` is a boolean) and `check-keys` (`true`).
 - `octal-values`: `forbid-implicit-octal` (`true`) and `forbid-explicit-octal` (`true`).
 - `float-values`: `require-numeral-before-decimal`, `forbid-scientific-notation`, `forbid-nan`, and `forbid-inf` (all
   `false`).

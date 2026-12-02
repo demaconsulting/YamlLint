@@ -28,7 +28,8 @@ yamllint --fix --dry-run --no-warnings .
 ## Example 5: Annotate a GitHub Pull Request
 
 ```bash
-yamllint --format github --strict .
+# In GitHub Actions the default format (auto) is github; --format github chooses it anywhere
+yamllint --strict .
 ```
 
 ## Example 6: Check Which Files Are Linted

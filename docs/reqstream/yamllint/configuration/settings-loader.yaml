@@ -179,14 +179,28 @@ sections:
 
               - id: YamlLint-SettingsLoader-TextValuesOnly
                 title: >-
-                  The SettingsLoader shall report an unquoted boolean, number, null, or list as an error where a
-                  setting needs text: an ignore pattern, an ignore file path, a YAML file pattern, or the locale.
+                  The SettingsLoader shall report an unquoted boolean (including the YAML 1.1 words `on`, `off`,
+                  `yes`, and `no`), number, null, or list as an error where a setting needs text: an ignore
+                  pattern, an ignore file path, a YAML file pattern, or the locale.
                 justification: |
                   YAML reads such values as typed values, and treating them as text would turn a mistake such as
                   `locale: true` into a path or a name that the user never wrote.
                 tests:
                   - SettingsLoader_Parse_TypedScalarWhereTextRequired_IsErrorAtValue
                   - SettingsLoader_Parse_Locale_IsAcceptedAndValidated
+
+              - id: YamlLint-SettingsLoader-QuotedListItems
+                title: >-
+                  The SettingsLoader shall report an unquoted boolean word or number in a list option as an error at
+                  the item, naming the option and the quoted spelling to use, and shall read the YAML 1.1 boolean
+                  words as booleans for the options that take a boolean.
+                justification: |
+                  yamllint reads its configuration with YAML 1.1, so `allowed-values: [on, off]` is rejected there;
+                  matching it keeps a configuration valid for both tools and tells the user what to change.
+                tests:
+                  - SettingsLoader_Parse_UnquotedBooleanInListOption_IsErrorAtItem
+                  - SettingsLoader_Parse_QuotedBooleanWordsInListOption_AreAcceptedAsText
+                  - SettingsLoader_Parse_Yaml11BooleanSpellings_AreBooleansNotText
 
               - id: YamlLint-SettingsLoader-ReadFile
                 title: >-

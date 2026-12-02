@@ -102,6 +102,13 @@ the tests named in them.
 `SettingsLoader_LoadFileAsync_NullOrEmptyPath_Throws` rejects null and empty paths. These scenarios are tested by the
 tests named in them.
 
+**Quoted list items.** `SettingsLoader_Parse_UnquotedBooleanInListOption_IsErrorAtItem` gives `truthy: allowed-values`,
+`key-ordering: ignored-keys`, and `quoted-strings: extra-allowed` an unquoted `on`, `true`, `No`, `OFF`, or number and
+checks one error at the item whose message asks for the quoted spelling.
+`SettingsLoader_Parse_QuotedBooleanWordsInListOption_AreAcceptedAsText` checks that the quoted words load.
+`SettingsLoader_Parse_Yaml11BooleanSpellings_AreBooleansNotText` checks that `No` and `on` are booleans for a boolean
+option and an error for `locale`. These scenarios are tested by the tests named in them.
+
 **Text values and ignore forms.** `SettingsLoader_Parse_TypedScalarWhereTextRequired_IsErrorAtValue` gives an unquoted
 boolean, integer, float, hexadecimal number, or `.inf` where `ignore`, `ignore-from-file`, `yaml-files`, a rule's
 `ignore`, or `locale` need text, and checks one error at the value of each.

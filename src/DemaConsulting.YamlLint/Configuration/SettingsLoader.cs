@@ -441,7 +441,7 @@ public static partial class SettingsLoader
     /// </summary>
     /// <remarks>
     ///     A quoted, literal, or folded scalar is always text. An unquoted scalar is text unless it is YAML
-    ///     null, a boolean (<c>true</c> or <c>false</c>), or a number, which YAML reads as typed values:
+    ///     null, a YAML 1.1 boolean (<c>true</c>, <c>on</c>, <c>no</c>, and the like), or a number, which YAML reads as typed values:
     ///     the settings that are file paths, patterns, or names do not accept those, so a configuration that
     ///     writes <c>yaml-files: [1]</c> or <c>locale: true</c> is reported instead of being read as text.
     /// </remarks>
@@ -464,6 +464,29 @@ public static partial class SettingsLoader
     }
 
     /// <summary>
+    ///     Determines whether the text of an unquoted scalar is one of the 22 spellings that a YAML 1.1 loader
+    ///     (the one yamllint reads its configuration with) reads as a boolean.
+    /// </summary>
+    /// <param name="text">The text of the scalar.</param>
+    /// <returns>
+    ///     <see langword="true"/> for <c>true</c>, <c>false</c>, <c>yes</c>, <c>no</c>, <c>on</c>, and <c>off</c> in
+    ///     lower case, with a capital first letter, or in upper case.
+    /// </returns>
+    private static bool IsYaml11Boolean(string text) => TryReadYaml11Boolean(text, out _);
+
+    /// <summary>
+    ///     Reads the text of an unquoted scalar as a YAML 1.1 boolean.
+    /// </summary>
+    /// <param name="text">The text of the scalar.</param>
+    /// <param name="value">Receives the boolean value when the text is one of its spellings.</param>
+    /// <returns><see langword="true"/> when the text is a YAML 1.1 boolean spelling.</returns>
+    private static bool TryReadYaml11Boolean(string text, out bool value)
+    {
+        value = text is "true" or "True" or "TRUE" or "yes" or "Yes" or "YES" or "on" or "On" or "ON";
+        return value || text is "false" or "False" or "FALSE" or "no" or "No" or "NO" or "off" or "Off" or "OFF";
+    }
+
+    /// <summary>
     ///     Determines whether the text of an unquoted scalar reads as a boolean or a number.
     /// </summary>
     /// <param name="text">The text of the scalar.</param>
@@ -473,8 +496,8 @@ public static partial class SettingsLoader
     /// </remarks>
     /// <returns><see langword="true"/> for a boolean, integer, floating-point number, or <c>.inf</c> and <c>.nan</c> spelling.</returns>
     private static bool IsTypedPlainScalar(string text) =>
-        text is "true" or "True" or "TRUE" or "false" or "False" or "FALSE"
-            or ".inf" or ".Inf" or ".INF" or "+.inf" or "+.Inf" or "+.INF" or "-.inf" or "-.Inf" or "-.INF"
+        IsYaml11Boolean(text)
+        || text is ".inf" or ".Inf" or ".INF" or "+.inf" or "+.Inf" or "+.INF" or "-.inf" or "-.Inf" or "-.INF"
             or ".nan" or ".NaN" or ".NAN"
         || NumberPattern().IsMatch(text);
 

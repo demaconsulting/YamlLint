@@ -28,3 +28,25 @@ namespace DemaConsulting.YamlLint.Tool.Tests;
 /// </summary>
 [CollectionDefinition("Sequential", DisableParallelization = true)]
 public sealed class SequentialCollection { }
+
+/// <summary>
+///     Prepares the environment of the test process before any test runs.
+/// </summary>
+internal static class TestEnvironment
+{
+    /// <summary>
+    ///     Removes the GitHub Actions variables from the process, once, at start-up.
+    /// </summary>
+    /// <remarks>
+    ///     The default format of the tool depends on <c>GITHUB_ACTIONS</c>, which every GitHub Actions run sets,
+    ///     and the tests that run the tool without a format expect the standard format wherever they run. This
+    ///     runs before the first test, so no test races it. Tests of the variable pass their own environment to
+    ///     the context, or set it for a child process.
+    /// </remarks>
+    [System.Runtime.CompilerServices.ModuleInitializer]
+    internal static void ClearGitHubActionsVariables()
+    {
+        Environment.SetEnvironmentVariable("GITHUB_ACTIONS", null);
+        Environment.SetEnvironmentVariable("GITHUB_WORKFLOW", null);
+    }
+}

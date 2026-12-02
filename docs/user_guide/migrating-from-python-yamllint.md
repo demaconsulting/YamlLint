@@ -4,7 +4,8 @@ YamlLint is a .NET replacement for Python's yamllint, and for yamlfix when it fi
 format, the rule names and options, the messages, and the `# yamllint` directives of yamllint, so a project can move
 without rewriting its configuration. This chapter lists what stays the same, what is different on the command line, how
 `--fix` replaces yamlfix, and the known differences in the checks. Both tools use the command name `yamllint`; see
-*Installation* for how to keep them apart.
+*Installation* for how to keep them apart. The built-in help has a short version of this chapter: `yamllint help
+migration`.
 
 ## What Stays the Same
 
@@ -15,13 +16,17 @@ without rewriting its configuration. This chapter lists what stays the same, wha
   messages and positions except for the cases listed under *Known Differences*.
 - **Directives.** `# yamllint disable`, `enable`, `disable-line`, and `disable-file`, with `rule:<id>` words, work in
   the same way.
+- **Quoted words in the configuration.** As in yamllint, a configuration that writes an option that needs text as an
+  unquoted YAML 1.1 boolean, such as `truthy: allowed-values: [on, off]`, is rejected with the file, line, and column;
+  write `['on', 'off']`. A boolean option accepts `yes` and `on` as well as `true`.
 - **Formats and exit codes.** The `standard`, `parsable`, and `github` formats, `-c`, `-d`, `-s`, `--no-warnings`, and
   `--list-files` behave as in yamllint, and the exit codes are 0, 1, and 2 (warnings only, with `--strict`).
 
 ## Command-Line Differences
 
-- **More formats.** `-f json` is added. The `colored` and `auto` formats of yamllint are not supported; `standard` is
-  the default and prints no colors.
+- **Formats.** `-f json` is added. As in yamllint, `-f auto` is the default and chooses `github` under GitHub Actions
+  (`GITHUB_ACTIONS` is `true`), so `-f github` is not needed in a workflow; otherwise it chooses `standard`. There is no
+  `colored` format, so `auto` never colors the output.
 - **No standard input.** The `-` argument that reads YAML from standard input is not supported; pass file or folder
   paths.
 - **Configuration search.** The search for a configuration file does not stop at the home directory, and the
@@ -67,8 +72,6 @@ The rules report the message and position of Python's yamllint 1.38. The differe
   every line. The same holds for a `spaces` of `indentation` below 1.
 - With `check-multi-line-strings`, a blank line with a carriage return inside a multi-line scalar is not a continuation
   line for `indentation`, where yamllint reports it as not indented in a file with carriage return line feed endings.
-- An unquoted list for `truthy: allowed-values` (`[true, false]`) is accepted, where yamllint reads booleans and
-  rejects the configuration.
 - The scanner of the YAML parser reads `{key:}` and `[key:]` as a plain key that ends with a colon; the rules for
   truthy, octal, and float values check the key without the colon, and `empty-values` treats `{key:}` as an empty value,
   as yamllint does.

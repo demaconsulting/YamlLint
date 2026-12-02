@@ -13,18 +13,18 @@ tool assembly. It is the only unit that references the HelpCards library.
 usage lines, the index preamble, and the `{{tool}}` token of the cards are derived from it.
 
 **RootCardIds**: `string[]` — the ids of the root cards, which are the topics that `yamllint help` lists. It is the one
-list of topics; a missing or extra root card fails the catalog. It holds thirty-two ids: the usage topics
+list of topics; a missing or extra root card fails the catalog. It holds thirty-three ids: the usage topics
 (`getting-started`, `command-line`, `configuration`, `directives`, `output-formats`, `rules`, `syntax`,
-`self-validation`), the `fixing` topic, and one card for each rule that the library checks (`line-length`,
-`trailing-spaces`,
-`new-line-at-end-of-file`, `new-lines`, `empty-lines`, `document-start`, `document-end`, `colons`, `commas`, `hyphens`,
-`braces`, `brackets`, `comments`, `comments-indentation`, `indentation`, `truthy`, `octal-values`, `float-values`,
-`empty-values`, `anchors`, `key-duplicates`, `key-ordering`, `quoted-strings`). The rule cards are root cards because
-HelpCards has no suffix
-lookup: `yamllint help line-length` must resolve to the card `line-length`. The `fixing` card has the aliases `fix`
-and `autofix` and three child cards, `fixing/rules` (which rules are fixed and what is left), `fixing/long-lines`
-(how `line-length` is fixed), and `fixing/json` (the `fixable` field and the `fix` object); the children are not
-root cards, so they are reached with `yamllint help fixing rules`.
+`self-validation`), the `fixing` topic, the `migration` topic (for repositories that move from the Python tools
+`yamllint` and `yamlfix`; aliases `migrate`, `python`, and `yamlfix`), and one card for each rule that the library
+checks (`line-length`, `trailing-spaces`, `new-line-at-end-of-file`, `new-lines`, `empty-lines`, `document-start`,
+`document-end`, `colons`, `commas`, `hyphens`, `braces`, `brackets`, `comments`, `comments-indentation`, `indentation`,
+`truthy`, `octal-values`, `float-values`, `empty-values`, `anchors`, `key-duplicates`, `key-ordering`,
+`quoted-strings`). The rule cards are root cards because HelpCards has no suffix lookup: `yamllint help line-length`
+must resolve to the card `line-length`. The `fixing` card has the aliases `fix` and `autofix` and three child cards,
+`fixing/rules` (which rules are fixed and what is left), `fixing/long-lines` (how `line-length` is fixed), and
+`fixing/json` (the `fixable` field and the `fix` object); the children are not root cards, so they are reached with
+`yamllint help fixing rules`.
 
 **PurposeTags**: `string[]` (private) — `tutorial`, `reference`, and `troubleshooting`. Every card
 carries at least one of these tags.
@@ -44,7 +44,8 @@ defined once so that the two places cannot differ.
 
 **Topic names**: a card lists the likely names of its topic as `aliases` (for example `format`, `output`, and `report`
 for `output-formats`; `install`, `setup`, `ci`, and `pip` for `getting-started`; `config` and `presets` for
-`configuration`). HelpCards resolves an alias like an id and suggests only ids and aliases, so every suggestion
+`configuration`; `windows` and `crlf` for `new-lines`, and `gitignore` for `configuration`, so that the help
+search finds them). HelpCards resolves an alias like an id and suggests only ids and aliases, so every suggestion
 resolves. An alias is never the name of a rule or the id of a card, so that `yamllint help comments` can only mean
 the rule; a test enforces that.
 

@@ -308,13 +308,14 @@ sections:
 
           - id: YamlLintTool-Cli-Formats
             title: >-
-              The Cli subsystem shall report problems in the format that `--format` selects (standard,
-              parsable, github, or json).
+              The Cli subsystem shall report problems in the format that `--format` selects (auto, standard,
+              parsable, github, or json), where auto is github under GitHub Actions and standard otherwise.
             justification: |
               People, editors, GitHub Actions, and programs each need a different shape of the same
               report; the formats are contracts that tools can rely on.
             children:
               - YamlLintTool-Context-FormatOption
+              - YamlLintTool-Context-FormatAuto
               - YamlLintTool-ProblemFormatter-Standard
               - YamlLintTool-ProblemFormatter-StandardSummary
               - YamlLintTool-ProblemFormatter-CleanRun

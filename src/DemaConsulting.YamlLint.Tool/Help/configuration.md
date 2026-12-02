@@ -1,7 +1,8 @@
 ---
 title: Configuration
-summary: Where the configuration file goes, its keys, presets, and error messages.
+summary: Configuration file, keys, gitignore-style ignore, presets, and errors.
 aliases:
+  - gitignore
   - config
   - configuration-file
   - settings
@@ -115,7 +116,7 @@ Add it to `ignore` if you want it skipped.
 | --- | --- |
 | `extends` | `default`, `relaxed`, or the path of another configuration file. |
 | `rules` | Maps a rule name to its setting; see below. |
-| `ignore` | Files to skip, as lines of `.gitignore` patterns (a block or a list). |
+| `ignore` | Files to skip, as `.gitignore`-style patterns, one per line (a block or a list). |
 | `ignore-from-file` | The same patterns read from one or more files; not with `ignore`. |
 | `yaml-files` | Patterns of the files to lint in a folder; default `*.yaml`, `*.yml`, `.yamllint`. |
 | `locale` | Accepted and not used yet. |
@@ -139,14 +140,18 @@ A warning problem exits 0, unless you run with `--strict` (exit 2). Use
 
 **Option values are checked.** An option name is case-sensitive, and an unknown
 name is an error. A whole number must be unquoted and in range (for example
-`max: 0` or more), a boolean is `true` or `false`, and a choice such as
+`max: 0` or more), a boolean is `true` or `false` (unquoted), and a choice such as
 `type: unix` must be one of the listed words. The card of each rule has a
 "Valid values" paragraph, or says that the rule has no options.
 
-**All 23 rules are checked.** The names of all 23 rules are accepted, with their
-options, and every one reports problems; [[rules]] lists them with the
-levels of the presets and whether `--fix` fixes them. An option of a rule is
-validated against what that rule accepts.
+**Quote the words YAML 1.1 reads as booleans.** As in the Python tool, `on`,
+`off`, `yes`, `no`, `true`, and `false` are booleans, so where a setting needs
+text (a list option such as `allowed-values`, an `ignore` or `yaml-files`
+pattern) an unquoted one is an error with its position and the quoted
+spelling: write `allowed-values: ['on', 'off']`, not `[on, off]`. A boolean
+option accepts `yes` and `on` as well as `true`.
+
+All 23 rules are checked; [[rules]] lists them.
 
 **Fixing.** `yamllint --fix` uses the configuration in the same way: it fixes
 only the rules that are enabled, honors the options of each rule and the
@@ -160,9 +165,7 @@ an unknown rule name (with a "did you mean" hint), an unknown key, a wrong
 type or range for an option of a checked rule, a bad `level`, and invalid
 YAML in the configuration. Fix them all, then run again.
 
-**In code.** The NuGet library `DemaConsulting.YamlLint` (a different package
-from this tool) resolves the configuration the same way:
-`SettingsResolver.ResolveAsync` applies the order of this card (a file, then
-data, then the nearest configuration file, then `default`) and returns the
-settings with the directory that `ignore` is relative to;
-`YamlLinter.LintFilesAsync` lints with them.
+**In code.** The NuGet library `DemaConsulting.YamlLint` resolves the
+configuration the same way: `SettingsResolver.ResolveAsync` applies the order
+of this card (a file, then data, then the nearest file, then `default`) and
+`YamlLinter.LintFilesAsync` lints with the settings.

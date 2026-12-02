@@ -45,8 +45,8 @@ build's version; each exits with code 0 and has no line longer than 120 characte
 is tested by `HelpCommand_TryRun_EveryCard_FitsMaximumLineWidth`.
 
 **HelpCommand_RootCardIds_ShippedCatalog_AreTheExpectedTopics**: The root cards of the shipped
-catalog and `RootCardIds` are compared with the expected thirty-two topics, the usage topics, the `fixing`
-topic, and the twenty-three rule cards. This scenario is tested by
+catalog and `RootCardIds` are compared with the expected thirty-three topics, the usage topics, the `fixing`
+and `migration` topics, and the twenty-three rule cards. This scenario is tested by
 `HelpCommand_RootCardIds_ShippedCatalog_AreTheExpectedTopics`.
 
 **HelpCommand_CreateOptions_EveryImplementedRule_HasRuleCard**: For each id of
@@ -115,9 +115,18 @@ card with the tag `rule`. This scenario is tested by `HelpCommand_TryRun_SyntaxC
 programs) and not to run `pip install yamllint` (Python's yamllint, a different program). This scenario is
 tested by `HelpCommand_TryRun_GettingStartedCard_WarnsAboutLibraryPackageAndPythonTool`.
 
-**HelpCommand_TryRun_LikelyTopicName_PrintsTheCard**: Thirteen likely names, such as `format`, `output`, `install`,
-`pip`, `config`, and `disable`, are passed to `TryRun`; each answers with exit code 0 and prints the card of the
-expected topic. This scenario is tested by `HelpCommand_TryRun_LikelyTopicName_PrintsTheCard`.
+**HelpCommand_TryRun_LikelyTopicName_PrintsTheCard**: Twenty likely names, such as `format`, `output`, `install`, `pip`,
+`config`, `disable`, `migrate`, `yamlfix`, `gitignore`, and `windows`, are passed to `TryRun`; each answers with exit
+code 0 and prints the card of the expected topic. This scenario is tested by
+`HelpCommand_TryRun_LikelyTopicName_PrintsTheCard`.
+
+**HelpCommand_TryRun_SearchForMigrationWords_FindsTheCard**: Searches for `gitignore`, `windows`, `migration`,
+`yamlfix`, and `python` list the `configuration`, `new-lines`, and `migration` cards. This scenario is tested by
+`HelpCommand_TryRun_SearchForMigrationWords_FindsTheCard`.
+
+**HelpCommand_TryRun_FixingAndNewLinesCards_AgreeAboutLineEndings**: The `fixing` card says that line endings are kept
+except that the fix of `new-lines` converts them, and the `new-lines` card says the same from its side. This scenario is
+tested by `HelpCommand_TryRun_FixingAndNewLinesCards_AgreeAboutLineEndings`.
 
 **HelpCommand_CreateOptions_Aliases_DoNotShadowRuleNamesOrCardIds**: No alias of any card equals one of the 23
 rule names or the id of a card, so that a rule name can only mean the rule. This scenario is tested by
