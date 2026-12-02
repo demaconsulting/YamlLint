@@ -27,21 +27,19 @@ qualification evidence comes from yamllint --validate --results results.trx.][wo
 
 YamlLint provides:
 
-- 📏 **All 23 Rules**: Checks every yamllint rule, from line length and spacing to indentation, anchors, and quoting
-- 🔧 **Auto-Fix**: `--fix` repairs all 23 rules, 10 fully and 13 partially, and re-wraps long lines
-- 🛡️ **Data Guard**: Refuses any fix that would change what the YAML loads to, and never touches broken files
-- 👀 **Dry Run**: `--fix --dry-run` previews the fixes as a unified diff and exits 1 when a file would change
-- 🔄 **yamllint Compatible**: Reads `.yamllint.yaml` with `extends`, presets, `rules`, `ignore`, and `yaml-files`
-- 🙈 **Directive Comments**: Honors `# yamllint disable`, `enable`, `disable-line`, and `disable-file`
-- 📋 **Four Report Formats**: `standard`, `parsable`, `github` annotations, and `json` with a `fixable` flag
-- 🤖 **AI Agent Friendly**: JSON problems carry a `helpCommand` that points at the help for the rule
-- 💡 **Built-in Help**: `yamllint help` serves a help card for each rule and topic, with runnable examples
-- 🧩 **Embeddable Library**: Lints and fixes from your own .NET code, thread-safe and cancelable
-- 📖 **API Reference**: Ships as Markdown inside the library package, for developers and coding agents
+- 📏 **23 Rules**: Checks every yamllint rule, from spacing to quoting
+- 🔧 **Auto-Fix**: Repairs all 23 rules with `--fix`, some only partly
+- 🔒 **Data Guard**: Refuses any fix that would change the loaded data
+- 👀 **Dry Run**: Previews fixes as a diff and exits 1 on changes
+- 🔄 **yamllint Compatible**: Reads `.yamllint.yaml`, presets, and `extends`
+- 🙈 **Directive Comments**: Honors yamllint disable and enable comments
+- 📋 **Four Report Formats**: Standard, parsable, GitHub annotations, JSON
+- 🤖 **AI Agent Friendly**: JSON problems point to the help for the rule
+- 💡 **Built-in Help**: Help cards for each rule, with runnable examples
+- 🧩 **Embeddable Library**: Thread-safe linting and fixing from .NET code
+- 📖 **API Reference**: Ships as Markdown inside the library package
 - ✅ **Self-Validation**: Built-in validation tests with TRX and JUnit output
-- 🖥️ **Multi-Platform Support**: Builds and runs on Windows, Linux, macOS
-- ⚙️ **Multi-Runtime Support**: The library targets .NET 10 and 11, and the tool targets .NET 10
-- 🔁 **Comprehensive CI/CD**: GitHub Actions workflows for quality checks, builds, tests
+- 🖥️ **Cross-Platform**: Runs on Windows, Linux, macOS with .NET 10 and 11
 - 🛡️ **Continuous Compliance**: CI generates evidence using [Continuous Compliance][link-continuous-compliance]
 
 ## Installation
