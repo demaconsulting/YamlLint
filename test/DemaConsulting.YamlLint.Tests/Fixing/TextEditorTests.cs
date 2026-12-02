@@ -504,6 +504,15 @@ public class TextEditorTests
     [InlineData(4, 2)]
     [InlineData(6, 0)]
     [InlineData(7, 1)]
+    [InlineData(0, 6)]
+    [InlineData(5, 1)]
+    [InlineData(int.MinValue, 0)]
+    [InlineData(0, int.MinValue)]
+    [InlineData(int.MaxValue, 0)]
+    [InlineData(int.MaxValue, 1)]
+    [InlineData(1, int.MaxValue)]
+    [InlineData(int.MaxValue, int.MaxValue)]
+    [InlineData(int.MaxValue, int.MinValue)]
     public void TextEditor_Apply_EditOutsideTheText_ThrowsArgumentException(int start, int length)
     {
         // Arrange: a text of five characters and an edit that does not fit
@@ -513,6 +522,28 @@ public class TextEditorTests
         Assert.Throws<ArgumentException>(() => TextEditor.Apply("01234", edits));
     }
 
+    /// <summary>
+    ///     Validates that edits that end exactly at the boundaries of the text are accepted.
+    /// </summary>
+    /// <param name="start">The start of the edit.</param>
+    /// <param name="length">The length of the edit.</param>
+    /// <param name="expected">The expected result.</param>
+    [Theory]
+    [InlineData(0, 0, "-abcde")]
+    [InlineData(0, 5, "-")]
+    [InlineData(4, 1, "abcd-")]
+    [InlineData(5, 0, "abcde-")]
+    public void TextEditor_Apply_EditAtTheBoundaries_IsApplied(int start, int length, string expected)
+    {
+        // Arrange: a text of five characters and an edit that touches its start or its end
+        var edits = new[] { new TextEdit(start, length, "-") };
+
+        // Act: apply
+        var result = TextEditor.Apply("abcde", edits);
+
+        // Assert: the edit is applied
+        Assert.Equal(expected, result);
+    }
     /// <summary>
     ///     Validates that overlapping edits are rejected, whatever their order.
     /// </summary>
@@ -640,14 +671,18 @@ public class TextEditorTests
     [Fact]
     public void TextEditor_IsNoOp_EditOutsideTheText_ReturnsFalse()
     {
-        // Arrange: edits that start before the text or end behind it
+        // Arrange: edits that start before the text, end behind it, have a negative length, or whose end overflows
         var negative = new TextEdit(-1, 1, "a");
         var behind = TextEdit.Replace(2, 5, "c");
+        var negativeLength = new TextEdit(2, -1, string.Empty);
+        var overflowing = new TextEdit(int.MaxValue, 1, "a");
 
-        // Act and assert: neither is a no-op
+        // Act and assert: none is a no-op
         Assert.Multiple(
             () => Assert.False(TextEditor.IsNoOp("abc", negative)),
-            () => Assert.False(TextEditor.IsNoOp("abc", behind)));
+            () => Assert.False(TextEditor.IsNoOp("abc", behind)),
+            () => Assert.False(TextEditor.IsNoOp("abc", negativeLength)),
+            () => Assert.False(TextEditor.IsNoOp("abc", overflowing)));
     }
 
     /// <summary>

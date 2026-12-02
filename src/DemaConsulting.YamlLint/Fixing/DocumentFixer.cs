@@ -224,16 +224,32 @@ internal static class DocumentFixer
     /// <returns><see langword="true"/> when the result parses and loads to the same data.</returns>
     private static bool KeepsData(string current, DataSnapshot baseline, List<PlannedFix> fixes)
     {
-        var text = TextEditor.Apply(current, fixes.SelectMany(planned => planned.Fix.Edits));
-        var after = DataSnapshot.TryRead(text);
-        if (after is null)
+        // A rule may declare differences that a loader does not notice, but only for its own fixes: the fixes
+        // of every distinct declaration are checked on their own against exactly that declaration, so that the
+        // relaxation of one rule never lets the fix of another rule change the data
+        var groups = fixes.GroupBy(planned => planned.Rule.Relaxation).ToList();
+        if (groups.Count > 1 && groups.Any(group => !KeepsData(current, baseline, [.. group], group.Key)))
         {
             return false;
         }
 
-        // The rules in the set may declare differences that a loader does not notice
-        var relaxation = fixes.Aggregate(DataRelaxation.None, (all, planned) => all | planned.Rule.Relaxation);
-        return baseline.IsEquivalentTo(after, relaxation);
+        // All fixes together must still load; the declarations that were checked above are all that is allowed
+        var combined = groups.Aggregate(DataRelaxation.None, (all, group) => all | group.Key);
+        return KeepsData(current, baseline, fixes, combined);
+    }
+
+    /// <summary>
+    ///     Determines whether applying a set of fixes leaves the loaded data unchanged apart from a relaxation.
+    /// </summary>
+    /// <param name="current">The text before the pass.</param>
+    /// <param name="baseline">The data of the text before the pass.</param>
+    /// <param name="fixes">The fixes to apply together.</param>
+    /// <param name="relaxation">The differences that are allowed.</param>
+    /// <returns><see langword="true"/> when the result parses and loads to the same data.</returns>
+    private static bool KeepsData(string current, DataSnapshot baseline, List<PlannedFix> fixes, DataRelaxation relaxation)
+    {
+        var after = DataSnapshot.TryRead(TextEditor.Apply(current, fixes.SelectMany(planned => planned.Fix.Edits)));
+        return after is not null && baseline.IsEquivalentTo(after, relaxation);
     }
 
     /// <summary>

@@ -35,8 +35,8 @@ file apply to the systems that have the permission model they exercise and are s
 - A problem that a lint run reports as fixable is fixed or refused by a fix run, and every other problem is still
   reported; the remaining problems equal what a lint of the fixed file reports.
 - The lists of a result cannot be changed by the caller.
-- A rule that declares a data relaxation may reorder keys or remove an earlier duplicate key; any other change of the
-  data is refused.
+- A rule that declares a data relaxation may reorder keys or remove an earlier duplicate key, but only in its own fixes;
+  any other change of the data is refused.
 
 ### Test Scenarios
 

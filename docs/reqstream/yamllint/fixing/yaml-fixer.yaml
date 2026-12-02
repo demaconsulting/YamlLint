@@ -258,6 +258,16 @@ sections:
                 tests:
                   - YamlFixer_FixFilesAsync_ChangedFile_KeepsUnixPermissions
 
+              - id: YamlLint-YamlFixer-FilesWindowsMetadata
+                title: >-
+                  The YamlFixer shall keep the attributes and the explicit access control entries of a changed file on
+                  Windows.
+                justification: |
+                  Fixing a hidden file or a file with its own access rights must not change who can see or use it.
+                tests:
+                  - YamlFixer_FixFilesAsync_ChangedFile_KeepsWindowsAttributes
+                  - YamlFixer_FixFilesAsync_ChangedFile_KeepsWindowsAccessControlEntries
+
               - id: YamlLint-YamlFixer-FilesEncoding
                 title: >-
                   The YamlFixer shall write a changed file in the encoding it was read in, with the same byte order

@@ -48,8 +48,9 @@ sections:
 
               - id: YamlLint-TextEditor-ApplyRejects
                 title: >-
-                  The TextEditor shall reject with an argument exception an edit that lies outside the text and edits
-                  that overlap or insert at the same offset.
+                  The TextEditor shall reject with an argument exception an edit that has a negative start or length,
+                  starts or ends behind the text (also when the sum of start and length overflows), and edits that
+                  overlap or insert at the same offset.
                 justification: |
                   Edits that conflict have no defined result, and applying them would silently corrupt the text.
                 tests:
@@ -57,6 +58,16 @@ sections:
                   - TextEditor_Apply_OverlappingEdits_ThrowsArgumentException
                   - TextEditor_Apply_InsertionsAtSameOffset_ThrowsArgumentException
                   - TextEditor_Apply_InsertionInsideReplacement_ThrowsArgumentException
+
+              - id: YamlLint-TextEditor-ApplyBoundaries
+                title: >-
+                  The TextEditor shall apply an edit that starts at the start of the text or ends exactly at the end
+                  of the text.
+                justification: |
+                  The boundaries are the edge of what is valid, and a check that is one off would refuse a correct
+                  fix or accept a wrong one.
+                tests:
+                  - TextEditor_Apply_EditAtTheBoundaries_IsApplied
 
               - id: YamlLint-TextEditor-CollectDisjoint
                 title: >-

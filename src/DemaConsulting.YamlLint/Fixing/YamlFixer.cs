@@ -44,7 +44,8 @@ namespace DemaConsulting.YamlLint.Fixing;
 ///         change it is not applied: its fixes are refused and listed. A file that does not parse is never
 ///         changed and reports its syntax problem. A file keeps its encoding, its byte order mark, and its line
 ///         ending style, and is written only when its text changed, through a temporary file in the same
-///         folder that replaces the original, so a failed write does not leave a half-written file.
+///         folder that replaces the original and keeps its metadata (attributes and access control list on
+///         Windows, permission mode elsewhere), so a failed write does not leave a half-written file.
 ///     </para>
 ///     <para>
 ///         A file that is missing, cannot be read or written, or is not valid text does not stop the run: it is
@@ -199,7 +200,10 @@ public static class YamlFixer
             wasWritten);
 
     /// <summary>
-    ///     Writes a file through a temporary file in the same folder, so that the original is replaced in one step.
+    ///     Writes a file through a temporary file in the same folder, so that the original is replaced in one step
+    ///     and keeps its metadata: on Windows the replacement takes the attributes and the access control list of
+    ///     the original, on other systems it gets the permission mode of the original. The owner of the file is
+    ///     not preserved.
     /// </summary>
     /// <param name="file">The file.</param>
     /// <param name="bytes">The new content.</param>
@@ -214,12 +218,18 @@ public static class YamlFixer
             File.WriteAllBytes(temporary, bytes);
 
             // The replacement keeps the permissions of the original on systems that have them
-            if (!OperatingSystem.IsWindows())
+            if (OperatingSystem.IsWindows())
+            {
+                // The replace operation carries the attributes and the access control list of the original over to
+                // the new file; a file system that cannot store them has nothing to carry
+                File.Replace(temporary, file.FullPath, null, ignoreMetadataErrors: true);
+            }
+            else
             {
                 File.SetUnixFileMode(temporary, File.GetUnixFileMode(file.FullPath));
+                File.Move(temporary, file.FullPath, overwrite: true);
             }
 
-            File.Move(temporary, file.FullPath, overwrite: true);
             return true;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)

@@ -14,8 +14,10 @@ about what is wrong.
 - `IFixableRule` (internal interface, extends `ILintRule`): `Phase` (the `FixPhase` of its fixes), `Relaxation` (the
   `DataRelaxation` that its fixes may cause), and `Analyze(document, context)`, which yields one `RuleFix` for every
   finding that `Check` reports, in document order. `Check` of a fixable rule returns the findings of `Analyze`.
-- `RuleFix` (internal readonly record struct): the `RuleFinding` and the read-only list of `TextEdit`; `IsFixable` is
-  true when the list is not empty. `Unfixable(finding)` and `Of(finding, edits)` create fixes.
+- `RuleFix` (internal readonly record struct): the `RuleFinding` and the read-only list of `TextEdit`, which is a copy
+  that the fix takes when it is created, so that a later change of the collection that was passed does not change the
+  fix (missing edits throw `ArgumentNullException`); `IsFixable` is true when the list is not empty.
+  `Unfixable(finding)` and `Of(finding, edits)` create fixes.
 - `TextEdit` (internal readonly record struct): `Start` (a UTF-16 offset into `SourceDocument.Text`), `Length`, and
   `Replacement`; `End` is `Start + Length`; `Insert`, `Delete`, and `Replace` create edits; `ConflictsWith` tells
   whether two edits cannot be applied together. An edit always refers to the text that the rule checked.

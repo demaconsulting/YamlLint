@@ -19,6 +19,8 @@
 // SOFTWARE.
 
 using System.Runtime.Versioning;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 using DemaConsulting.YamlLint.Configuration;
 using DemaConsulting.YamlLint.FileSelection;
@@ -378,6 +380,59 @@ public class YamlFixerFilesTests
         Assert.Multiple(
             () => Assert.Equal(GoodContent, File.ReadAllText(path)),
             () => Assert.Equal(mode, File.GetUnixFileMode(path)));
+    }
+
+    /// <summary>
+    ///     Validates that a file keeps its attributes when it is replaced on Windows.
+    /// </summary>
+    [Fact]
+    [SupportedOSPlatform("windows")]
+    public async Task YamlFixer_FixFilesAsync_ChangedFile_KeepsWindowsAttributes()
+    {
+        // Arrange: a hidden file with trailing spaces
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "File attributes of this kind exist on Windows only.");
+        using var temp = new TempDirectory();
+        var path = temp.WriteFile("a.yaml", BadContent);
+        File.SetAttributes(path, FileAttributes.Hidden | FileAttributes.Archive);
+
+        // Act: fix
+        await FixAsync(TrailingSpacesRequest(temp.Path));
+
+        // Assert: the content is fixed and the replacement is still hidden
+        Assert.Multiple(
+            () => Assert.Equal(GoodContent, File.ReadAllText(path)),
+            () => Assert.True(File.GetAttributes(path).HasFlag(FileAttributes.Hidden)));
+    }
+
+    /// <summary>
+    ///     Validates that a file keeps its explicit access control entries when it is replaced on Windows.
+    /// </summary>
+    [Fact]
+    [SupportedOSPlatform("windows")]
+    public async Task YamlFixer_FixFilesAsync_ChangedFile_KeepsWindowsAccessControlEntries()
+    {
+        // Arrange: a file with trailing spaces and an explicit entry for a well-known group
+        Assert.SkipUnless(OperatingSystem.IsWindows(), "Access control lists of this kind exist on Windows only.");
+        using var temp = new TempDirectory();
+        var path = temp.WriteFile("a.yaml", BadContent);
+        var group = new SecurityIdentifier(WellKnownSidType.BuiltinGuestsSid, null);
+        var info = new FileInfo(path);
+        var security = info.GetAccessControl();
+        security.AddAccessRule(new FileSystemAccessRule(group, FileSystemRights.ReadData, AccessControlType.Allow));
+        info.SetAccessControl(security);
+
+        // Act: fix
+        await FixAsync(TrailingSpacesRequest(temp.Path));
+
+        // Assert: the content is fixed and the entry of the group is still on the file
+        var kept = new FileInfo(path)
+            .GetAccessControl()
+            .GetAccessRules(includeExplicit: true, includeInherited: false, typeof(SecurityIdentifier))
+            .Cast<FileSystemAccessRule>()
+            .Any(rule => rule.IdentityReference.Equals(group) && rule.AccessControlType == AccessControlType.Allow);
+        Assert.Multiple(
+            () => Assert.Equal(GoodContent, File.ReadAllText(path)),
+            () => Assert.True(kept));
     }
 
     /// <summary>

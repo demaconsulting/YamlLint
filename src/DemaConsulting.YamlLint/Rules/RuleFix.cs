@@ -25,16 +25,27 @@ namespace DemaConsulting.YamlLint.Rules;
 /// </summary>
 /// <remarks>
 ///     The edits of one fix belong together: the engine applies all of them or none of them. A finding that
-///     the rule cannot fix has no edits. A fix is an immutable value and is safe for concurrent use.
+///     the rule cannot fix has no edits. The fix takes a snapshot of the edits it is created with, so that a
+///     later change of the collection that the caller passed does not change the fix. A fix is an immutable
+///     value and is safe for concurrent use.
 /// </remarks>
 /// <param name="Finding">The finding that the fix removes; it is the same finding that <c>ILintRule.Check</c> reports.</param>
-/// <param name="Edits">The edits of the fix, against the text that was checked; empty when the finding cannot be fixed.</param>
+/// <param name="Edits">
+///     The edits of the fix, against the text that was checked; empty when the finding cannot be fixed. Must
+///     not be <see langword="null"/>; the fix keeps a read-only copy.
+/// </param>
 internal readonly record struct RuleFix(RuleFinding Finding, IReadOnlyList<TextEdit> Edits)
 {
     /// <summary>
+    ///     Gets the edits of the fix: an immutable snapshot of the edits that the fix was created with.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Thrown on creation when the edits are <see langword="null"/>.</exception>
+    public IReadOnlyList<TextEdit> Edits { get; } = Snapshot(Edits);
+
+    /// <summary>
     ///     Gets a value that tells whether the fix has edits.
     /// </summary>
-    public bool IsFixable => Edits.Count > 0;
+    public bool IsFixable => Edits is { Count: > 0 };
 
     /// <summary>
     ///     Creates the result for a finding that cannot be fixed.
@@ -50,4 +61,16 @@ internal readonly record struct RuleFix(RuleFinding Finding, IReadOnlyList<TextE
     /// <param name="edits">The edits; no edit means that the finding cannot be fixed.</param>
     /// <returns>The fix.</returns>
     public static RuleFix Of(RuleFinding finding, params TextEdit[] edits) => new(finding, edits);
+
+    /// <summary>
+    ///     Copies edits into a read-only collection that no caller holds a reference to.
+    /// </summary>
+    /// <param name="edits">The edits.</param>
+    /// <returns>The snapshot.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="edits"/> is <see langword="null"/>.</exception>
+    private static IReadOnlyList<TextEdit> Snapshot(IReadOnlyList<TextEdit> edits)
+    {
+        ArgumentNullException.ThrowIfNull(edits);
+        return Array.AsReadOnly(edits.ToArray());
+    }
 }

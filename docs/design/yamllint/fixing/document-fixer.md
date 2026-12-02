@@ -54,9 +54,10 @@ the file loads to. Otherwise split the pending fixes in two halves and resolve t
 accepted fixes of the first half are part of the check of the second. The number of checks is at most twice the number
 of fixes, and one in the usual case.
 
-**KeepsData(current, baseline, fixes)**: Applies the edits of the fixes, reads the data of the result (a result that
-does not parse does not keep the data), and compares it with the baseline, with the union of the `DataRelaxation` flags
-of the rules of the fixes.
+**KeepsData(current, baseline, fixes)**: Groups the fixes by the `DataRelaxation` of their rule. When there is more than
+one group, the fixes of each group are applied alone and must keep the data except for the relaxation of that group, so
+that the relaxation of one rule never covers the fix of another rule. Then all fixes are applied together and must keep
+the data except for the union of the relaxations of the groups. A result that does not parse does not keep the data.
 
 #### Error Handling
 

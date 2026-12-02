@@ -37,9 +37,10 @@ the position is found by binary search.
 - *Preconditions*: `text` and `edits` are not `null`; the edits refer to `text`.
 
 Algorithm: sort the edits by start and then by length, so that an insertion at an offset comes before a replacement that
-starts there, and write the pieces of the text between the edits and the replacements into one builder. An edit outside
-the text, or two edits that conflict, throw `ArgumentException`, which a correct caller never causes, because the
-engine collects the edits with `TryAdd` first.
+starts there, and write the pieces of the text between the edits and the replacements into one builder. An edit with a
+negative start or length, or whose range ends behind the text (checked without adding start and length, so that it
+cannot overflow), or two edits that conflict, throw `ArgumentException`, which a correct caller never causes, because
+the engine collects the edits with `TryAdd` first.
 
 **IsNoOp(text, edit)**: Tells whether the characters that the edit replaces already are its replacement; an edit
 outside the text is not a no-op.
