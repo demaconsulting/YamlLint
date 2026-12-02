@@ -1060,13 +1060,12 @@ public class YamlLintTests
         var settings = YamlLintSettings.Default.WithRule("truthy", RuleSettings.Disable());
         var fixedFile = YamlFixer.FixText(text, "a.yaml", settings);
 
-        // Assert: only the spacing changed, and the block scalar with the trailing space was written as a quoted scalar
-        // that has the same text
+        // Assert: only the spacing changed; the block scalar with the trailing space is left as it is, and its problem remains
         Assert.Multiple(
             () => Assert.Equal(
-                Yaml.Lines("---", "flag: yes", "mode: 010", "quoted: '010'", "base: &b {x: 1}", "copy: *b", "text: \"keep" + Yaml.Spaces(2) + "\\n\\", "  me\\n\""),
+                Yaml.Lines("---", "flag: yes", "mode: 010", "quoted: '010'", "base: &b {x: 1}", "copy: *b", "text: |", "  keep" + Yaml.Spaces(2), "  me"),
                 fixedFile.FixedText),
-            () => Assert.Empty(fixedFile.RemainingProblems));
+            () => Assert.Equal([("trailing-spaces", 8, false)], fixedFile.RemainingProblems.Select(p => (p.RuleId, p.Line, p.Fixable))));
     }
 
     /// <summary>
@@ -1232,10 +1231,11 @@ public class YamlLintTests
         var problems = YamlLinter.LintText(text, "a.yaml", settings).Problems;
         var invalid = YamlLinter.LintText("a: [1\n", "a.yaml", settings).Problems;
 
-        // Assert: only the first trailing space can be fixed, and no problem of a text that does not parse can
+        // Assert: only the first trailing space can be fixed (the one inside the block scalar is data), and no problem of a
+        // text that does not parse can
         Assert.Multiple(
             () => Assert.Equal(
-                [("trailing-spaces", 1, true), ("braces", 2, false), ("trailing-spaces", 4, true)],
+                [("trailing-spaces", 1, true), ("braces", 2, false), ("trailing-spaces", 4, false)],
                 problems.Select(problem => (problem.RuleId, problem.Line, problem.Fixable))),
             () => Assert.NotEmpty(invalid),
             () => Assert.All(invalid, problem => Assert.False(problem.Fixable)));

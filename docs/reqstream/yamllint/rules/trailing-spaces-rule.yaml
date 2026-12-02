@@ -104,33 +104,33 @@ sections:
 
               - id: YamlLint-TrailingSpacesRule-FixBlockScalar
                 title: >-
-                  The TrailingSpacesRule shall write a block scalar as a double-quoted scalar with the same value, one
-                  line of the text on each line of the scalar, when a line of its content has trailing whitespace that
-                  is
-                  part of the value, and shall delete the whitespace of an empty line of the scalar, and of the header
-                  line, without rewriting it.
+                  The TrailingSpacesRule shall delete the trailing whitespace of the header line and of an empty line
+                  of a literal or folded block scalar, and shall leave a block scalar whose line of text has trailing
+                  whitespace as it is, with that finding reported and not fixable, without writing the scalar as a
+                  quoted scalar.
                 justification: |
                   A fix must not change what the file loads to, and in a block scalar every space of a text line
-                  counts, so the only way to remove the trailing spaces from the file is to spell them as escapes.
+                  counts. Writing the spaces as escapes in a quoted scalar keeps the data but destroys the block form
+                  that makes a script or a text readable, so the scalar is left alone and the problem stays reported.
                 tests:
-                  - TrailingSpacesRule_Analyze_BlockScalarContent_IsRewrittenAsQuotedScalar
-                  - TrailingSpacesRule_Analyze_SeveralLinesOfABlockScalar_KeepTheirLines
+                  - TrailingSpacesRule_Analyze_BlockScalarContent_HasNoFix
+                  - TrailingSpacesRule_Analyze_SeveralLinesOfABlockScalar_HaveNoFix
                   - TrailingSpacesRule_Analyze_EmptyLineInsideBlockScalar_HasADeletionAsItsFix
-                  - TrailingSpacesRule_Analyze_BlankLineInsideBlockScalarWithContent_IsRewrittenAsQuotedScalar
-                  - TrailingSpacesRule_Analyze_BlockScalarHeader_HasAFix
-                  - TrailingSpacesRule_Fix_BlockScalarContent_IsWrittenAsQuotedScalar
-                  - TrailingSpacesRule_Fix_BlockScalarContent_IsStable
+                  - TrailingSpacesRule_Analyze_BlankLineInsideBlockScalarWithContent_HasNoFix
+                  - TrailingSpacesRule_Analyze_EmptyLineAndTextLineOfABlockScalar_TrimsOnlyTheEmptyLine
+                  - TrailingSpacesRule_Analyze_BlockScalarHeaderWithTrailingSpaces_IsTrimmed
+                  - TrailingSpacesRule_Fix_BlockScalarContent_IsLeftUnchangedAndReported
+                  - TrailingSpacesRule_Fix_BlockScalarContent_TrimsWhatIsNotValueAndIsStable
 
-              - id: YamlLint-TrailingSpacesRule-FixBlockScalarComment
+              - id: YamlLint-TrailingSpacesRule-FixBlockScalarUnchanged
                 title: >-
-                  The TrailingSpacesRule shall keep the comment in the header of a block scalar that it writes as a
-                  double-quoted scalar, behind the quoted scalar, and keep the lines of the quoted scalar within the
-                  line length that the context gives.
+                  The TrailingSpacesRule shall leave a block scalar as it is whatever the line length that the context
+                  gives.
                 justification: |
-                  The rewrite must not lose a comment, and must not create lines that the line-length rule reports.
+                  The line limit only matters for a rewrite as a quoted scalar, which the rule does not do for a block
+                  scalar.
                 tests:
-                  - TrailingSpacesRule_Analyze_BlockScalarWithHeaderComment_KeepsTheComment
-                  - TrailingSpacesRule_Analyze_BlockScalarWithLineLimit_WritesLinesWithinTheLimit
+                  - TrailingSpacesRule_Analyze_BlockScalarWithLineLimit_IsLeftAsItIs
 
               - id: YamlLint-TrailingSpacesRule-FixMultiLineScalar
                 title: >-
@@ -144,9 +144,10 @@ sections:
 
               - id: YamlLint-TrailingSpacesRule-FixFixability
                 title: >-
-                  The TrailingSpacesRule shall state its fixability as full.
+                  The TrailingSpacesRule shall state its fixability as partial.
                 justification: |
-                  Every problem that the rule reports has a fix, and the help of the rule says so.
+                  The trailing whitespace of a line of text of a block scalar is data and has no fix, and the help of
+                  the rule says so.
                 tests:
                   - TrailingSpacesRule_Analyze_Contract_PhaseRelaxationAndNullArguments
 

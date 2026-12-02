@@ -29,7 +29,7 @@ table in [[rules]].
 
 | Rule | Fixable | What is left for you |
 | --- | --- | --- |
-| `trailing-spaces` | yes | |
+| `trailing-spaces` | partial | The spaces that end a text line of a block scalar; they are data. |
 | `line-length` | partial | Aliases, anchors, tags, comments that are directives. |
 | `new-line-at-end-of-file` | yes | |
 | `new-lines` | yes | |

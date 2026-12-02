@@ -390,7 +390,7 @@ public class RuleCatalogTests
         ["new-lines"] = RuleFixability.Full,
         ["octal-values"] = RuleFixability.Partial,
         ["quoted-strings"] = RuleFixability.Partial,
-        ["trailing-spaces"] = RuleFixability.Full,
+        ["trailing-spaces"] = RuleFixability.Partial,
         ["truthy"] = RuleFixability.Full,
     };
 

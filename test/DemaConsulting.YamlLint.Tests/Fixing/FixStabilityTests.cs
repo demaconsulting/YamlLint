@@ -182,35 +182,33 @@ public class FixStabilityTests
 
     /// <summary>
     ///     Validates that a document of block scalars with trailing spaces and blank lines in their values is
-    ///     fixed to a text that lints clean and is stable.
+    ///     fixed to a text that is stable, that the trailing spaces of text lines of a block scalar are left as
+    ///     they are and stay reported, and that the block scalars that need no other fix stay block scalars.
     /// </summary>
     [Fact]
-    public void FixStability_BlockScalarsWithSpacesAndBlankLines_AreWrittenOnceAndStay()
+    public void FixStability_BlockScalarsWithSpacesAndBlankLines_AreLeftAndStay()
     {
-        // Arrange: scripts and a text with trailing spaces, blank lines, and a missing final line break
+        // Arrange: scripts with trailing spaces and a blank line
         var text = Yaml.Lines(
             "---",
             "script: |",
             "  #!/bin/bash -xe   ",
             "  yum update ",
             string.Empty,
-            string.Empty,
-            string.Empty,
             "  echo done",
             "folded: >",
             "  one ",
             "  two",
-            "last: |",
-            "  end");
-        text = text.TrimEnd('\n');
+            "last: 1");
 
         // Act: fix twice
         var (first, second) = FixTwice(text);
 
-        // Assert: nothing remains, nothing was refused, and the second fix changes nothing
-        Assert.Empty(first.RemainingProblems);
+        // Assert: the block scalars are as they were, the trailing spaces are reported, nothing was refused, and the
+        // second fix changes nothing
+        Assert.Equal(text, first.FixedText);
+        Assert.Equal([3, 4, 8], first.RemainingProblems.Where(p => p.RuleId == "trailing-spaces").Select(p => p.Line));
         Assert.Empty(first.RefusedFixes);
-        Assert.EndsWith("\n", first.FixedText, StringComparison.Ordinal);
         Assert.Equal(first.FixedText, second.FixedText);
         Assert.False(first.ReachedPassLimit);
     }

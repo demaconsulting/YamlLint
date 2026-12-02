@@ -721,10 +721,11 @@ public class LintingSubsystemTests
         var problems = YamlLinter.LintText(text, "a.yaml", settings).Problems;
         var invalidProblems = YamlLinter.LintText(invalid, "a.yaml", settings).Problems;
 
-        // Assert: only the first trailing space has a fix, and nothing in a text with a syntax error has one
+        // Assert: only the first trailing space has a fix (the one inside the block scalar is data), and nothing in a text
+        // with a syntax error has one
         Assert.Multiple(
             () => Assert.Equal(
-                [("trailing-spaces", 1, true), ("braces", 2, false), ("trailing-spaces", 4, true)],
+                [("trailing-spaces", 1, true), ("braces", 2, false), ("trailing-spaces", 4, false)],
                 problems.Select(problem => (problem.RuleId, problem.Line, problem.Fixable))),
             () => Assert.Contains(invalidProblems, problem => problem.RuleId == "syntax"),
             () => Assert.All(invalidProblems, problem => Assert.False(problem.Fixable)));
