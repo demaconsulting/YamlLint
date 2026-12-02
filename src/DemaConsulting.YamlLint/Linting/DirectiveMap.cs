@@ -205,7 +205,7 @@ internal sealed partial class DirectiveMap
                 }
             }
         }
-        catch (Exception exception) when (exception is YamlException or InvalidOperationException)
+        catch (Exception exception) when (TokenFailure.IsParserFailure(exception))
         {
             // The text is not well-formed YAML; the syntax checker reports that, and the comments that
             // were read before the failure are still valid directive candidates

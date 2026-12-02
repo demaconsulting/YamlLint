@@ -117,6 +117,47 @@ public class LintingSubsystemTests
     }
 
     /// <summary>
+    ///     Validates that no text, however malformed, makes the linter throw, and that every problem lies inside the
+    ///     text and has a rule.
+    /// </summary>
+    [Fact]
+    public void LintingSubsystem_EdgeInputs_NeverThrow()
+    {
+        // Arrange: the edge cases, every prefix of a rich document, and that document with one character inserted
+        // at every position, with every rule enabled
+        var texts = EdgeInputs.All;
+
+        // Act and Assert: lint each text; no exception, and every problem is positioned and named
+        Assert.NotEmpty(texts);
+        foreach (var text in texts)
+        {
+            var problems = YamlLinter.LintText(text, "a.yaml", EdgeInputs.AllRules).Problems;
+            Assert.All(problems, problem =>
+            {
+                Assert.True(problem.Line >= 1 && problem.Column >= 1, $"{problem.RuleId} at {problem.Line}:{problem.Column} in: {text}");
+                Assert.False(string.IsNullOrEmpty(problem.RuleId));
+            });
+        }
+    }
+
+    /// <summary>
+    ///     Validates that a verbatim tag that is not a valid URI is a syntax problem and that the line rules still run.
+    /// </summary>
+    [Fact]
+    public void LintingSubsystem_TagThatIsNotAUri_ReportsSyntaxProblem()
+    {
+        // Arrange: a verbatim tag from the YAML specification examples that is not a valid URI, and a trailing space
+        var text = "- !<$:?> foo\n- bar" + Yaml.Spaces(1) + "\n";
+
+        // Act: lint
+        var problems = YamlLinter.LintText(text, "a.yaml", TestSettings.LineRules).Problems;
+
+        // Assert: the syntax problem is reported together with the trailing space found by the line rules
+        Assert.Multiple(
+            () => Assert.Single(problems, p => p.RuleId == "syntax"),
+            () => Assert.Single(problems, p => p.RuleId == "trailing-spaces"));
+    }
+    /// <summary>
     ///     Validates that the token-based rules report on the text before a syntax error, together with the syntax
     ///     problem and the line rules.
     /// </summary>

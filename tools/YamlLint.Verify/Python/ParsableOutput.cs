@@ -91,8 +91,17 @@ internal static partial class ParsableOutput
             }
             else if (problems.Count > 0)
             {
+                // The message has a line break (a multi-line key): the rule ends the last line, not the first
                 var last = problems[^1];
-                problems[^1] = last with { Message = $"{last.Message} {line.Trim()}" };
+                var message = $"{last.Message} {line.Trim()}";
+                var rule = last.Rule;
+                if (rule.Length == 0 && TrailingRule().Match(message) is { Success: true } ruleMatch)
+                {
+                    rule = ruleMatch.Groups["rule"].Value;
+                    message = ruleMatch.Groups["message"].Value;
+                }
+
+                problems[^1] = last with { Message = message, Rule = rule };
             }
             else
             {
@@ -110,4 +119,11 @@ internal static partial class ParsableOutput
     /// <returns>The regular expression.</returns>
     [GeneratedRegex(@"^(?<path>.+?):(?<line>\d+):(?<column>\d+): \[(?<level>error|warning)\] (?<message>.*?)(?: \((?<rule>[a-z][a-z-]*)\))?$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 5000)]
     private static partial Regex ProblemLine();
+
+    /// <summary>
+    ///     The pattern of a rule id at the end of a message that continued on a later line.
+    /// </summary>
+    /// <returns>The regular expression.</returns>
+    [GeneratedRegex(@"^(?<message>.*?) \((?<rule>[a-z][a-z-]*)\)$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 5000)]
+    private static partial Regex TrailingRule();
 }

@@ -181,6 +181,8 @@ public class ColonsRuleTests
     [InlineData("?\n  a\n: b\n")]
     [InlineData("? a  \n: b\n")]
     [InlineData("{a:\n   1}\n")]
+    [InlineData("a:\n  ? >\n    b\n  :\n")]
+    [InlineData("a:\n  ? |\n    b\n  : c\n")]
     public void ColonsRule_Check_NeighborOnAnotherLine_ReportsNothing(string text)
     {
         // Arrange: the text under test

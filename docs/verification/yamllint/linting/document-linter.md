@@ -15,8 +15,8 @@ N/A - standard test environment.
 #### Acceptance Criteria
 
 - All unit tests pass with zero failures.
-- Configuration creates the enabled implemented rules in catalog order with their level and ignore set, skips an
-  enabled rule that is not implemented, and lists every invalid option of every rule in one exception.
+- Configuration creates the enabled rules in catalog order with their level and ignore set, and lists every invalid
+  option of every rule in one exception.
 - A rule reports problems with the file, line, column, level, rule, and message, and a rule that is not enabled does
   not report.
 - A syntax problem is reported at error level without any enabled rule, together with the line-based findings, and is

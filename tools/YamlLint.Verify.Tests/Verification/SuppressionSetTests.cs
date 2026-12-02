@@ -94,6 +94,10 @@ public class SuppressionSetTests
     [InlineData("""{ "path": "a/*.yaml", "reason": "r" }""", true)]
     [InlineData("""{ "path": "**/f.yaml", "reason": "r" }""", true)]
     [InlineData("""{ "path": "b/**", "reason": "r" }""", false)]
+    [InlineData("""{ "path": "a/{f,g}.yaml", "reason": "r" }""", true)]
+    [InlineData("""{ "path": "**/{g,f}.{yml,yaml}", "reason": "r" }""", true)]
+    [InlineData("""{ "path": "a/{g,h}.yaml", "reason": "r" }""", false)]
+    [InlineData("""{ "path": "{b,a}/**", "reason": "r" }""", true)]
     [InlineData("""{ "kind": "ours-only", "rule": "colons", "line": 3, "path": "a/f.yaml", "reason": "r" }""", true)]
     [InlineData("""{ "kind": "ours-only", "rule": "colons", "line": 9, "path": "a/f.yaml", "reason": "r" }""", false)]
     public void SuppressionSet_Apply_Fields_NarrowTheMatch(string entry, bool covers)
@@ -168,6 +172,7 @@ public class SuppressionSetTests
     [InlineData("""{ "suppressions": [ { "reason": "r", "line": "3" } ] }""", "'line' must be")]
     [InlineData("""{ "suppressions": [ { "reason": "r", "rule": 1 } ] }""", "'rule' must be a string")]
     [InlineData("""{ "suppressions": [ { "reason": "r", "color": "x" } ] }""", "unknown field 'color'")]
+    [InlineData("""{ "suppressions": [ { "reason": "r", "path": "a/{f.yaml" } ] }""", "not balanced")]
     public void SuppressionSet_Parse_InvalidFile_ThrowsUsageException(string json, string message)
     {
         // Arrange and act: parse the invalid content

@@ -57,7 +57,8 @@ internal static class TokenSpacing
     /// <param name="tooMany">The message when there are more characters than <paramref name="maximum"/>.</param>
     /// <returns>
     ///     The finding, on the line of the two tokens; or <see langword="null"/> when the tokens are on different
-    ///     lines (the end of the first on another line than the start of the second) or the gap is within the limits.
+    ///     lines (the end of the first on another line than the start of the second), the first token is a block
+    ///     scalar, or the gap is within the limits.
     /// </returns>
     /// <exception cref="ArgumentNullException">
     ///     Thrown when <paramref name="first"/>, <paramref name="second"/>, <paramref name="tooFew"/>, or
@@ -76,8 +77,9 @@ internal static class TokenSpacing
         ArgumentNullException.ThrowIfNull(tooFew);
         ArgumentNullException.ThrowIfNull(tooMany);
 
-        // Only tokens that share a line can have spaces between them; a line break is not a space
-        if (first.End.Line != second.Start.Line)
+        // Only tokens that share a line can have spaces between them; a line break is not a space. A block scalar
+        // swallows the indentation of the line that follows it, so nothing separates it from a token on that line
+        if (first.End.Line != second.Start.Line || first.IsBlockScalar)
         {
             return null;
         }

@@ -83,7 +83,7 @@ internal static partial class YamlDataModel
 
             return new ModelLoad(true, string.Join("|", documents), null);
         }
-        catch (Exception ex) when (ex is YamlException or InvalidOperationException or FormatException)
+        catch (Exception ex) when (ex is YamlException or InvalidOperationException or FormatException or ArgumentException)
         {
             return new ModelLoad(false, null, ex.Message);
         }

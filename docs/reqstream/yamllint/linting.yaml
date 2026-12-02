@@ -55,6 +55,7 @@ sections:
               in yamllint.
             children:
               - YamlLint-SyntaxChecker-ReportsSyntaxError
+              - YamlLint-SyntaxChecker-TabBeforeBlockCollection
               - YamlLint-SyntaxChecker-AcceptsValidYaml
               - YamlLint-DocumentLinter-SyntaxAlwaysOn
               - YamlLint-DocumentLinter-SyntaxNotSuppressed
@@ -63,6 +64,17 @@ sections:
               - LintingSubsystem_InvalidYaml_ReportsSyntaxProblemAndLineRulesStillRun
               - LintingSubsystem_Directives_SuppressByRuleLineAndFile
 
+          - id: YamlLint-Linting-NeverThrows
+            title: >-
+              The Linting subsystem shall not throw for any text, however malformed, and shall report a text that the
+              YAML reader rejects, including one that it rejects with an argument exception, as a `syntax` problem.
+            justification: |
+              A linter that crashes on a file gives no result for the file, and for a run over many files it gives
+              none for the others. The YAML reader signals some bad texts, such as a verbatim tag that is not a URI,
+              with exception types that carry no position, and each of them must still be a problem.
+            tests:
+              - LintingSubsystem_EdgeInputs_NeverThrow
+              - LintingSubsystem_TagThatIsNotAUri_ReportsSyntaxProblem
           - id: YamlLint-Linting-SyntaxWithLineRules
             title: >-
               The Linting subsystem shall run the line-based rules on a document that has a syntax error.

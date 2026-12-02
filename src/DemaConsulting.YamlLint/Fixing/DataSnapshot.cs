@@ -77,7 +77,7 @@ internal sealed class DataSnapshot
                 builder.Add(parser.Current!);
             }
         }
-        catch (Exception exception) when (exception is YamlException or InvalidOperationException)
+        catch (Exception exception) when (TokenFailure.IsParserFailure(exception))
         {
             return null;
         }

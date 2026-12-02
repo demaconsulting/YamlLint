@@ -758,7 +758,7 @@ internal sealed class LineWrapPlanner
                     }
                 }
             }
-            catch (Exception exception) when (exception is YamlException or InvalidOperationException)
+            catch (Exception exception) when (TokenFailure.IsParserFailure(exception))
             {
                 // A document that does not parse has no fixes, so no value is needed
             }

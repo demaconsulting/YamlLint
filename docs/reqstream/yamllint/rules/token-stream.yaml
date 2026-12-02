@@ -229,6 +229,19 @@ sections:
                 tests:
                   - TokenStream_Read_UnclosedFlowSequence_ReportsFailureAtEndOfLastToken
 
+              - id: YamlLint-TokenStream-FailureOfAnyKind
+                title: >-
+                  The TokenStream shall decide that every exception that the YAML library throws for a text, whatever
+                  its type, is a failure of the text, and that only the exceptions that say the process is in trouble
+                  are not, so that the units that read text with the library report or refuse the text and never
+                  throw.
+                justification: |
+                  The library signals some bad texts with an argument exception (a tag that is not a URI) or another
+                  type that carries no position, and no text may make the linter or the fixer throw.
+                tests:
+                  - TokenFailure_IsParserFailure_ExceptionType_DecidesWhetherItIsATextFailure
+                  - TokenFailure_IsParserFailure_NullException_ThrowsArgumentNullException
+
               - id: YamlLint-TokenStream-FailureRepeated
                 title: >-
                   The TokenStream shall stop at the first error token of the scanner.
@@ -263,6 +276,7 @@ sections:
                   Comments are placed between tokens by their offset, which needs ordered start offsets.
                 tests:
                   - TokenStream_Read_RepositoryYamlFiles_StartOffsetsNeverDecrease
+                  - TokenStream_Read_EntriesWithoutKey_KeepStartOffsetsOrdered
 
               - id: YamlLint-TokenStream-ReadOnly
                 title: >-

@@ -312,6 +312,9 @@ the trailing space is fixed, the marker stays, and the refusal is reported with 
 the run and reports its syntax problem. This scenario is tested by
 `YamlLint_Fix_FileThatDoesNotParse_IsNotModifiedAndReported`.
 
+**YamlLint_LintAndFix_EdgeInputs_NeverThrow**: Every written edge case (the tricky and malformed texts that crashed or
+confused a YAML reader before) is linted and fixed through the public API with every rule enabled; nothing throws. This
+scenario is tested by `YamlLint_LintAndFix_EdgeInputs_NeverThrow`.
 **YamlLint_Fix_Files_KeepEncodingByteOrderMarkAndLineEndings**: A UTF-16 file with a byte order mark and carriage return
 and line feed endings is fixed and written with the same encoding, mark, and endings. This scenario is tested by
 `YamlLint_Fix_Files_KeepEncodingByteOrderMarkAndLineEndings`.

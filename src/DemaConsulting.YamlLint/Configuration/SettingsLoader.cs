@@ -20,6 +20,7 @@
 
 using System.Globalization;
 using DemaConsulting.YamlLint.FileSelection;
+using DemaConsulting.YamlLint.Rules;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 
@@ -266,9 +267,10 @@ public static partial class SettingsLoader
             own.Add(At($"invalid YAML: {exception.Message}", exception.Start, context.SourceName));
             return null;
         }
-        catch (InvalidOperationException exception)
+        catch (Exception exception) when (TokenFailure.IsParserFailure(exception))
         {
-            // The scanner can fail without a position; the end of the last event read is the best guess
+            // The scanner can fail without a position (or reject a tag with an argument exception); the end of the
+            // last event read is the best guess
             own.Add(At($"invalid YAML: {exception.Message}", parser.LastEnd ?? new Mark(0, 1, 1), context.SourceName));
             return null;
         }

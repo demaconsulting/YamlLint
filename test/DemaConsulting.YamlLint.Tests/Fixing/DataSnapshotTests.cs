@@ -542,6 +542,8 @@ public class DataSnapshotTests
     [InlineData("a: {b: 1\n")]
     [InlineData("- a\nb: 1\n")]
     [InlineData("a: \"bad \\q escape\"\n")]
+    [InlineData("- !<$:?> bar\n")]
+    [InlineData("!<a b> x\n")]
     public void DataSnapshot_TryRead_TextWithSyntaxError_ReturnsNull(string text)
     {
         // Arrange: a text that does not parse

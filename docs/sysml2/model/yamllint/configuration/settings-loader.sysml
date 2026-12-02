@@ -25,6 +25,8 @@ package YamlLint_SettingsLoader {
 
     // The configuration is read through the YamlDotNet node model
     dependency SettingsLoader to OtsDependencies::YamlDotNet;
+    // Which exceptions of the YAML library are failures of the text is decided in one place
+    dependency SettingsLoader to YamlLint_TokenStream::TokenStream;
     // The presets, the overlay, and the model that the loader returns
     dependency SettingsLoader to YamlLint_SettingsModel::SettingsModel;
     // Rule names are validated and options are checked by creating rules through the catalog

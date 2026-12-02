@@ -195,6 +195,18 @@ sections:
               - FixingSubsystem_SyntaxErrorText_IsNotModified
               - FixingSubsystem_SyntaxErrorFile_IsNotModified
 
+          - id: YamlLint-Fixing-NeverThrows
+            title: >-
+              The Fixing subsystem shall not throw for any text, however malformed, shall leave a text that does not
+              parse as it is, and shall leave a text that parses as one that still parses.
+            justification: |
+              A fixer that crashes on a file gives no result for it, and one that turns a readable file into an
+              unreadable one destroys what it was asked to repair.
+            children:
+              - YamlLint-DataSnapshot-Read
+            tests:
+              - FixingSubsystem_EdgeInputs_NeverThrowAndNeverBreakTheText
+              - FixingSubsystem_TagThatIsNotAUri_IsNotModifiedAndReported
           - id: YamlLint-Fixing-Directives
             title: >-
               The Fixing subsystem shall not fix a problem that a `# yamllint` directive disables, and shall leave a

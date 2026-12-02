@@ -286,6 +286,26 @@ public class LintDiffCheckerTests
     }
 
     /// <summary>
+    ///     Validates that the other differences of a file that only one side calls invalid are informational.
+    /// </summary>
+    [Fact]
+    public void LintDiffChecker_Compare_SyntaxMismatchFile_OtherDifferencesAreInformational()
+    {
+        // Arrange: only yamllint stops at a syntax error, and the sides differ on a rule problem after the start
+        var ours = new[] { Ours(2, 3, "colons") };
+        var theirs = new[] { Theirs(4, 1, "syntax", message: "bad"), Theirs(3, 1, "commas") };
+
+        // Act: compare
+        var result = LintDiffChecker.Compare("f.yaml", "default", ours, theirs, Implemented);
+
+        // Assert: the syntax mismatch is the only failure; the two rule differences are informational
+        var failure = Assert.Single(result.Findings, static f => f.Kind.IsFailure());
+        Assert.Equal(FindingKind.SyntaxMismatch, failure.Kind);
+        Assert.Equal(2, result.Findings.Count(static f => f.Kind == FindingKind.SyntaxFileDifference));
+        Assert.Equal(PairBucket.Normal, result.Bucket);
+    }
+
+    /// <summary>
     ///     Validates that a file without problems on either side has no findings.
     /// </summary>
     [Fact]

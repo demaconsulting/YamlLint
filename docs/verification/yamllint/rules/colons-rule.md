@@ -53,7 +53,8 @@ the same limit as the colon. This scenario is tested by `ColonsRule_Check_Spaces
 mark are both checked. This scenario is tested by `ColonsRule_Check_ExplicitKeyAndValue_ReportsQuestionMarkAndColon`.
 
 **ColonsRule_Check_NeighborOnAnotherLine_ReportsNothing**: Nothing is reported when the neighbor of the colon is on
-another line. This scenario is tested by `ColonsRule_Check_NeighborOnAnotherLine_ReportsNothing`.
+another line, and so is the indentation of a value indicator that follows a block scalar key. This scenario is tested by
+`ColonsRule_Check_NeighborOnAnotherLine_ReportsNothing`.
 
 **ColonsRule_Check_ValueOnNextLine_StillReportsSpacesBeforeColon**: The spaces before a colon are still reported when
 the value is on the next line. This scenario is tested by

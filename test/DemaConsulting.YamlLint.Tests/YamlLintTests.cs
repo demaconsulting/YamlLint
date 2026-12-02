@@ -1065,6 +1065,25 @@ public class YamlLintTests
     }
 
     /// <summary>
+    ///     Test that no malformed text makes linting or fixing throw.
+    /// </summary>
+    [Fact]
+    public void YamlLint_LintAndFix_EdgeInputs_NeverThrow()
+    {
+        // Arrange: the written edge cases, with every rule enabled
+        var texts = EdgeInputs.Written;
+
+        // Act and Assert: lint and fix each one; nothing throws, and the problems that remain are reported
+        Assert.NotEmpty(texts);
+        foreach (var text in texts)
+        {
+            var linted = YamlLinter.LintText(text, "a.yaml", EdgeInputs.AllRules);
+            var fixedFile = YamlFixer.FixText(text, "a.yaml", EdgeInputs.AllRules);
+            Assert.NotNull(linted.Problems);
+            Assert.NotNull(fixedFile.RemainingProblems);
+        }
+    }
+    /// <summary>
     ///     Test that a file that does not parse is not modified and reports its syntax problem.
     /// </summary>
     [Fact]

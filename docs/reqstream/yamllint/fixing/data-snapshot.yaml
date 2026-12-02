@@ -14,7 +14,7 @@ sections:
               - id: YamlLint-DataSnapshot-Read
                 title: >-
                   The DataSnapshot shall read the data of a well-formed text, and none for the empty text, and shall
-                  tell that a text with a syntax error has no data.
+                  tell that a text that the YAML parser rejects, with whatever exception, has no data.
                 justification: |
                   The check needs the data of the text before and after a fix, and must know when there is none.
                 tests:

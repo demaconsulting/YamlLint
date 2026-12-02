@@ -21,8 +21,9 @@ fixable rule contract.
 **Between(first, second, minimum, maximum, tooFew, tooMany)**: Returns the finding for the gap between two tokens,
 or `null`.
 
-1. When the first token does not end on the line where the second starts, there is nothing to measure and the result
-   is `null`: a line break is not a space.
+1. When the first token does not end on the line where the second starts, or the first token is a block scalar, there is
+   nothing to measure and the result is `null`: a line break is not a space, and a block scalar takes the indentation
+   of the line that follows it (yamllint ends it after that indentation).
 2. The gap is the difference of the offsets of the second start and the first end, so it counts every character that
    separates the tokens (the tokens are neighbors, so these are spaces; a tab counts as one).
 3. When `maximum` is not `Off` and the gap is greater, the finding has the message `tooMany` at the line of the tokens

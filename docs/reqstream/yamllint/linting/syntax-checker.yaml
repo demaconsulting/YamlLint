@@ -23,6 +23,18 @@ sections:
                 tests:
                   - SyntaxChecker_Check_WellFormedYaml_ReturnsNull
 
+              - id: YamlLint-SyntaxChecker-TabBeforeBlockCollection
+                title: >-
+                  The SyntaxChecker shall report as a syntax error, at the tab, a tab that separates a block
+                  indicator from a block collection that starts on the same line, and shall accept a tab that
+                  separates a block indicator from a scalar, a flow collection, or a comment.
+                justification: |
+                  The YAML reader accepts such a tab, but a block collection is indented by spaces, and yamllint
+                  reports the text as invalid, so a file that it rejects must not pass here.
+                tests:
+                  - SyntaxChecker_Check_TabBeforeBlockCollection_ReportsTheTab
+                  - SyntaxChecker_Check_WellFormedYaml_ReturnsNull
+
               - id: YamlLint-SyntaxChecker-ReportsSyntaxError
                 title: >-
                   The SyntaxChecker shall report the first syntax error of a text as a finding whose message is

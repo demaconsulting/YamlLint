@@ -118,6 +118,11 @@ quote, keeps the earlier tokens, and limits the checked tokens to all but the la
 the end of the last token that was read. This scenario is tested by
 `TokenStream_Read_UnclosedFlowSequence_ReportsFailureAtEndOfLastToken`.
 
+**TokenFailure_IsParserFailure_ExceptionType_DecidesWhetherItIsATextFailure**: Every exception type counts as a failure
+of the text except out of memory, an access violation, and a cancellation, and a missing exception is rejected. This
+scenario is tested by `TokenFailure_IsParserFailure_ExceptionType_DecidesWhetherItIsATextFailure` and
+`TokenFailure_IsParserFailure_NullException_ThrowsArgumentNullException`.
+
 **TokenStream_Read_RepeatedErrorToken_StopsAtTheFirst**: A text for which the scanner reports error tokens forever is
 read to its first error token. This scenario is tested by `TokenStream_Read_RepeatedErrorToken_StopsAtTheFirst`.
 
@@ -134,6 +139,10 @@ may be checked. This scenario is tested by `TokenStream_Read_WellFormedText_HasN
 **TokenStream_Read_RepositoryYamlFiles_StartOffsetsNeverDecrease**: Every YAML file of the repository is read; the
 start offsets never decrease, every extent is ordered, and every start equals the position that the document gives for
 its offset. This scenario is tested by `TokenStream_Read_RepositoryYamlFiles_StartOffsetsNeverDecrease`.
+
+**TokenStream_Read_EntriesWithoutKey_KeepStartOffsetsOrdered**: A mapping entry without a key, which the scanner gives
+an empty key at an earlier position, keeps the start offsets in order, with the empty key at its value indicator. This
+scenario is tested by `TokenStream_Read_EntriesWithoutKey_KeepStartOffsetsOrdered`.
 
 **TokenStream_Lists_CastToMutableCollection_CannotChangeStream**: The lists are read-only when cast to a mutable
 interface. This scenario is tested by `TokenStream_Lists_CastToMutableCollection_CannotChangeStream`.

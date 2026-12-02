@@ -63,14 +63,17 @@ Algorithm:
    explicit key is one character). The scalar, anchor, alias, and tag tokens also take the value of the scanner token,
    which the rules that compare keys and names use, and which a fixer needs to rewrite a token without changing what it
    holds.
-3. Place each comment between the tokens. The start offsets of the tokens never decrease, so a binary search finds the
+3. The scanner gives the empty key of a mapping entry without a key (`: value`) the position of an earlier possible
+   key, which is before the token that precedes it. A token that starts before the token before it is moved to the
+   start of the next token that is not before that one, so that the start offsets never decrease.
+4. Place each comment between the tokens. The start offsets of the tokens never decrease, so a binary search finds the
    last token that starts at or before the comment (`TokenBefore`); the next token is `TokenAfter`. A comment whose
    token before is a scalar and that starts inside the extent of that scalar is a comment in the header of a block
    scalar (`key: | # comment`); the scanner reports it before the scalar, but yamllint does not see it, so it is left
    out. `IsInline` is true when the text before the number sign on its line holds anything other than white space.
    `FollowsBlockScalar` is true when the token before is a literal or folded scalar. `PreviousInGap` is the index of the
    previous listed comment with the same token before it.
-4. After a failure, only the tokens that are followed by two more tokens can be checked, because yamllint needs two
+5. After a failure, only the tokens that are followed by two more tokens can be checked, because yamllint needs two
    tokens of look-ahead and the scanner holds tokens back until a simple-key decision: `CheckedCount` is the number of
    tokens minus two, at least 0. Comments whose token before is at or after `CheckedCount` are left out. Without a
    failure `CheckedCount` is the number of tokens and no comment is left out.
@@ -81,8 +84,12 @@ Algorithm:
 
 A `null` document throws `ArgumentNullException`. A `SourceToken` whose end is before its start throws
 `ArgumentException`; a token without value, a comment without text, and a failure without message throw
-`ArgumentNullException`. No error
-of the scanner escapes: `YamlException`, `InvalidOperationException`, and error tokens become the `Failure`.
+`ArgumentNullException`. No error of the scanner escapes: a `YamlException`, an `InvalidOperationException`, an
+`ArgumentException` (a verbatim tag that is not a URI), any other exception type, and error tokens become the `Failure`.
+`TokenFailure.IsParserFailure(exception)` is the one decision, shared by every unit that reads text with the YAML
+library (the syntax check, the directive reader, the data snapshot of the fixer, the line wrapper, the quoting test, and
+the configuration loader): every exception is a failure of the text except out of memory, an access violation, and a
+cancellation.
 
 The known differences from the checks of yamllint that come from the YAML library are listed in the design of the
 `YamlDotNet` OTS item: text that the scanner rejects but yamllint accepts (a comment glued to a closing bracket) is a

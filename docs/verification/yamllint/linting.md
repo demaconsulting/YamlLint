@@ -52,9 +52,16 @@ trailing space, and no final line feed gives the trailing-spaces problem, the sy
 new-line-at-end-of-file problem, in position order. This scenario is tested by
 `LintingSubsystem_InvalidYaml_ReportsSyntaxProblemAndLineRulesStillRun`.
 
-**LintingSubsystem_Directives_SuppressByRuleLineAndFile**: A rule list, a disable-line comment, and a disable-file
-comment each suppress what they name, and a disable-all comment does not suppress a syntax problem. This scenario is
-tested by `LintingSubsystem_Directives_SuppressByRuleLineAndFile`.
+**LintingSubsystem_EdgeInputs_NeverThrow**: Every written edge case, every prefix of a document that uses many features
+of YAML, and that document with one extra character inserted at every position are linted with every rule enabled; no
+text throws, and every problem has a position and a rule. This scenario is tested by
+`LintingSubsystem_EdgeInputs_NeverThrow`.
+
+**LintingSubsystem_TagThatIsNotAUri_ReportsSyntaxProblem**: A verbatim tag that is not a valid URI gives a syntax
+problem and the line rules still report. This scenario is tested by
+`LintingSubsystem_TagThatIsNotAUri_ReportsSyntaxProblem`. **LintingSubsystem_Directives_SuppressByRuleLineAndFile**: A
+rule list, a disable-line comment, and a disable-file comment each suppress what they name, and a disable-all comment
+does not suppress a syntax problem. This scenario is tested by `LintingSubsystem_Directives_SuppressByRuleLineAndFile`.
 
 **LintingSubsystem_LevelsDisabledRulesAndRuleIgnore_AreHonored**: Settings loaded from text with a warning level, a
 disabled rule, and a per-rule ignore block are used on a path that is ignored by the block and on one that is not.

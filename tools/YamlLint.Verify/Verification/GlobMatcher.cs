@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Text;
 using System.Text.RegularExpressions;
 
 namespace DemaConsulting.YamlLint.Verify.Verification;
@@ -27,7 +28,8 @@ namespace DemaConsulting.YamlLint.Verify.Verification;
 /// </summary>
 /// <remarks>
 ///     <c>*</c> matches any characters except <c>/</c>, <c>**</c> matches any characters including <c>/</c>
-///     (<c>**/</c> also matches no folder at all) and <c>?</c> matches one character except <c>/</c>. Matching
+///     (<c>**/</c> also matches no folder at all), <c>?</c> matches one character except <c>/</c>, and
+///     <c>{a,b}</c> matches any one of the comma-separated alternatives (which are globs themselves). Matching
 ///     ignores case and uses forward slashes. Stateless and thread-safe.
 /// </remarks>
 internal static class GlobMatcher
@@ -37,15 +39,68 @@ internal static class GlobMatcher
     /// </summary>
     /// <param name="glob">The glob. Must not be null.</param>
     /// <returns>The regular expression that matches the whole path.</returns>
+    /// <exception cref="ArgumentException">Thrown when the braces of the glob are not balanced.</exception>
     public static Regex ToRegex(string glob)
     {
         ArgumentNullException.ThrowIfNull(glob);
-        var escaped = Regex.Escape(glob.Replace('\\', '/'));
-        var pattern = escaped
-            .Replace(@"\*\*/", "(?:.*/)?", StringComparison.Ordinal)
-            .Replace(@"\*\*", ".*", StringComparison.Ordinal)
-            .Replace(@"\*", "[^/]*", StringComparison.Ordinal)
-            .Replace(@"\?", "[^/]", StringComparison.Ordinal);
-        return new Regex($"^{pattern}$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
+        var text = glob.Replace('\\', '/');
+        var pattern = new StringBuilder("^");
+        var depth = 0;
+        var index = 0;
+        while (index < text.Length)
+        {
+            var c = text[index];
+            var next = index + 1 < text.Length ? text[index + 1] : ' ';
+            var afterNext = index + 2 < text.Length ? text[index + 2] : ' ';
+            index++;
+            if (c == '*' && next == '*')
+            {
+                // "**/" also matches no folder at all
+                index++;
+                if (afterNext == '/')
+                {
+                    pattern.Append("(?:.*/)?");
+                    index++;
+                }
+                else
+                {
+                    pattern.Append(".*");
+                }
+            }
+            else if (c == '*')
+            {
+                pattern.Append("[^/]*");
+            }
+            else if (c == '?')
+            {
+                pattern.Append("[^/]");
+            }
+            else if (c == '{')
+            {
+                pattern.Append("(?:");
+                depth++;
+            }
+            else if (c == '}' && depth > 0)
+            {
+                pattern.Append(')');
+                depth--;
+            }
+            else if (c == ',' && depth > 0)
+            {
+                pattern.Append('|');
+            }
+            else
+            {
+                pattern.Append(Regex.Escape(c.ToString()));
+            }
+        }
+
+        if (depth != 0)
+        {
+            throw new ArgumentException($"The braces of the glob '{glob}' are not balanced.", nameof(glob));
+        }
+
+        pattern.Append('$');
+        return new Regex(pattern.ToString(), RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromSeconds(5));
     }
 }
