@@ -61,7 +61,7 @@ internal static class Program
     ///     <para>
     ///         The <c>help</c> command is answered first, by <see cref="HelpCommand"/>, before the
     ///         command-line options are parsed: <c>help</c> is a command and not an option, so
-    ///         <see cref="Context.Create"/> would reject it. Its exit code is returned as is.
+    ///         <see cref="Context.Create(string[])"/> would reject it. Its exit code is returned as is.
     ///     </para>
     ///     <para>
     ///         <see cref="ArgumentException"/> and <see cref="InvalidOperationException"/> are treated as
@@ -219,7 +219,7 @@ internal static class Program
         context.WriteLine("Options:");
         context.WriteLine("  -c, --config <file>        Use this configuration file");
         context.WriteLine("  -d, --config-data <data>   Use this preset (default, relaxed) or YAML configuration");
-        context.WriteLine("  -f, --format <format>      Report format: standard, parsable, github, json (default: standard)");
+        context.WriteLine("  -f, --format <format>      Report format: auto, standard, parsable, github, json (default: auto)");
         context.WriteLine("  -s, --strict               Exit with code 2 when only warnings are found");
         context.WriteLine("  --no-warnings              Do not report warnings");
         context.WriteLine("  --fix                      Fix the problems that have a fix, and report the others");

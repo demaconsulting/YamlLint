@@ -88,7 +88,9 @@ internal sealed class Context : IDisposable
     public string? ConfigData { get; private init; }
 
     /// <summary>
-    ///     Gets the format of the problem report (default is <see cref="OutputFormat.Standard"/>).
+    ///     Gets the format of the problem report. Without <c>--format</c>, or with <c>--format auto</c>, it is
+    ///     <see cref="OutputFormat.GitHub"/> when the run is under GitHub Actions and
+    ///     <see cref="OutputFormat.Standard"/> otherwise.
     /// </summary>
     public OutputFormat Format { get; private init; } = OutputFormat.Standard;
 
@@ -138,10 +140,25 @@ internal sealed class Context : IDisposable
     /// <returns>A new Context instance.</returns>
     /// <exception cref="ArgumentException">Thrown when arguments are invalid.</exception>
     /// <exception cref="InvalidOperationException">Thrown when the specified log file cannot be opened.</exception>
-    public static Context Create(string[] args)
+    public static Context Create(string[] args) => Create(args, Environment.GetEnvironmentVariable);
+
+    /// <summary>
+    ///     Creates a Context instance from command-line arguments and a source of environment variables.
+    /// </summary>
+    /// <param name="args">Command-line arguments.</param>
+    /// <param name="getEnvironmentVariable">
+    ///     Reads an environment variable by name, returning <see langword="null"/> when it is not set. The context
+    ///     reads <c>GITHUB_ACTIONS</c> through it to choose the format for <c>auto</c>; tests pass their own
+    ///     function instead of changing the environment of the process.
+    /// </param>
+    /// <returns>A new Context instance.</returns>
+    /// <exception cref="ArgumentException">Thrown when arguments are invalid.</exception>
+    /// <exception cref="InvalidOperationException">Thrown when the specified log file cannot be opened.</exception>
+    internal static Context Create(string[] args, Func<string, string?> getEnvironmentVariable)
     {
         // Validate input
         ArgumentNullException.ThrowIfNull(args);
+        ArgumentNullException.ThrowIfNull(getEnvironmentVariable);
 
         var parser = new ArgumentParser();
         parser.ParseArguments(args);
@@ -157,7 +174,7 @@ internal sealed class Context : IDisposable
             Paths = [.. parser.Paths],
             ConfigFile = parser.ConfigFile,
             ConfigData = parser.ConfigData,
-            Format = parser.Format,
+            Format = parser.Format ?? AutoFormat(getEnvironmentVariable),
             Strict = parser.Strict,
             NoWarnings = parser.NoWarnings,
             ListFiles = parser.ListFiles,
@@ -173,6 +190,20 @@ internal sealed class Context : IDisposable
 
         return result;
     }
+
+    /// <summary>
+    ///     Chooses the format for <c>auto</c>, which is also the default.
+    /// </summary>
+    /// <remarks>
+    ///     The Python yamllint chooses <c>github</c> under GitHub Actions and the colored format on a terminal;
+    ///     this tool has no colored format, so everything else is <c>standard</c>.
+    /// </remarks>
+    /// <param name="getEnvironmentVariable">Reads an environment variable by name.</param>
+    /// <returns><see cref="OutputFormat.GitHub"/> when <c>GITHUB_ACTIONS</c> is <c>true</c>, else <see cref="OutputFormat.Standard"/>.</returns>
+    private static OutputFormat AutoFormat(Func<string, string?> getEnvironmentVariable) =>
+        string.Equals(getEnvironmentVariable("GITHUB_ACTIONS"), "true", StringComparison.OrdinalIgnoreCase)
+            ? OutputFormat.GitHub
+            : OutputFormat.Standard;
 
     /// <summary>
     ///     Opens the log file for writing
@@ -319,9 +350,9 @@ internal sealed class Context : IDisposable
         public string? ConfigData { get; private set; }
 
         /// <summary>
-        ///     Gets the output format.
+        ///     Gets the output format, or <see langword="null"/> for <c>auto</c> (the default).
         /// </summary>
-        public OutputFormat Format { get; private set; } = OutputFormat.Standard;
+        public OutputFormat? Format { get; private set; }
 
         /// <summary>
         ///     Gets a value indicating whether the strict flag was specified.
@@ -527,18 +558,19 @@ internal sealed class Context : IDisposable
         /// <param name="arg">Argument name</param>
         /// <param name="args">All arguments</param>
         /// <param name="index">Current index</param>
-        /// <returns>The output format</returns>
-        private static OutputFormat GetRequiredFormatArgument(string arg, string[] args, int index)
+        /// <returns>The output format, or <see langword="null"/> for <c>auto</c></returns>
+        private static OutputFormat? GetRequiredFormatArgument(string arg, string[] args, int index)
         {
             var value = GetRequiredStringArgument(arg, args, index, "a format argument");
             return value.ToLowerInvariant() switch
             {
+                "auto" => null,
                 "standard" => OutputFormat.Standard,
                 "parsable" => OutputFormat.Parsable,
                 "github" => OutputFormat.GitHub,
                 "json" => OutputFormat.Json,
                 _ => throw new ArgumentException(
-                    $"{arg} requires one of standard, parsable, github, or json, not '{value}'")
+                    $"{arg} requires one of auto, standard, parsable, github, or json, not '{value}'")
             };
         }
 

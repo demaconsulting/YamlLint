@@ -53,7 +53,7 @@ examples:
       - name: Install the YamlLint tool
         run: dotnet tool install --global DemaConsulting.YamlLint.Tool
       - name: Lint the YAML files
-        run: yamllint --format github .
+        run: yamllint --strict .
   - name: version
     kind: command
     language: shell
@@ -158,8 +158,9 @@ a temporary folder, for `--validate`.
    `yamllint help configuration` explains the file, `yamllint help rules`
    lists the 23 rules and which are checked, and `yamllint help directives`
    shows comments that skip a line or a file.
-5. **Use it in CI or from a program.** `--format github` marks the lines
-   in a pull request, as in the steps that
+5. **Use it in CI or from a program.** In GitHub Actions the default
+   `-f auto` picks the `github` format, which marks the lines in a pull
+   request, as in the steps that
    [[#ci-steps]]
    prints (they install the tool package and run `yamllint`).
    `-f json` gives a report with a `helpCommand` for each problem;

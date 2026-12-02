@@ -93,7 +93,7 @@ The following command-line options are supported:
 | `[paths...]` | Files and folders to lint (default: the current directory) |
 | `-c`, `--config <file>` | Use this configuration file |
 | `-d`, `--config-data <data>` | Use a preset (`default`, `relaxed`) or YAML configuration text; not with `-c` |
-| `-f`, `--format <format>` | Report format: `standard`, `parsable`, `github`, or `json` (default: `standard`) |
+| `-f`, `--format <format>` | Report format: `auto`, `standard`, `parsable`, `github`, or `json` (default: `auto`) |
 | `-s`, `--strict` | Exit with code 2 when only warnings are found |
 | `--no-warnings` | Do not report warnings |
 | `--list-files` | List the files that would be linted, and exit |
@@ -139,7 +139,8 @@ Select the report format with `-f` (`--format`):
 
 | Format | Output |
 | --- | --- |
-| `standard` | Problems grouped by file with a summary and pointers to the rule help (default) |
+| `auto` | `github` when the environment variable `GITHUB_ACTIONS` is `true`, otherwise `standard` (default) |
+| `standard` | Problems grouped by file with a summary and pointers to the rule help |
 | `parsable` | One line per problem: `file:line:column: [level] message (rule)` |
 | `github` | One workflow annotation per problem: `::error file=...,line=...,col=...,title=<rule>::message` |
 | `json` | One JSON document, see below |
@@ -147,6 +148,10 @@ Select the report format with `-f` (`--format`):
 The `json` document has a `summary` (`filesChecked`, `errors`, `warnings`, `failures`, `exitCode`, `strict`), the
 `problems` (`file`, `line`, `column`, `level`, `rule`, `message`, `fixable`, and `helpCommand`, the command that
 explains the rule), the `failures` (configuration and file errors), and `help` pointers (`index` and `rules`).
+
+The Python yamllint also chooses a colored format on a terminal for `auto`; YamlLint has no colored format, so `auto`
+only chooses between `github` and `standard`. Under GitHub Actions this tool needs only `GITHUB_ACTIONS=true`, which
+every workflow run sets; the Python tool also requires `GITHUB_WORKFLOW`.
 
 `--no-warnings` leaves the warnings out of the report and of the counts.
 
@@ -163,12 +168,12 @@ change.
 
 ## Using YamlLint in CI
 
-A pipeline step only needs the tool and the exit code. In GitHub Actions the `github` format turns each problem
-into an annotation on the changed file:
+A pipeline step only needs the tool and the exit code. In GitHub Actions the default `auto` format is `github`, which
+turns each problem into an annotation on the changed file:
 
 ```yaml
 - name: Lint YAML
   run: |
     dotnet tool install --global DemaConsulting.YamlLint.Tool
-    yamllint --format github --strict .
+    yamllint --strict .
 ```

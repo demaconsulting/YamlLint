@@ -38,8 +38,11 @@ argument after `--`; empty when the current directory is to be linted.
 **ConfigData**: `string?` — Preset name or YAML text supplied after `-d` or `--config-data`, or
 `null`. `--config` and `--config-data` exclude each other.
 
-**Format**: `OutputFormat` — `Standard` (default), `Parsable`, `GitHub`, or `Json`, supplied via
-`-f` or `--format` (case-insensitive).
+**Format**: `OutputFormat` — `Standard`, `Parsable`, `GitHub`, or `Json`, supplied via `-f` or `--format`
+(case-insensitive). `auto`, which is also the default, resolves when the context is created: `GitHub` when the
+environment variable `GITHUB_ACTIONS` is `true` (any case), otherwise `Standard`; there is no colored format. The
+variable is read through a function that `Create` takes (`Environment.GetEnvironmentVariable` for the overload
+without it), so tests inject the environment instead of changing the process.
 
 **Strict**: `bool` — `true` when `-s` or `--strict` was present.
 
@@ -75,7 +78,7 @@ is a path. A lone `-` is not supported. The value of an option that takes a valu
 itself a recognized option (including `--`, `--fix`, and `--dry-run`): `--results --validate` is an error, not a results
 file named `--validate`. Any other argument, including text that merely starts with a dash such as the YAML
 `--- {extends: default}`, is accepted as the value. Throws `ArgumentException` for unknown or malformed arguments, for a
-format name other than the four formats, when `--config` and `--config-data` are both present, when `--dry-run` is
+format name other than the five values, when `--config` and `--config-data` are both present, when `--dry-run` is
 present without `--fix`, and when `--fix` and `--list-files` are both present; throws `InvalidOperationException` if the
 log file cannot be opened.
 
@@ -127,7 +130,7 @@ the log file stream; tests pass a failing stream to verify the handling of log w
 `Create` throws `ArgumentException` ("Unsupported argument '{arg}'") for any unrecognized flag
 or missing required value, a message that names the option that was found in place of a value
 (`{arg} requires {description}, but the next argument is the option '{value}'`), a message that
-names the four formats for an unknown format, a
+names the five values for an unknown format, a
 message that the two configuration options cannot be used together, and the messages
 `--dry-run can only be used together with --fix` and `--fix and --list-files cannot be used together`.
 `InvalidOperationException`

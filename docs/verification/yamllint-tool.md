@@ -202,6 +202,11 @@ each format; the output is exactly the parsable line, exactly the workflow comma
 object with the problem, its `helpCommand`, and the summary. These scenarios are tested by the
 tests of the same names.
 
+**YamlLintTool_Format_DefaultUnderGitHubActions_IsGitHubAnnotations**: In a separate process the same file is linted
+with no format and `GITHUB_ACTIONS=true`, with `-f auto` and `GITHUB_ACTIONS=false`, and with `-f standard` and
+`GITHUB_ACTIONS=true`; the first prints the workflow command and the other two the standard report. This scenario is
+tested by `YamlLintTool_Format_DefaultUnderGitHubActions_IsGitHubAnnotations`.
+
 **YamlLintTool_Strict_WarningsOnly_ExitsTwo**: A file with only a warning exits with 0 without
 `--strict` and with 2 with it. This scenario is tested by
 `YamlLintTool_Strict_WarningsOnly_ExitsTwo`.
