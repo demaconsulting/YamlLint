@@ -486,6 +486,15 @@ public class SettingsLoaderTests
     [InlineData("locale: true\n", 1, 9)]
     [InlineData("locale: 5\n", 1, 9)]
     [InlineData("locale: .inf\n", 1, 9)]
+    [InlineData("locale: .NaN\n", 1, 9)]
+    [InlineData("locale: 1e3\n", 1, 9)]
+    [InlineData("locale: -1.5E-3\n", 1, 9)]
+    [InlineData("locale: .5\n", 1, 9)]
+    [InlineData("locale: 0b101\n", 1, 9)]
+    [InlineData("locale: 0o17\n", 1, 9)]
+    [InlineData("locale: 1_000\n", 1, 9)]
+    [InlineData("locale: 1:30\n", 1, 9)]
+    [InlineData("locale: +0x1F\n", 1, 9)]
     [InlineData("rules:\n  braces:\n    ignore: false\n", 3, 13)]
     public void SettingsLoader_Parse_TypedScalarWhereTextRequired_IsErrorAtValue(string yaml, int line, int column)
     {
@@ -510,13 +519,19 @@ public class SettingsLoaderTests
             "  - '123'",
             "  - 1.2.3",
             "  - 0xZZ",
+            "  - NaN",
+            "  - Infinity",
+            "  - -Infinity",
+            "  - 1e",
+            "  - 0b2",
+            "  - 1:60",
             "  - '*.yaml'",
             "ignore: |",
             "  42"));
 
         // Assert: all of them are kept as text
         Assert.Equal("true", settings.Locale);
-        Assert.Equal(["123", "1.2.3", "0xZZ", "*.yaml"], settings.YamlFiles);
+        Assert.Equal(["123", "1.2.3", "0xZZ", "NaN", "Infinity", "-Infinity", "1e", "0b2", "1:60", "*.yaml"], settings.YamlFiles);
         Assert.NotNull(settings.Ignore);
     }
 
