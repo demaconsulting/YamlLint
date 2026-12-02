@@ -272,6 +272,39 @@ public class EmptyLinesRuleTests
     }
 
     /// <summary>
+    ///     Validates that the blank lines of a run whose terminators alternate between a line feed and a carriage
+    ///     return pair are all counted.
+    /// </summary>
+    [Fact]
+    public void EmptyLinesRule_Check_AlternatingTerminatorsInRun_AreAllCounted()
+    {
+        // Arrange: four blank lines ended alternately by a line feed and a carriage return pair
+        const string text = "a: 1\r\n" + "\n" + "\r\n" + "\n" + "\r\n" + "b: 2\r\n";
+
+        // Act: check with the defaults
+        var findings = Check(text);
+
+        // Assert: one finding for the four blank lines, at the last of them
+        Assert.Equal([Finding(5, 4, 2)], findings);
+    }
+
+    /// <summary>
+    ///     Validates that a run whose terminators alternate is cut from the end down to the allowed number.
+    /// </summary>
+    [Fact]
+    public void EmptyLinesRule_Analyze_AlternatingTerminatorsInRun_AreCutFromTheEnd()
+    {
+        // Arrange: four blank lines ended alternately by a line feed and a carriage return pair
+        const string text = "a: 1\r\n" + "\n" + "\r\n" + "\n" + "\r\n" + "b: 2\r\n";
+
+        // Act: analyze with the defaults
+        var fixes = Analyze(text);
+
+        // Assert: the two surplus terminators go and the allowed two blank lines stay
+        Assert.Equal("a: 1\r\n\n\r\nb: 2\r\n", RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
     ///     Validates that a line of spaces is not blank for this rule.
     /// </summary>
     [Fact]

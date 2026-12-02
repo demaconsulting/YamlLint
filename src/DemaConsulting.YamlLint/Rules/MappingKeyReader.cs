@@ -195,7 +195,7 @@ internal static class MappingKeyReader
             _openText = null;
 
             // Only a scalar that directly follows the key token is a key that the rules compare
-            if (keyIndex + 1 < stream.Tokens.Count && stream.Tokens[keyIndex + 1].Kind == TokenKind.Scalar)
+            if (keyIndex + 1 < stream.CheckedCount && stream.Tokens[keyIndex + 1].Kind == TokenKind.Scalar)
             {
                 _openScalar = keyIndex + 1;
                 _openText = stream.Tokens[keyIndex + 1].Value;

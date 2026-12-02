@@ -707,4 +707,23 @@ public class AnchorsRuleTests
         // Assert: the anchor and the alias are replaced
         Assert.Equal([TextEdit.Replace(11, 13, "&x_2"), TextEdit.Replace(19, 21, "*x_2")], fix.Edits);
     }
+
+    /// <summary>
+    ///     Validates that the fix of an unused anchor decides on the checked tokens only when the scanner fails
+    ///     after it: an anchor on a key without text is still reported as not fixable, and an anchor on a key
+    ///     with text is still removed.
+    /// </summary>
+    [Theory]
+    [InlineData("&x : 1\n---\nb: 2\n---\n'y\n", false)]
+    [InlineData("a: &x 1\n---\nb: 2\n---\n'y\n", true)]
+    public void AnchorsRule_Analyze_UnusedAnchorBeforeScannerFailure_DecidesOnTheCheckedTokens(string text, bool fixable)
+    {
+        // Arrange: an unused anchor in a complete document, then another document, followed by an unterminated quoted scalar
+
+        // Act: analyze with the check of unused anchors on
+        var fix = Assert.Single(RuleFixing.Analyze(AnchorsRule.Descriptor, text, RuleFixing.Bool("forbid-unused-anchors", true)));
+
+        // Assert: the fix is offered only for the anchor that is not on an empty key
+        Assert.Equal(fixable, fix.IsFixable);
+    }
 }

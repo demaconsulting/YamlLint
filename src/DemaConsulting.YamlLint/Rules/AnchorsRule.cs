@@ -181,12 +181,12 @@ internal sealed class AnchorsRule : IFixableRule
     private static bool IsEmptyKey(TokenStream stream, int index)
     {
         var next = index + 1;
-        while (next < stream.Tokens.Count && stream.Tokens[next].Kind is TokenKind.Tag or TokenKind.Anchor)
+        while (next < stream.CheckedCount && stream.Tokens[next].Kind is TokenKind.Tag or TokenKind.Anchor)
         {
             next++;
         }
 
-        return next < stream.Tokens.Count && stream.Tokens[next].Kind == TokenKind.Value;
+        return next < stream.CheckedCount && stream.Tokens[next].Kind == TokenKind.Value;
     }
 
     /// <summary>

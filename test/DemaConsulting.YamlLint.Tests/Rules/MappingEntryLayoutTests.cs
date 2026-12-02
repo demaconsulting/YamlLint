@@ -251,6 +251,30 @@ public class MappingEntryLayoutTests
     }
 
     /// <summary>
+    ///     Validates that removing an entry of a flow mapping keeps the comments between it and the next entry,
+    ///     while a comment inside its own value goes with the entry.
+    /// </summary>
+    [Theory]
+    [InlineData("{a: 1, # c\n b: 2}\n", 0, "{ # c\n b: 2}\n")]
+    [InlineData("{ a: 1, # c\n  b: 2}\n", 0, "{ # c\n  b: 2}\n")]
+    [InlineData("{a: 1,\n # one\n # two\n b: 2}\n", 0, "{ # one\n # two\n b: 2}\n")]
+    [InlineData("{a: 1, # c\r\n b: 2}\r\n", 0, "{ # c\r\n b: 2}\r\n")]
+    [InlineData("{a: 1 # c\n , b: 2}\n", 0, "{ # c\n  b: 2}\n")]
+    [InlineData("{a: 1, b: 2, # c\n c: 3}\n", 1, "{a: 1, # c\n c: 3}\n")]
+    [InlineData("{a: [1, # inside\n 2], b: 3}\n", 0, "{b: 3}\n")]
+    public void MappingEntryLayout_Remove_FlowEntryWithComments_KeepsTheCommentsBetweenEntries(string text, int index, string expected)
+    {
+        // Arrange: a flow mapping with comments between its entries
+        var (_, layout) = Read(text);
+
+        // Act: remove one entry
+        var edit = MappingEntryLayout.Remove(layout, index);
+
+        // Assert: the entry and its comma are gone and the comments between the entries are still there
+        Assert.Equal(expected, TextEditor.Apply(text, [edit!.Value]));
+    }
+
+    /// <summary>
     ///     Validates the removal of the first entry of a mapping that shares its line, with and without a comment
     ///     in front of the next entry.
     /// </summary>
