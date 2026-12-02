@@ -623,6 +623,8 @@ jobs:
         run: >
           dotnet sarifmark
           --sarif artifacts/csharp.sarif
+          --exclude "**/bin/**"
+          --exclude "**/obj/**"
           --report docs/code_quality/generated/codeql-quality.md
           --heading "YamlLint CodeQL Analysis"
           --report-depth 1
