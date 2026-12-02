@@ -39,7 +39,7 @@ YamlLint provides:
 - 🧩 **Embeddable Library**: Thread-safe linting and fixing from .NET code
 - 📖 **API Reference**: Ships as Markdown inside the library package
 - ✅ **Self-Validation**: Built-in validation tests with TRX and JUnit output
-- 🖥️ **Cross-Platform**: Runs on Windows, Linux, macOS with .NET 10 and 11
+- 🖥️ **Cross-Platform**: Runs on Windows, Linux, and macOS with .NET 10
 - 🛡️ **Continuous Compliance**: CI generates evidence using [Continuous Compliance][link-continuous-compliance]
 
 ## Installation
