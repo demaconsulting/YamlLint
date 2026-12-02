@@ -133,6 +133,13 @@ internal static class QuotedScalarWriter
 
             width += unitWidth;
             end++;
+
+            // An escaped line feed ends the line, so that the lines of a text stay lines of the scalar
+            if (units[end - 1] == "\\n")
+            {
+                return end;
+            }
+
             if (width >= room)
             {
                 break;

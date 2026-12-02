@@ -55,26 +55,87 @@ sections:
 
               - id: YamlLint-LineWrapper-CommentLeftAlone
                 title: >-
-                  The LineWrapper shall leave a long comment alone that is a list item, commented-out YAML, a
-                  directive, a shebang or a comment without a space after the number sign, that contains a URL, that has
-                  no words, or whose only word is longer than the limit.
+                  The LineWrapper shall leave a long comment alone that is a directive, a shebang or a comment without
+                  a space after the number sign, that has no words, that is a key without a value, or whose only word
+                  is longer than the limit and cannot be made acceptable.
                 justification: |
                   Wrapping such a line would change its meaning or make it useless, so it stays a problem for the user.
                 tests:
                   - CommentWrapper_Plan_CommentThatFits_ReturnsNull
-                  - CommentWrapper_Plan_ListItem_IsLeftAlone
-                  - CommentWrapper_Plan_UrlInComment_IsLeftAlone
                   - CommentWrapper_Plan_Directive_IsLeftAlone
-                  - CommentWrapper_Plan_CommentedOutYaml_IsLeftAlone
+                  - CommentWrapper_Plan_CommentedOutKeyWithoutValue_IsLeftAlone
                   - CommentWrapper_Plan_ShebangOrNoSpaceAfterNumberSign_IsLeftAlone
                   - CommentWrapper_Plan_PrefixWithoutWords_IsLeftAlone
                   - CommentWrapper_Plan_OnlyOneLongWord_ReturnsNull
                   - LineLengthRule_Fix_CommentThatIsNotProse_StaysAndRemainsAsUnfixableProblem
 
+              - id: YamlLint-LineWrapper-CommentUrl
+                title: >-
+                  The LineWrapper shall treat a URL in a comment as a word that is never broken, and wrap the words
+                  around it.
+                justification: |
+                  Most long comment lines in real files hold a URL; a URL that stands alone on a line is accepted by the
+                  rule, so wrapping the words around it fixes the line.
+                tests:
+                  - CommentWrapper_Plan_UrlInComment_IsAWordThatIsNotBroken
+
+              - id: YamlLint-LineWrapper-CommentList
+                title: >-
+                  The LineWrapper shall wrap a comment that is a list item with a hanging indent under its text, and
+                  fill the continuation lines of the item with the words that do not fit, without merging the next list
+                  item.
+                justification: |
+                  A list item that is wrapped at the margin of its marker would read as a new paragraph.
+                tests:
+                  - CommentWrapper_Plan_ListItem_IsWrappedWithAHangingIndent
+                  - CommentWrapper_Plan_ListItemContinuation_ReceivesTheOverflow
+
+              - id: YamlLint-LineWrapper-CommentListUrl
+                title: >-
+                  The LineWrapper shall split a comment that is a list item with one word that is longer than the
+                  limit into a line with the marker and a line with the word, when the rule accepts the word on its own
+                  line.
+                justification: |
+                  The rule accepts a long word only when no space follows the comment marker, so the word has to leave
+                  the line of the list marker.
+                tests:
+                  - CommentWrapper_Plan_ListItemOfOneLongWord_PutsTheWordOnItsOwnLine
+                  - LineLengthRule_Fix_CommentListItemThatIsOneLongWord_PutsTheWordOnItsOwnLine
+
+              - id: YamlLint-LineWrapper-CommentCode
+                title: >-
+                  The LineWrapper shall break a comment that is commented-out YAML at its spaces with a hanging indent
+                  of two spaces, and leave the lines after it alone.
+                justification: |
+                  The broken lines are still valid YAML when the comment markers are removed, and the neighbors of the
+                  line are not part of the same piece of code.
+                tests:
+                  - CommentWrapper_Plan_CommentedOutYaml_IsBrokenWithAHangingIndent
+
+              - id: YamlLint-LineWrapper-CommentLongWord
+                title: >-
+                  The LineWrapper shall give up the spaces that indent a word that is longer than the limit, when
+                  the rule accepts the line without them, and keep them otherwise.
+                justification: |
+                  The rule accepts a long word only when no space follows the comment marker, so the indentation is
+                  the one thing that can be changed.
+                tests:
+                  - CommentWrapper_Plan_LongWordAfterExtraSpaces_GivesUpTheSpacesWhenAccepted
+
+              - id: YamlLint-LineWrapper-CommentBorder
+                title: >-
+                  The LineWrapper shall narrow a decorative border of number signs that is too wide by giving up the
+                  spaces in front of it, and leave a border alone that cannot fit.
+                justification: |
+                  A banner whose right edge is far beyond the limit is only fixed by moving the edge.
+                tests:
+                  - CommentWrapper_Plan_BorderTooWide_GivesUpSpaces
+                  - CommentWrapper_Plan_BorderThatCannotFit_IsLeftAlone
+
               - id: YamlLint-LineWrapper-CommentProse
                 title: >-
                   The LineWrapper shall wrap a comment that only looks like a list item or like YAML, such as a note
-                  with a colon and several words.
+                  with a colon and several words, as prose.
                 justification: |
                   Prose that happens to contain a hyphen or a colon is still prose.
                 tests:
@@ -209,12 +270,23 @@ sections:
                   - LineLengthRule_Analyze_InlineComment_IsInsertedAboveAndDeletedFromTheLine
                   - LineLengthRule_Fix_DirectiveCommentBehindContent_IsNotMoved
 
+              - id: YamlLint-LineWrapper-InlineCommentAbove
+                title: >-
+                  The LineWrapper shall move a comment that follows the header of a block scalar, or the last line of a
+                  scalar that spans lines, to a line of its own above the line on which the content starts.
+                justification: |
+                  A comment must not move into the text of a scalar, where it would become part of the value.
+                tests:
+                  - LineLengthRule_Fix_HeaderCommentOnLongHeader_MovesAboveTheEntry
+                  - LineLengthRule_Fix_CommentBehindMultiLineScalar_MovesAboveTheScalar
+                  - FixStability_LongValueWithCommentBehindIt_KeepsTheCommentAndIsStable
+
               - id: YamlLint-LineWrapper-LastResort
                 title: >-
                   The LineWrapper shall, when no break at a space can make the lines fit and for the content of a
                   literal block scalar, rewrite the value as a double-quoted scalar whose lines continue with an
-                  escaped line break, keeping the value and the trailing blank lines of a block scalar, and shall
-                  leave a block scalar with a comment in its header alone.
+                  escaped line break, keeping the value, the trailing blank lines of a block scalar, and a comment in
+                  its header, which follows the quoted scalar.
                 justification: |
                   A value that cannot be wrapped otherwise can always be written as a quoted scalar with the same
                   value, so no line stays too long when the rule does not accept it.
@@ -222,7 +294,7 @@ sections:
                   - LineLengthRule_Fix_NoSingleSpaceToBreakAt_RewritesAsQuotedScalar
                   - LineLengthRule_Fix_LiteralScalar_IsRewrittenAsDoubleQuotedScalar
                   - LineLengthRule_Fix_LiteralScalarWithTrailingBlankLines_KeepsThem
-                  - LineLengthRule_Fix_LiteralScalarWithHeaderComment_HasNoFix
+                  - LineLengthRule_Fix_LiteralScalarWithHeaderComment_KeepsTheComment
                   - LineLengthRule_Fix_NonBreakableWordsNotAllowed_RewritesAsQuotedScalar
                   - LineLengthRule_Analyze_NonBreakableWordsNotAllowed_RewritesTheValueAsQuoted
 
@@ -246,6 +318,16 @@ sections:
                   - QuotedScalarWriter_Write_ManySurrogatePairs_AreNotSplitAcrossLines
                   - QuotedScalarWriter_Write_TrailingSpaces_AreKept
                   - QuotedScalarWriter_Write_MixedValue_RoundTripsAtEveryWidth
+
+              - id: YamlLint-LineWrapper-QuotedWriterLines
+                title: >-
+                  The LineWrapper shall end a line of the quoted scalar after an escaped line feed, so that each line
+                  of a text is a line of the scalar, and still break a line of the text that is longer than the width.
+                justification: |
+                  A script or a text that is rewritten as a quoted scalar stays readable when its lines stay lines.
+                tests:
+                  - QuotedScalarWriter_Write_LineFeed_EndsTheLineOfTheText
+                  - QuotedScalarWriter_Write_LongLineOfAText_IsStillBrokenToTheLimit
 
               - id: YamlLint-LineWrapper-QuotedWriterWidth
                 title: >-
@@ -280,10 +362,57 @@ sections:
 
               - id: YamlLint-LineWrapper-Unbreakable
                 title: >-
-                  The LineWrapper shall give no fix for a line whose content cannot be shortened, such as a key that is
-                  too long or an alias.
+                  The LineWrapper shall give no fix for a line whose content cannot be shortened, such as an alias, an
+                  anchor, a tag, or a key that is not simple.
                 justification: |
-                  An implicit key, an alias, and an anchor or a tag must stay in one piece, so the problem stays for the
-                  user.
+                  An alias, an anchor, and a tag must stay in one piece, and a key in a flow collection or behind a
+                  sequence entry cannot be rewritten as an explicit key, so the problem stays for the user.
                 tests:
                   - LineLengthRule_Fix_UnbreakableItem_StaysAndRemainsAsUnfixableProblem
+                  - LineLengthRule_Fix_LongKeyThatIsNotSimple_StaysAndRemainsAsUnfixableProblem
+
+              - id: YamlLint-LineWrapper-LongKey
+                title: >-
+                  The LineWrapper shall rewrite a key that is too long as an explicit key with a double-quoted scalar
+                  with escaped line breaks and the colon on the next line, so that the key stays the same.
+                justification: |
+                  A key cannot be broken over lines in its implicit form, but the explicit form can, and the loaded
+                  data does not change.
+                tests:
+                  - LineLengthRule_Fix_LongKey_BecomesExplicitQuotedKey
+
+              - id: YamlLint-LineWrapper-ScalarAt
+                title: >-
+                  The LineWrapper shall find the scalar that spans lines at an offset of the text, and no scalar for an
+                  offset that is outside of such a scalar.
+                justification: |
+                  The line-based rules need to know whether the spaces or blank lines that they fix are inside a scalar.
+                tests:
+                  - ScalarTextFixer_ScalarAt_Offset_FindsOnlyScalarsThatSpanLines
+
+              - id: YamlLint-LineWrapper-ScalarFixKeepsValue
+                title: >-
+                  The LineWrapper shall give back the edits of a rule for a scalar that spans lines when applying them
+                  leaves the value of every scalar as it is.
+                justification: |
+                  The smallest change that fixes the problem is the one that keeps the form of the scalar.
+                tests:
+                  - ScalarTextFixer_Fix_EditsThatKeepTheValue_AreReturned
+
+              - id: YamlLint-LineWrapper-ScalarFixRewrites
+                title: >-
+                  The LineWrapper shall replace the edits of a rule for a scalar that spans lines by the rewrite of the
+                  scalar as a double-quoted scalar when the edits would change its value, plan that rewrite once for
+                  each
+                  scalar, write the text that follows the scalar with the last edit, and keep the lines within the
+                  limit that the context gives.
+                justification: |
+                  The whitespace and the blank lines of a scalar can be its value, and a double-quoted scalar can hold
+                  every value without such lines.
+                tests:
+                  - ScalarTextFixer_Fix_EditsThatChangeTheValue_AreReplacedByARewrite
+                  - ScalarTextFixer_Fix_Appended_FollowsTheRewriteOnly
+                  - ScalarTextFixer_Fix_SameScalarTwice_GivesTheSameRewrite
+                  - ScalarTextFixer_Fix_LineLimitOfTheContext_LimitsTheRewrite
+                  - ScalarTextFixer_Fix_EditThatBreaksTheText_IsNotKept
+                  - ScalarTextFixer_NullArguments_ThrowArgumentNullException

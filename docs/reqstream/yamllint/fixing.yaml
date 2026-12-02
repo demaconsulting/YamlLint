@@ -163,6 +163,7 @@ sections:
               A fix must be safe to run in every build, and rules that undo each other must not make a run endless.
             children:
               - YamlLint-YamlFixer-FilesStable
+              - YamlLint-YamlFixer-TextFixedPoint
               - YamlLint-DocumentFixer-CycleStop
             tests:
               - FixingSubsystem_FixTwice_SecondRunIsNoOp

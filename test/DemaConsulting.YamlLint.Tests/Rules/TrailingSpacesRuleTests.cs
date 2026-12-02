@@ -353,15 +353,16 @@ public class TrailingSpacesRuleTests
     }
 
     /// <summary>
-    ///     Validates that trailing spaces of the content of a block scalar are reported without a fix, for literal
-    ///     and for folded scalars, with LF and with CRLF.
+    ///     Validates that trailing spaces of the content of a block scalar, which are part of its value, are fixed by
+    ///     writing the scalar as a double-quoted scalar with the same value, for literal and for folded scalars, with
+    ///     LF and with CRLF.
     /// </summary>
     [Theory]
-    [InlineData("|", "\n")]
-    [InlineData(">", "\n")]
-    [InlineData("|", "\r\n")]
-    [InlineData("|+", "\n")]
-    public void TrailingSpacesRule_Analyze_BlockScalarContent_HasNoFix(string indicator, string newLine)
+    [InlineData("|", "\n", "a: \"x  \\n\"\nb: 1\n")]
+    [InlineData(">", "\n", "a: \"x  \\n\"\nb: 1\n")]
+    [InlineData("|", "\r\n", "a: \"x  \\n\"\r\nb: 1\r\n")]
+    [InlineData("|+", "\n", "a: \"x  \\n\"\nb: 1\n")]
+    public void TrailingSpacesRule_Analyze_BlockScalarContent_IsRewrittenAsQuotedScalar(string indicator, string newLine, string expected)
     {
         // Arrange: a block scalar whose content line ends with two spaces
         var text = "a: " + indicator + newLine + "  x  " + newLine + "b: 1" + newLine;
@@ -369,27 +370,120 @@ public class TrailingSpacesRuleTests
         // Act: analyze the document
         var fix = Assert.Single(Analyze(text));
 
-        // Assert: the finding is there and cannot be fixed
+        // Assert: the finding is fixable and its edits write the scalar with escapes
         Assert.Equal(2, fix.Finding.Line);
-        Assert.False(fix.IsFixable);
+        Assert.True(fix.IsFixable);
+        Assert.Equal(expected, RuleFixing.Apply(text, [fix]));
     }
 
     /// <summary>
-    ///     Validates that a line of only spaces inside a block scalar is content, and that a line after the scalar is
-    ///     not.
+    ///     Validates that the lines of the scalar stay lines of the quoted scalar, so that a script stays readable,
+    ///     and that all findings of the scalar have the same fix.
     /// </summary>
     [Fact]
-    public void TrailingSpacesRule_Analyze_BlankLineInsideBlockScalar_HasNoFixButLineAfterHasOne()
+    public void TrailingSpacesRule_Analyze_SeveralLinesOfABlockScalar_KeepTheirLines()
     {
-        // Arrange: a literal scalar with a line of spaces inside it, and a key with trailing spaces after it
+        // Arrange: a literal scalar of three lines of which two end with spaces
+        var text = Yaml.Lines("a: |", "  one  ", "  two", "  three ");
+
+        // Act: analyze and apply the fix of the first finding
+        var fixes = Analyze(text);
+
+        // Assert: both findings are fixable with the same edits, and every line of the value is a line of the text
+        Assert.Equal([2, 4], fixes.Select(f => f.Finding.Line));
+        Assert.Equal(fixes[0].Edits, fixes[1].Edits);
+        Assert.Equal("a: \"one  \\n\\\n  two\\n\\\n  three \\n\"\n", RuleFixing.Apply(text, [fixes[0]]));
+    }
+
+    /// <summary>
+    ///     Validates that a line of spaces inside a block scalar that is no longer than the indentation of the scalar
+    ///     is an empty line, whose spaces are deleted without changing the scalar.
+    /// </summary>
+    [Fact]
+    public void TrailingSpacesRule_Analyze_EmptyLineInsideBlockScalar_HasADeletionAsItsFix()
+    {
+        // Arrange: a literal scalar with a line of two spaces inside it, which is the indentation of the scalar
+        var text = Yaml.Lines("a: |", "  x", "  ", "  y", "b: 1  ");
+
+        // Act: analyze the document
+        var fixes = Analyze(text);
+
+        // Assert: both lines are fixed by deleting the spaces
+        Assert.Equal([3, 5], fixes.Select(f => f.Finding.Line));
+        Assert.Equal([TextEdit.Delete(9, 11)], fixes[0].Edits);
+        Assert.Equal(Yaml.Lines("a: |", "  x", string.Empty, "  y", "b: 1"), RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates that a line of spaces inside a block scalar that is longer than the indentation is content and
+    ///     is kept in the quoted scalar.
+    /// </summary>
+    [Fact]
+    public void TrailingSpacesRule_Analyze_BlankLineInsideBlockScalarWithContent_IsRewrittenAsQuotedScalar()
+    {
+        // Arrange: a literal scalar with a line of three spaces inside it, one more than the indentation
         var text = Yaml.Lines("a: |", "  x", "   ", "  y", "b: 1  ");
 
         // Act: analyze the document
         var fixes = Analyze(text);
 
-        // Assert: the blank line in the scalar is not fixable, the key line is
+        // Assert: the blank line is fixable by writing the scalar with escapes; the key line has its own fix
         Assert.Equal([3, 5], fixes.Select(f => f.Finding.Line));
-        Assert.Equal([false, true], fixes.Select(f => f.IsFixable));
+        Assert.All(fixes, f => Assert.True(f.IsFixable));
+        Assert.Equal("a: \"x\\n\\\n  \\ \\n\\\n  y\\n\"\nb: 1\n", RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates that the comment in the header of a block scalar stays after the quoted scalar.
+    /// </summary>
+    [Fact]
+    public void TrailingSpacesRule_Analyze_BlockScalarWithHeaderComment_KeepsTheComment()
+    {
+        // Arrange: a literal scalar with a comment in its header and trailing spaces in its content
+        var text = Yaml.Lines("a: | # note", "  x  ");
+
+        // Act: analyze the document
+        var fix = Assert.Single(Analyze(text));
+
+        // Assert: the comment follows the quoted scalar
+        Assert.Equal("a: \"x  \\n\"  # note\n", RuleFixing.Apply(text, [fix]));
+    }
+
+    /// <summary>
+    ///     Validates that trailing spaces inside a multi-line scalar of another style are deleted when the value is
+    ///     the same without them, and that the scalar is written with escapes when they are part of the value.
+    /// </summary>
+    [Theory]
+    [InlineData("a: x  \n  y\n", "a: x\n  y\n")]
+    [InlineData("a: 'x  \n  y'\n", "a: 'x\n  y'\n")]
+    [InlineData("a: \"x  \n  y\"\n", "a: \"x\n  y\"\n")]
+    [InlineData("a: \"x\\\t\n  y\"\n", "a: \"x\\t y\"\n")]
+    public void TrailingSpacesRule_Analyze_MultiLineScalar_KeepsItsValue(string text, string expected)
+    {
+        // Arrange: a scalar over two lines whose first line ends with spaces or an escaped tab
+
+        // Act: analyze and apply every fix
+        var fixes = Analyze(text);
+
+        // Assert: the text after the fixes
+        Assert.Equal(expected, RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates that the quoted scalar that replaces a block scalar is written within the limit that the
+    ///     context gives for the length of a line.
+    /// </summary>
+    [Fact]
+    public void TrailingSpacesRule_Analyze_BlockScalarWithLineLimit_WritesLinesWithinTheLimit()
+    {
+        // Arrange: a literal scalar with a long line that ends with spaces, and a limit of 20
+        var text = Yaml.Lines("a: |", "  aaa bbb ccc ddd eee fff ggg hhh  ");
+
+        // Act: analyze with the limit
+        var fix = Assert.Single(RuleFixing.Analyze(TrailingSpacesRule.Descriptor, text, new FixContext("\n", 20)));
+
+        // Assert: every line of the result is within the limit
+        Assert.All(RuleFixing.Apply(text, [fix]).Split('\n'), line => Assert.True(line.Length <= 20, line));
     }
 
     /// <summary>
@@ -424,7 +518,7 @@ public class TrailingSpacesRuleTests
         // Act and assert: the phase and the relaxation, and the null checks that fire when the method is called
         Assert.Equal(FixPhase.Layout, rule.Phase);
         Assert.Equal(DataRelaxation.None, rule.Relaxation);
-        Assert.Equal(RuleFixability.Partial, TrailingSpacesRule.Descriptor.Fixability);
+        Assert.Equal(RuleFixability.Full, TrailingSpacesRule.Descriptor.Fixability);
         Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!, FixContext.Default)).ParamName);
         Assert.Equal("context", Assert.Throws<ArgumentNullException>(() => rule.Analyze(document, null!)).ParamName);
     }
@@ -473,24 +567,42 @@ public class TrailingSpacesRuleTests
     }
 
     /// <summary>
-    ///     Validates that trailing spaces in block scalar content stay, and are reported as problems that cannot be
-    ///     fixed, while the other lines of the document are fixed.
+    ///     Validates that trailing spaces in block scalar content are fixed by writing the scalar with escapes, and
+    ///     that nothing remains to be reported.
     /// </summary>
     [Fact]
-    public void TrailingSpacesRule_Fix_BlockScalarContent_StaysAndRemainsAsUnfixableProblem()
+    public void TrailingSpacesRule_Fix_BlockScalarContent_IsWrittenAsQuotedScalar()
     {
         // Arrange: a literal scalar whose content ends with spaces, and a key line that does as well
         var text = Yaml.Lines("a: |", "  x  ", "b: 1  ");
 
-        // Act: fix
+        // Act: fix (the shared checks verify that the value is the same)
         var fixedFile = FixSupport.FixOnly(text, "trailing-spaces");
 
-        // Assert: only the key line changed; the scalar line is a problem that is marked as not fixable
-        Assert.Equal(Yaml.Lines("a: |", "  x  ", "b: 1"), fixedFile.FixedText);
-        var remaining = Assert.Single(fixedFile.RemainingProblems);
-        Assert.Equal("trailing-spaces", remaining.RuleId);
-        Assert.Equal(2, remaining.Line);
-        Assert.False(remaining.Fixable);
+        // Assert: the scalar line is part of the quoted scalar, the key line changed, and nothing remains
+        Assert.Equal(Yaml.Lines("a: \"x  \\n\"", "b: 1"), fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+        Assert.Empty(fixedFile.RefusedFixes);
+    }
+
+    /// <summary>
+    ///     Validates that fixing a document with the trailing spaces of a block scalar is stable: a second fix
+    ///     changes nothing.
+    /// </summary>
+    [Fact]
+    public void TrailingSpacesRule_Fix_BlockScalarContent_IsStable()
+    {
+        // Arrange: a script with trailing spaces, as in a template
+        var text = Yaml.Lines("a:", "  b: |", "    #!/bin/bash -xe   ", "    yum update ", "    echo done");
+
+        // Act: fix twice
+        var once = FixSupport.FixOnly(text, "trailing-spaces");
+        var twice = FixSupport.FixOnly(once.FixedText, "trailing-spaces");
+
+        // Assert: the second fix has nothing to do
+        Assert.NotEqual(text, once.FixedText);
+        Assert.Equal(once.FixedText, twice.FixedText);
+        Assert.Empty(twice.AppliedFixes);
     }
 
     /// <summary>

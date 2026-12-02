@@ -280,17 +280,17 @@ public class ProgramTests
     [Fact]
     public void Program_Main_FixFileWithRemainingError_ReturnsOne()
     {
-        // Arrange: a key that is too long to wrap, and a problem that a fix repairs
+        // Arrange: an anchor that is too long to wrap, and a problem that a fix repairs
         using var sandbox = new LintSandbox();
         sandbox.Write(".yamllint.yaml", "extends: default\n");
-        var path = sandbox.Write("a.yaml", "---\nkey: value\u0020\n" + new string('a', 96) + ": 1\n");
+        var path = sandbox.Write("a.yaml", "---\nkey: value\u0020\nother: &" + new string('a', 96) + " 1\n");
 
         // Act: execute the operation being tested
         var exitCode = Program.Main(["--fix", "a.yaml"]);
 
         // Assert: the long line remains and fails the run, and the fixable problem is fixed
         Assert.Equal(1, exitCode);
-        Assert.Equal("---\nkey: value\n" + new string('a', 96) + ": 1\n", File.ReadAllText(path));
+        Assert.Equal("---\nkey: value\nother: &" + new string('a', 96) + " 1\n", File.ReadAllText(path));
     }
 
     /// <summary>

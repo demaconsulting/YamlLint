@@ -67,7 +67,7 @@ internal sealed class NewLineAtEndOfFileRule : IFixableRule
     public IEnumerable<RuleFinding> Check(SourceDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
-        return AnalyzeLast(document, FixContext.Default).Select(fix => fix.Finding);
+        return AnalyzeLast(document, null).Select(fix => fix.Finding);
     }
 
     /// <inheritdoc/>
@@ -82,9 +82,9 @@ internal sealed class NewLineAtEndOfFileRule : IFixableRule
     ///     Checks the last line of the document.
     /// </summary>
     /// <param name="document">The document to check.</param>
-    /// <param name="context">The context that gives the terminator to append.</param>
+    /// <param name="context">The context that gives the terminator to append, or <see langword="null"/> when only the finding is needed.</param>
     /// <returns>The fix of the missing terminator, or nothing when the document complies.</returns>
-    private static List<RuleFix> AnalyzeLast(SourceDocument document, FixContext context)
+    private static List<RuleFix> AnalyzeLast(SourceDocument document, FixContext? context)
     {
         // Only the last line can lack a terminator, and a last line without a terminator is never empty
         if (document.Lines.Count == 0)
@@ -99,6 +99,17 @@ internal sealed class NewLineAtEndOfFileRule : IFixableRule
         }
 
         var finding = new RuleFinding(last.Number, last.Length + 1, "no new line character at the end of file");
-        return [RuleFix.Of(finding, TextEdit.Insert(document.Text.Length, context.NewLine))];
+        var insert = TextEdit.Insert(document.Text.Length, context?.NewLine ?? "\n");
+        if (context is null)
+        {
+            return [RuleFix.Of(finding, insert)];
+        }
+
+
+        // The end of a block scalar is not the end of its value: a final line break is part of it, so a scalar
+        // that ends the file is written another way when the break would change its value
+        var fixer = new ScalarTextFixer(document, context);
+        var scalar = fixer.ScalarAt(document.Text.Length - 1);
+        return [scalar is null ? RuleFix.Of(finding, insert) : new RuleFix(finding, fixer.Fix(scalar, [insert], context.NewLine))];
     }
 }

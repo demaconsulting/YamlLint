@@ -91,9 +91,10 @@ preset and a warning in the `relaxed` preset.
 **Reported as** `too many blank lines (3 > 2)` once for each run, at the last
 blank line of the run, column 1.
 
-**Fixable:** partial. `yamllint --fix` deletes the surplus blank lines. Blank
-lines inside a multi-line scalar are not deleted, because they are part of its
-text; they are reported as not fixed. See [[fixing]].
+**Fixable:** yes. `yamllint --fix` deletes the surplus blank lines. Blank
+lines inside a multi-line scalar can be part of its value; then the scalar is
+written as a double-quoted scalar with the same value, with escapes in place
+of the blank lines. See [[fixing]].
 
 | Option | Default | Meaning |
 | --- | --- | --- |

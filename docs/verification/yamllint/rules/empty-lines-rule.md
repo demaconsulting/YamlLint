@@ -22,8 +22,8 @@ N/A - standard test environment.
 - Blank lines with carriage return and line feed terminators, and runs of mixed terminators, are counted; lines of
   spaces are not blank.
 - Invalid values and unknown options are reported together; a `null` document is rejected.
-- The fix deletes the surplus terminators of a run to the limit that applies, also for mixed terminators, leaves blank
-  lines inside scalars alone, and the rule states the fixability partial.
+- The fix deletes the surplus terminators of a run to the limit that applies, also for mixed terminators, writes a
+  scalar whose value includes the blank lines as a double-quoted scalar, and the rule states the fixability full.
 
 #### Test Scenarios
 
@@ -98,11 +98,12 @@ This scenario is tested by `EmptyLinesRule_Analyze_StartRun_IsCutToMaxStart`,
 **EmptyLinesRule_Analyze_MixedTerminatorsInRun_AreCutFromTheEnd**: A run of lines with different terminators is cut from
 its end. This scenario is tested by `EmptyLinesRule_Analyze_MixedTerminatorsInRun_AreCutFromTheEnd`.
 
-**EmptyLinesRule_Fix_BlankLinesInsideScalar_AreRefusedAndStay**: Blank lines inside a scalar are refused and stay, and
-blank lines between a block scalar and the next key are removed. This scenario is tested by
-`EmptyLinesRule_Fix_BlankLinesInsideScalar_AreRefusedAndStay` and
+**EmptyLinesRule_Fix_BlankLinesInsideScalar_AreWrittenAsEscapes**: Blank lines inside a scalar are part of its value, so
+the scalar is written as a double-quoted scalar with the same value and no blank lines, nothing is refused, and blank
+lines between a block scalar and the next key are removed. This scenario is tested by
+`EmptyLinesRule_Fix_BlankLinesInsideScalar_AreWrittenAsEscapes` and
 `EmptyLinesRule_Fix_BlankLinesBetweenBlockScalarAndNextKey_AreRemoved`.
 
 **EmptyLinesRule_Analyze_Contract_PhaseRelaxationAndNullArguments**: The fixes are in the layout phase without a data
-relaxation, the descriptor states the fixability partial, and a null document or context is rejected by the call. This
+relaxation, the descriptor states the fixability full, and a null document or context is rejected by the call. This
 scenario is tested by `EmptyLinesRule_Analyze_Contract_PhaseRelaxationAndNullArguments`.

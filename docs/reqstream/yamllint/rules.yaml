@@ -1128,6 +1128,7 @@ sections:
               - YamlLint-FixableRule-RelaxationFlags
               - YamlLint-FixableRule-ContextDefault
               - YamlLint-FixableRule-ContextTerminator
+              - YamlLint-FixableRule-ContextLineLength
               - YamlLint-FixableRule-ContextNullArguments
               - YamlLint-FixEdits-RemoveMarkerLine
               - YamlLint-FixEdits-RemoveMarkerInline
@@ -1199,6 +1200,8 @@ sections:
             children:
               - YamlLint-TrailingSpacesRule-FixRun
               - YamlLint-TrailingSpacesRule-FixBlockScalar
+              - YamlLint-TrailingSpacesRule-FixBlockScalarComment
+              - YamlLint-TrailingSpacesRule-FixMultiLineScalar
               - YamlLint-NewLineAtEndOfFileRule-FixAppend
               - YamlLint-NewLineAtEndOfFileRule-FixTerminator
               - YamlLint-NewLineAtEndOfFileRule-FixData
@@ -1244,6 +1247,7 @@ sections:
               - YamlLint-CommasRule-FixGap
               - YamlLint-CommasRule-FixOptions
               - YamlLint-CommasRule-FixLeadingComma
+              - YamlLint-CommasRule-FixTrailingComma
               - YamlLint-HyphensRule-FixGap
               - YamlLint-HyphensRule-FixBlock
               - YamlLint-HyphensRule-FixRefused
@@ -1261,6 +1265,7 @@ sections:
               - YamlLint-FlowCollectionRule-FixSpaces
               - YamlLint-FlowCollectionRule-FixOptions
               - YamlLint-FlowCollectionRule-FixLines
+              - YamlLint-FlowCollectionRule-FixTrailingComma
               - YamlLint-BracesRule-FixSpaces
               - YamlLint-BracketsRule-FixSpaces
             tests:
@@ -1291,6 +1296,7 @@ sections:
               - YamlLint-CommentsRule-FixBoth
               - YamlLint-CommentsIndentationRule-FixIndent
               - YamlLint-CommentsIndentationRule-FixConsecutive
+              - YamlLint-CommentsIndentationRule-FixRunInOnePass
             tests:
               - RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData
 
@@ -1309,6 +1315,12 @@ sections:
               - YamlLint-LineWrapper-CommentParagraph
               - YamlLint-LineWrapper-ParagraphEnds
               - YamlLint-LineWrapper-CommentLeftAlone
+              - YamlLint-LineWrapper-CommentUrl
+              - YamlLint-LineWrapper-CommentList
+              - YamlLint-LineWrapper-CommentListUrl
+              - YamlLint-LineWrapper-CommentCode
+              - YamlLint-LineWrapper-CommentLongWord
+              - YamlLint-LineWrapper-CommentBorder
               - YamlLint-LineWrapper-CommentProse
               - YamlLint-LineWrapper-CommentWords
               - YamlLint-LineWrapper-GreedyBreaks
@@ -1320,10 +1332,16 @@ sections:
               - YamlLint-LineWrapper-ValueBehindKey
               - YamlLint-LineWrapper-FlowCollection
               - YamlLint-LineWrapper-InlineComment
+              - YamlLint-LineWrapper-InlineCommentAbove
               - YamlLint-LineWrapper-LastResort
               - YamlLint-LineWrapper-QuotedWriter
+              - YamlLint-LineWrapper-QuotedWriterLines
               - YamlLint-LineWrapper-QuotedWriterWidth
               - YamlLint-LineWrapper-OnlyLongLines
               - YamlLint-LineWrapper-Unbreakable
+              - YamlLint-LineWrapper-LongKey
+              - YamlLint-LineWrapper-ScalarAt
+              - YamlLint-LineWrapper-ScalarFixKeepsValue
+              - YamlLint-LineWrapper-ScalarFixRewrites
             tests:
               - RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData

@@ -19,8 +19,10 @@ about what is wrong.
 - `TextEdit` (internal readonly record struct): `Start` (a UTF-16 offset into `SourceDocument.Text`), `Length`, and
   `Replacement`; `End` is `Start + Length`; `Insert`, `Delete`, and `Replace` create edits; `ConflictsWith` tells
   whether two edits cannot be applied together. An edit always refers to the text that the rule checked.
-- `FixContext` (internal sealed record): the line terminator `NewLine` that a fix writes when it adds a line.
-  `Default` has a line feed; `For(document)` takes the terminator of the first line that has one.
+- `FixContext` (internal sealed record): the line terminator `NewLine` that a fix writes when it adds a line, and the
+  longest line `MaxLineLength` that the `line-length` rule allows (`Unlimited` when the rule is off), so that a fix that
+  writes new lines does not write lines that the rule reports. `Default` has a line feed; `For(document)` takes the
+  terminator of the first line that has one, and `For(document, maxLineLength)` also the limit.
 - `FixPhase` (internal enumeration): `Content`, `Layout`, `Wrapping`, in the order in which a pass applies them.
 - `DataRelaxation` (internal flags enumeration): `None`, `KeyOrder`, and `DuplicateKeys`.
 - `RuleFixability` (public enumeration): `None`, `Partial`, and `Full`, which the help card of a rule states as
@@ -42,9 +44,9 @@ about what is wrong.
 insertion conflicts with a replacement only when it lies strictly inside it, so touching is fine; two replacements
 conflict when their ranges intersect.
 
-**FixContext.For(document)**: The terminator of the first line that has one, because a document of mixed endings is
-normalized by the `new-lines` rule, and a line feed when there is none (also for a lone carriage return, which is not a
-line terminator).
+**FixContext.For(document, maxLineLength)**: The terminator of the first line that has one, because a document of mixed
+endings is normalized by the `new-lines` rule, and a line feed when there is none (also for a lone carriage return,
+which is not a line terminator).
 
 How a rule becomes fixable: see the checklist in the design of the `Fixing` subsystem.
 

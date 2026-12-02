@@ -31,8 +31,17 @@ namespace DemaConsulting.YamlLint.Rules;
 ///     The line terminator that a fix writes when it adds a line: the terminator that the document already
 ///     uses, so that a fix does not mix line-ending styles.
 /// </param>
-internal sealed record FixContext(string NewLine)
+/// <param name="MaxLineLength">
+///     The longest line, in code points, that the <c>line-length</c> rule allows, so that a fix that writes new
+///     lines does not write lines that the rule would report; <see cref="Unlimited"/> when the rule is off.
+/// </param>
+internal sealed record FixContext(string NewLine, int MaxLineLength = FixContext.Unlimited)
 {
+    /// <summary>
+    ///     The value of <see cref="MaxLineLength"/> when no rule limits the length of a line.
+    /// </summary>
+    public const int Unlimited = int.MaxValue / 4;
+
     /// <summary>
     ///     Gets the context of a document that has no line break yet: line feeds are written.
     /// </summary>
@@ -44,12 +53,21 @@ internal sealed record FixContext(string NewLine)
     /// <param name="document">The document. Must not be <see langword="null"/>.</param>
     /// <returns>The context; its terminator is the one of the first line that has one, or a line feed.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="document"/> is <see langword="null"/>.</exception>
-    public static FixContext For(SourceDocument document)
+    public static FixContext For(SourceDocument document) => For(document, Unlimited);
+
+    /// <summary>
+    ///     Creates the context of a document that is checked with a limit for the length of a line.
+    /// </summary>
+    /// <param name="document">The document. Must not be <see langword="null"/>.</param>
+    /// <param name="maxLineLength">The longest allowed line, or <see cref="Unlimited"/>.</param>
+    /// <returns>The context; its terminator is the one of the first line that has one, or a line feed.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="document"/> is <see langword="null"/>.</exception>
+    public static FixContext For(SourceDocument document, int maxLineLength)
     {
         ArgumentNullException.ThrowIfNull(document);
 
         // The first terminator decides: a document of mixed endings is normalized by the new-lines rule
         var terminated = document.Lines.FirstOrDefault(line => line.Terminator.Length > 0);
-        return terminated is null ? Default : new FixContext(terminated.Terminator);
+        return new FixContext(terminated is null ? Default.NewLine : terminated.Terminator, maxLineLength);
     }
 }

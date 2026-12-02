@@ -40,12 +40,13 @@ public class CommentWrapperTests
     /// <param name="lineNumber">The 1-based number of the line to wrap.</param>
     /// <param name="max">The maximum line length.</param>
     /// <param name="newLine">The line terminator written between new lines.</param>
+    /// <param name="isAccepted">Tells whether the rule accepts a long line; by default no line is accepted.</param>
     /// <returns>The edit, or <see langword="null"/> when nothing is to be done.</returns>
-    private static TextEdit? Plan(string text, int lineNumber, int max, string newLine = "\n")
+    private static TextEdit? Plan(string text, int lineNumber, int max, string newLine = "\n", Func<string, bool>? isAccepted = null)
     {
         var document = SourceDocument.Create(text);
         var own = document.Tokens.Comments.Where(c => !c.IsInline).ToDictionary(c => c.Start.Line);
-        return CommentWrapper.Plan(document, own, document.Lines[lineNumber - 1], max, newLine);
+        return CommentWrapper.Plan(document, own, document.Lines[lineNumber - 1], max, newLine, isAccepted ?? (_ => false));
     }
 
     /// <summary>
@@ -55,10 +56,11 @@ public class CommentWrapperTests
     /// <param name="lineNumber">The 1-based number of the line to wrap.</param>
     /// <param name="max">The maximum line length.</param>
     /// <param name="newLine">The line terminator written between new lines.</param>
+    /// <param name="isAccepted">Tells whether the rule accepts a long line; by default no line is accepted.</param>
     /// <returns>The text after the edit.</returns>
-    private static string Wrap(string text, int lineNumber, int max, string newLine = "\n")
+    private static string Wrap(string text, int lineNumber, int max, string newLine = "\n", Func<string, bool>? isAccepted = null)
     {
-        var edit = Plan(text, lineNumber, max, newLine);
+        var edit = Plan(text, lineNumber, max, newLine, isAccepted);
         return edit is null ? text : TextEditor.Apply(text, [edit.Value]);
     }
 
@@ -171,11 +173,10 @@ public class CommentWrapperTests
     }
 
     /// <summary>
-    ///     Validates that a following line that is a list item, a URL, or a directive does not take overflow.
+    ///     Validates that a following line that is a list item, a directive, or commented-out YAML does not take overflow.
     /// </summary>
     [Theory]
     [InlineData("# - item")]
-    [InlineData("# see https://example.com now")]
     [InlineData("# yamllint disable-line rule:line-length")]
     [InlineData("# key: value")]
     [InlineData("# [a, b]")]
@@ -213,25 +214,62 @@ public class CommentWrapperTests
     }
 
     /// <summary>
-    ///     Validates that list items are left alone.
+    ///     Validates that a list item is wrapped with a hanging indent under its text.
     /// </summary>
     [Theory]
-    [InlineData("# - aaa bbb ccc ddd eee")]
-    [InlineData("# * aaa bbb ccc ddd eee")]
-    [InlineData("# + aaa bbb ccc ddd eee")]
-    [InlineData("# 1. aaa bbb ccc ddd eee")]
-    [InlineData("# 12) aaa bbb ccc ddd eee")]
-    [InlineData("# - ")]
-    public void CommentWrapper_Plan_ListItem_IsLeftAlone(string line)
+    [InlineData("# - aaa bbb ccc ddd eee", "# - aaa bbb\n#   ccc ddd\n#   eee\nkey: 1\n")]
+    [InlineData("# * aaa bbb ccc ddd eee", "# * aaa bbb\n#   ccc ddd\n#   eee\nkey: 1\n")]
+    [InlineData("# + aaa bbb ccc ddd eee", "# + aaa bbb\n#   ccc ddd\n#   eee\nkey: 1\n")]
+    [InlineData("# 1. aaa bbb ccc ddd eee", "# 1. aaa bbb\n#    ccc ddd\n#    eee\nkey: 1\n")]
+    [InlineData("# 12) aaa bbb ccc ddd eee", "# 12) aaa\n#     bbb\n#     ccc\n#     ddd\n#     eee\nkey: 1\n")]
+    [InlineData("##   - aaa bbb ccc ddd", "##   - aaa\n##     bbb\n##     ccc\n##     ddd\nkey: 1\n")]
+    public void CommentWrapper_Plan_ListItem_IsWrappedWithAHangingIndent(string line, string expected)
     {
         // Arrange: a comment that is a list item in the style of Markdown or YAML
         var text = Yaml.Lines(line, "key: 1");
 
-        // Act: plan the edit
-        var edit = Plan(text, 1, 10);
+        // Act: wrap it
+        var wrapped = Wrap(text, 1, 12);
 
-        // Assert: nothing to do
-        Assert.Null(edit);
+        // Assert: the continuation lines are indented under the text of the item
+        Assert.Equal(expected, wrapped);
+    }
+
+    /// <summary>
+    ///     Validates that a list item that is one long word keeps its marker on a line and puts the word on a line of
+    ///     its own, which the rule accepts, and that a word that is not accepted there leaves the comment alone.
+    /// </summary>
+    [Theory]
+    [InlineData("# - https://example.com/aaaaaaaaaaaa", "\n", true, "# -\n# https://example.com/aaaaaaaaaaaa\nkey: 1\n")]
+    [InlineData("  #   - https://example.com/aaaaaaaaaaaa", "\r\n", true, "  #   -\n  # https://example.com/aaaaaaaaaaaa\nkey: 1\n")]
+    [InlineData("# - https://example.com/aaaaaaaaaaaa", "\n", false, "# - https://example.com/aaaaaaaaaaaa\nkey: 1\n")]
+    public void CommentWrapper_Plan_ListItemOfOneLongWord_PutsTheWordOnItsOwnLine(string line, string newLine, bool accepted, string expected)
+    {
+        // Arrange: a comment that is a list item with one long word, and a rule that accepts a line that is one word or none
+        var text = Yaml.Lines(line, "key: 1").Replace("\n", newLine, StringComparison.Ordinal);
+
+        // Act: wrap it with a limit that the word exceeds
+        var wrapped = Wrap(text, 1, 12, newLine, accepted ? piece => !piece.Trim(' ', '#').Contains(' ', StringComparison.Ordinal) : _ => false);
+
+        // Assert: the marker and the word are on separate lines when the rule accepts the word
+        Assert.Equal(expected.Replace("\n", newLine, StringComparison.Ordinal), wrapped);
+    }
+
+    /// <summary>
+    ///     Validates that the continuation lines of a list item are filled again with the overflow, and that the
+    ///     next list item is left alone.
+    /// </summary>
+    [Fact]
+    public void CommentWrapper_Plan_ListItemContinuation_ReceivesTheOverflow()
+    {
+        // Arrange: a long list item, its continuation line, and the next item
+        var text = Yaml.Lines("# - aaa bbb ccc ddd", "#   eee", "# - fff ggg hhh iii jjj", "key: 1");
+
+        // Act: wrap line 1
+        var wrapped = Wrap(text, 1, 12);
+
+        // Assert: the overflow flows into the continuation line only
+        Assert.Equal(Yaml.Lines("# - aaa bbb", "#   ccc ddd", "#   eee", "# - fff ggg hhh iii jjj", "key: 1"), wrapped);
     }
 
     /// <summary>
@@ -249,28 +287,81 @@ public class CommentWrapperTests
         // Act: wrap the line
         var wrapped = Wrap(text, 1, 12);
 
-        // Assert: wrapped as prose
+        // Assert: wrapped as prose, without a hanging indent
         Assert.Equal(expected, wrapped);
+        Assert.DoesNotContain("#  ", wrapped.Replace("#  aaa", string.Empty, StringComparison.Ordinal), StringComparison.Ordinal);
     }
 
     /// <summary>
-    ///     Validates that comments with a URL are left alone.
+    ///     Validates that a URL is a word like any other: it is never broken, and the words around it are wrapped.
     /// </summary>
     [Theory]
-    [InlineData("# see https://example.com/a/b/c/d for the details")]
-    [InlineData("# aaa bbb ccc ddd ftp://host/x")]
-    public void CommentWrapper_Plan_UrlInComment_IsLeftAlone(string line)
+    [InlineData("# see https://example.com/a/b/c/d for the details", "# see\n# https://example.com/a/b/c/d\n# for the\n# details\nkey: 1\n")]
+    [InlineData("# aaa bbb ccc ddd ftp://host/x", "# aaa bbb\n# ccc ddd\n# ftp://host/x\nkey: 1\n")]
+    public void CommentWrapper_Plan_UrlInComment_IsAWordThatIsNotBroken(string line, string expected)
     {
         // Arrange: a long comment with a URL
         var text = Yaml.Lines(line, "key: 1");
 
+        // Act: wrap it
+        var wrapped = Wrap(text, 1, 12);
+
+        // Assert: the URL stands whole on a line of its own
+        Assert.Equal(expected, wrapped);
+        Assert.Contains("://", wrapped, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Validates that the spaces that indent a word that is too long are given up when the rule then accepts the
+    ///     line, and kept when it does not.
+    /// </summary>
+    [Theory]
+    [InlineData(true, "# https://example.com/a/b/c/d\n")]
+    [InlineData(false, "#    https://example.com/a/b/c/d\n")]
+    public void CommentWrapper_Plan_LongWordAfterExtraSpaces_GivesUpTheSpacesWhenAccepted(bool accepted, string expected)
+    {
+        // Arrange: a comment that is one long word after three spaces; the rule accepts a long word only without
+        // other spaces after the number sign
+        var text = Yaml.Lines("#    https://example.com/a/b/c/d");
+
+        // Act: wrap it with a limit of twelve
+        var wrapped = Wrap(text, 1, 12, "\n", line => accepted && !line.Contains("  ", StringComparison.Ordinal));
+
+        // Assert: the spaces are dropped only when that makes the line acceptable
+        Assert.Equal(expected, wrapped);
+    }
+
+    /// <summary>
+    ///     Validates that a decorative border that is too wide gives up the spaces inside it.
+    /// </summary>
+    [Fact]
+    public void CommentWrapper_Plan_BorderTooWide_GivesUpSpaces()
+    {
+        // Arrange: the right edge of a box drawn with number signs, far beyond the limit
+        var text = Yaml.Lines("#" + new string(' ', 30) + "#");
+
+        // Act: wrap it with a limit of ten
+        var wrapped = Wrap(text, 1, 10);
+
+        // Assert: the border is at the limit
+        Assert.Equal(Yaml.Lines("#" + new string(' ', 8) + "#"), wrapped);
+    }
+
+    /// <summary>
+    ///     Validates that a border that cannot fit the limit is left alone.
+    /// </summary>
+    [Fact]
+    public void CommentWrapper_Plan_BorderThatCannotFit_IsLeftAlone()
+    {
+        // Arrange: a border of three number signs behind one, with a limit of four
+        var text = Yaml.Lines("#      ###");
+
         // Act: plan the edit
-        var edit = Plan(text, 1, 12);
+        var edit = Plan(text, 1, 4);
 
         // Assert: nothing to do
         Assert.Null(edit);
     }
-
     /// <summary>
     ///     Validates that yamllint directives are left alone, however long they are.
     /// </summary>
@@ -292,31 +383,42 @@ public class CommentWrapperTests
     }
 
     /// <summary>
-    ///     Validates that commented-out YAML is left alone: a key with a single word, with a quoted value, with a
-    ///     flow collection, or without a value, and a flow collection.
+    ///     Validates that commented-out YAML is broken at its spaces with a hanging indent of two spaces, so that it
+    ///     is valid YAML when uncommented, and that the lines after it are left alone; a word that is alone on its line
+    ///     gives up the indent when that makes the line fit.
     /// </summary>
     [Theory]
-    [InlineData("# some_key: singleword")]
-    [InlineData("# some_key: 'quoted value here'")]
-    [InlineData("# some_key: \"quoted value here\"")]
-    [InlineData("# some_key: [a, b, c, d]")]
-    [InlineData("# some_key: {a: 1, b: 2}")]
-    [InlineData("# some_key:")]
-    [InlineData("# some.key/path-1: singleword")]
-    [InlineData("# [alpha, beta, gamma, delta]")]
-    [InlineData("# {alpha: 1, beta: 2, gamma: 3}")]
-    public void CommentWrapper_Plan_CommentedOutYaml_IsLeftAlone(string line)
+    [InlineData("# some_key: singleword", "# some_key:\n# singleword\n")]
+    [InlineData("# some_key: 'quoted value here'", "# some_key:\n#   'quoted\n#   value\n#   here'\n")]
+    [InlineData("# some_key: [a, b, c, d]", "# some_key:\n#   [a, b,\n#   c, d]\n")]
+    [InlineData("# [alpha, beta, gamma, delta]", "# [alpha,\n#   beta,\n#   gamma,\n#   delta]\n")]
+    public void CommentWrapper_Plan_CommentedOutYaml_IsBrokenWithAHangingIndent(string line, string expected)
     {
-        // Arrange: a comment that looks like YAML that was commented out
-        var text = Yaml.Lines(line, "key: 1");
+        // Arrange: a comment that looks like YAML that was commented out, followed by a comment
+        var text = Yaml.Lines(line, "# next");
 
-        // Act: plan the edit with a limit of nine
-        var edit = Plan(text, 1, 9);
+        // Act: wrap it with a limit of twelve
+        var wrapped = Wrap(text, 1, 12);
 
-        // Assert: nothing to do
-        Assert.Null(edit);
+        // Assert: broken with the hanging indent; the next comment is not part of it
+        Assert.Equal(expected + "# next\n", wrapped);
     }
 
+    /// <summary>
+    ///     Validates that a key without a value is left alone.
+    /// </summary>
+    [Fact]
+    public void CommentWrapper_Plan_CommentedOutKeyWithoutValue_IsLeftAlone()
+    {
+        // Arrange: a comment that is a key and a colon
+        var text = Yaml.Lines("# some_key_that_is_long:", "key: 1");
+
+        // Act: plan the edit
+        var edit = Plan(text, 1, 9);
+
+        // Assert: nothing to do, because there is no space to break at
+        Assert.Null(edit);
+    }
     /// <summary>
     ///     Validates that a sentence that starts with a word and a colon is prose.
     /// </summary>
@@ -561,9 +663,10 @@ public class CommentWrapperTests
 
         // Act and assert: each null argument is named
         Assert.Multiple(
-            () => Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => CommentWrapper.Plan(null!, own, line, 10, "\n")).ParamName),
-            () => Assert.Equal("ownLineComments", Assert.Throws<ArgumentNullException>(() => CommentWrapper.Plan(document, null!, line, 10, "\n")).ParamName),
-            () => Assert.Equal("line", Assert.Throws<ArgumentNullException>(() => CommentWrapper.Plan(document, own, null!, 10, "\n")).ParamName),
-            () => Assert.Equal("newLine", Assert.Throws<ArgumentNullException>(() => CommentWrapper.Plan(document, own, line, 10, null!)).ParamName));
+            () => Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => CommentWrapper.Plan(null!, own, line, 10, "\n", _ => false)).ParamName),
+            () => Assert.Equal("ownLineComments", Assert.Throws<ArgumentNullException>(() => CommentWrapper.Plan(document, null!, line, 10, "\n", _ => false)).ParamName),
+            () => Assert.Equal("line", Assert.Throws<ArgumentNullException>(() => CommentWrapper.Plan(document, own, null!, 10, "\n", _ => false)).ParamName),
+            () => Assert.Equal("newLine", Assert.Throws<ArgumentNullException>(() => CommentWrapper.Plan(document, own, line, 10, null!, _ => false)).ParamName),
+            () => Assert.Equal("isAccepted", Assert.Throws<ArgumentNullException>(() => CommentWrapper.Plan(document, own, line, 10, "\n", null!)).ParamName));
     }
 }

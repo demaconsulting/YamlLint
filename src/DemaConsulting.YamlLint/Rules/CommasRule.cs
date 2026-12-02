@@ -42,7 +42,9 @@ namespace DemaConsulting.YamlLint.Rules;
 ///     </para>
 ///     <para>
 ///         The fix replaces a gap with the allowed number of spaces, and moves a comma that starts its line to the
-///         end of the entry before it.
+///         end of the entry before it. A trailing comma that is directly followed by the closing bracket or brace
+///         is removed, because a collection loads to the same data without it and the rules for braces and
+///         brackets would not accept the space that the other fix would insert.
 ///     </para>
 /// </remarks>
 internal sealed class CommasRule : IFixableRule
@@ -157,7 +159,13 @@ internal sealed class CommasRule : IFixableRule
                 : TokenSpacing.Evaluate(document, token, next, _minAfter, _maxAfter, "too few spaces after comma", "too many spaces after comma");
             if (after is not null)
             {
-                yield return after.Value;
+                // A trailing comma that touches the closing token cannot be satisfied together with the rules for
+                // braces and brackets (one wants a space after it, the other forbids it), so the fix removes the
+                // comma, which does not change what the collection loads to
+                var closes = next is not null && next.Kind is TokenKind.FlowSequenceEnd or TokenKind.FlowMappingEnd;
+                yield return closes && after.Value.IsFixable && after.Value.Finding.Message.StartsWith("too few", StringComparison.Ordinal)
+                    ? RuleFix.Of(after.Value.Finding, TextEdit.Delete(token.Start.Index, token.End.Index))
+                    : after.Value;
             }
         }
     }

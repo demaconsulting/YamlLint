@@ -1014,7 +1014,7 @@ public class CliSubsystemTests
         // Arrange: a file with a fixable problem and one that no fix repairs
         using var sandbox = new LintSandbox();
         sandbox.Write(".yamllint.yaml", "extends: default\n");
-        sandbox.Write("a.yaml", "---\nkey: value\u0020\n" + new string('a', 96) + ": 1\n");
+        sandbox.Write("a.yaml", "---\nkey: value\u0020\nother: &" + new string('a', 96) + " 1\n");
 
         // Act: fix the file and report as JSON
         var exitCode = LintSandbox.Run("--fix", "-f", "json", "a.yaml");
@@ -1151,11 +1151,11 @@ public class CliSubsystemTests
     [Fact]
     public void CliSubsystem_FixFlow_RemainingWarnings_ExitCodeFollowsStrictAndNoWarnings()
     {
-        // Arrange: a configuration that makes long lines warnings, and a file with a fixable problem and a key
+        // Arrange: a configuration that makes long lines warnings, and a file with a fixable problem and an anchor
         // too long to wrap
         using var sandbox = new LintSandbox();
         sandbox.Write(".yamllint.yaml", "extends: default\nrules:\n  line-length:\n    level: warning\n");
-        sandbox.Write("a.yaml", "---\nkey: value\u0020\u0020\n" + new string('a', 96) + ": 1\n");
+        sandbox.Write("a.yaml", "---\nkey: value\u0020\u0020\nother: &" + new string('a', 96) + " 1\n");
 
         // Act: fix without strict, then with strict, then with strict and no warnings
         var lenient = LintSandbox.Run("--fix", "a.yaml");

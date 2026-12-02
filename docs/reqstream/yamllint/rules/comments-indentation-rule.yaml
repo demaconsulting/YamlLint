@@ -187,6 +187,20 @@ sections:
                   - CommentsIndentationRule_Analyze_ConsecutiveComments_FollowTheFirstOne
                   - CommentsIndentationRule_Analyze_SecondCommentAfterBlockScalar_IsChecked
 
+              - id: YamlLint-CommentsIndentationRule-FixRunInOnePass
+                title: >-
+                  The CommentsIndentationRule shall move the comments that follow a comment that moves along with it, in
+                  the fix of that comment, without reporting them, and shall give a comment that is reported but
+                  already stands where its predecessor goes a fix that changes nothing.
+                justification: |
+                  A run of comments depends on its first comment, so fixing it one comment per pass would need as many
+                  passes as the run has comments, and a long run would exhaust the passes of the fixing loop.
+                tests:
+                  - CommentsIndentationRule_Analyze_CommentsThatFollowAMovedComment_MoveWithIt
+                  - CommentsIndentationRule_Analyze_CommentAlreadyWhereTheFirstGoes_IsReportedAndStays
+                  - FixStability_CommentsOfWrongIndentation_AreFixedInOnePass
+                  - FixStability_CommentsBeforeDeeperContent_MoveTogether
+
               - id: YamlLint-CommentsIndentationRule-FixFixability
                 title: >-
                   The CommentsIndentationRule shall state its fixability as full.

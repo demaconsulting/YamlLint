@@ -60,9 +60,12 @@ written, and a text with a final terminator has no fix. This scenario is tested 
 `NewLineAtEndOfFileRule_Analyze_FinalTerminatorPresent_ReturnsNoFixes`, and
 `NewLineAtEndOfFileRule_Fix_MissingFinalTerminator_IsAppended`.
 
-**NewLineAtEndOfFileRule_Fix_BlockScalarAtEndOfText_NeverChangesTheData**: A text that ends in a block scalar is fixed
-without changing the data. This scenario is tested by
-`NewLineAtEndOfFileRule_Fix_BlockScalarAtEndOfText_NeverChangesTheData`.
+**NewLineAtEndOfFileRule_Fix_BlockScalarAtEndOfText_IsWrittenAsQuotedScalar**: A text that ends in a block scalar whose
+value the final line break would change is fixed by writing the scalar as a double-quoted scalar, and one whose value
+does not change keeps its form. This scenario is tested by
+`NewLineAtEndOfFileRule_Fix_BlockScalarAtEndOfText_IsWrittenAsQuotedScalar`,
+`NewLineAtEndOfFileRule_Fix_StrippedBlockScalarAtEndOfText_KeepsItsForm`, and
+`NewLineAtEndOfFileRule_Fix_MultiLineScalarAtEndOfText_KeepsItsForm`.
 
 **NewLineAtEndOfFileRule_Analyze_Contract_PhaseRelaxationAndNullArguments**: The fix is in the layout phase without a
 data relaxation, the descriptor states the fixability full, and a null document or context is rejected by the call. This

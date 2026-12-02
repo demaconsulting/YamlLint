@@ -170,4 +170,53 @@ public class FixContextTests
         // Assert: the appended terminator is carriage return and line feed
         Assert.Equal(Yaml.LinesCrlf("a: 1", "b: 2"), fixedText);
     }
+
+    /// <summary>
+    ///     Validates that the maximum line length of the context is unlimited by default and is kept when it is given.
+    /// </summary>
+    [Fact]
+    public void FixContext_MaxLineLength_DefaultAndGiven_AreKept()
+    {
+        // Arrange and act: a context without a limit and one with a limit
+        var unlimited = new FixContext("\n");
+        var limited = new FixContext("\n", 80);
+
+        // Assert: the default means that no rule limits the length, and the given limit is kept
+        Assert.Equal(FixContext.Unlimited, unlimited.MaxLineLength);
+        Assert.Equal(80, limited.MaxLineLength);
+        Assert.Equal(FixContext.Unlimited, FixContext.Default.MaxLineLength);
+    }
+
+    /// <summary>
+    ///     Validates that the context of a document takes the limit that it is given, with the terminator of the document.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 1\r\n", "\r\n", 40)]
+    [InlineData("a: 1", "\n", 120)]
+    [InlineData("", "\n", FixContext.Unlimited)]
+    public void FixContext_For_WithLimit_KeepsLimitAndTerminator(string text, string newLine, int limit)
+    {
+        // Arrange: a document and a limit
+        var document = SourceDocument.Create(text);
+
+        // Act: create the context
+        var context = FixContext.For(document, limit);
+
+        // Assert: the terminator comes from the document and the limit from the caller
+        Assert.Equal(newLine, context.NewLine);
+        Assert.Equal(limit, context.MaxLineLength);
+    }
+
+    /// <summary>
+    ///     Validates that a context for a document without a limit is unlimited, and that a null document is rejected.
+    /// </summary>
+    [Fact]
+    public void FixContext_For_WithoutLimitOrWithNullDocument_IsUnlimitedOrThrows()
+    {
+        // Arrange: a document
+
+        // Act and assert: no limit means unlimited, and the null document is named
+        Assert.Equal(FixContext.Unlimited, FixContext.For(SourceDocument.Create("a: 1\n")).MaxLineLength);
+        Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => FixContext.For(null!, 80)).ParamName);
+    }
 }

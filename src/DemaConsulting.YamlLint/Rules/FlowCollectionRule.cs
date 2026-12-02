@@ -47,7 +47,9 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         synchronous and cannot be canceled.
 ///     </para>
 ///     <para>
-///         The fix replaces the spaces inside the collection with the allowed number of spaces. A forbidden
+///         The fix replaces the spaces inside the collection with the allowed number of spaces; a trailing comma
+///         before too many spaces at the closing token is removed with them, so that the <c>commas</c> rule does not
+///         undo the fix. A forbidden
 ///         collection has no fix, because it would have to be rewritten as a block collection.
 ///     </para>
 /// </remarks>
@@ -215,10 +217,32 @@ internal abstract class FlowCollectionRule : IFixableRule
                     : TokenSpacing.Evaluate(document, previous, token, _minInside, _maxInside, $"too few spaces inside {_word}", $"too many spaces inside {_word}");
                 if (fix is not null)
                 {
-                    yield return fix.Value;
+                    yield return DropTrailingComma(previous!, token, fix.Value);
                 }
             }
         }
+    }
+
+    /// <summary>
+    ///     Makes the fix of too many spaces before a closing token also remove a trailing comma in front of the gap.
+    /// </summary>
+    /// <param name="previous">The token before the closing token.</param>
+    /// <param name="closing">The closing token.</param>
+    /// <param name="fix">The fix of the gap.</param>
+    /// <returns>
+    ///     The fix that replaces the comma and the gap by the allowed spaces when <paramref name="previous"/> is a
+    ///     comma and the gap is too wide, because the <c>commas</c> rule asks for a space after the comma and would
+    ///     undo the removal of the gap; otherwise <paramref name="fix"/>.
+    /// </returns>
+    private static RuleFix DropTrailingComma(SourceToken previous, SourceToken closing, RuleFix fix)
+    {
+        if (previous.Kind != TokenKind.FlowEntry || !fix.IsFixable || !fix.Finding.Message.StartsWith("too many", StringComparison.Ordinal))
+        {
+            return fix;
+        }
+
+        var allowed = fix.Edits[0].Replacement;
+        return RuleFix.Of(fix.Finding, TextEdit.Replace(previous.Start.Index, closing.Start.Index, allowed));
     }
 
     /// <summary>

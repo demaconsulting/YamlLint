@@ -654,16 +654,34 @@ public class YamlLinterTests
     ///     Validates that a finding of a fixable rule that has no fix is not marked as fixable.
     /// </summary>
     [Fact]
-    public void YamlLinter_LintText_TrailingSpacesInBlockScalar_IsNotFixable()
+    public void YamlLinter_LintText_ForbiddenFlowMapping_IsNotFixable()
     {
-        // Arrange: trailing spaces inside a block scalar, which are data and have no fix
+        // Arrange: a flow mapping that the rule forbids, which has no fix
+        var text = Yaml.Lines("a: {b: 1}");
+        var settings = new YamlLintSettings().WithRule("braces", RuleSettings.Enable(RuleLevel.Error, ("forbid", OptionValue.Boolean(true))));
+
+        // Act: lint
+        var problem = Assert.Single(YamlLinter.LintText(text, "a.yaml", settings).Problems);
+
+        // Assert: the problem is not fixable
+        Assert.False(problem.Fixable);
+    }
+
+    /// <summary>
+    ///     Validates that trailing spaces inside a block scalar are marked as fixable, because the fix writes the
+    ///     scalar with escapes.
+    /// </summary>
+    [Fact]
+    public void YamlLinter_LintText_TrailingSpacesInBlockScalar_IsFixable()
+    {
+        // Arrange: trailing spaces inside a block scalar, which are data
         var text = Yaml.Lines("a: |", "  keep" + Yaml.Spaces(1));
 
         // Act: lint
         var problem = Assert.Single(YamlLinter.LintText(text, "a.yaml", new YamlLintSettings().WithRule("trailing-spaces", RuleSettings.Enable())).Problems);
 
-        // Assert: the problem is not fixable
-        Assert.False(problem.Fixable);
+        // Assert: the problem is fixable
+        Assert.True(problem.Fixable);
     }
 
     /// <summary>

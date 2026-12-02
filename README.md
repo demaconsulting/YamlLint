@@ -264,8 +264,8 @@ disabled, ignored for the file, or switched off by a `# yamllint` directive does
 | `octal-values`, `float-values`, `empty-values` | no | Not yet fixable; the problems are reported and left |
 
 For `line-length`, comments are re-wrapped, scalars are wrapped at spaces, flow collections are split after commas,
-and a value that cannot be wrapped is rewritten as a double-quoted scalar; long keys, aliases, and comments that are
-lists, URLs, or directives are left.
+and a value that cannot be wrapped is rewritten as a double-quoted scalar; a long key becomes an explicit key; aliases,
+anchors, tags, and directives are left.
 
 `yamllint --fix --dry-run` shows the changes as a unified diff, writes nothing, and exits 1 when any file would
 change, so it can gate a pipeline. With `--format json`, every problem has a `fixable` field and a fix run adds a
