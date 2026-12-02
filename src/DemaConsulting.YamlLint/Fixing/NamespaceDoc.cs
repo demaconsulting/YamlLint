@@ -50,10 +50,11 @@ namespace DemaConsulting.YamlLint.Fixing;
 ///         All 23 rules that can be configured have a fix, as <c>RuleCatalog.GetFixability</c> tells. Fixable
 ///         yes (every finding has a fix): <c>colons</c>, <c>commas</c>, <c>comments</c>,
 ///         <c>comments-indentation</c>, <c>empty-lines</c>, <c>hyphens</c>, <c>new-line-at-end-of-file</c>,
-///         <c>new-lines</c>, <c>trailing-spaces</c>, and <c>truthy</c>. Fixable partial (some findings stay for the
+///         <c>new-lines</c>, and <c>truthy</c>. Fixable partial (some findings stay for the
 ///         user): <c>anchors</c>, <c>braces</c>, <c>brackets</c>, <c>document-end</c>, <c>document-start</c>,
 ///         <c>empty-values</c>, <c>float-values</c>, <c>indentation</c>, <c>key-duplicates</c>,
-///         <c>key-ordering</c>, <c>line-length</c>, <c>octal-values</c>, and <c>quoted-strings</c>. The
+///         <c>key-ordering</c>, <c>line-length</c>, <c>octal-values</c>, <c>quoted-strings</c>, and
+///         <c>trailing-spaces</c> (not the spaces of a text line of a block scalar, which are data). The
 ///         <c>syntax</c> check has no fix, because a text that does not parse is never changed.
 ///         <c>LintProblem.Fixable</c> tells, for every problem of a lint run, whether the fixer has a fix for it.
 ///     </para>

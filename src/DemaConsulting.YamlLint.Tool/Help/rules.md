@@ -92,7 +92,7 @@ the column `relaxed`; `disabled` means that the preset leaves the rule off.
 | `new-lines` | error | error | yes: [[new-lines]] | yes |
 | `octal-values` | disabled | disabled | yes: [[octal-values]] | partial |
 | `quoted-strings` | disabled | disabled | yes: [[quoted-strings]] | partial |
-| `trailing-spaces` | error | error | yes: [[trailing-spaces]] | yes |
+| `trailing-spaces` | error | error | yes: [[trailing-spaces]] | partial |
 | `truthy` | warning | disabled | yes: [[truthy]] | yes |
 
 **Fixable.** `yamllint --fix` repairs the problems of a rule when the column

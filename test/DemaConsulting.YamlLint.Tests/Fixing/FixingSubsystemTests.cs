@@ -453,9 +453,9 @@ public class FixingSubsystemTests
         // Act: lint
         var problems = YamlLinter.LintText(text, "a.yaml", settings).Problems;
 
-        // Assert: only the forbidden flow mapping is not fixable; the trailing spaces of the block scalar are
+        // Assert: only the forbidden flow mapping and the trailing spaces of the block scalar (data) are not fixable
         Assert.Equal(
-            [("braces", 1, false), ("trailing-spaces", 1, true), ("trailing-spaces", 3, true)],
+            [("braces", 1, false), ("trailing-spaces", 1, true), ("trailing-spaces", 3, false)],
             problems.Select(problem => (problem.RuleId, problem.Line, problem.Fixable)));
     }
 

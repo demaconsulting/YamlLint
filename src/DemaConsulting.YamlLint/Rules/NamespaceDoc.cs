@@ -77,9 +77,10 @@ namespace DemaConsulting.YamlLint.Rules;
 ///     <para>
 ///         <b>Fixability.</b> <c>RuleCatalog.GetFixability</c> tells how much of what a rule reports the fixer (see
 ///         <c>DemaConsulting.YamlLint.Fixing</c>) can fix, as a <c>RuleFixability</c>: <c>Full</c> for
-///         <c>trailing-spaces</c>, <c>new-line-at-end-of-file</c>, <c>new-lines</c>, <c>empty-lines</c>,
+///         <c>new-line-at-end-of-file</c>, <c>new-lines</c>, <c>empty-lines</c>,
 ///         <c>colons</c>, <c>commas</c>, <c>hyphens</c>, <c>comments</c>, <c>comments-indentation</c>, and
-///         <c>truthy</c>; and <c>Partial</c> for the other 13 rules: <c>document-start</c> and <c>document-end</c> (not a
+///         <c>truthy</c>; and <c>Partial</c> for the other 14 rules: <c>trailing-spaces</c> (not the spaces of a text
+///         line of a block scalar, which are data), <c>document-start</c> and <c>document-end</c> (not a
 ///         marker that separates documents), <c>braces</c> and <c>brackets</c> (not a forbidden collection),
 ///         <c>indentation</c> (not the lines of a block scalar that differ in indentation), <c>line-length</c> (not an
 ///         alias, an anchor, a tag, or a directive), <c>octal-values</c>, <c>float-values</c>, <c>empty-values</c>,

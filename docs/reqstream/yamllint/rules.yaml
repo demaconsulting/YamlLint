@@ -1237,7 +1237,7 @@ sections:
             children:
               - YamlLint-TrailingSpacesRule-FixRun
               - YamlLint-TrailingSpacesRule-FixBlockScalar
-              - YamlLint-TrailingSpacesRule-FixBlockScalarComment
+              - YamlLint-TrailingSpacesRule-FixBlockScalarUnchanged
               - YamlLint-TrailingSpacesRule-FixMultiLineScalar
               - YamlLint-NewLineAtEndOfFileRule-FixAppend
               - YamlLint-NewLineAtEndOfFileRule-FixTerminator

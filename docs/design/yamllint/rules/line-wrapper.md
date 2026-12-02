@@ -20,8 +20,9 @@ shorten it. Only lines over the limit change.
 - `QuotedScalarWriter` (internal static class): the last resort, and the writer of a value as a double-quoted or
   single-quoted scalar on one line, which the fix of `quoted-strings` uses.
 - `ScalarTextFixer` (internal sealed class): created by the line-based rules (`trailing-spaces`, `empty-lines`,
-  `new-line-at-end-of-file`) for one document and one analysis. It finds the scalar that spans lines at an offset, and
-  turns the edits of a rule for such a scalar into edits that keep its value. It is not safe for concurrent use.
+  `new-line-at-end-of-file`) for one document and one analysis. It finds the scalar that spans lines at an offset,
+  checks whether edits keep the values of the scalars, and turns the edits of a rule for such a scalar into edits
+  that keep its value. It is not safe for concurrent use.
 
 #### Key Methods
 
@@ -93,6 +94,10 @@ returns the rewrite of `scalar`, planned once per scalar by `LineWrapPlanner.Pla
 written as a double-quoted scalar after its key, with its header comment behind it, and the line breaks that follow it
 kept; a plain or quoted scalar is rewritten like in the last resort) with the limit of the context, and `appended`
 follows the last edit of the rewrite. The rewrite is empty when the scalar cannot be rewritten.
+
+**ScalarTextFixer.KeepsValues(edits)**: The check that `Fix` makes, available alone: applies `edits` to a copy of the
+text and tells whether the values of all the scalars stay the same. The `trailing-spaces` rule uses it for a block
+scalar, which it never rewrites: the edits that keep the values are its fixes and the other findings stay without a fix.
 
 **QuotedScalarWriter.WriteDouble(value)** and **QuotedScalarWriter.WriteSingle(value)**: Write a value on one line, as a
 double-quoted scalar with every character that cannot stand for itself escaped, or as a single-quoted scalar with each

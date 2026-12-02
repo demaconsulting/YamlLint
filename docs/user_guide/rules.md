@@ -13,7 +13,7 @@ leaves a few forms reported; see *Fixing Files*.
 | Rule | Checks | `default` | `relaxed` | Fix |
 | --- | --- | --- | --- | --- |
 | `line-length` | Lines longer than `max` (default 80) characters | error | warning | partial |
-| `trailing-spaces` | Spaces or tabs at the end of a line | error | error | yes |
+| `trailing-spaces` | Spaces or tabs at the end of a line | error | error | partial |
 | `new-line-at-end-of-file` | A missing line break at the end of the file | error | error | yes |
 | `new-lines` | A line break style other than `type` (`unix`, `dos`, `platform`) | error | error | yes |
 | `empty-lines` | More than `max` blank lines in a row, or at the start or end | error | warning | yes |
