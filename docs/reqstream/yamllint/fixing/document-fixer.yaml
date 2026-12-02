@@ -112,7 +112,8 @@ sections:
                 title: >-
                   The DocumentFixer shall accept a change of the order of keys, or of the removal of an earlier
                   duplicate key, only for fixes of a rule that declares that difference, and shall still refuse a
-                  fix that keeps the first value of a duplicate key.
+                  fix that keeps the first value of a duplicate key, and a reordering of keys under the duplicate
+                  keys relaxation alone.
                 justification: |
                   Some fixes rewrite the data on purpose in a way that a loader does not notice, and the engine must
                   allow exactly that and nothing more.
@@ -120,6 +121,19 @@ sections:
                   - DocumentFixer_Fix_KeyReordering_NeedsKeyOrderRelaxation
                   - DocumentFixer_Fix_DuplicateKeyRemoval_NeedsDuplicateKeysRelaxation
                   - DocumentFixer_Fix_DuplicateKeyRemovalKeepingFirstValue_IsRefusedEvenWithRelaxation
+
+              - id: YamlLint-DocumentFixer-RelaxationsPerRule
+                title: >-
+                  The DocumentFixer shall apply the data relaxation that a rule declares only to the fixes of that
+                  rule, so that the fix of a rule that declares a different relaxation, or none, never changes the
+                  data in that way.
+                justification: |
+                  A relaxation is a permission of one rule; letting it cover the fixes of other rules that happen to
+                  run in the same pass would allow them to change the data unnoticed.
+                tests:
+                  - DocumentFixer_Fix_MixedRelaxedAndUnrelaxedFixes_OnlyRelaxedFixMayChangeTheData
+                  - DocumentFixer_Fix_FixesOfRulesWithOtherRelaxations_EachNeedTheirOwnRelaxation
+                  - DocumentFixer_Fix_FixesOfRulesWithTheirOwnRelaxations_AreAppliedTogether
 
               - id: YamlLint-DocumentFixer-CycleStop
                 title: >-

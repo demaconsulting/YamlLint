@@ -68,8 +68,10 @@ flowchart TD
 `DocumentLinter.Configure` and fixes one document. For files it configures the rules, selects the files with
 `FileSelector`, and for each file reads the bytes, decodes them with `SourceReader`, fixes the text with
 `DocumentFixer`, and, when the text changed and writing is requested, encodes it with `SourceReader.Encode` (the
-encoding and byte order mark of the original) and replaces the file through a temporary file in the same folder. The
-result of the loop is turned into a `FixedFile`; the diff of a dry run is created by `UnifiedDiff`.
+encoding and byte order mark of the original) and replaces the file through a temporary file in the same folder that
+keeps the metadata of the original (attributes and\naccess control list on Windows, permission mode on Unix-like
+systems; the owner is not preserved). The result of the loop is turned into a `FixedFile`; the diff of a dry run is
+created by `UnifiedDiff`.
 
 `DocumentFixer` runs the loop of one document, which is the heart of the subsystem. In each pass it asks
 `DocumentLinter.Analyze` for the problems of the text and the fixes of the problems that have one. A document with a
@@ -86,14 +88,16 @@ left, when a pass applies nothing, when a pass would produce a text that an earl
 other would never end), and when `FixOptions.MaxPasses` passes were made, which is reported. The remaining problems are
 those of the last check, so they are exactly what a lint of the fixed text reports.
 
-`DataSnapshot` reads the events of the YamlDotNet parser and keeps what a loader sees under the rules of YAML 1.1,
-which is what yamllint loads with: the documents, the kind and tag of each node, the value of each scalar (a plain
-scalar as it resolves, so that `yes` and `true`, or `010` and `8`, are the same, and any other scalar by its text), the
-entries of a mapping in order, and the structure of anchors and aliases. It leaves out comments, styles, spacing,
-document markers, and the names of anchors. A rule whose fix rewrites the data on purpose in a way that a loader does
-not notice declares a `DataRelaxation`: the order of keys, or the removal of an earlier duplicate key (a loader keeps
-the last value). The check ignores exactly the declared difference, for the passes in which fixes of that rule are
-applied, and still refuses every other change.
+`DataSnapshot` reads the events of the YamlDotNet parser and keeps what a loader sees under the rules of YAML 1.1, which
+is what yamllint loads with: the documents, the kind and tag of each node, the value of each scalar (a plain scalar as
+it resolves, so that `yes` and `true`, or `010` and `8`, are the same, and any other scalar by its text), the entries of
+a mapping in order, and the structure of anchors and aliases. It leaves out comments, styles, spacing, document markers,
+and the names of anchors. A rule whose fix rewrites the data on purpose in a way that a loader does not notice declares
+a `DataRelaxation`: the order of keys, or the removal of an earlier duplicate key (a loader keeps the last value; the
+removal keeps the order of the remaining keys, so only the key order relaxation allows keys to move). The check ignores
+exactly the declared difference, and only for the fixes of the rule that declared it: when the fixes of rules with
+different declarations meet in one pass, each group of fixes is also checked on its own against its own declaration, so
+that the permission of one rule never lets the fix of another rule change the data. Every other change is refused.
 
 The engine uses the rules only through the contract `IFixableRule` and the descriptor fixability of the `Rules`
 subsystem, and the problems only through the `Linting` subsystem. A file keeps its encoding and byte order mark, and its

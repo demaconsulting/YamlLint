@@ -27,6 +27,19 @@ sections:
                   - RuleFix_Of_Edits_KeepsFindingAndEditsInOrder
                   - RuleFix_Of_NoEdits_IsNotFixable
 
+              - id: YamlLint-FixableRule-FixKeepsOwnEdits
+                title: >-
+                  The FixableRule shall keep a read-only copy of the edits that a fix is created with, so that a later
+                  change of the collection that the rule passed does not change the fix, and shall reject missing
+                  edits.
+                justification: |
+                  The engine reads the edits of a fix in later steps; a rule that reuses its list must not be able to
+                  change a fix after the fact.
+                tests:
+                  - RuleFix_Constructor_Edits_AreSnapshotOfTheCollectionPassed
+                  - RuleFix_Of_Array_AreSnapshotOfTheArrayPassed
+                  - RuleFix_Constructor_NullEdits_ThrowsArgumentNullException
+
               - id: YamlLint-FixableRule-EditValues
                 title: >-
                   The FixableRule shall describe an edit by the offset of its first replaced character, the number of

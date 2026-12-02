@@ -34,8 +34,12 @@ into an empty text, the deletion, and the replacement of the whole text work. Te
 Tested by `TextEditor_Apply_InsertionTouchingReplacement_KeepsInsertionOutsideOfReplacement` and
 `TextEditor_Apply_AdjacentReplacements_AreBothApplied`.
 
-**Rejected edits when applying**: An edit outside the text, overlapping edits, insertions at one offset, and an
-insertion inside a replacement throw an argument exception. Tested by
+**Boundaries when applying**: An edit that starts at the start of the text, ends exactly at its end, or inserts at its
+end is applied. Tested by `TextEditor_Apply_EditAtTheBoundaries_IsApplied`.
+
+**Rejected edits when applying**: An edit with a negative start or length, one that starts or ends behind the text
+(including starts and lengths whose sum overflows), overlapping edits, insertions at one offset, and an insertion inside
+a replacement throw an argument exception. Tested by
 `TextEditor_Apply_EditOutsideTheText_ThrowsArgumentException`,
 `TextEditor_Apply_OverlappingEdits_ThrowsArgumentException`,
 `TextEditor_Apply_InsertionsAtSameOffset_ThrowsArgumentException`, and

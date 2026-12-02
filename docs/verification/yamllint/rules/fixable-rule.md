@@ -32,6 +32,11 @@ their order. Tested by `RuleFix_IsFixable_WithEdits_IsTrue`, `RuleFix_IsFixable_
 `RuleFix_Unfixable_Finding_KeepsFindingWithoutEdits`, `RuleFix_Of_Edits_KeepsFindingAndEditsInOrder`, and
 `RuleFix_Of_NoEdits_IsNotFixable`.
 
+**Fix keeps its own edits**: A fix keeps a read-only copy of the edits it was created with, whether from a list or an
+array, so that changing the original afterwards does not change the fix, and missing edits are rejected. Tested by
+`RuleFix_Constructor_Edits_AreSnapshotOfTheCollectionPassed`, `RuleFix_Of_Array_AreSnapshotOfTheArrayPassed`, and
+`RuleFix_Constructor_NullEdits_ThrowsArgumentNullException`.
+
 **Edit values**: The constructor keeps its values, the end is the sum of the start and the length, and the insertion,
 deletion, and replacement have the range and text they are named for. Tested by `TextEdit_Constructor_Values_AreKept`,
 `TextEdit_End_StartAndLength_IsTheSum`, `TextEdit_Insert_OffsetAndText_IsEmptyRangeWithTheText`,

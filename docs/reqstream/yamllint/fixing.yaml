@@ -105,8 +105,10 @@ sections:
               the engine must allow exactly that difference for exactly those rules.
             children:
               - YamlLint-DocumentFixer-Relaxations
+              - YamlLint-DocumentFixer-RelaxationsPerRule
               - YamlLint-DataSnapshot-KeyOrder
               - YamlLint-DataSnapshot-DuplicateKeys
+              - YamlLint-DataSnapshot-DuplicateKeysKeepOrder
             tests:
               - FixingSubsystem_RuleRelaxations_AllowOnlyWhatTheRuleDeclares
 
@@ -147,6 +149,7 @@ sections:
               - YamlLint-TextEditor-ApplyKinds
               - YamlLint-TextEditor-ApplyNeighbors
               - YamlLint-TextEditor-ApplyRejects
+              - YamlLint-TextEditor-ApplyBoundaries
               - YamlLint-TextEditor-CollectDisjoint
               - YamlLint-TextEditor-CollectConflicts
               - YamlLint-TextEditor-CollectAtomic
@@ -250,13 +253,16 @@ sections:
           - id: YamlLint-Fixing-WriteOnlyWhenChanged
             title: >-
               The Fixing subsystem shall write only the files whose text changed, each through a temporary file in
-              its folder that replaces the original in one step, and keep the permissions of the file.
+              its folder that replaces the original in one step, and keep the permissions and, on Windows, the
+              attributes
+              and access control list of the file.
             justification: |
               Files that need nothing keep their time stamp, and a failed write never leaves half a file.
             children:
               - YamlLint-YamlFixer-FilesWriteOnlyWhenChanged
               - YamlLint-YamlFixer-FilesAtomicWrite
               - YamlLint-YamlFixer-FilesPermissions
+              - YamlLint-YamlFixer-FilesWindowsMetadata
             tests:
               - FixingSubsystem_Files_AreWrittenOnlyWhenChangedAndKeepEncodingAndLineEndings
 

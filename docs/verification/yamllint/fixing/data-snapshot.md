@@ -63,6 +63,11 @@ the first value is never equivalent, and nested mappings are collapsed too. Test
 `DataSnapshot_IsEquivalentTo_DuplicateKeyKeepingFirstValue_ReturnsFalse`, and
 `DataSnapshot_IsEquivalentTo_NestedDuplicateKey_IsCollapsedWithDuplicateKeysRelaxation`.
 
+**Duplicate keys keep the order**: The duplicate keys relaxation alone does not allow unique keys to change their order,
+not even together with the removal of a duplicate, where the remaining key stays at the place of its last occurrence.
+Tested by `DataSnapshot_IsEquivalentTo_UniqueKeysReorderedWithDuplicateKeysRelaxation_ReturnsFalse` and
+`DataSnapshot_IsEquivalentTo_DuplicateKeyRemovedAndKeysReordered_ReturnsFalseWithDuplicateKeysRelaxation`.
+
 **Merge key and reading**: The merge key differs from other keys, the empty text reads as no documents, a text with a
 syntax error reads as `null`, and null arguments are rejected. Tested by
 `DataSnapshot_IsEquivalentTo_MergeKey_IsDifferentFromOtherKeys`, `DataSnapshot_TryRead_EmptyText_ReadsNoDocuments`,

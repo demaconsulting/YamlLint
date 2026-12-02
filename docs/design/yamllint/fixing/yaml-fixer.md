@@ -54,9 +54,10 @@ linter does. For each selected file in order: check the cancellation token; read
 (`YamlLinter.TryReadBytesAsync`, which records a failure and skips the file when it cannot); run `DocumentFixer.Fix`
 with the path relative to the settings root for the ignore patterns; when the text changed and writing is requested,
 encode the fixed text with `SourceReader.Encode` using the original bytes and write it. The write goes to a hidden
-temporary file in the same folder, takes the permissions of the original on systems that have them, and replaces the
-original with `File.Move` (overwrite), so a failure leaves the original in place and deletes the temporary file; the
-failure becomes a `FileFailure` and the `FixedFile` still carries the fixed text with `WasWritten` false.
+temporary file in the same folder and replaces the original so that its attributes and access control list are kept: on
+Windows with `File.Replace`, elsewhere by giving the temporary file the permission mode of the original and moving it
+over the original (the owner is not preserved). A failure leaves the original in place and deletes the temporary file;
+the failure becomes a `FileFailure` and the `FixedFile` still carries the fixed text with `WasWritten` false.
 
 **FixedFile.ToUnifiedDiff()**: Returns `UnifiedDiff.Create` of the display path and the two texts, or the empty string
 when the file did not change.

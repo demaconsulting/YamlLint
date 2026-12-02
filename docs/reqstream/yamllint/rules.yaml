@@ -1124,6 +1124,7 @@ sections:
               next to its finding cannot disagree with what the linter reports.
             children:
               - YamlLint-FixableRule-FixIsFindingWithEdits
+              - YamlLint-FixableRule-FixKeepsOwnEdits
               - YamlLint-FixableRule-EditValues
               - YamlLint-FixableRule-EditConflicts
               - YamlLint-FixableRule-PhaseOrder

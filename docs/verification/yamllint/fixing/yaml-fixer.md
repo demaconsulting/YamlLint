@@ -12,8 +12,8 @@ settings and checks the properties that every fix has to have: the data is uncha
 
 #### Test Environment
 
-N/A - standard test environment. The test of the permissions of a file runs on systems that have them and the test of
-the write failure of a read-only file on Windows; they are skipped elsewhere.
+N/A - standard test environment. The tests of the permissions, attributes, and access control entries of a file run on
+the systems that have them and the test of the write failure of a read-only file on Windows; they are skipped elsewhere.
 
 #### Acceptance Criteria
 
@@ -107,7 +107,10 @@ Tested by `YamlFixer_FixFilesAsync_ChangedFile_IsWritten`, `YamlFixer_FixFilesAs
 permissions, the encoding and byte order mark are kept byte for byte, CRLF is kept, a dry run writes nothing and reports
 the fixed text, and a second run changes nothing. Tested by `YamlFixer_FixFilesAsync_UnchangedFile_IsNotWritten`,
 `YamlFixer_FixFilesAsync_EmptyFile_IsNotWritten`, `YamlFixer_FixFilesAsync_ChangedFile_LeavesNoTemporaryFile`,
-`YamlFixer_FixFilesAsync_ChangedFile_KeepsUnixPermissions`, `YamlFixer_FixFilesAsync_Encoding_IsPreservedByteForByte`,
+`YamlFixer_FixFilesAsync_ChangedFile_KeepsUnixPermissions`,
+`YamlFixer_FixFilesAsync_ChangedFile_KeepsWindowsAttributes`,
+`YamlFixer_FixFilesAsync_ChangedFile_KeepsWindowsAccessControlEntries`,
+`YamlFixer_FixFilesAsync_Encoding_IsPreservedByteForByte`,
 `YamlFixer_FixFilesAsync_CrlfFile_KeepsCrlf`,
 `YamlFixer_FixFilesAsync_WriteChangesFalse_WritesNothingAndReportsFixedText`,
 `YamlFixer_FixFilesAsync_SecondRun_ChangesNothing`, and

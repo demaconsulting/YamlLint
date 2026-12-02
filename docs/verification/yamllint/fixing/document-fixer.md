@@ -52,10 +52,17 @@ that breaks the syntax is refused. Tested by `DocumentFixer_Fix_FixChangesData_I
 `DocumentFixer_Fix_RefusedFixInEarlierPhase_LaterPhaseIsStillFixed`, and `DocumentFixer_Fix_FixBreaksSyntax_IsRefused`.
 
 **Data relaxations**: Reordering keys needs the key order relaxation, removing an earlier duplicate key needs the
-duplicate keys relaxation, and removing the last one is refused even with it. Tested by
-`DocumentFixer_Fix_KeyReordering_NeedsKeyOrderRelaxation`,
+duplicate keys relaxation, removing the last one is refused even with it, and the duplicate keys relaxation alone does
+not allow keys to be reordered. Tested by `DocumentFixer_Fix_KeyReordering_NeedsKeyOrderRelaxation`,
 `DocumentFixer_Fix_DuplicateKeyRemoval_NeedsDuplicateKeysRelaxation`, and
 `DocumentFixer_Fix_DuplicateKeyRemovalKeepingFirstValue_IsRefusedEvenWithRelaxation`.
+
+**Relaxations per rule**: A relaxation covers only the fixes of the rule that declared it. A pass that mixes a rule with
+the key order relaxation and a rule without a relaxation applies the first and refuses the second when it reorders keys;
+rules with other relaxations than the ones their fixes need are both refused; rules that declare what they need are
+applied together. Tested by `DocumentFixer_Fix_MixedRelaxedAndUnrelaxedFixes_OnlyRelaxedFixMayChangeTheData`,
+`DocumentFixer_Fix_FixesOfRulesWithOtherRelaxations_EachNeedTheirOwnRelaxation`, and
+`DocumentFixer_Fix_FixesOfRulesWithTheirOwnRelaxations_AreAppliedTogether`.
 
 **End of the loop**: Rules that undo each other, and a rule that toggles the text, stop at the cycle; a rule that needs
 four passes honors the limit; a document with a syntax error is never changed; a canceled token, also between passes,

@@ -112,6 +112,18 @@ sections:
                   - DataSnapshot_IsEquivalentTo_DuplicateKeyKeepingFirstValue_ReturnsFalse
                   - DataSnapshot_IsEquivalentTo_NestedDuplicateKey_IsCollapsedWithDuplicateKeysRelaxation
 
+              - id: YamlLint-DataSnapshot-DuplicateKeysKeepOrder
+                title: >-
+                  The DataSnapshot shall treat a change of the order of the keys of a mapping as different data when
+                  only the duplicate keys relaxation is given, also when an earlier duplicate key is removed at the
+                  same time.
+                justification: |
+                  The duplicate keys relaxation lets a loader-invisible removal through; it must not also allow the
+                  keys to change their order, which only the key order relaxation permits.
+                tests:
+                  - DataSnapshot_IsEquivalentTo_UniqueKeysReorderedWithDuplicateKeysRelaxation_ReturnsFalse
+                  - DataSnapshot_IsEquivalentTo_DuplicateKeyRemovedAndKeysReordered_ReturnsFalseWithDuplicateKeysRelaxation
+
               - id: YamlLint-DataSnapshot-MergeKey
                 title: >-
                   The DataSnapshot shall tell the merge key `<<` from every other key.
