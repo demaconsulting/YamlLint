@@ -13,7 +13,7 @@ submission, not during normal development.
 # Workflow (MANDATORY)
 
 1. **Auto-fix pass**: Run `pwsh ./fix.ps1 -All` to silently apply all
-   automatic fixes (dotnet format, lintmark, yamlfix).
+   automatic fixes (dotnet format, lintmark, and `yamllint --fix` from this repository's own tool).
 
 2. **Fix loop** (maximum 5 iterations):
 
@@ -64,8 +64,8 @@ submission, not during normal development.
   output (`file:line:col: rule-id message`).
 
 - **yamllint errors**: Fix indentation, trailing spaces, or missing document
-  markers as indicated. Run `pwsh ./fix.ps1 -Check yamlfix` again if structural YAML
-  issues appear - yamlfix may handle them.
+  markers as indicated (`yamllint --fix` fixes nearly everything itself). Run `pwsh ./fix.ps1 -Check yamllint` again
+  if structural YAML issues appear.
 
 - **reqstream / reviewmark / versionmark failures**: Fix the referenced
   requirements or review configuration per the standards in
