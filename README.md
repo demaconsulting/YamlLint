@@ -133,6 +133,11 @@ foreach (var problem in result.Problems)
     Console.WriteLine($"{problem.FilePath}:{problem.Line}:{problem.Column}: {problem.RuleId}: {problem.Message}");
 }
 
+foreach (var failure in result.Failures)
+{
+    Console.Error.WriteLine($"{failure.Path}: {failure.Message}");
+}
+
 // Fix a string without changing what the YAML loads to
 Console.Write(YamlFixer.FixText("key:   value   \n", "app.yaml", resolved.Settings!).FixedText);
 return result.ErrorCount > 0 || result.Failures.Count > 0 ? 1 : 0;
