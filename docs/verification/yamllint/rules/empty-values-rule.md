@@ -17,6 +17,8 @@ N/A - standard test environment.
 #### Acceptance Criteria
 
 - All unit tests pass with zero failures.
+- The fix writes `null` after the indicator of each forbidden empty value, keeps comments and line endings, and leaves
+  the key of `{key:}` as a problem that is not fixable.
 - A colon of a block mapping, a colon of a flow mapping (also before the closing brace), and a hyphen of a block
   sequence with nothing after it are reported with their messages at the column just after the indicator.
 - A value that has a scalar, an explicit null, an anchor, a tag, an indented block, or an indentless sequence is not
@@ -108,3 +110,20 @@ or hyphen and the text ` null`, with spaces and comments after the indicator, in
 **EmptyValuesRule_Analyze_ApplyingEdits_LeavesNoFinding**: The findings of `Analyze` are those of `Check`, and applying
 all edits leaves a text without a finding and keeps the comment. This scenario is tested by
 `EmptyValuesRule_Analyze_ApplyingEdits_LeavesNoFinding`.
+
+**EmptyValuesRule_Fix_EmptyValues_BecomeExplicitNulls**: Empty values in block and flow mappings and in block sequences
+get a space and `null` after the colon or hyphen, with comments, line endings, and several documents kept. This scenario
+is tested by `EmptyValuesRule_Fix_EmptyValues_BecomeExplicitNulls`.
+
+**EmptyValuesRule_Fix_Options_AreHonored**: Only the places that the options forbid are filled. This scenario is tested
+by `EmptyValuesRule_Fix_Options_AreHonored`.
+
+**EmptyValuesRule_Fix_ColonAtTheEndOfAFlowMapping_StaysAsAProblem**: The empty value of `{key:}` has no fix and stays
+reported. This scenario is tested by `EmptyValuesRule_Fix_ColonAtTheEndOfAFlowMapping_StaysAsAProblem`.
+
+**EmptyValuesRule_Analyze_Finding_HasTheInsertionOfTheNullAsItsEdit**: A finding has one insertion just after the
+indicator. This scenario is tested by `EmptyValuesRule_Analyze_Finding_HasTheInsertionOfTheNullAsItsEdit`.
+
+**EmptyValuesRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation**: The rule is partially fixable, in the
+content phase, without a relaxation, and null arguments are rejected. This scenario is tested by
+`EmptyValuesRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation`.

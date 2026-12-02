@@ -11,7 +11,7 @@ and the aliases of a text with the token indexes that a fix rewrites.
 
 #### Data Model
 
-`AnchorsRule` is an internal sealed class that implements `ILintRule`. Its state is the three options
+`AnchorsRule` is an internal sealed class that implements `IFixableRule`. Its state is the three options
 `forbid-undeclared-aliases` (default `true`), `forbid-duplicated-anchors` (default `false`), and `forbid-unused-anchors`
 (default `false`), so the instance is immutable. It exposes a static `RuleDescriptor` with the identifier `anchors`.
 
@@ -46,6 +46,16 @@ document order, sorted by token:
 - `found unused anchor "NAME"` at the ampersand of a declaration that is the last of its scope and has no use, with
   `forbid-unused-anchors`. After a failure of the scanner the last scope has no end, so its anchors are not reported.
 
+**Analyze(document, context)**: The fix. `AnchorsRule` implements `IFixableRule` in the content phase without a
+relaxation, and its descriptor states `RuleFixability.Partial`; `Check` returns the findings of this analysis. A
+duplicated anchor is renamed, with the aliases whose `DeclarationIndex` is that declaration, to the name with an
+underscore and the smallest number from 2 up that no anchor or alias of the text uses, so every alias keeps the node
+that it refers to. An unused anchor is removed: the ampersand and the name with the blanks after them, or with the
+blanks before them when the line ends there, and the whole line when nothing else is on it. An undeclared alias has no
+fix, and neither has an anchor whose name has a character other than a letter, a digit, a hyphen, or an underscore
+(loaders disagree where such a name ends), nor an unused anchor on a key without text (`&a : value`). A `null` document
+or context throws `ArgumentNullException` when the method is called.
+
 #### Error Handling
 
 An invalid option is data returned by `Create`. A `null` document throws `ArgumentNullException` when `Check` is called,
@@ -63,4 +73,4 @@ delivered before it stopped.
 
 - **RuleCatalog** — lists the descriptor and creates the rule.
 - **DocumentLinter** (linting subsystem) — runs the rule through the catalog.
-- A later fix — uses the anchor map to rename a repeated anchor and its aliases, or to remove an unused anchor.
+- The fixing engine — calls `Analyze` for the fixes of the findings.

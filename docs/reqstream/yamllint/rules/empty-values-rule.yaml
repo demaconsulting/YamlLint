@@ -164,3 +164,50 @@ sections:
                 tests:
                   - EmptyValuesRule_Analyze_Finding_InsertsNullAfterIndicator
                   - EmptyValuesRule_Analyze_ApplyingEdits_LeavesNoFinding
+
+              - id: YamlLint-EmptyValuesRule-FixNull
+                title: >-
+                  The EmptyValuesRule shall give for each finding one fix that inserts a space and the word null just
+                  after the colon or hyphen, and no other change to the text.
+                justification: |
+                  Writing null gives the value that the entry has now and leaves the comment and the rest of the line
+                  as they are.
+                tests:
+                  - EmptyValuesRule_Analyze_Finding_HasTheInsertionOfTheNullAsItsEdit
+                  - EmptyValuesRule_Fix_EmptyValues_BecomeExplicitNulls
+
+              - id: YamlLint-EmptyValuesRule-FixOptions
+                title: >-
+                  The EmptyValuesRule shall fix only the places in which its options forbid an empty value.
+                justification: |
+                  A place that the project allows has to stay as it is.
+                tests:
+                  - EmptyValuesRule_Fix_Options_AreHonored
+
+              - id: YamlLint-EmptyValuesRule-FixFlowKeyColon
+                title: >-
+                  The EmptyValuesRule shall give no fix for the empty value of a key that the scanner reads together
+                  with its colon, as in the flow mapping {key:}.
+                justification: |
+                  A loader that reads the key without the colon reads other data than one that does not, so no insertion
+                  keeps the data of both.
+                tests:
+                  - EmptyValuesRule_Fix_ColonAtTheEndOfAFlowMapping_StaysAsAProblem
+
+              - id: YamlLint-EmptyValuesRule-FixFixability
+                title: >-
+                  The EmptyValuesRule shall state its fixability as partial, in the content phase, without a relaxation
+                  of the data.
+                justification: |
+                  Some of the problems that the rule reports have no fix, and the help of the rule says so.
+                tests:
+                  - EmptyValuesRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation
+
+              - id: YamlLint-EmptyValuesRule-FixNullArguments
+                title: >-
+                  The EmptyValuesRule shall throw an argument null exception when the document or the context given to
+                  its analysis is null, when it is called.
+                justification: |
+                  A missing value is a programming error of the caller, and it must show at the call.
+                tests:
+                  - EmptyValuesRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation

@@ -10,7 +10,7 @@ quotes only where quotes matter keeps them free of noise.
 
 #### Data Model
 
-`QuotedStringsRule` is an internal sealed class that implements `ILintRule`. Its state is the options `quote-type`
+`QuotedStringsRule` is an internal sealed class that implements `IFixableRule`. Its state is the options `quote-type`
 (default `any`), `required` (default `true`; internally `Always`, `Never`, or `OnlyWhenNeeded`), `extra-required` and
 `extra-allowed` (`PatternSet`, default empty), `allow-quoted-quotes` (default `false`), and `check-keys` (default
 `false`), so the instance is immutable. It exposes a static `RuleDescriptor` with the identifier `quoted-strings`.
@@ -54,6 +54,16 @@ document order.
 **Check(document)**: Validates the argument when it is called and returns the messages of `FindIssues`, at the first
 character of each scalar.
 
+**Analyze(document, context)**: The fix. `QuotedStringsRule` implements `IFixableRule` in the content phase without a
+relaxation, and its descriptor states `RuleFixability.Partial`; `Check` returns the findings of this analysis. Each
+issue of `FindIssues` gets one fix that replaces the scalar token with the new spelling of its decoded value: for a
+string that is not quoted or is quoted wrongly, the allowed style (`QuotedScalarWriter.WriteSingle` or `WriteDouble`),
+and when any style is allowed, single quotes, or double quotes with escapes for a value that single quotes cannot hold;
+for a redundantly quoted string, the value as a plain scalar. There is no fix when the allowed quotes cannot hold the
+value, when a plain key would join the colon after it, when the plain scalar ends with a colon, or when the plain
+spelling would be a scalar in a flow collection that loaders read differently (it has a colon or starts with a question
+mark). A `null` document or context throws `ArgumentNullException` when the method is called.
+
 #### Error Handling
 
 An invalid option is data returned by `Create`. A `null` document throws `ArgumentNullException` when `Check` is called,
@@ -68,10 +78,11 @@ not match.
 - **SourceDocument** — the document and its token view.
 - **TokenStream** — the kinds, styles, values, and positions of the tokens.
 - **ScalarQuoting** — the decision whether a string resolves to a string and needs quotes.
+- **LineWrapper** — `QuotedScalarWriter`, which writes a value as a single-quoted or double-quoted scalar.
 - **RuleCatalog** — the `ILintRule`, `RuleFinding`, and `RuleDescriptor` contract.
 
 #### Callers
 
 - **RuleCatalog** — lists the descriptor and creates the rule.
 - **DocumentLinter** (linting subsystem) — runs the rule through the catalog.
-- A later fix — uses `FindIssues` to add the allowed quotes to a string or to remove redundant quotes.
+- The fixing engine — calls `Analyze` for the fixes of the findings; `FindIssues` stays for the data of the strings.

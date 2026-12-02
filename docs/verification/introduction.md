@@ -61,6 +61,8 @@ This document covers the verification design for the following software items:
     - **FloatValuesRule** — the float-values rule
     - **EmptyValuesRule** — the empty-values rule
     - **MappingKeyReader** — the shared reading of the mappings and keys of a document
+    - **MappingEntryLayout** — the text that each entry of a mapping occupies, and the edits that remove or reorder
+      entries
     - **KeyDuplicatesRule** — the key-duplicates rule
     - **KeyOrderingRule** — the key-ordering rule
     - **AnchorsRule** — the anchors rule, with the map of anchors and aliases

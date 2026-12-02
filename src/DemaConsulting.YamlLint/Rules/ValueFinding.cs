@@ -35,4 +35,14 @@ namespace DemaConsulting.YamlLint.Rules;
 ///     changing the data of the document (a forbidden NaN or infinite value) or without a result that the
 ///     rule allows.
 /// </param>
-internal readonly record struct ValueFinding(RuleFinding Finding, ValueEdit? Edit);
+internal readonly record struct ValueFinding(RuleFinding Finding, ValueEdit? Edit)
+{
+    /// <summary>
+    ///     Turns the finding into the fix that the fix engine applies.
+    /// </summary>
+    /// <returns>The finding with the replacement of the scalar as its one edit, or the finding without an edit when it has none.</returns>
+    public RuleFix ToFix() =>
+        Edit is { } edit
+            ? RuleFix.Of(Finding, TextEdit.Replace(edit.StartIndex, edit.EndIndex, edit.Replacement))
+            : RuleFix.Unfixable(Finding);
+}

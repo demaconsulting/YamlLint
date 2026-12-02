@@ -44,6 +44,14 @@ table in [[rules]].
 | `comments` | yes | |
 | `comments-indentation` | yes | |
 | `indentation` | partial | A line of a block scalar that is indented differently from the first line. |
+| `truthy` | yes | |
+| `octal-values` | partial | A number in a document with `%YAML 1.2`. |
+| `float-values` | partial | `.nan`, `.inf`, and numbers that a YAML 1.1 loader reads as text, such as `1e3`. |
+| `empty-values` | partial | The key of `{key:}`. |
+| `key-duplicates` | partial | Keys that load differently (`1` and `"1"`), and repeated merge keys. |
+| `key-ordering` | partial | A mapping that cannot be sorted without putting an alias before its anchor. |
+| `quoted-strings` | partial | A value that the allowed quotes cannot hold, or that loaders read differently. |
+| `anchors` | partial | An undeclared alias, and names that loaders read differently. |
 | `syntax` | no | Everything: a syntax error is never fixed. |
 
 **Refused fixes.** A fix that would change what the file loads to is not
@@ -55,12 +63,10 @@ is such a case; the command from
 [[#refused]]
 removes the first marker and refuses the second.
 
-**Not yet fixable.** The 8 rules `truthy`, `octal-values`,
-`float-values`, `empty-values`, `key-duplicates`, `key-ordering`,
-`quoted-strings`, and `anchors` are checked (see [[rules]]) but not yet fixed:
-`yamllint --fix` leaves their problems in the file and reports them, and
-`yamllint help <rule>` says how to fix them by hand. They will get fixes in a
-later version, with the same promise: the data stays the same.
+**Key order.** The rule `key-ordering` changes the order of the keys of a
+mapping, which is the one change that `--fix` makes to what a file loads to;
+the order of the keys is not data for a loader. A mapping that cannot be
+sorted without breaking an alias is left alone and reported as refused.
 
 **Good practice.** Commit your files first, run `yamllint --fix --dry-run` to
 see the change, run `yamllint --fix`, and review the diff. Then lint again;

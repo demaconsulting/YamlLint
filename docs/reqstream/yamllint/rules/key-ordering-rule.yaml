@@ -190,3 +190,60 @@ sections:
                   the findings are read.
                 tests:
                   - KeyOrderingRule_Check_NullDocument_ThrowsArgumentNullException
+
+              - id: YamlLint-KeyOrderingRule-FixSort
+                title: >-
+                  The KeyOrderingRule shall give for each key that is out of order a fix whose edits sort the entries of
+                  its mapping by the order of the rule, with the comments, the value, and the line terminator of each
+                  entry kept with it, and with the blank lines kept in place.
+                justification: |
+                  Sorting is what the rule asks for, and an entry that loses its comment or its value would change what
+                  the file says.
+                tests:
+                  - KeyOrderingRule_Analyze_TwoFindingsInOneMapping_ShareTheEditsThatSortIt
+                  - KeyOrderingRule_Fix_UnorderedKeys_AreSortedWithTheirComments
+
+              - id: YamlLint-KeyOrderingRule-FixIgnoredKeys
+                title: >-
+                  The KeyOrderingRule shall keep an ignored key, and a key that the rule does not check, in its
+                  position while it sorts the other keys.
+                justification: |
+                  The rule never compares such a key, so moving it would not follow the rule.
+                tests:
+                  - KeyOrderingRule_Fix_IgnoredKeys_KeepTheirPlace
+
+              - id: YamlLint-KeyOrderingRule-FixAliasOrder
+                title: >-
+                  The KeyOrderingRule shall leave to the engine the refusal of a sort that puts an alias before its
+                  anchor.
+                justification: |
+                  An alias before its anchor is not valid YAML, so the sort has to be refused and reported.
+                tests:
+                  - KeyOrderingRule_Fix_AliasWouldComeBeforeItsAnchor_IsRefused
+
+              - id: YamlLint-KeyOrderingRule-FixSyntaxError
+                title: >-
+                  The KeyOrderingRule shall leave a document with a syntax error unchanged.
+                justification: |
+                  Entries of a mapping that is not complete cannot be moved safely.
+                tests:
+                  - KeyOrderingRule_Fix_SyntaxError_LeavesTheTextUnchanged
+
+              - id: YamlLint-KeyOrderingRule-FixRelaxation
+                title: >-
+                  The KeyOrderingRule shall state its fixability as partial, in the layout phase, with the relaxation of
+                  the key order.
+                justification: |
+                  The order of the keys is the one difference in the data that the fix makes on purpose, and the engine
+                  has to know that to check the rest of the data.
+                tests:
+                  - KeyOrderingRule_Analyze_Contract_PartialFixabilityLayoutPhaseAndKeyOrderRelaxation
+
+              - id: YamlLint-KeyOrderingRule-FixNullArguments
+                title: >-
+                  The KeyOrderingRule shall throw an argument null exception when the document or the context given to
+                  its analysis is null, when it is called.
+                justification: |
+                  A missing value is a programming error of the caller, and it must show at the call.
+                tests:
+                  - KeyOrderingRule_Analyze_Contract_PartialFixabilityLayoutPhaseAndKeyOrderRelaxation

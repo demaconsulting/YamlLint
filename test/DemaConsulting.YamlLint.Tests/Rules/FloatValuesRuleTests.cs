@@ -651,7 +651,7 @@ public class FloatValuesRuleTests
 
         // Act and assert: both calls throw without enumerating the result
         Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Check(null!)).ParamName);
-        Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!)).ParamName);
+        Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.FindValues(null!)).ParamName);
     }
 
     /// <summary>
@@ -687,7 +687,7 @@ public class FloatValuesRuleTests
 
         // Act: analyze with the options for the numeral and the exponent on
         var findings = CreateRule("require-numeral-before-decimal", "forbid-scientific-notation")
-            .Analyze(SourceDocument.Create(text)).ToList();
+            .FindValues(SourceDocument.Create(text)).ToList();
 
         // Assert: every finding carries the span of the number and the same replacement
         Assert.NotEmpty(findings);
@@ -708,7 +708,7 @@ public class FloatValuesRuleTests
         // Arrange: a document with one number
 
         // Act: analyze with one option on
-        var findings = CreateRule(option).Analyze(SourceDocument.Create(Yaml.Lines("a: " + value))).ToList();
+        var findings = CreateRule(option).FindValues(SourceDocument.Create(Yaml.Lines("a: " + value))).ToList();
 
         // Assert: the replacement changes only what that option forbids
         Assert.Equal(replacement, Assert.Single(findings).Edit!.Value.Replacement);
@@ -730,7 +730,7 @@ public class FloatValuesRuleTests
         var text = Yaml.Lines("a: " + value);
 
         // Act: analyze with every option on
-        var findings = CreateRule(OptionNames).Analyze(SourceDocument.Create(text)).ToList();
+        var findings = CreateRule(OptionNames).FindValues(SourceDocument.Create(text)).ToList();
 
         // Assert: the value is reported without an edit
         Assert.Null(Assert.Single(findings).Edit);
@@ -746,7 +746,7 @@ public class FloatValuesRuleTests
         var text = Yaml.Lines("- 1e1000", "- 1e-1000");
 
         // Act: analyze with the option on
-        var findings = CreateRule("forbid-scientific-notation").Analyze(SourceDocument.Create(text)).ToList();
+        var findings = CreateRule("forbid-scientific-notation").FindValues(SourceDocument.Create(text)).ToList();
 
         // Assert: both are written out in full
         Assert.Equal("1" + new string('0', 1000) + ".0", findings[0].Edit!.Value.Replacement);
@@ -766,7 +766,7 @@ public class FloatValuesRuleTests
         var document = SourceDocument.Create(text);
 
         // Act: analyze, apply the edits, and check the edited text
-        var findings = rule.Analyze(document).ToList();
+        var findings = rule.FindValues(document).ToList();
         var edited = Apply(text, findings.Select(f => f.Edit!.Value).Distinct());
         var remaining = rule.Check(SourceDocument.Create(edited)).ToList();
 
@@ -774,5 +774,108 @@ public class FloatValuesRuleTests
         Assert.Equal(rule.Check(document), findings.Select(f => f.Finding));
         Assert.Equal(6, findings.Count);
         Assert.Empty(remaining);
+    }
+
+    /// <summary>
+    ///     Validates that the fix writes a decimal without a missing zero and a number with an exponent as a plain
+    ///     decimal with the same value, and leaves the data and everything else unchanged.
+    /// </summary>
+    [Theory]
+    [InlineData("a: .5\n", "a: 0.5\n")]
+    [InlineData("a: 1.0e-3\n", "a: 0.001\n")]
+    [InlineData("a: 1.5e+3\n", "a: 1500.0\n")]
+    [InlineData("a: .5e-3\n", "a: 0.0005\n")]
+    [InlineData("a: 12.5E+1\n", "a: 125.0\n")]
+    [InlineData("a: [.5, 1.0e-1]\n", "a: [0.5, 0.1]\n")]
+    [InlineData(".5: x\n", "0.5: x\n")]
+    [InlineData("a: .5\r\nb: .25\r\n", "a: 0.5\r\nb: 0.25\r\n")]
+    [InlineData("a: .5\n---\nb: .25\n", "a: 0.5\n---\nb: 0.25\n")]
+    [InlineData("a: 0.5\nb: '.5'\nc: !!str .5\nd: |\n  .5\n# .5\ne: 1.5\n", "a: 0.5\nb: '.5'\nc: !!str .5\nd: |\n  .5\n# .5\ne: 1.5\n")]
+    [InlineData("a: [.5\n", "a: [.5\n")]
+    [InlineData("", "")]
+    public void FloatValuesRule_Fix_Numbers_AreWrittenWithTheirValue(string text, string expected)
+    {
+        // Arrange: numbers with a missing zero and with an exponent, with both options on
+
+        // Act: fix with only this rule enabled
+        var fixedFile = FixSupport.FixOnly(
+            text,
+            "float-values",
+            RuleFixing.Bool("require-numeral-before-decimal", true),
+            RuleFixing.Bool("forbid-scientific-notation", true));
+
+        // Assert: the numbers are replaced, nothing else changed, and nothing was refused
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RefusedFixes);
+    }
+
+    /// <summary>
+    ///     Validates that a number is written out only when the new spelling loads as the same value under YAML
+    ///     1.1, and that a forbidden not-a-number or infinite value has no fix: the problem stays.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 1e3\n", "forbid-scientific-notation")]
+    [InlineData("a: 1.0e3\n", "forbid-scientific-notation")]
+    [InlineData("a: 12e03\n", "forbid-scientific-notation")]
+    [InlineData("a: -2E+05\n", "forbid-scientific-notation")]
+    [InlineData("a: .5e3\n", "require-numeral-before-decimal")]
+    [InlineData("a: -.5\n", "require-numeral-before-decimal")]
+    [InlineData("a: +.25\n", "require-numeral-before-decimal")]
+    [InlineData("a: .nan\n", "forbid-nan")]
+    [InlineData("a: .NaN\n", "forbid-nan")]
+    [InlineData("a: -.inf\n", "forbid-inf")]
+    [InlineData("a: .INF\n", "forbid-inf")]
+    public void FloatValuesRule_Fix_NumberWithoutSafeSpelling_StaysAsAProblem(string text, string option)
+    {
+        // Arrange: a number that YAML 1.1 reads as text or that no other spelling keeps
+
+        // Act: fix with the one option on
+        var fixedFile = FixSupport.FixOnly(text, "float-values", RuleFixing.Bool(option, true));
+
+        // Assert: the text is unchanged and the problem is reported
+        Assert.Equal(text, fixedFile.FixedText);
+        Assert.Single(fixedFile.RemainingProblems);
+        Assert.False(fixedFile.RemainingProblems[0].Fixable);
+    }
+
+    /// <summary>
+    ///     Validates the contract of the rule as a fixable rule: partially fixable, in the content phase, without
+    ///     a relaxation of the data.
+    /// </summary>
+    [Fact]
+    public void FloatValuesRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation()
+    {
+        // Arrange: the rule created with the defaults
+        var rule = RuleFixing.Create(FloatValuesRule.Descriptor);
+
+        // Act and assert: the catalog and the rule agree, and the arguments are validated
+        Assert.Equal(RuleFixability.Partial, RuleCatalog.GetFixability("float-values"));
+        Assert.Equal(FixPhase.Content, rule.Phase);
+        Assert.Equal(DataRelaxation.None, rule.Relaxation);
+        Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!, FixContext.Default)).ParamName);
+        Assert.Equal("context", Assert.Throws<ArgumentNullException>(() => rule.Analyze(SourceDocument.Create("a: 1\n"), null!)).ParamName);
+    }
+
+    /// <summary>
+    ///     Validates that the two findings of one scalar share one edit and that a finding without a safe spelling
+    ///     has none.
+    /// </summary>
+    [Fact]
+    public void FloatValuesRule_Analyze_Findings_ShareOneEditOrHaveNone()
+    {
+        // Arrange: a scalar with both a missing zero and an exponent, and a number that is text under YAML 1.1
+
+        // Act: analyze with both options on
+        var both = RuleFixing.Analyze(
+            FloatValuesRule.Descriptor,
+            "a: .5e-1\nb: 1e3\n",
+            RuleFixing.Bool("require-numeral-before-decimal", true),
+            RuleFixing.Bool("forbid-scientific-notation", true));
+
+        // Assert: the first scalar has two findings with the same edit, the second has one finding and no edit
+        Assert.Equal(3, both.Count);
+        Assert.Equal([TextEdit.Replace(3, 8, "0.05")], both[0].Edits);
+        Assert.Equal(both[0].Edits, both[1].Edits);
+        Assert.False(both[2].IsFixable);
     }
 }

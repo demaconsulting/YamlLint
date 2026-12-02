@@ -40,8 +40,15 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         synchronous and cannot be canceled. <see cref="FindViolations"/> gives a fixer the entries that are
 ///         out of order with their mappings.
 ///     </para>
+///     <para>
+///         The fix sorts the entries of a mapping whose keys are out of order, by the same comparison. An entry keeps
+///         its leading comments, its value, and the comments in them; blank lines and detached comments stay where
+///         they are. Entries that the rule does not check (keys that have an anchor or a tag, aliases, collections,
+///         and ignored keys) keep their position. The fix declares the relaxation of the key order. Nested mappings
+///         are sorted in the passes after the mapping that contains them.
+///     </para>
 /// </remarks>
-internal sealed class KeyOrderingRule : ILintRule
+internal sealed class KeyOrderingRule : IFixableRule
 {
     /// <summary>
     ///     The patterns of the keys that are left out of the check.
@@ -66,10 +73,16 @@ internal sealed class KeyOrderingRule : ILintRule
         var reader = new OptionReader(options, "ignored-keys");
         var ignored = reader.ReadPatterns("ignored-keys");
         return RuleCreation.FromReader(reader, () => new KeyOrderingRule(ignored));
-    });
+    }, RuleFixability.Partial);
 
     /// <inheritdoc/>
     public string Id => "key-ordering";
+
+    /// <inheritdoc/>
+    public FixPhase Phase => FixPhase.Layout;
+
+    /// <inheritdoc/>
+    public DataRelaxation Relaxation => DataRelaxation.KeyOrder;
 
     /// <summary>
     ///     Compares two keys by Unicode code point.
@@ -108,12 +121,68 @@ internal sealed class KeyOrderingRule : ILintRule
     {
         // Validate eagerly: an iterator method would only throw when the sequence is first enumerated
         ArgumentNullException.ThrowIfNull(document);
+        return FindFixes(document).Select(fix => fix.Finding);
+    }
+
+    /// <inheritdoc/>
+    public IEnumerable<RuleFix> Analyze(SourceDocument document, FixContext context)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(context);
+        return FindFixes(document);
+    }
+
+    /// <summary>
+    ///     Finds the entries that are out of order, each with the edits that sort its mapping.
+    /// </summary>
+    /// <param name="document">The document to check.</param>
+    /// <returns>The fixes in the order of the text; the fixes of one mapping have the same edits.</returns>
+    private List<RuleFix> FindFixes(SourceDocument document)
+    {
         var stream = document.Tokens;
-        return FindViolations(stream).Select(violation =>
+        var sorting = new Dictionary<MappingKeys, IReadOnlyList<TextEdit>>(ReferenceEqualityComparer.Instance);
+        var fixes = new List<RuleFix>();
+        foreach (var violation in FindViolations(stream))
         {
+            if (!sorting.TryGetValue(violation.Mapping, out var edits))
+            {
+                edits = Sort(document, violation.Mapping);
+                sorting[violation.Mapping] = edits;
+            }
+
             var start = stream.Tokens[violation.Entry.ScalarTokenIndex].Start;
-            return new RuleFinding(start.Line, start.Column, $"wrong ordering of key \"{violation.Entry.Key}\" in mapping");
-        });
+            var finding = new RuleFinding(start.Line, start.Column, $"wrong ordering of key \"{violation.Entry.Key}\" in mapping");
+            fixes.Add(new RuleFix(finding, edits));
+        }
+
+        return fixes;
+    }
+
+    /// <summary>
+    ///     Builds the edits that sort the entries of a mapping.
+    /// </summary>
+    /// <param name="document">The document.</param>
+    /// <param name="mapping">The mapping.</param>
+    /// <returns>The edits; none when the entries cannot be moved safely.</returns>
+    private IReadOnlyList<TextEdit> Sort(SourceDocument document, MappingKeys mapping)
+    {
+        var layout = MappingEntryLayout.Read(document, mapping);
+        if (layout is null)
+        {
+            return [];
+        }
+
+        // The entries that are checked take the places of the checked entries in sorted order; the others stay
+        var entries = mapping.Entries;
+        var places = Enumerable.Range(0, entries.Count).Where(i => entries[i].Key is not null && !IsIgnored(entries[i].Key!)).ToList();
+        var sorted = places.OrderBy(i => entries[i].Key!, Comparer<string>.Create(Compare)).ToList();
+        var order = Enumerable.Range(0, entries.Count).ToArray();
+        for (var i = 0; i < places.Count; i++)
+        {
+            order[places[i]] = sorted[i];
+        }
+
+        return MappingEntryLayout.Reorder(layout, order);
     }
 
     /// <summary>

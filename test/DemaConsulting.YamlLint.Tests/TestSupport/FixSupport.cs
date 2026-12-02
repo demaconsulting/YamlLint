@@ -57,12 +57,25 @@ internal static class FixSupport
         FixChecked(text, Only(ruleId, options));
 
     /// <summary>
+    ///     Fixes a text with settings in which only one rule is enabled, like <see cref="FixOnly"/>, for a rule that
+    ///     rewrites the data on purpose in a way that a loader does not notice.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="relaxation">The difference in the data that the rule declares.</param>
+    /// <param name="ruleId">The rule to enable.</param>
+    /// <param name="options">The options of the rule.</param>
+    /// <returns>The fixed file, after the shared checks passed.</returns>
+    public static FixedFile FixOnlyRelaxed(string text, DataRelaxation relaxation, string ruleId, params (string Name, OptionValue Value)[] options) =>
+        FixChecked(text, Only(ruleId, options), relaxation);
+
+    /// <summary>
     ///     Fixes a text and checks that the data is unchanged and that fixing again changes nothing.
     /// </summary>
     /// <param name="text">The text.</param>
     /// <param name="settings">The settings.</param>
+    /// <param name="relaxation">The difference in the data that is allowed.</param>
     /// <returns>The fixed file, after the shared checks passed.</returns>
-    public static FixedFile FixChecked(string text, YamlLintSettings settings)
+    public static FixedFile FixChecked(string text, YamlLintSettings settings, DataRelaxation relaxation = DataRelaxation.None)
     {
         var fixedFile = YamlFixer.FixText(text, "a.yaml", settings);
 
@@ -72,7 +85,7 @@ internal static class FixSupport
         {
             var after = DataSnapshot.TryRead(fixedFile.FixedText);
             Assert.NotNull(after);
-            Assert.True(before.IsEquivalentTo(after, DataRelaxation.None), "The fix changed the loaded data.");
+            Assert.True(before.IsEquivalentTo(after, relaxation), "The fix changed the loaded data.");
         }
 
         // Fixing the fixed text again is a no-op

@@ -30,6 +30,7 @@ package YamlLint_RulesSubsystem {
     public import YamlLint_FloatValuesRule::*;
     public import YamlLint_EmptyValuesRule::*;
     public import YamlLint_MappingKeyReader::*;
+    public import YamlLint_MappingEntryLayout::*;
     public import YamlLint_ScalarQuoting::*;
     public import YamlLint_AnchorsRule::*;
     public import YamlLint_KeyDuplicatesRule::*;
@@ -78,6 +79,7 @@ package YamlLint_RulesSubsystem {
         part floatValuesRule : FloatValuesRule;
         part emptyValuesRule : EmptyValuesRule;
         part mappingKeyReader : MappingKeyReader;
+        part mappingEntryLayout : MappingEntryLayout;
         part scalarQuoting : ScalarQuoting;
         part anchorsRule : AnchorsRule;
         part keyDuplicatesRule : KeyDuplicatesRule;

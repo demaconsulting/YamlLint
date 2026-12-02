@@ -59,18 +59,23 @@ sections:
 
               - id: YamlLint-DataSnapshot-Tags
                 title: >-
-                  The DataSnapshot shall treat a node whose tag changed as different data.
+                  The DataSnapshot shall treat a node whose tag changed as different data, except that a tag of the
+                  core schema that states what the scalar already is (a string, or a boolean, integer, float, or null
+                  that its spelling resolves to) is the same data as the plain spelling.
                 justification: |
-                  A tag decides how a loader builds the value.
+                  A tag decides how a loader builds the value, and a fix that writes a boolean with its tag keeps the
+                  value.
                 tests:
                   - DataSnapshot_IsEquivalentTo_TagChanged_ReturnsFalse
                   - DataSnapshot_IsEquivalentTo_SameTag_ReturnsTrue
+                  - DataSnapshot_IsEquivalentTo_CoreTagThatStatesTheType_ReturnsTrue
+                  - DataSnapshot_IsEquivalentTo_CoreTagThatChangesTheType_ReturnsFalse
 
               - id: YamlLint-DataSnapshot-Anchors
                 title: >-
                   The DataSnapshot shall treat anchors and aliases as the same data when the anchors are renamed
-                  together with their aliases, and as different data when an alias refers to another node or is
-                  replaced by a copy.
+                  together with their aliases or when other entries move, and as different data when an alias refers to
+                  another node, to nothing, or is replaced by a copy.
                 justification: |
                   The name of an anchor is not data, but what an alias refers to is.
                 tests:
@@ -79,6 +84,8 @@ sections:
                   - DataSnapshot_IsEquivalentTo_AnchorsDoNotCrossDocuments_ReturnsTrue
                   - DataSnapshot_IsEquivalentTo_AliasReplacedByCopy_ReturnsFalse
                   - DataSnapshot_IsEquivalentTo_AliasRetargeted_ReturnsFalse
+                  - DataSnapshot_IsEquivalentTo_EntriesMovedAroundAnAlias_ReturnsTrueWithKeyOrderRelaxation
+                  - DataSnapshot_IsEquivalentTo_AliasMovedBeforeItsAnchor_ReturnsFalse
 
               - id: YamlLint-DataSnapshot-KeyOrder
                 title: >-

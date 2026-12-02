@@ -17,7 +17,8 @@ shorten it. Only lines over the limit change.
 - `GreedyBreaker` and `BreakPoint` (internal): a break point is the range of white space that a line break replaces, in
   indexes of the line text; the breaker is static and stateless.
 - `CommentWrapper` (internal static class): the re-wrap of a comment.
-- `QuotedScalarWriter` (internal static class): the last resort.
+- `QuotedScalarWriter` (internal static class): the last resort, and the writer of a value as a double-quoted or
+  single-quoted scalar on one line, which the fix of `quoted-strings` uses.
 - `ScalarTextFixer` (internal sealed class): created by the line-based rules (`trailing-spaces`, `empty-lines`,
   `new-line-at-end-of-file`) for one document and one analysis. It finds the scalar that spans lines at an offset, and
   turns the edits of a rule for such a scalar into edits that keep its value. It is not safe for concurrent use.
@@ -86,6 +87,12 @@ returns the rewrite of `scalar`, planned once per scalar by `LineWrapPlanner.Pla
 written as a double-quoted scalar after its key, with its header comment behind it, and the line breaks that follow it
 kept; a plain or quoted scalar is rewritten like in the last resort) with the limit of the context, and `appended`
 follows the last edit of the rewrite. The rewrite is empty when the scalar cannot be rewritten.
+
+**QuotedScalarWriter.WriteDouble(value)** and **QuotedScalarWriter.WriteSingle(value)**: Write a value on one line, as a
+double-quoted scalar with every character that cannot stand for itself escaped, or as a single-quoted scalar with each
+single quote doubled. `WriteSingle` returns `null` for a value with a character that a single-quoted scalar cannot hold:
+a tab, a line break, a control character, a character outside the printable set of YAML, or a lone surrogate. A `null`
+value throws `ArgumentNullException`.
 
 #### Error Handling
 

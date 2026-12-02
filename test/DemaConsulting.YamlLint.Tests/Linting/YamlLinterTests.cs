@@ -231,9 +231,13 @@ public class YamlLinterTests
         // Act: lint the text
         var problems = YamlLinter.LintText(text, "a.yaml", settings).Problems;
 
-        // Assert: exactly one problem, of the rule that the text violates, with the level of the settings
+        // Assert: exactly one problem, of the rule that the text violates, with the level of the settings; the problem is
+        // fixable when its rule has a fix for it (not for an undeclared alias or a forbidden not-a-number value)
+        var fixable = RuleCatalog.GetFixability(ruleId) != RuleFixability.None
+            && !message.Contains("undeclared", StringComparison.Ordinal)
+            && !message.Contains("not a number", StringComparison.Ordinal);
         Assert.Equal(
-            [new LintProblem("a.yaml", line, column, Enum.Parse<RuleLevel>(level), ruleId, message, Fixable: RuleCatalog.GetFixability(ruleId) != RuleFixability.None)],
+            [new LintProblem("a.yaml", line, column, Enum.Parse<RuleLevel>(level), ruleId, message, Fixable: fixable)],
             problems);
     }
 

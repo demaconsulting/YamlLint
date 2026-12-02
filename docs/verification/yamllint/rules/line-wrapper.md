@@ -193,3 +193,11 @@ key that is not simple stays a problem, while a long key becomes an explicit key
 `LineLengthRule_Fix_LongKey_BecomesExplicitQuotedKey`,
 `CommentWrapper_Plan_ListItemOfOneLongWord_PutsTheWordOnItsOwnLine`, and
 `LineLengthRule_Fix_CommentListItemThatIsOneLongWord_PutsTheWordOnItsOwnLine`.
+
+**One-line writers**: A value is written on one line as a double-quoted scalar with the characters that cannot stand for
+themselves escaped, or as a single-quoted scalar with the quotes doubled, and the parser reads the value back; a value
+that a single-quoted scalar cannot hold gives none, and a null value is rejected. Tested by
+`QuotedScalarWriter_WriteDouble_Value_IsEscapedAndRoundTrips`,
+`QuotedScalarWriter_WriteSingle_Value_IsQuotedAndRoundTrips`,
+`QuotedScalarWriter_WriteSingle_UnrepresentableValue_ReturnsNull`, and
+`QuotedScalarWriter_WriteOneLine_NullValue_ThrowsArgumentNullException`.

@@ -16,6 +16,9 @@ N/A - standard test environment.
 #### Acceptance Criteria
 
 - All unit tests pass with zero failures.
+- The fix keeps the last entry of a repeated key and removes the entries before it with their comments, leaves keys that
+  load differently and repeated merge keys as problems that are not fixable, and the engine refuses a removal that would
+  break an alias.
 - A key that a block or flow mapping already has is reported at its first character with the message `duplication of key
   "NAME" in mapping`, and every repeat is reported.
 - Keys are compared by their decoded value; keys with an anchor or a tag, aliases, collections, the pairs of a flow
@@ -97,3 +100,21 @@ an invalid one. This scenario is tested by `KeyDuplicatesRule_Create_UnknownAndI
 **KeyDuplicatesRule_Check_NullDocument_ThrowsArgumentNullException**: A null document is rejected when the rule is
 called, not when the findings are read. This scenario is tested by
 `KeyDuplicatesRule_Check_NullDocument_ThrowsArgumentNullException`.
+
+**KeyDuplicatesRule_Fix_RepeatedKeys_KeepTheLastEntry**: In block and flow mappings, nested and in sequences, the
+entries before a repeat are removed with their comments and values, so that the last entry stays, and the data is the
+same up to the removed entries. This scenario is tested by `KeyDuplicatesRule_Fix_RepeatedKeys_KeepTheLastEntry`.
+
+**KeyDuplicatesRule_Fix_KeysThatLoadDifferentlyOrMergeKeys_StayAsProblems**: Keys that a loader reads as different keys
+and repeated merge keys have no fix and stay reported. This scenario is tested by
+`KeyDuplicatesRule_Fix_KeysThatLoadDifferentlyOrMergeKeys_StayAsProblems`.
+
+**KeyDuplicatesRule_Fix_RemovedEntryHasAnAnchorThatIsUsed_IsRefused**: The engine refuses the removal of an entry whose
+anchor an alias uses. This scenario is tested by `KeyDuplicatesRule_Fix_RemovedEntryHasAnAnchorThatIsUsed_IsRefused`.
+
+**KeyDuplicatesRule_Analyze_Repeat_RemovesTheEntryBeforeIt**: A repeat has one edit that deletes the line before it.
+This scenario is tested by `KeyDuplicatesRule_Analyze_Repeat_RemovesTheEntryBeforeIt`.
+
+**KeyDuplicatesRule_Analyze_Contract_PartialFixabilityContentPhaseAndDuplicateKeysRelaxation**: The rule is partially
+fixable, in the content phase, with the relaxation of duplicate keys, and null arguments are rejected. This scenario is
+tested by `KeyDuplicatesRule_Analyze_Contract_PartialFixabilityContentPhaseAndDuplicateKeysRelaxation`.

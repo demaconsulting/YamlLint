@@ -17,14 +17,13 @@ YamlLint is being developed as a .NET equivalent of Python's yamllint and yamlfi
 yamllint-compatible `.yamllint.yaml` configuration, so a project can lint its YAML without installing Python, and
 `yamllint --fix` fixes what it can without changing what the YAML loads to.
 
-**Status**: under active development. This version lints with all 23 of yamllint's rules: the line rules (`line-length`,
-`trailing-spaces`, `new-line-at-end-of-file`, `new-lines`, and `empty-lines`), the rules for document markers, spacing,
-indentation, flow collections, and comments (`document-start`, `document-end`, `colons`, `commas`, `hyphens`,
-`indentation`, `braces`, `brackets`, `comments`, and `comments-indentation`), and the rules for anchors, keys, and
-values (`anchors`, `key-duplicates`, `key-ordering`, `quoted-strings`, `truthy`, `octal-values`, `float-values`, and
-`empty-values`). It also reports YAML that does not parse. The 14 line, spacing, and comment rules that were checked
-first have a fix (`--fix`), and so has `indentation` (partly); the 8 rules for anchors, keys, and values are not yet
-fixable, and `--fix` leaves their problems. More fixes are coming.
+**Status**: under active development. This version lints with all 23 of yamllint's rules: the line rules
+(`line-length`, `trailing-spaces`, `new-line-at-end-of-file`, `new-lines`, and `empty-lines`), the rules for
+document markers, spacing, indentation, flow collections, and comments (`document-start`, `document-end`, `colons`,
+`commas`, `hyphens`, `indentation`, `braces`, `brackets`, `comments`, and `comments-indentation`), and the rules for
+anchors, keys, and values (`anchors`, `key-duplicates`, `key-ordering`, `quoted-strings`, `truthy`, `octal-values`,
+`float-values`, and `empty-values`). It also reports YAML that does not parse. All 23 of them have a fix (`--fix`), some
+partly; YAML that does not parse is never changed. More fixes are coming.
 
 The diagram below shows the workflow: prepare the YAML files and an optional `.yamllint.yaml`, run `yamllint`
 locally, in CI, or from an AI agent, read the problems in one of four formats together with the exit code, and use
@@ -231,8 +230,7 @@ These 23 rules report problems in this version, and each has a help topic (`yaml
 
 In addition, the always-on `syntax` problem reports YAML that cannot be parsed.
 
-The 8 rules `anchors`, `key-duplicates`, `key-ordering`, `quoted-strings`, `truthy`, `octal-values`,
-`float-values`, and `empty-values` are not yet fixable: `yamllint --fix` leaves their problems and reports them.
+Every rule has a fix, some of them partly: see the table below for what stays.
 `yamllint help rules` always shows what the installed version checks and fixes.
 
 The rules read the same YAML tokens as yamllint, with a few known differences, such as files that do not parse,
@@ -259,9 +257,14 @@ disabled, ignored for the file, or switched off by a `# yamllint` directive does
 | `comments`, `comments-indentation` | yes | Missing spaces are added; comments are re-indented |
 | `line-length` | partial | Wraps comments, scalars, and flow collections; see the details below |
 | `indentation` | partial | Lines are re-indented with their blocks; lines of a block scalar that differ in indentation stay |
-| `anchors`, `key-duplicates`, `key-ordering` | no | Not yet fixable; the problems are reported and left |
-| `quoted-strings`, `truthy` | no | Not yet fixable; the problems are reported and left |
-| `octal-values`, `float-values`, `empty-values` | no | Not yet fixable; the problems are reported and left |
+| `truthy` | yes | `yes`, `On`, and `off` become `true`, `true`, and `false` (the first allowed word) |
+| `octal-values` | partial | `010` becomes `8`, `0o10` becomes `'0o10'`; `%YAML 1.2` documents are left |
+| `float-values` | partial | `.5` becomes `0.5`, `1.0e-3` becomes `0.001`; `.nan` and `.inf` are left |
+| `empty-values` | partial | `null` is written after the colon or hyphen; the key of `{key:}` is left |
+| `key-duplicates` | partial | The last entry of a repeated key is kept, earlier ones are removed; merge keys are left |
+| `key-ordering` | partial | Entries are sorted with their comments; only the order of the keys changes |
+| `quoted-strings` | partial | Quotes are added, changed, or removed, keeping the value; some values are left |
+| `anchors` | partial | Repeated anchors are renamed with their aliases, unused ones removed; undeclared aliases stay |
 
 For `line-length`, comments are re-wrapped, scalars are wrapped at spaces, flow collections are split after commas,
 and a value that cannot be wrapped is rewritten as a double-quoted scalar; a long key becomes an explicit key; aliases,

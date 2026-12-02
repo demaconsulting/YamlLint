@@ -42,14 +42,14 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         immutable and safe for concurrent use; it is synchronous and cannot be canceled.
 ///     </para>
 ///     <para>
-///         <see cref="Analyze"/> also gives, for each finding, the span of the scalar and the word that a fix
+///         <see cref="FindValues"/> also gives, for each finding, the span of the scalar and the word that a fix
 ///         writes in its place: the first allowed word with the same meaning, in the order <c>true</c>,
 ///         <c>True</c>, <c>TRUE</c>, <c>yes</c>, <c>Yes</c>, <c>YES</c>, <c>on</c>, <c>On</c>, <c>ON</c> (the
 ///         same for false, no, and off), or the tagged scalar <c>!!bool true</c> (<c>!!bool false</c>) when no
 ///         allowed word has that meaning.
 ///     </para>
 /// </remarks>
-internal sealed class TruthyRule : ILintRule
+internal sealed class TruthyRule : IFixableRule
 {
     /// <summary>
     ///     The words that YAML 1.1 reads as booleans, in the order that yamllint lists them.
@@ -112,17 +112,31 @@ internal sealed class TruthyRule : ILintRule
         var allowed = reader.ReadChoiceList("allowed-values", ["true", "false"], Words11);
         var checkKeys = reader.ReadBoolean("check-keys", true);
         return RuleCreation.FromReader(reader, () => new TruthyRule(allowed, checkKeys));
-    });
+    }, RuleFixability.Full);
 
     /// <inheritdoc/>
     public string Id => "truthy";
+
+    /// <inheritdoc/>
+    public FixPhase Phase => FixPhase.Content;
+
+    /// <inheritdoc/>
+    public DataRelaxation Relaxation => DataRelaxation.None;
+
+    /// <inheritdoc/>
+    public IEnumerable<RuleFix> Analyze(SourceDocument document, FixContext context)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(context);
+        return AnalyzeScalars(document).Select(finding => finding.ToFix());
+    }
 
     /// <inheritdoc/>
     public IEnumerable<RuleFinding> Check(SourceDocument document)
     {
         // Validate eagerly: an iterator method would only throw when the sequence is first enumerated
         ArgumentNullException.ThrowIfNull(document);
-        return Analyze(document).Select(f => f.Finding);
+        return FindValues(document).Select(f => f.Finding);
     }
 
     /// <summary>
@@ -131,7 +145,7 @@ internal sealed class TruthyRule : ILintRule
     /// <param name="document">The document to check. Must not be <see langword="null"/>.</param>
     /// <returns>The findings in document order, each with the span of the scalar and its replacement.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="document"/> is <see langword="null"/>.</exception>
-    public IEnumerable<ValueFinding> Analyze(SourceDocument document)
+    public IEnumerable<ValueFinding> FindValues(SourceDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
         return AnalyzeScalars(document);

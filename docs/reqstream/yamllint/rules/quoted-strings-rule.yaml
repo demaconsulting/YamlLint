@@ -244,3 +244,72 @@ sections:
                   the findings are read.
                 tests:
                   - QuotedStringsRule_Check_NullDocument_ThrowsArgumentNullException
+
+              - id: YamlLint-QuotedStringsRule-FixAddQuotes
+                title: >-
+                  The QuotedStringsRule shall give for a string that must be quoted one fix that writes its value in the
+                  allowed kind of quotes, in single quotes when any kind is allowed, and in double quotes with escapes
+                  when single quotes cannot hold the value and any kind is allowed.
+                justification: |
+                  The fixed file has to load with the same string, and the quotes have to be the ones that the
+                  configuration of the project asks for.
+                tests:
+                  - QuotedStringsRule_Analyze_Finding_ReplacesTheScalar
+                  - QuotedStringsRule_Fix_RequiredQuotes_AreAdded
+
+              - id: YamlLint-QuotedStringsRule-FixChangeQuotes
+                title: >-
+                  The QuotedStringsRule shall give for a string that is quoted with a kind of quotes that is not allowed
+                  one fix that writes the same value in the allowed kind.
+                justification: |
+                  The value has to stay the same, with the quote characters escaped as the new kind needs.
+                tests:
+                  - QuotedStringsRule_Fix_WrongKindOfQuotes_IsReplaced
+
+              - id: YamlLint-QuotedStringsRule-FixRemoveQuotes
+                title: >-
+                  The QuotedStringsRule shall give for a redundantly quoted string one fix that writes the value as a
+                  plain scalar, except where a plain spelling would join the colon after a key or where loaders disagree
+                  on a plain scalar of a flow collection.
+                justification: |
+                  Removing quotes is only safe when the plain scalar loads as the same string for every loader.
+                tests:
+                  - QuotedStringsRule_Fix_RedundantQuotes_AreRemoved
+                  - QuotedStringsRule_Fix_RedundantlyQuotedKey_IsUnquotedWhenSafe
+
+              - id: YamlLint-QuotedStringsRule-FixKeysAndPatterns
+                title: >-
+                  The QuotedStringsRule shall apply its fixes to keys only when the option check-keys is true, and shall
+                  quote the plain strings that match the option extra-required.
+                justification: |
+                  The fix has to follow the same selection of strings as the check.
+                tests:
+                  - QuotedStringsRule_Fix_CheckKeys_AppliesTheFixToKeys
+                  - QuotedStringsRule_Fix_ExtraRequired_QuotesTheMatchingStrings
+
+              - id: YamlLint-QuotedStringsRule-FixNoSafeSpelling
+                title: >-
+                  The QuotedStringsRule shall give no fix for a string whose value the allowed quotes cannot hold, and
+                  for a plain string that loaders read differently in a flow collection.
+                justification: |
+                  Any other spelling would change the value or the data for some loader, so the problem stays reported.
+                tests:
+                  - QuotedStringsRule_Fix_NoSafeSpelling_StaysAsAProblem
+
+              - id: YamlLint-QuotedStringsRule-FixFixability
+                title: >-
+                  The QuotedStringsRule shall state its fixability as partial, in the content phase, without a
+                  relaxation of the data.
+                justification: |
+                  Some of the problems that the rule reports have no fix, and the help of the rule says so.
+                tests:
+                  - QuotedStringsRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation
+
+              - id: YamlLint-QuotedStringsRule-FixNullArguments
+                title: >-
+                  The QuotedStringsRule shall throw an argument null exception when the document or the context given to
+                  its analysis is null, when it is called.
+                justification: |
+                  A missing value is a programming error of the caller, and it must show at the call.
+                tests:
+                  - QuotedStringsRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation

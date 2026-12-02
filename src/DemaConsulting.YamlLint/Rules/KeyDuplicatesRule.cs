@@ -39,8 +39,15 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         synchronous and cannot be canceled. <see cref="FindDuplicates"/> gives a fixer the repeated entries with
 ///         their token spans.
 ///     </para>
+///     <para>
+///         The fix keeps the last of the entries that share a key, as a YAML loader does: it removes the entry
+///         before each repeat, with its leading comments, its value, and the comments in them, and declares the
+///         relaxation of duplicate keys. A repeated merge key has no fix, because every merge key adds its mapping
+///         to the data. Two keys that the rule reports as one key but that a loader reads as different keys
+///         (<c>1</c> and <c>"1"</c>) have no fix either.
+///     </para>
 /// </remarks>
-internal sealed class KeyDuplicatesRule : ILintRule
+internal sealed class KeyDuplicatesRule : IFixableRule
 {
     /// <summary>
     ///     The merge key.
@@ -70,23 +77,100 @@ internal sealed class KeyDuplicatesRule : ILintRule
         var reader = new OptionReader(options, "forbid-duplicated-merge-keys");
         var forbidMergeKeys = reader.ReadBoolean("forbid-duplicated-merge-keys", false);
         return RuleCreation.FromReader(reader, () => new KeyDuplicatesRule(forbidMergeKeys));
-    });
+    }, RuleFixability.Partial);
 
     /// <inheritdoc/>
     public string Id => "key-duplicates";
+
+    /// <inheritdoc/>
+    public FixPhase Phase => FixPhase.Content;
+
+    /// <inheritdoc/>
+    public DataRelaxation Relaxation => DataRelaxation.DuplicateKeys;
 
     /// <inheritdoc/>
     public IEnumerable<RuleFinding> Check(SourceDocument document)
     {
         // Validate eagerly: an iterator method would only throw when the sequence is first enumerated
         ArgumentNullException.ThrowIfNull(document);
-        var stream = document.Tokens;
-        return FindDuplicates(stream).Select(duplicate =>
-        {
-            var start = stream.Tokens[duplicate.Duplicate.ScalarTokenIndex].Start;
-            return new RuleFinding(start.Line, start.Column, $"duplication of key \"{duplicate.Key}\" in mapping");
-        });
+        return FindFixes(document).Select(fix => fix.Finding);
     }
+
+    /// <inheritdoc/>
+    public IEnumerable<RuleFix> Analyze(SourceDocument document, FixContext context)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(context);
+        return FindFixes(document);
+    }
+
+    /// <summary>
+    ///     Finds the entries that repeat a key of their mapping, each with the edit that removes the entry before it.
+    /// </summary>
+    /// <param name="document">The document to check.</param>
+    /// <returns>The fixes in the order of the text.</returns>
+    private List<RuleFix> FindFixes(SourceDocument document)
+    {
+        var stream = document.Tokens;
+        var found = new List<(int Token, RuleFix Fix)>();
+        foreach (var mapping in MappingKeyReader.Read(stream))
+        {
+            var latest = new Dictionary<string, int>(StringComparer.Ordinal);
+            MappingLayout? layout = null;
+            var layoutRead = false;
+            for (var i = 0; i < mapping.Entries.Count; i++)
+            {
+                var entry = mapping.Entries[i];
+                if (entry.Key is null)
+                {
+                    continue;
+                }
+
+                if (latest.TryGetValue(entry.Key, out var before) && (entry.Key != MergeKey || _forbidMergeKeys))
+                {
+                    var start = stream.Tokens[entry.ScalarTokenIndex].Start;
+                    var finding = new RuleFinding(start.Line, start.Column, $"duplication of key \"{entry.Key}\" in mapping");
+                    if (!layoutRead)
+                    {
+                        layout = MappingEntryLayout.Read(document, mapping);
+                        layoutRead = true;
+                    }
+
+                    var edit = layout is not null && SameKey(stream, mapping.Entries[before], entry)
+                        ? MappingEntryLayout.Remove(layout, before)
+                        : null;
+                    found.Add((entry.ScalarTokenIndex, edit is { } e ? RuleFix.Of(finding, e) : RuleFix.Unfixable(finding)));
+                }
+
+                latest[entry.Key] = i;
+            }
+        }
+
+        // The mappings are listed outer before inner, so put the findings in the order of the text
+        return [.. found.OrderBy(f => f.Token).Select(f => f.Fix)];
+    }
+
+    /// <summary>
+    ///     Determines whether a loader reads the keys of two entries as one key.
+    /// </summary>
+    /// <param name="stream">The token view.</param>
+    /// <param name="first">The first entry.</param>
+    /// <param name="second">The second entry; both have the same decoded key.</param>
+    /// <returns>
+    ///     <see langword="true"/> when the keys are the same under the rules of YAML 1.1: quoted keys are text, and
+    ///     plain keys are text, numbers, or other types by their spelling; the merge key is never the same.
+    /// </returns>
+    private static bool SameKey(TokenStream stream, MappingKeyEntry first, MappingKeyEntry second) =>
+        first.Key != MergeKey
+        && string.Equals(LoadedKey(stream.Tokens[first.ScalarTokenIndex]), LoadedKey(stream.Tokens[second.ScalarTokenIndex]), StringComparison.Ordinal);
+
+    /// <summary>
+    ///     Gets the canonical form of the key that a scalar token loads to.
+    /// </summary>
+    /// <param name="token">The scalar token.</param>
+    /// <returns>The canonical form, which is the same for keys that a loader reads as one key.</returns>
+    private static string LoadedKey(SourceToken token) =>
+        token.ScalarStyle == TokenScalarStyle.Plain ? ScalarResolver.Canonical(token.Value) : "str:" + token.Value;
 
     /// <summary>
     ///     Finds the entries that repeat a key of their mapping, with the spans that a fixer needs.

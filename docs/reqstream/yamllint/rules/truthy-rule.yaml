@@ -230,3 +230,42 @@ sections:
                 tests:
                   - TruthyRule_Analyze_Replacement_IsFirstAllowedWordOfSameMeaning
                   - TruthyRule_Analyze_Yaml12Document_ReplacesOnlyWithTrueFalseSpellings
+
+              - id: YamlLint-TruthyRule-FixWords
+                title: >-
+                  The TruthyRule shall give for each finding one fix that replaces the word with the replacement of its
+                  edit, and no other change to the text.
+                justification: |
+                  The fix has to make the word a canonical boolean while the data, the comments, and everything else
+                  stay as they are.
+                tests:
+                  - TruthyRule_Analyze_Finding_HasTheReplacementOfTheScalarAsItsEdit
+                  - TruthyRule_Fix_Words_AreReplacedByCanonicalBooleans
+
+              - id: YamlLint-TruthyRule-FixOptions
+                title: >-
+                  The TruthyRule shall write in its fix the first word of the option allowed-values that has the meaning
+                  of the word, shall leave the keys of mappings alone when check-keys is false, and shall write the
+                  tagged boolean when no allowed word has the meaning.
+                justification: |
+                  The fix has to produce what the configuration of the project asks for.
+                tests:
+                  - TruthyRule_Fix_Options_AreHonored
+
+              - id: YamlLint-TruthyRule-FixFixability
+                title: >-
+                  The TruthyRule shall state its fixability as full, in the content phase, without a relaxation of the
+                  data.
+                justification: |
+                  Every problem that the rule reports has a fix, and the help of the rule says so.
+                tests:
+                  - TruthyRule_Analyze_Contract_FullFixabilityContentPhaseAndNoRelaxation
+
+              - id: YamlLint-TruthyRule-FixNullArguments
+                title: >-
+                  The TruthyRule shall throw an argument null exception when the document or the context given to its
+                  analysis is null, when it is called.
+                justification: |
+                  A missing value is a programming error of the caller, and it must show at the call.
+                tests:
+                  - TruthyRule_Analyze_Contract_FullFixabilityContentPhaseAndNoRelaxation

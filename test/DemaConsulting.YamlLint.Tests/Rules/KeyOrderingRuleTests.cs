@@ -561,4 +561,130 @@ public class KeyOrderingRuleTests
         // Act and assert: the call throws before the result is enumerated
         Assert.Throws<ArgumentNullException>(() => rule.Check(null!));
     }
+
+    /// <summary>
+    ///     Validates that the fix sorts the entries of a mapping, keeping the comments of each entry with it,
+    ///     leaving blank lines where they are, and that the data is the same up to the order of the keys.
+    /// </summary>
+    [Theory]
+    [InlineData("b: 1\na: 2\n", "a: 2\nb: 1\n")]
+    [InlineData("c: 1\nb: 2\na: 3\n", "a: 3\nb: 2\nc: 1\n")]
+    [InlineData("b: 1\na: 2\nb: 3\n", "a: 2\nb: 1\nb: 3\n")]
+    [InlineData("a: 1\nB: 2\n", "B: 2\na: 1\n")]
+    [InlineData("# about b\nb: 1  # tb\n# about a\na: 2\n", "# about a\na: 2\n# about b\nb: 1  # tb\n")]
+    [InlineData("b: 1\n\na: 2\n", "a: 2\n\nb: 1\n")]
+    [InlineData("b:\n  x: 1\n  y: 2\na: 0\n", "a: 0\nb:\n  x: 1\n  y: 2\n")]
+    [InlineData("b: |\n  text\n  more\na: 0\n", "a: 0\nb: |\n  text\n  more\n")]
+    [InlineData("b:\n  x: 1\n  # trailing\na: 2\n", "a: 2\nb:\n  x: 1\n  # trailing\n")]
+    [InlineData("a:\n  d: 1\n  c: 2\n", "a:\n  c: 2\n  d: 1\n")]
+    [InlineData("b:\n  d: 1\n  c: 2\na: 0\n", "a: 0\nb:\n  c: 2\n  d: 1\n")]
+    [InlineData("b: 1\na: 2", "a: 2\nb: 1")]
+    [InlineData("b: 1\r\na: 2\r\n", "a: 2\r\nb: 1\r\n")]
+    [InlineData("b: 1\na: 2\n---\nd: 1\nc: 2\n", "a: 2\nb: 1\n---\nc: 2\nd: 1\n")]
+    [InlineData("{b: 1, a: 2}\n", "{a: 2, b: 1}\n")]
+    [InlineData("{c: 1, b: 2, a: 3}\n", "{a: 3, b: 2, c: 1}\n")]
+    [InlineData("x: {b: 1, a: [1, 2]}\n", "x: {a: [1, 2], b: 1}\n")]
+    [InlineData("{b: 1,\n a: 2}\n", "{a: 2,\n b: 1}\n")]
+    [InlineData("- b: 1\n  a: 2\n", "- a: 2\n  b: 1\n")]
+    [InlineData("- c: 1\n  b: 2\n  a: 3\n- y: 1\n  x: 2\n", "- a: 3\n  b: 2\n  c: 1\n- x: 2\n  y: 1\n")]
+    [InlineData("a: 1\nb: 2\n", "a: 1\nb: 2\n")]
+    [InlineData("", "")]
+    public void KeyOrderingRule_Fix_UnorderedKeys_AreSortedWithTheirComments(string text, string expected)
+    {
+        // Arrange: mappings with keys out of order, block and flow, nested and in sequences
+
+        // Act: fix with only this rule enabled, allowing the change of the key order
+        var fixedFile = FixSupport.FixOnlyRelaxed(text, DataRelaxation.KeyOrder, "key-ordering");
+
+        // Assert: the expected text and no problem left
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+    }
+
+    /// <summary>
+    ///     Validates that a document with a syntax error is not changed.
+    /// </summary>
+    [Fact]
+    public void KeyOrderingRule_Fix_SyntaxError_LeavesTheTextUnchanged()
+    {
+        // Arrange: keys out of order in a document whose flow sequence is not closed
+        const string text = "b: 1\na: [2\n";
+
+        // Act: fix with only this rule enabled
+        var fixedFile = FixSupport.FixOnlyRelaxed(text, DataRelaxation.KeyOrder, "key-ordering");
+
+        // Assert: unchanged
+        Assert.Equal(text, fixedFile.FixedText);
+    }
+
+    /// <summary>
+    ///     Validates that ignored keys and entries that the rule does not check keep their place while the others
+    ///     are sorted around them.
+    /// </summary>
+    [Fact]
+    public void KeyOrderingRule_Fix_IgnoredKeys_KeepTheirPlace()
+    {
+        // Arrange: an ignored key between two keys that are out of order
+        const string text = "b: 1\nx-z: 2\na: 3\n";
+
+        // Act: fix with the ignored pattern
+        var fixedFile = FixSupport.FixOnlyRelaxed(text, DataRelaxation.KeyOrder, "key-ordering", ("ignored-keys", OptionValue.List(["^x-"])));
+
+        // Assert: the ignored key stays in the middle
+        Assert.Equal("a: 3\nx-z: 2\nb: 1\n", fixedFile.FixedText);
+    }
+
+    /// <summary>
+    ///     Validates that a mapping that cannot be sorted without breaking an alias is left alone and the refusal
+    ///     is reported.
+    /// </summary>
+    [Fact]
+    public void KeyOrderingRule_Fix_AliasWouldComeBeforeItsAnchor_IsRefused()
+    {
+        // Arrange: sorting would put the alias before the anchor
+        const string text = "z: &x 1\na: *x\n";
+
+        // Act: fix
+        var fixedFile = FixSupport.FixOnlyRelaxed(text, DataRelaxation.KeyOrder, "key-ordering");
+
+        // Assert: the text is unchanged and the refusal is reported
+        Assert.Equal(text, fixedFile.FixedText);
+        Assert.NotEmpty(fixedFile.RefusedFixes);
+    }
+
+    /// <summary>
+    ///     Validates the contract of the rule as a fixable rule: partially fixable, in the layout phase, with the
+    ///     relaxation of the key order.
+    /// </summary>
+    [Fact]
+    public void KeyOrderingRule_Analyze_Contract_PartialFixabilityLayoutPhaseAndKeyOrderRelaxation()
+    {
+        // Arrange: the rule created with the defaults
+        var rule = RuleFixing.Create(KeyOrderingRule.Descriptor);
+
+        // Act and assert: the catalog and the rule agree, and the arguments are validated
+        Assert.Equal(RuleFixability.Partial, RuleCatalog.GetFixability("key-ordering"));
+        Assert.Equal(FixPhase.Layout, rule.Phase);
+        Assert.Equal(DataRelaxation.KeyOrder, rule.Relaxation);
+        Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!, FixContext.Default)).ParamName);
+        Assert.Equal("context", Assert.Throws<ArgumentNullException>(() => rule.Analyze(SourceDocument.Create("a: 1\n"), null!)).ParamName);
+    }
+
+    /// <summary>
+    ///     Validates that every finding of a mapping carries the same edits, which sort the whole mapping.
+    /// </summary>
+    [Fact]
+    public void KeyOrderingRule_Analyze_TwoFindingsInOneMapping_ShareTheEditsThatSortIt()
+    {
+        // Arrange: a mapping with two keys out of order
+        const string text = "c: 1\nb: 2\na: 3\n";
+
+        // Act: analyze with the defaults
+        var fixes = RuleFixing.Analyze(KeyOrderingRule.Descriptor, text);
+
+        // Assert: two findings with equal edits that produce the sorted text
+        Assert.Equal(2, fixes.Count);
+        Assert.Equal(fixes[0].Edits, fixes[1].Edits);
+        Assert.Equal("a: 3\nb: 2\nc: 1\n", RuleFixing.Apply(text, [fixes[0]]));
+    }
 }

@@ -21,9 +21,10 @@ a timeout. The rule reads the plain scalars through `PlainScalarScanner`.
 **Descriptor.Create(options)**: Reads the options through an `OptionReader` that knows the four options, each read as a
 boolean. A value of another kind and any other option name are reported together as problems.
 
-**Check(document)**: Validates the argument when it is called and returns the findings of `Analyze` without the edits.
+**Check(document)**: Validates the argument when it is called and returns the findings of `FindValues` without the
+edits.
 
-**Analyze(document)**: Validates the argument and, for each plain scalar of `PlainScalarScanner` that no tag directly
+**FindValues(document)**: Validates the argument and, for each plain scalar of `PlainScalarScanner` that no tag directly
 precedes, in order, reports at the first character of the scalar:
 
 1. `forbidden not a number value "<text>"` when `forbid-nan` is on and the text is `.nan`, `.NaN`, or `.NAN`;
@@ -41,8 +42,15 @@ one digit), the fraction no trailing zeros (at least one digit), and the sign is
 becomes `1000.0`). Otherwise only a zero is put between the sign and the point (`.5e3` becomes `0.5e3`). An exponent
 above 1000 or below -1000, or one that does not fit an integer, has no edit, and neither do the not-a-number and
 infinite values, because no other spelling keeps the value. A YAML 1.1 loader reads some numbers with an exponent as
-text (those without a point, or without a sign in the exponent), so a fix must check that writing them out does not
-change the data of the file.
+text (those without a point, or without a sign in the exponent), and a signed decimal that starts with the point as
+text too.
+
+**Analyze(document, context)**: The fix. `FloatValuesRule` implements `IFixableRule` in the content phase without a
+relaxation, and its descriptor states `RuleFixability.Partial`. Every finding of `FindValues` becomes one `RuleFix`
+with one edit that replaces the scalar, except that the edit is made only when `ScalarResolver` gives the replacement
+the same value as the scalar under YAML 1.1: a number that YAML 1.1 reads as text would become a number, so its
+finding has no fix, and neither have the not-a-number and infinite values. A `null` document or context throws
+`ArgumentNullException` when the method is called.
 
 #### Error Handling
 
@@ -61,4 +69,4 @@ that the scanner settled.
 
 - **RuleCatalog** — lists the descriptor and creates the rule.
 - **DocumentLinter** (linting subsystem) — runs the rule through the catalog.
-- A fix engine — calls `Analyze` on the concrete rule for the edits.
+- A fix engine — calls `Analyze` for the fixes of the findings.

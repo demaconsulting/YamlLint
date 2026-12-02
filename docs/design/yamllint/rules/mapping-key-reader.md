@@ -58,4 +58,4 @@ that the stream allows to check.
 #### Callers
 
 - **KeyDuplicatesRule** and **KeyOrderingRule** — compare the keys of each mapping.
-- A later fix — uses the entries with their token spans to remove or reorder entries.
+- **MappingEntryLayout** — builds the edits that remove or reorder entries from their token spans.

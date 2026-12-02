@@ -523,7 +523,7 @@ public class OctalValuesRuleTests
 
         // Act and assert: both calls throw without enumerating the result
         Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Check(null!)).ParamName);
-        Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!)).ParamName);
+        Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.FindValues(null!)).ParamName);
     }
 
     /// <summary>
@@ -546,7 +546,7 @@ public class OctalValuesRuleTests
         // Arrange: a document with one octal number
 
         // Act: analyze with the defaults
-        var findings = CreateRule().Analyze(SourceDocument.Create(text)).ToList();
+        var findings = CreateRule().FindValues(SourceDocument.Create(text)).ToList();
 
         // Assert: the finding carries the span of the number and its replacement
         Assert.Equal(new ValueEdit(start, end, replacement), Assert.Single(findings).Edit);
@@ -562,7 +562,7 @@ public class OctalValuesRuleTests
         var text = Yaml.Lines("%YAML 1.2", "---", "a: 010", "b: 0o10", "c: 0000");
 
         // Act: analyze with the defaults
-        var findings = CreateRule().Analyze(SourceDocument.Create(text)).ToList();
+        var findings = CreateRule().FindValues(SourceDocument.Create(text)).ToList();
 
         // Assert: the leading zeros of the first form are dropped, and the second form is the decimal value
         Assert.Equal(["10", "8", "0"], findings.Select(f => f.Edit!.Value.Replacement));
@@ -581,7 +581,7 @@ public class OctalValuesRuleTests
         var document = SourceDocument.Create(text);
 
         // Act: analyze, apply the edits, and check the edited text
-        var findings = rule.Analyze(document).ToList();
+        var findings = rule.FindValues(document).ToList();
         var edited = Apply(text, findings.Select(f => f.Edit!.Value));
         var remaining = rule.Check(SourceDocument.Create(edited)).ToList();
 
@@ -589,5 +589,110 @@ public class OctalValuesRuleTests
         Assert.Equal(rule.Check(document), findings.Select(f => f.Finding));
         Assert.Equal(6, findings.Count);
         Assert.Empty(remaining);
+    }
+
+    /// <summary>
+    ///     Validates that the fix writes an implicit octal number as its decimal value under YAML 1.1 and an
+    ///     explicit one as the text that YAML 1.1 reads, keeping the data and everything else.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 010\n", "a: 8\n")]
+    [InlineData("a: 0755 # mode\n", "a: 493 # mode\n")]
+    [InlineData("a: 00\n", "a: 0\n")]
+    [InlineData("010: x\n", "8: x\n")]
+    [InlineData("a: [010, 0o10]\n", "a: [8, '0o10']\n")]
+    [InlineData("- 017\n- 0o17\n", "- 15\n- '0o17'\n")]
+    [InlineData("a: 010\r\nb: 011\r\n", "a: 8\r\nb: 9\r\n")]
+    [InlineData("a: 010\n---\nb: 020\n", "a: 8\n---\nb: 16\n")]
+    [InlineData("a: 010", "a: 8")]
+    [InlineData("a: 0.5\nb: 018\nc: \"010\"\nd: !!str 010\ne: 0x10\nf: -010\ng: 1_0\nh: 10\n", "a: 0.5\nb: 018\nc: \"010\"\nd: !!str 010\ne: 0x10\nf: -010\ng: 1_0\nh: 10\n")]
+    [InlineData("a: 010\nb: |\n  010\n# 010\n", "a: 8\nb: |\n  010\n# 010\n")]
+    [InlineData("a: [010\n", "a: [010\n")]
+    [InlineData("", "")]
+    public void OctalValuesRule_Fix_Numbers_AreWrittenWithTheirValue(string text, string expected)
+    {
+        // Arrange: implicit and explicit octal numbers in values, keys, flow collections, and several documents
+
+        // Act: fix with only this rule enabled
+        var fixedFile = FixSupport.FixOnly(text, "octal-values");
+
+        // Assert: the numbers are replaced, nothing else changed, and nothing was refused
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RefusedFixes);
+    }
+
+    /// <summary>
+    ///     Validates that each option switches off the fix of its form.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 010\nb: 0o10\n", false, true, "a: 010\nb: '0o10'\n")]
+    [InlineData("a: 010\nb: 0o10\n", true, false, "a: 8\nb: 0o10\n")]
+    [InlineData("a: 010\nb: 0o10\n", false, false, "a: 010\nb: 0o10\n")]
+    public void OctalValuesRule_Fix_Options_AreHonored(string text, bool forbidImplicit, bool forbidExplicit, string expected)
+    {
+        // Arrange: one number of each form
+
+        // Act: fix with the options
+        var fixedFile = FixSupport.FixOnly(
+            text,
+            "octal-values",
+            RuleFixing.Bool("forbid-implicit-octal", forbidImplicit),
+            RuleFixing.Bool("forbid-explicit-octal", forbidExplicit));
+
+        // Assert: only the forbidden form is replaced
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+    }
+
+    /// <summary>
+    ///     Validates that a number in a document that declares YAML 1.2 is reported but not fixed, because its
+    ///     value there is not the value that the data check compares.
+    /// </summary>
+    [Theory]
+    [InlineData("%YAML 1.2\n---\na: 010\n")]
+    [InlineData("%YAML 1.2\n---\na: 0o10\n")]
+    public void OctalValuesRule_Fix_Yaml12Document_StaysAsAProblem(string text)
+    {
+        // Arrange: a document that declares YAML 1.2
+
+        // Act: fix with only this rule enabled
+        var fixedFile = FixSupport.FixOnly(text, "octal-values");
+
+        // Assert: the text is unchanged and the problem is not fixable
+        Assert.Equal(text, fixedFile.FixedText);
+        var problem = Assert.Single(fixedFile.RemainingProblems);
+        Assert.False(problem.Fixable);
+    }
+
+    /// <summary>
+    ///     Validates the contract of the rule as a fixable rule.
+    /// </summary>
+    [Fact]
+    public void OctalValuesRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation()
+    {
+        // Arrange: the rule created with the defaults
+        var rule = RuleFixing.Create(OctalValuesRule.Descriptor);
+
+        // Act and assert: the catalog and the rule agree, and the arguments are validated
+        Assert.Equal(RuleFixability.Partial, RuleCatalog.GetFixability("octal-values"));
+        Assert.Equal(FixPhase.Content, rule.Phase);
+        Assert.Equal(DataRelaxation.None, rule.Relaxation);
+        Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!, FixContext.Default)).ParamName);
+        Assert.Equal("context", Assert.Throws<ArgumentNullException>(() => rule.Analyze(SourceDocument.Create("a: 1\n"), null!)).ParamName);
+    }
+
+    /// <summary>
+    ///     Validates that the fix of a finding replaces exactly the scalar.
+    /// </summary>
+    [Fact]
+    public void OctalValuesRule_Analyze_Finding_HasTheReplacementOfTheScalarAsItsEdit()
+    {
+        // Arrange: one implicit octal number
+
+        // Act: analyze with the defaults
+        var fix = Assert.Single(RuleFixing.Analyze(OctalValuesRule.Descriptor, "a: 010\n"));
+
+        // Assert: one edit that replaces the number with its value
+        Assert.Equal([TextEdit.Replace(3, 6, "8")], fix.Edits);
     }
 }

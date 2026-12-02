@@ -943,4 +943,207 @@ public class QuotedStringsRuleTests
         // Act and assert: the call throws before the result is enumerated
         Assert.Throws<ArgumentNullException>(() => rule.Check(null!));
     }
+
+    /// <summary>
+    ///     Validates that required quotes are added with the allowed kind, single quotes when any kind is allowed,
+    ///     and that the value stays the same.
+    /// </summary>
+    [Theory]
+    [InlineData("a: b\n", "any", "a: 'b'\n")]
+    [InlineData("a: b\n", "single", "a: 'b'\n")]
+    [InlineData("a: b\n", "double", "a: \"b\"\n")]
+    [InlineData("a: it's\n", "single", "a: 'it''s'\n")]
+    [InlineData("a: it's\n", "double", "a: \"it's\"\n")]
+    [InlineData("a: b # c\n", "single", "a: 'b' # c\n")]
+    [InlineData("a: b c\n", "single", "a: 'b c'\n")]
+    [InlineData("a: b\n  c\n", "single", "a: 'b c'\n")]
+    [InlineData("- b\n- [c, d]\n- {e: f}\n", "single", "- 'b'\n- ['c', 'd']\n- {e: 'f'}\n")]
+    [InlineData("a: b\r\nc: d\r\n", "single", "a: 'b'\r\nc: 'd'\r\n")]
+    [InlineData("a: b\n---\nc: d\n", "single", "a: 'b'\n---\nc: 'd'\n")]
+    [InlineData("a: b", "single", "a: 'b'")]
+    [InlineData("a: 1\nb: true\nc: null\nd: |\n  x\ne: &x y\nf: !!str g\n", "single", "a: 1\nb: true\nc: null\nd: |\n  x\ne: &x y\nf: !!str g\n")]
+    [InlineData("- 'a'\n- \"b\"\n", "consistent", "- 'a'\n- 'b'\n")]
+    [InlineData("- b\n- 'c'\n", "consistent", "- 'b'\n- 'c'\n")]
+    [InlineData("a: [b\n", "single", "a: [b\n")]
+    [InlineData("", "single", "")]
+    public void QuotedStringsRule_Fix_RequiredQuotes_AreAdded(string text, string quoteType, string expected)
+    {
+        // Arrange: strings that are not quoted or quoted with the other kind
+
+        // Act: fix with quotes required
+        var fixedFile = FixSupport.FixOnly(text, "quoted-strings", RuleFixing.Str("quote-type", quoteType));
+
+        // Assert: the quotes are as required, and the data is the same
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RefusedFixes);
+    }
+
+    /// <summary>
+    ///     Validates that a quoted string is rewritten in the allowed kind of quotes with the value unchanged.
+    /// </summary>
+    [Theory]
+    [InlineData("a: \"b\"\n", "single", "a: 'b'\n")]
+    [InlineData("a: 'b'\n", "double", "a: \"b\"\n")]
+    [InlineData("a: \"it's\"\n", "single", "a: 'it''s'\n")]
+    [InlineData("a: 'it''s'\n", "double", "a: \"it's\"\n")]
+    [InlineData("a: 'x\"y'\n", "double", "a: \"x\\\"y\"\n")]
+    [InlineData("a: \"x\\\\y\"\n", "single", "a: 'x\\y'\n")]
+    [InlineData("a: 'x\\y'\n", "double", "a: \"x\\\\y\"\n")]
+    [InlineData("a: \"\"\n", "single", "a: ''\n")]
+    [InlineData("a: \"b\\u00e9\"\n", "single", "a: 'b\u00e9'\n")]
+    [InlineData("a: \"line one\n  line two\"\n", "single", "a: 'line one line two'\n")]
+    [InlineData("- \"a\"\n- 'b'\n- c\n", "double", "- \"a\"\n- \"b\"\n- \"c\"\n")]
+    public void QuotedStringsRule_Fix_WrongKindOfQuotes_IsReplaced(string text, string quoteType, string expected)
+    {
+        // Arrange: quoted strings of the other kind
+
+        // Act: fix with the kind of quotes required
+        var fixedFile = FixSupport.FixOnly(text, "quoted-strings", RuleFixing.Str("quote-type", quoteType));
+
+        // Assert: the kind of quotes is as required, and the value is the same
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+    }
+
+    /// <summary>
+    ///     Validates that redundant quotes are removed and quotes that are needed stay.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 'b'\n", "a: b\n")]
+    [InlineData("a: \"b c\"\n", "a: b c\n")]
+    [InlineData("a: \"b\" # c\n", "a: b # c\n")]
+    [InlineData("- 'a'\n- \"b\"\n", "- a\n- b\n")]
+    [InlineData("a: ['b', \"c\"]\n", "a: [b, c]\n")]
+    [InlineData("a: {b: 'c'}\n", "a: {b: c}\n")]
+    [InlineData("a: 'it''s'\n", "a: it's\n")]
+    [InlineData("a: 'true'\nb: ''\nc: '- x'\nd: 'x: y'\ne: ' x'\nf: '12'\ng: 'a #b'\nh: 'x\\ty'\ni: \"a\\tb\"\n", "a: 'true'\nb: ''\nc: '- x'\nd: 'x: y'\ne: ' x'\nf: '12'\ng: 'a #b'\nh: x\\ty\ni: \"a\\tb\"\n")]
+    [InlineData("a: [',', 'b']\n", "a: [',', b]\n")]
+    [InlineData("a: ['x:y']\n", "a: ['x:y']\n")]
+    [InlineData("a: ['?x']\n", "a: ['?x']\n")]
+    [InlineData("a: 'ends:'\n", "a: 'ends:'\n")]
+    [InlineData("a: 'b'\r\nc: \"d\"\r\n", "a: b\r\nc: d\r\n")]
+    public void QuotedStringsRule_Fix_RedundantQuotes_AreRemoved(string text, string expected)
+    {
+        // Arrange: quoted strings with and without a need for quotes
+
+        // Act: fix with quotes only when needed
+        var fixedFile = FixSupport.FixOnly(text, "quoted-strings", ("required", OptionValue.Text("only-when-needed")));
+
+        // Assert: only the redundant quotes are gone, and the data is the same
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RefusedFixes);
+    }
+
+    /// <summary>
+    ///     Validates that keys are checked and fixed only with <c>check-keys</c>, and that a quoted key that is
+    ///     followed by a colon without a space keeps its quotes.
+    /// </summary>
+    [Theory]
+    [InlineData("a: b\n", false, "a: 'b'\n")]
+    [InlineData("a: b\n", true, "'a': 'b'\n")]
+    [InlineData("{a: b}\n", true, "{'a': 'b'}\n")]
+    public void QuotedStringsRule_Fix_CheckKeys_AppliesTheFixToKeys(string text, bool checkKeys, string expected)
+    {
+        // Arrange: a mapping with a plain key
+
+        // Act: fix with single quotes required
+        var fixedFile = FixSupport.FixOnly(text, "quoted-strings", RuleFixing.Str("quote-type", "single"), RuleFixing.Bool("check-keys", checkKeys));
+
+        // Assert: the key is quoted only when keys are checked
+        Assert.Equal(expected, fixedFile.FixedText);
+    }
+
+    /// <summary>
+    ///     Validates that the keys that are quoted are unquoted when quotes are not needed, except where the colon
+    ///     would join the key.
+    /// </summary>
+    [Theory]
+    [InlineData("'a': 1\n", "a: 1\n")]
+    [InlineData("{'a': 1}\n", "{a: 1}\n")]
+    [InlineData("{'a':1}\n", "{'a':1}\n")]
+    public void QuotedStringsRule_Fix_RedundantlyQuotedKey_IsUnquotedWhenSafe(string text, string expected)
+    {
+        // Arrange: quoted keys
+
+        // Act: fix with quotes only when needed, for keys as well
+        var fixedFile = FixSupport.FixOnly(text, "quoted-strings", ("required", OptionValue.Text("only-when-needed")), RuleFixing.Bool("check-keys", true));
+
+        // Assert: the key is unquoted unless the colon would join it
+        Assert.Equal(expected, fixedFile.FixedText);
+    }
+
+    /// <summary>
+    ///     Validates that strings that match <c>extra-required</c> are quoted, and that those that match
+    ///     <c>extra-allowed</c> keep their quotes.
+    /// </summary>
+    [Theory]
+    [InlineData("a: foobar\nb: baz\n", "a: 'foobar'\nb: baz\n")]
+    public void QuotedStringsRule_Fix_ExtraRequired_QuotesTheMatchingStrings(string text, string expected)
+    {
+        // Arrange: strings of which one matches the pattern
+
+        // Act: fix with quotes optional and one required pattern
+        var fixedFile = FixSupport.FixOnly(text, "quoted-strings", ("required", OptionValue.Boolean(false)), ("extra-required", OptionValue.List(["^foo"])), RuleFixing.Str("quote-type", "single"));
+
+        // Assert: only the matching string is quoted
+        Assert.Equal(expected, fixedFile.FixedText);
+    }
+
+    /// <summary>
+    ///     Validates that a string stays as a problem when the allowed kind of quotes cannot hold its value, or when
+    ///     loaders disagree on its plain spelling.
+    /// </summary>
+    [Theory]
+    [InlineData("a: \"x\\ty\"\n", "single", "true")]
+    [InlineData("a: \"x\\ny\"\n", "single", "true")]
+    [InlineData("a: \"x\\u0001\"\n", "single", "true")]
+    [InlineData("a: [?x]\n", "single", "true")]
+    [InlineData("a: {b: ':c'}\n", "single", "only-when-needed")]
+    [InlineData("a: ['?c']\n", "single", "only-when-needed")]
+    public void QuotedStringsRule_Fix_NoSafeSpelling_StaysAsAProblem(string text, string quoteType, string required)
+    {
+        // Arrange: a string with no safe spelling in the allowed quotes
+
+        // Act: fix with the options
+        var requiredValue = required == "true" ? OptionValue.Boolean(true) : OptionValue.Text(required);
+        var fixedFile = FixSupport.FixOnly(text, "quoted-strings", RuleFixing.Str("quote-type", quoteType), ("required", requiredValue));
+
+        // Assert: the text is unchanged and the problem is reported as not fixable
+        Assert.Equal(text, fixedFile.FixedText);
+        Assert.NotEmpty(fixedFile.RemainingProblems);
+        Assert.All(fixedFile.RemainingProblems, problem => Assert.False(problem.Fixable));
+    }
+
+    /// <summary>
+    ///     Validates the contract of the rule as a fixable rule: partially fixable, in the content phase, without a
+    ///     relaxation of the data.
+    /// </summary>
+    [Fact]
+    public void QuotedStringsRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation()
+    {
+        // Arrange: the rule created with the defaults
+        var rule = RuleFixing.Create(QuotedStringsRule.Descriptor);
+
+        // Act and assert: the catalog and the rule agree, and the arguments are validated
+        Assert.Equal(RuleFixability.Partial, RuleCatalog.GetFixability("quoted-strings"));
+        Assert.Equal(FixPhase.Content, rule.Phase);
+        Assert.Equal(DataRelaxation.None, rule.Relaxation);
+        Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!, FixContext.Default)).ParamName);
+        Assert.Equal("context", Assert.Throws<ArgumentNullException>(() => rule.Analyze(SourceDocument.Create("a: 1\n"), null!)).ParamName);
+    }
+
+    /// <summary>
+    ///     Validates that the fix of a finding replaces exactly the scalar with its new spelling.
+    /// </summary>
+    [Fact]
+    public void QuotedStringsRule_Analyze_Finding_ReplacesTheScalar()
+    {
+        // Arrange: one plain string
+
+        // Act: analyze with the defaults, which require quotes of any kind
+        var fix = Assert.Single(RuleFixing.Analyze(QuotedStringsRule.Descriptor, "a: b\n"));
+
+        // Assert: the plain scalar is replaced with single quotes
+        Assert.Equal([TextEdit.Replace(3, 4, "'b'")], fix.Edits);
+    }
 }

@@ -299,6 +299,12 @@ lines, a long comment, a missing start marker, and a missing final line feed is 
 result lints clean, nothing is refused, and nothing remains. This scenario is tested by
 `YamlLint_Fix_ProblemsOfSeveralRules_AreFixedAndLintClean`.
 
+**YamlLint_Fix_ValueKeyAndQuoteProblems_AreFixedAndLintClean**: A text with a truthy word, an octal number, an empty
+value, a repeated key, repeated anchors with an alias, keys out of order, and an unquoted string is fixed with the
+settings that switch those checks on; the result is the sorted text with canonical values, the later anchor is renamed
+with its alias, the result lints clean, nothing is refused, and nothing remains. This scenario is tested by
+`YamlLint_Fix_ValueKeyAndQuoteProblems_AreFixedAndLintClean`.
+
 **YamlLint_Fix_ValuesAndStructure_AreKeptAsTheyAre**: A document with `yes`, `010`, a quoted `'010'`, an anchor and its
 alias, and a block scalar with a trailing space is fixed; only the spacing changes, and the space inside the block
 scalar remains as a problem that is not fixable. This scenario is tested by

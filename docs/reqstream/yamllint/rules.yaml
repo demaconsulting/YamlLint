@@ -1160,6 +1160,15 @@ sections:
               - YamlLint-CommentsIndentationRule-FixNullArguments
               - YamlLint-IndentationRule-FixNullArguments
               - YamlLint-LineLengthRule-FixNullArguments
+              - YamlLint-TruthyRule-FixNullArguments
+              - YamlLint-OctalValuesRule-FixNullArguments
+              - YamlLint-FloatValuesRule-FixNullArguments
+              - YamlLint-EmptyValuesRule-FixNullArguments
+              - YamlLint-KeyDuplicatesRule-FixNullArguments
+              - YamlLint-KeyOrderingRule-FixNullArguments
+              - YamlLint-QuotedStringsRule-FixNullArguments
+              - YamlLint-AnchorsRule-FixNullArguments
+              - YamlLint-MappingEntryLayout-NullArguments
             tests:
               - RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData
 
@@ -1190,6 +1199,14 @@ sections:
               - YamlLint-CommentsIndentationRule-FixFixability
               - YamlLint-IndentationRule-FixFixability
               - YamlLint-LineLengthRule-FixFixability
+              - YamlLint-TruthyRule-FixFixability
+              - YamlLint-OctalValuesRule-FixFixability
+              - YamlLint-FloatValuesRule-FixFixability
+              - YamlLint-EmptyValuesRule-FixFixability
+              - YamlLint-KeyDuplicatesRule-FixRelaxation
+              - YamlLint-KeyOrderingRule-FixRelaxation
+              - YamlLint-QuotedStringsRule-FixFixability
+              - YamlLint-AnchorsRule-FixFixability
             tests:
               - RulesSubsystem_ImplementedRules_FixabilityMatchesTheContract
 
@@ -1367,4 +1384,79 @@ sections:
               - YamlLint-LineWrapper-ScalarFixKeepsValue
               - YamlLint-LineWrapper-ScalarFixRewrites
             tests:
+              - RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData
+
+          - id: YamlLint-Rules-FixValues
+            title: >-
+              The Rules subsystem shall fix the truthy words, the octal and floating-point numbers, and the empty values
+              that its rules report by writing their canonical spelling, with the value that the file loads to under
+              YAML 1.1 unchanged, and shall leave the findings that have no such spelling as problems.
+            justification: |
+              These are the value problems that yamllint reports on real files, and a spelling that changes the loaded
+              value would be worse than the problem.
+            children:
+              - YamlLint-TruthyRule-FixWords
+              - YamlLint-TruthyRule-FixOptions
+              - YamlLint-OctalValuesRule-FixNumbers
+              - YamlLint-OctalValuesRule-FixOptions
+              - YamlLint-OctalValuesRule-FixYaml12
+              - YamlLint-FloatValuesRule-FixNumbers
+              - YamlLint-FloatValuesRule-FixNoSafeSpelling
+              - YamlLint-EmptyValuesRule-FixNull
+              - YamlLint-EmptyValuesRule-FixOptions
+              - YamlLint-EmptyValuesRule-FixFlowKeyColon
+            tests:
+              - RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData
+              - RulesSubsystem_FixableRulesWithOptions_FixRemovesTheFindingsAndKeepsTheData
+
+          - id: YamlLint-Rules-FixKeys
+            title: >-
+              The Rules subsystem shall fix a repeated key by keeping the last entry, as a loader does, and shall fix
+              keys that are out of order by sorting the entries of their mapping with their comments, each as the one
+              difference in the data that its rule declares.
+            justification: |
+              Repeated and unordered keys are the structural problems that a person otherwise fixes by hand, and moving
+              or removing an entry must not lose a comment or break the layout.
+            children:
+              - YamlLint-KeyDuplicatesRule-FixRemoveEarlier
+              - YamlLint-KeyDuplicatesRule-FixNoSafeFix
+              - YamlLint-KeyDuplicatesRule-FixAnchorUsed
+              - YamlLint-KeyOrderingRule-FixSort
+              - YamlLint-KeyOrderingRule-FixIgnoredKeys
+              - YamlLint-KeyOrderingRule-FixAliasOrder
+              - YamlLint-KeyOrderingRule-FixSyntaxError
+              - YamlLint-MappingEntryLayout-BlockEntries
+              - YamlLint-MappingEntryLayout-Comments
+              - YamlLint-MappingEntryLayout-SharedLine
+              - YamlLint-MappingEntryLayout-FlowEntries
+              - YamlLint-MappingEntryLayout-NoEntries
+              - YamlLint-MappingEntryLayout-ReorderBlock
+              - YamlLint-MappingEntryLayout-ReorderMinimal
+              - YamlLint-MappingEntryLayout-ReorderFlow
+              - YamlLint-MappingEntryLayout-RemoveBlock
+              - YamlLint-MappingEntryLayout-RemoveFlow
+              - YamlLint-MappingEntryLayout-RemoveLast
+            tests:
+              - RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData
+
+          - id: YamlLint-Rules-FixQuotesAndAnchors
+            title: >-
+              The Rules subsystem shall fix the quoting of strings by adding, changing, or removing quotes with the
+              value unchanged, and shall fix duplicated and unused anchors by renaming and removing them, leaving the
+              problems that have no safe spelling.
+            justification: |
+              Quotes and anchors are written by hand and checked by yamllint, and the fix must keep every string and
+              every alias as it was.
+            children:
+              - YamlLint-QuotedStringsRule-FixAddQuotes
+              - YamlLint-QuotedStringsRule-FixChangeQuotes
+              - YamlLint-QuotedStringsRule-FixRemoveQuotes
+              - YamlLint-QuotedStringsRule-FixKeysAndPatterns
+              - YamlLint-QuotedStringsRule-FixNoSafeSpelling
+              - YamlLint-LineWrapper-QuotedWriterOneLine
+              - YamlLint-AnchorsRule-FixRename
+              - YamlLint-AnchorsRule-FixRemoveUnused
+              - YamlLint-AnchorsRule-FixNoSafeFix
+            tests:
+              - RulesSubsystem_FixableRulesWithOptions_FixRemovesTheFindingsAndKeepsTheData
               - RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData

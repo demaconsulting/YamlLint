@@ -168,3 +168,51 @@ sections:
                   the findings are read.
                 tests:
                   - AnchorsRule_Check_NullDocument_ThrowsArgumentNullException
+
+              - id: YamlLint-AnchorsRule-FixRename
+                title: >-
+                  The AnchorsRule shall give for a duplicated anchor one fix that renames the anchor and the aliases
+                  that refer to it to a name that nothing in the text uses.
+                justification: |
+                  Every alias keeps the node that it refers to, so the data stays the same and the anchors are unique.
+                tests:
+                  - AnchorsRule_Analyze_DuplicatedAnchor_RenamesTheAnchorAndItsAliases
+                  - AnchorsRule_Fix_DuplicatedAnchors_AreRenamedWithTheirAliases
+
+              - id: YamlLint-AnchorsRule-FixRemoveUnused
+                title: >-
+                  The AnchorsRule shall give for an unused anchor one fix that removes the anchor with the blanks that
+                  belong to it, and the whole line when the anchor is alone on it.
+                justification: |
+                  An anchor that no alias uses has no meaning for the data, and removing it must not leave stray blanks.
+                tests:
+                  - AnchorsRule_Fix_UnusedAnchors_AreRemoved
+                  - AnchorsRule_Fix_DuplicatedAndUnusedAnchors_EndsWithoutAnchorProblems
+
+              - id: YamlLint-AnchorsRule-FixNoSafeFix
+                title: >-
+                  The AnchorsRule shall give no fix for an alias of an undeclared anchor, for an anchor whose name has a
+                  character other than a letter, a digit, a hyphen, or an underscore, and for an unused anchor on a key
+                  without text.
+                justification: |
+                  No spelling keeps such a document valid, or loaders disagree on where the name ends.
+                tests:
+                  - AnchorsRule_Fix_ProblemWithoutFix_StaysReported
+
+              - id: YamlLint-AnchorsRule-FixFixability
+                title: >-
+                  The AnchorsRule shall state its fixability as partial, in the content phase, without a relaxation of
+                  the data.
+                justification: |
+                  Some of the problems that the rule reports have no fix, and the help of the rule says so.
+                tests:
+                  - AnchorsRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation
+
+              - id: YamlLint-AnchorsRule-FixNullArguments
+                title: >-
+                  The AnchorsRule shall throw an argument null exception when the document or the context given to its
+                  analysis is null, when it is called.
+                justification: |
+                  A missing value is a programming error of the caller, and it must show at the call.
+                tests:
+                  - AnchorsRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation

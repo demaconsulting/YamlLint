@@ -44,18 +44,19 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         immutable and safe for concurrent use; it is synchronous and cannot be canceled.
 ///     </para>
 ///     <para>
-///         <see cref="Analyze"/> also gives, for each finding, the span of the scalar and the text that a fix
+///         <see cref="FindValues"/> also gives, for each finding, the span of the scalar and the text that a fix
 ///         writes in its place. The text is the same for all findings of one scalar and applies every enabled
 ///         option: a missing zero is put before the point (<c>.5</c> becomes <c>0.5</c>), and an exponent is
 ///         written out as a plain decimal with the same value and at least one digit after the point
 ///         (<c>10e-6</c> becomes <c>0.00001</c>, <c>1e3</c> becomes <c>1000.0</c>). A scientific number whose
 ///         exponent is above 1000 or below -1000 is not written out and has no edit. A forbidden NaN or infinite
 ///         value has no edit, because no other spelling keeps the value. YAML 1.1 loaders read some of these
-///         scientific numbers (those without a point, or without a sign in the exponent) as text, so a fix
-///         must check that it does not change the data of the document.
+///         scientific numbers (those without a point, or without a sign in the exponent) and a signed decimal that
+///         starts with the point as text, so the fix is made only when the new spelling loads as the same value
+///         under YAML 1.1; the other findings stay without a fix.
 ///     </para>
 /// </remarks>
-internal sealed partial class FloatValuesRule : ILintRule
+internal sealed partial class FloatValuesRule : IFixableRule
 {
     /// <summary>
     ///     The most digits that the exponent of a written-out number may move the point.
@@ -117,17 +118,41 @@ internal sealed partial class FloatValuesRule : ILintRule
         return RuleCreation.FromReader(
             reader,
             () => new FloatValuesRule(requireNumeral, forbidScientific, forbidNan, forbidInf));
-    });
+    }, RuleFixability.Partial);
 
     /// <inheritdoc/>
     public string Id => "float-values";
+
+    /// <inheritdoc/>
+    public FixPhase Phase => FixPhase.Content;
+
+    /// <inheritdoc/>
+    public DataRelaxation Relaxation => DataRelaxation.None;
+
+    /// <inheritdoc/>
+    public IEnumerable<RuleFix> Analyze(SourceDocument document, FixContext context)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(context);
+
+        // A number is written out only when the new spelling loads as the same value under YAML 1.1: 1e3 is text
+        // there, and 1000.0 is a number
+        return FindValues(document).Select(finding =>
+            finding.Edit is { } edit
+            && !string.Equals(
+                ScalarResolver.Canonical(edit.Replacement),
+                ScalarResolver.Canonical(document.Text[edit.StartIndex..edit.EndIndex]),
+                StringComparison.Ordinal)
+                ? new ValueFinding(finding.Finding, null).ToFix()
+                : finding.ToFix());
+    }
 
     /// <inheritdoc/>
     public IEnumerable<RuleFinding> Check(SourceDocument document)
     {
         // Validate eagerly: an iterator method would only throw when the sequence is first enumerated
         ArgumentNullException.ThrowIfNull(document);
-        return Analyze(document).Select(f => f.Finding);
+        return FindValues(document).Select(f => f.Finding);
     }
 
     /// <summary>
@@ -136,7 +161,7 @@ internal sealed partial class FloatValuesRule : ILintRule
     /// <param name="document">The document to check. Must not be <see langword="null"/>.</param>
     /// <returns>The findings in document order, each with the span of the scalar and its replacement, if any.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="document"/> is <see langword="null"/>.</exception>
-    public IEnumerable<ValueFinding> Analyze(SourceDocument document)
+    public IEnumerable<ValueFinding> FindValues(SourceDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
         return AnalyzeScalars(document);

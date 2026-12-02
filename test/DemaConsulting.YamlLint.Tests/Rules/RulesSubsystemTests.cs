@@ -809,10 +809,10 @@ public class RulesSubsystemTests
         var empty = Assert.IsType<EmptyValuesRule>(RuleCatalog.Create("empty-values", none).Rule);
 
         // Act: apply the edits of each rule to the document
-        var truthyText = ApplyEdits(text, truthy.Analyze(SourceDocument.Create(text)));
-        var octalText = ApplyEdits(text, octal.Analyze(SourceDocument.Create(text)));
-        var floatText = ApplyEdits(text, floats.Analyze(SourceDocument.Create(text)));
-        var emptyText = ApplyEdits(text, empty.Analyze(SourceDocument.Create(text)));
+        var truthyText = ApplyEdits(text, truthy.FindValues(SourceDocument.Create(text)));
+        var octalText = ApplyEdits(text, octal.FindValues(SourceDocument.Create(text)));
+        var floatText = ApplyEdits(text, floats.FindValues(SourceDocument.Create(text)));
+        var emptyText = ApplyEdits(text, empty.FindValues(SourceDocument.Create(text)));
 
         // Assert: each edited text has the canonical form, and no finding of the rule that was fixed
         Assert.Equal(Yaml.Lines("---", "a: true", "b: 010", "c: .5e1", "d:", "e: 0o7", "..."), truthyText);
@@ -1410,10 +1410,40 @@ public class RulesSubsystemTests
     [InlineData("brackets", "a: [  1, 2  ]\n")]
     [InlineData("comments", "a: 1 # c\n#bad\n")]
     [InlineData("comments-indentation", "a: 1\n  # indented\nb: 2\n")]
-    public void RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData(string ruleId, string text)
+    [InlineData("truthy", "a: yes\nb: Off\n")]
+    [InlineData("octal-values", "a: 010\nb: 0o10\n")]
+    [InlineData("empty-values", "a:\nb: {c: }\nd:\n  -\n")]
+    [InlineData("key-duplicates", "a: 1\nb: 2\na: 3\n")]
+    [InlineData("key-ordering", "b: 1\na: 2\n")]
+    [InlineData("quoted-strings", "a: b\nc: \"d\"\n")]
+    public void RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData(string ruleId, string text) =>
+        AssertFixRemovesTheFindingsAndKeepsTheData(ruleId, text, new Dictionary<string, OptionValue>());
+
+    /// <summary>
+    ///     Validates the same for the rules whose findings need an option that the defaults leave off.
+    /// </summary>
+    /// <param name="ruleId">The rule.</param>
+    /// <param name="text">A text that the rule reports and fixes with the option on.</param>
+    /// <param name="option">The boolean option that is switched on.</param>
+    [Theory]
+    [InlineData("float-values", "a: .5\n", "require-numeral-before-decimal")]
+    [InlineData("float-values", "a: 1.5e-3\n", "forbid-scientific-notation")]
+    [InlineData("anchors", "a: &x 1\nb: &x 2\nc: *x\n", "forbid-duplicated-anchors")]
+    [InlineData("anchors", "a: &x 1\nb: 2\n", "forbid-unused-anchors")]
+    public void RulesSubsystem_FixableRulesWithOptions_FixRemovesTheFindingsAndKeepsTheData(string ruleId, string text, string option) =>
+        AssertFixRemovesTheFindingsAndKeepsTheData(ruleId, text, new Dictionary<string, OptionValue> { [option] = OptionValue.Boolean(true) });
+
+    /// <summary>
+    ///     Checks that the fix of a rule created through the catalog has the findings of the rule, edits that remove
+    ///     them, and keeps the data that the text loads to.
+    /// </summary>
+    /// <param name="ruleId">The rule.</param>
+    /// <param name="text">A text that the rule reports and fixes.</param>
+    /// <param name="options">The options of the rule.</param>
+    private static void AssertFixRemovesTheFindingsAndKeepsTheData(string ruleId, string text, Dictionary<string, OptionValue> options)
     {
         // Arrange: the rule created through the catalog and the document that it reports
-        var rule = Assert.IsAssignableFrom<IFixableRule>(RuleCatalog.Create(ruleId, new Dictionary<string, OptionValue>()).Rule);
+        var rule = Assert.IsAssignableFrom<IFixableRule>(RuleCatalog.Create(ruleId, options).Rule);
         var document = SourceDocument.Create(text);
 
         // Act: analyze the document and apply the edits of all fixes

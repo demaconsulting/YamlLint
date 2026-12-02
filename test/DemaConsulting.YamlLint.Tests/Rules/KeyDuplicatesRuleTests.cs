@@ -445,4 +445,114 @@ public class KeyDuplicatesRuleTests
         // Act and assert: the call throws before the result is enumerated
         Assert.Throws<ArgumentNullException>(() => rule.Check(null!));
     }
+
+    /// <summary>
+    ///     Validates that the fix keeps the last of the entries that share a key, removing the entries before it
+    ///     with their comments and values, and that the data is the same as a loader reads it.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 1\na: 2\n", "a: 2\n")]
+    [InlineData("a: 1\nb: 2\na: 3\n", "b: 2\na: 3\n")]
+    [InlineData("a: 1\na: 2\na: 3\n", "a: 3\n")]
+    [InlineData("a: 1\nb: 2\na: 3\nb: 4\n", "a: 3\nb: 4\n")]
+    [InlineData("# one\na: 1  # t1\n# two\na: 2\n", "# two\na: 2\n")]
+    [InlineData("a:\n  x: 1\n  y: 2\nb: 0\na: 3\n", "b: 0\na: 3\n")]
+    [InlineData("a: |\n  text\n  more\nb: 0\na: 3\n", "b: 0\na: 3\n")]
+    [InlineData("a: 1\n\nb: 2\n\na: 3\n", "\nb: 2\n\na: 3\n")]
+    [InlineData("a: 1\na: 2", "a: 2")]
+    [InlineData("a: 1\r\na: 2\r\n", "a: 2\r\n")]
+    [InlineData("\"a\": 1\na: 2\n", "a: 2\n")]
+    [InlineData("a: 1\n---\na: 2\n", "a: 1\n---\na: 2\n")]
+    [InlineData("a: 1\nb:\n  a: 2\n", "a: 1\nb:\n  a: 2\n")]
+    [InlineData("b:\n  c: 1\n  c: 2\n", "b:\n  c: 2\n")]
+    [InlineData("{a: 1, b: 2, a: 3}\n", "{b: 2, a: 3}\n")]
+    [InlineData("{a: 1, a: 2}\n", "{a: 2}\n")]
+    [InlineData("{a: 1, a: 2, a: 3}\n", "{a: 3}\n")]
+    [InlineData("x: {a: 1, a: 2}\ny: {a: 3, a: 4}\n", "x: {a: 2}\ny: {a: 4}\n")]
+    [InlineData("- a: 1\n  a: 2\n", "- a: 2\n")]
+    [InlineData("- a: 1\n  b: 2\n  a: 3\n", "- b: 2\n  a: 3\n")]
+    [InlineData("- a: 1\n  # c\n  a: 2\n", "-   # c\n  a: 2\n")]
+    [InlineData("a: 1\n  # deeper\n# top\na: 2\n", "# top\na: 2\n")]
+    [InlineData("a: [1\na: 2\n", "a: [1\na: 2\n")]
+    [InlineData("", "")]
+    public void KeyDuplicatesRule_Fix_RepeatedKeys_KeepTheLastEntry(string text, string expected)
+    {
+        // Arrange: mappings with repeated keys, block and flow, nested and in sequences
+
+        // Act: fix with only this rule enabled, allowing the removal of earlier entries
+        var fixedFile = FixSupport.FixOnlyRelaxed(text, DataRelaxation.DuplicateKeys, "key-duplicates");
+
+        // Assert: the expected text
+        Assert.Equal(expected, fixedFile.FixedText);
+    }
+
+    /// <summary>
+    ///     Validates that keys that a loader reads as different keys, and merge keys, are reported but not fixed.
+    /// </summary>
+    [Theory]
+    [InlineData("1: x\n\"1\": y\n")]
+    [InlineData("y: &a {p: 1}\nz: &b {q: 2}\nm:\n  <<: *a\n  <<: *b\n")]
+    public void KeyDuplicatesRule_Fix_KeysThatLoadDifferentlyOrMergeKeys_StayAsProblems(string text)
+    {
+        // Arrange: a repeated key that has no safe fix
+
+        // Act: fix with the check of merge keys on
+        var fixedFile = FixSupport.FixOnlyRelaxed(text, DataRelaxation.DuplicateKeys, "key-duplicates", RuleFixing.Bool("forbid-duplicated-merge-keys", true));
+
+        // Assert: the text is unchanged and the problem is not fixable
+        Assert.Equal(text, fixedFile.FixedText);
+        var problem = Assert.Single(fixedFile.RemainingProblems);
+        Assert.False(problem.Fixable);
+    }
+
+    /// <summary>
+    ///     Validates that an entry whose anchor is used later is not removed: the engine refuses the fix because
+    ///     the alias would lose its anchor.
+    /// </summary>
+    [Fact]
+    public void KeyDuplicatesRule_Fix_RemovedEntryHasAnAnchorThatIsUsed_IsRefused()
+    {
+        // Arrange: the first entry declares an anchor that an alias after the repeated key uses
+        const string text = "a: &x 1\na: 2\nb: *x\n";
+
+        // Act: fix
+        var fixedFile = FixSupport.FixOnlyRelaxed(text, DataRelaxation.DuplicateKeys, "key-duplicates");
+
+        // Assert: the text is unchanged and the refusal is reported
+        Assert.Equal(text, fixedFile.FixedText);
+        Assert.Single(fixedFile.RefusedFixes);
+    }
+
+    /// <summary>
+    ///     Validates the contract of the rule as a fixable rule: partially fixable, in the content phase, with the
+    ///     relaxation of duplicate keys.
+    /// </summary>
+    [Fact]
+    public void KeyDuplicatesRule_Analyze_Contract_PartialFixabilityContentPhaseAndDuplicateKeysRelaxation()
+    {
+        // Arrange: the rule created with the defaults
+        var rule = RuleFixing.Create(KeyDuplicatesRule.Descriptor);
+
+        // Act and assert: the catalog and the rule agree, and the arguments are validated
+        Assert.Equal(RuleFixability.Partial, RuleCatalog.GetFixability("key-duplicates"));
+        Assert.Equal(FixPhase.Content, rule.Phase);
+        Assert.Equal(DataRelaxation.DuplicateKeys, rule.Relaxation);
+        Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!, FixContext.Default)).ParamName);
+        Assert.Equal("context", Assert.Throws<ArgumentNullException>(() => rule.Analyze(SourceDocument.Create("a: 1\n"), null!)).ParamName);
+    }
+
+    /// <summary>
+    ///     Validates that the fix of a finding is the removal of the entry before the repeat.
+    /// </summary>
+    [Fact]
+    public void KeyDuplicatesRule_Analyze_Repeat_RemovesTheEntryBeforeIt()
+    {
+        // Arrange: one repeated key
+
+        // Act: analyze with the defaults
+        var fix = Assert.Single(RuleFixing.Analyze(KeyDuplicatesRule.Descriptor, "a: 1\na: 2\n"));
+
+        // Assert: the first line is deleted
+        Assert.Equal([TextEdit.Delete(0, 5)], fix.Edits);
+    }
 }

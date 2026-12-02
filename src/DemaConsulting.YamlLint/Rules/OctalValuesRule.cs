@@ -44,15 +44,16 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         use; it is synchronous and cannot be canceled.
 ///     </para>
 ///     <para>
-///         <see cref="Analyze"/> also gives, for each finding, the span of the scalar and the text that a fix
+///         <see cref="FindValues"/> also gives, for each finding, the span of the scalar and the text that a fix
 ///         writes in its place, which keeps the value that the document has under YAML 1.1: <c>010</c> becomes
 ///         the decimal number <c>8</c>; <c>0o10</c>, which YAML 1.1 reads as text, becomes the single-quoted
 ///         scalar <c>'0o10'</c>. In a document that declares YAML 1.2 with <c>%YAML 1.2</c> the value is the
 ///         one of YAML 1.2: <c>010</c> becomes <c>10</c> (leading zeros removed) and <c>0o10</c> becomes
-///         <c>8</c>.
+///         <c>8</c>. The fix is made only where that value is the value that the document has under YAML 1.1, so a
+///         number in a document that declares YAML 1.2 has no fix.
 ///     </para>
 /// </remarks>
-internal sealed class OctalValuesRule : ILintRule
+internal sealed class OctalValuesRule : IFixableRule
 {
     /// <summary>
     ///     The prefix of an explicit octal number.
@@ -90,17 +91,49 @@ internal sealed class OctalValuesRule : ILintRule
         var forbidImplicit = reader.ReadBoolean("forbid-implicit-octal", true);
         var forbidExplicit = reader.ReadBoolean("forbid-explicit-octal", true);
         return RuleCreation.FromReader(reader, () => new OctalValuesRule(forbidImplicit, forbidExplicit));
-    });
+    }, RuleFixability.Partial);
 
     /// <inheritdoc/>
     public string Id => "octal-values";
+
+    /// <inheritdoc/>
+    public FixPhase Phase => FixPhase.Content;
+
+    /// <inheritdoc/>
+    public DataRelaxation Relaxation => DataRelaxation.None;
+
+    /// <inheritdoc/>
+    public IEnumerable<RuleFix> Analyze(SourceDocument document, FixContext context)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        ArgumentNullException.ThrowIfNull(context);
+
+        // The fix keeps the value that the document has under YAML 1.1, which the data check compares; in a document
+        // that declares YAML 1.2 the number has another value, and no fix keeps it
+        return FindValues(document).Select(finding =>
+            finding.Edit is { } edit
+            && !string.Equals(
+                LoadedValue(edit.Replacement),
+                ScalarResolver.Canonical(document.Text[edit.StartIndex..edit.EndIndex]),
+                StringComparison.Ordinal)
+                ? new ValueFinding(finding.Finding, null).ToFix()
+                : finding.ToFix());
+    }
+
+    /// <summary>
+    ///     Gets the canonical value that a replacement loads to under YAML 1.1.
+    /// </summary>
+    /// <param name="replacement">The replacement: a plain number or a single-quoted text.</param>
+    /// <returns>The canonical form of <see cref="ScalarResolver"/>.</returns>
+    private static string LoadedValue(string replacement) =>
+        replacement.StartsWith('\'') ? "str:" + replacement[1..^1] : ScalarResolver.Canonical(replacement);
 
     /// <inheritdoc/>
     public IEnumerable<RuleFinding> Check(SourceDocument document)
     {
         // Validate eagerly: an iterator method would only throw when the sequence is first enumerated
         ArgumentNullException.ThrowIfNull(document);
-        return Analyze(document).Select(f => f.Finding);
+        return FindValues(document).Select(f => f.Finding);
     }
 
     /// <summary>
@@ -109,7 +142,7 @@ internal sealed class OctalValuesRule : ILintRule
     /// <param name="document">The document to check. Must not be <see langword="null"/>.</param>
     /// <returns>The findings in document order, each with the span of the scalar and its replacement.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="document"/> is <see langword="null"/>.</exception>
-    public IEnumerable<ValueFinding> Analyze(SourceDocument document)
+    public IEnumerable<ValueFinding> FindValues(SourceDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
         return AnalyzeScalars(document);

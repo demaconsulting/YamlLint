@@ -211,3 +211,41 @@ sections:
                   huge exponent would produce an enormous text.
                 tests:
                   - FloatValuesRule_Analyze_NoCanonicalForm_HasNoEdit
+
+              - id: YamlLint-FloatValuesRule-FixNumbers
+                title: >-
+                  The FloatValuesRule shall give for each finding that has an edit one fix that replaces the number
+                  with the replacement of the edit, when the new spelling loads as the same value under YAML 1.1.
+                justification: |
+                  The fixed file has to load with the same data, and a number that YAML 1.1 reads as text must not
+                  become a number.
+                tests:
+                  - FloatValuesRule_Fix_Numbers_AreWrittenWithTheirValue
+                  - FloatValuesRule_Analyze_Findings_ShareOneEditOrHaveNone
+
+              - id: YamlLint-FloatValuesRule-FixNoSafeSpelling
+                title: >-
+                  The FloatValuesRule shall give no fix for a not-a-number or infinite value, and for a number that YAML
+                  1.1 reads as text and that would load as a number in the new spelling.
+                justification: |
+                  No other spelling keeps the value, so the problem must stay reported instead of changing the data.
+                tests:
+                  - FloatValuesRule_Fix_NumberWithoutSafeSpelling_StaysAsAProblem
+
+              - id: YamlLint-FloatValuesRule-FixFixability
+                title: >-
+                  The FloatValuesRule shall state its fixability as partial, in the content phase, without a relaxation
+                  of the data.
+                justification: |
+                  Some of the problems that the rule reports have no fix, and the help of the rule says so.
+                tests:
+                  - FloatValuesRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation
+
+              - id: YamlLint-FloatValuesRule-FixNullArguments
+                title: >-
+                  The FloatValuesRule shall throw an argument null exception when the document or the context given to
+                  its analysis is null, when it is called.
+                justification: |
+                  A missing value is a programming error of the caller, and it must show at the call.
+                tests:
+                  - FloatValuesRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation

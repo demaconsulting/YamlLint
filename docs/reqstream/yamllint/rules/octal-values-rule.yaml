@@ -202,3 +202,50 @@ sections:
                   YAML 1.2 reads 010 as the number 10 and 0o10 as 8, and a fix must keep that value.
                 tests:
                   - OctalValuesRule_Analyze_Yaml12Document_ReplacesWithYaml12Value
+
+              - id: YamlLint-OctalValuesRule-FixNumbers
+                title: >-
+                  The OctalValuesRule shall give for each finding one fix that replaces the number with the value that
+                  the document has under YAML 1.1, which is the decimal number for an implicit octal number and the
+                  single-quoted text for an explicit one, and no other change to the text.
+                justification: |
+                  The fixed file has to load with the same data, and a number that is read as an octal number by some
+                  loaders must stop being ambiguous.
+                tests:
+                  - OctalValuesRule_Analyze_Finding_HasTheReplacementOfTheScalarAsItsEdit
+                  - OctalValuesRule_Fix_Numbers_AreWrittenWithTheirValue
+
+              - id: YamlLint-OctalValuesRule-FixOptions
+                title: >-
+                  The OctalValuesRule shall fix only the form of octal number that its option forbids.
+                justification: |
+                  A form that the project allows has to stay as it is.
+                tests:
+                  - OctalValuesRule_Fix_Options_AreHonored
+
+              - id: YamlLint-OctalValuesRule-FixYaml12
+                title: >-
+                  The OctalValuesRule shall give no fix for a number in a document that is declared as YAML 1.2.
+                justification: |
+                  The value of the number in such a document is not the value that the data check compares, so no
+                  spelling keeps the data.
+                tests:
+                  - OctalValuesRule_Fix_Yaml12Document_StaysAsAProblem
+
+              - id: YamlLint-OctalValuesRule-FixFixability
+                title: >-
+                  The OctalValuesRule shall state its fixability as partial, in the content phase, without a
+                  relaxation of the data.
+                justification: |
+                  Some of the problems that the rule reports have no fix, and the help of the rule says so.
+                tests:
+                  - OctalValuesRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation
+
+              - id: YamlLint-OctalValuesRule-FixNullArguments
+                title: >-
+                  The OctalValuesRule shall throw an argument null exception when the document or the context given to
+                  its analysis is null, when it is called.
+                justification: |
+                  A missing value is a programming error of the caller, and it must show at the call.
+                tests:
+                  - OctalValuesRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation

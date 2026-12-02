@@ -108,10 +108,11 @@ true or false`). Option names are case-sensitive, and an unknown name is an
 error. A configuration with a bad option is rejected with its position, and
 nothing is linted.
 
-**Fixable:** no. `yamllint --fix` does not fix the problems of this rule yet and leaves
-them in the file; fix them by hand. A later version will write a space and the
-word `null` right after the colon or hyphen, which keeps the value and the rest
-of the line, including a comment.
+**Fixable:** partial. `yamllint --fix` writes a space and the word `null` right
+after the colon or hyphen, which keeps the value and the rest of the line,
+including a comment. The empty value of `{key:}` is not fixed, because the
+colon is read as a part of the key; write a space before the closing brace
+first. See [[fixing]].
 
 A file with a syntax error is checked up to the error. The rule does not see
 text that the YAML scanner could not read; fix the syntax problem first (see
@@ -141,7 +142,7 @@ items:
 point: {x: 1, y: null}
 ```
 
-**How to fix.**
+**How to fix.** Run `yamllint --fix` for what the Fixable line above covers. To fix it by hand:
 
 1. If the value is meant to be empty, write `null` (or `~`).
 2. If the value is on the next lines, indent it more than the key.
