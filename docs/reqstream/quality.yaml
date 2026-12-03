@@ -52,6 +52,7 @@ sections:
         children:
           - YamlLint-OTS-SarifMark
           - YamlLint-OTS-SonarMark
+          - YamlLint-OTS-SonarScanner-Analysis
 
       - id: Quality-StaticAnalysisGate
         title: The repository shall fail a build when its static analysis reports an issue.
@@ -147,3 +148,38 @@ sections:
           with it.
         children:
           - YamlLint-OTS-SysML2Tools-Render
+      - id: Quality-DocumentDiagrams
+        title: The repository shall draw the diagrams written in its Markdown documents into the generated documents.
+        tags: [quality]
+        justification: |
+          The design documents explain structure and flow with diagrams written as text, and a document that lost its
+          diagrams would mislead reviewers.
+        children:
+          - YamlLint-OTS-CanvasNet-PandocFilter
+
+      - id: Quality-SpellCheck
+        title: The repository shall fail a build when a checked file contains a misspelled word.
+        tags: [quality]
+        justification: |
+          Spelling errors in documentation, configuration, and source reduce the credibility of the compliance
+          documents and make text harder to search.
+        children:
+          - YamlLint-OTS-TextLint-SpellCheck
+
+      - id: Quality-MarkdownLint
+        title: The repository shall fail a build when a Markdown file violates its formatting rules.
+        tags: [quality]
+        justification: |
+          The Markdown files are compiled into the release documents, so they must keep a consistent structure. CI
+          only lints and fails on findings; it never changes files.
+        children:
+          - YamlLint-OTS-LintMark-Lint
+
+      - id: Quality-MarkdownFix
+        title: The repository shall let developers repair fixable Markdown formatting problems locally.
+        tags: [quality]
+        justification: |
+          Repairing formatting automatically with fix.ps1 before review leaves only the problems that need a human
+          decision for the lint gate. Fixing is a local step; CI does not fix files.
+        children:
+          - YamlLint-OTS-LintMark-Fix

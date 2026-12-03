@@ -1248,6 +1248,13 @@ reviews:
       - "docs/design/ots/tools/buildmark.md"
       - "docs/verification/ots/tools/buildmark.md"
 
+  - id: OTS-CanvasNet
+    title: Review that CanvasNet Provides Required Functionality
+    paths:
+      - "docs/reqstream/ots/tools/canvasnet.yaml"
+      - "docs/design/ots/tools/canvasnet.md"
+      - "docs/verification/ots/tools/canvasnet.md"
+
   - id: OTS-FileAssert
     title: Review that FileAssert Provides Required Functionality
     paths:
@@ -1261,6 +1268,13 @@ reviews:
       - "docs/reqstream/ots/help-cards.yaml"
       - "docs/design/ots/help-cards.md"
       - "docs/verification/ots/help-cards.md"
+
+  - id: OTS-LintMark
+    title: Review that LintMark Provides Required Functionality
+    paths:
+      - "docs/reqstream/ots/tools/lintmark.yaml"
+      - "docs/design/ots/tools/lintmark.md"
+      - "docs/verification/ots/tools/lintmark.md"
 
   - id: OTS-Pandoc
     title: Review that Pandoc Provides Required Functionality
@@ -1297,12 +1311,26 @@ reviews:
       - "docs/design/ots/tools/sonarmark.md"
       - "docs/verification/ots/tools/sonarmark.md"
 
+  - id: OTS-SonarScanner
+    title: Review that SonarScanner Provides Required Functionality
+    paths:
+      - "docs/reqstream/ots/tools/sonarscanner.yaml"
+      - "docs/design/ots/tools/sonarscanner.md"
+      - "docs/verification/ots/tools/sonarscanner.md"
+
   - id: OTS-SysML2Tools
     title: Review that SysML2Tools Provides Required Functionality
     paths:
       - "docs/reqstream/ots/tools/sysml2tools.yaml"
       - "docs/design/ots/tools/sysml2tools.md"
       - "docs/verification/ots/tools/sysml2tools.md"
+
+  - id: OTS-TextLint
+    title: Review that TextLint Provides Required Functionality
+    paths:
+      - "docs/reqstream/ots/tools/textlint.yaml"
+      - "docs/design/ots/tools/textlint.md"
+      - "docs/verification/ots/tools/textlint.md"
 
   - id: OTS-TestResults
     title: Review that TestResults Provides Required Functionality

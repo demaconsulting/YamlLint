@@ -8,13 +8,17 @@ package OtsTools {
 
         part apiMark : ApiMark;
         part buildMark : BuildMark;
+        part canvasNet : CanvasNet;
         part fileAssert : FileAssert;
+        part lintMark : LintMark;
         part pandoc : Pandoc;
         part reqStream : ReqStream;
         part reviewMark : ReviewMark;
         part sarifMark : SarifMark;
         part sonarMark : SonarMark;
+        part sonarScanner : SonarScanner;
         part sysml2Tools : SysML2Tools;
+        part textLint : TextLint;
         part versionMark : VersionMark;
         part weasyPrint : WeasyPrint;
         part xunit : xUnit;
@@ -40,6 +44,16 @@ package OtsTools {
         }
     }
 
+    part def CanvasNet {
+        doc /* OTS tool: DemaConsulting.CanvasNet.Tool, diagram rendering tool run as a Pandoc filter. */
+
+        metadata info : SoftwareInfo {
+            designFiles = ("docs/design/ots/tools/canvasnet.md");
+            verificationFiles = ("docs/verification/ots/tools/canvasnet.md");
+            requirementFiles = ("docs/reqstream/ots/tools/canvasnet.yaml");
+        }
+    }
+
     part def FileAssert {
         doc /* OTS tool: DemaConsulting.FileAssert, document assertion tool. */
 
@@ -47,6 +61,16 @@ package OtsTools {
             designFiles = ("docs/design/ots/tools/fileassert.md");
             verificationFiles = ("docs/verification/ots/tools/fileassert.md");
             requirementFiles = ("docs/reqstream/ots/tools/fileassert.yaml");
+        }
+    }
+
+    part def LintMark {
+        doc /* OTS tool: DemaConsulting.LintMark, Markdown lint and auto-fix tool. */
+
+        metadata info : SoftwareInfo {
+            designFiles = ("docs/design/ots/tools/lintmark.md");
+            verificationFiles = ("docs/verification/ots/tools/lintmark.md");
+            requirementFiles = ("docs/reqstream/ots/tools/lintmark.yaml");
         }
     }
 
@@ -100,6 +124,16 @@ package OtsTools {
         }
     }
 
+    part def SonarScanner {
+        doc /* OTS tool: dotnet-sonarscanner, SonarCloud analysis submission tool. */
+
+        metadata info : SoftwareInfo {
+            designFiles = ("docs/design/ots/tools/sonarscanner.md");
+            verificationFiles = ("docs/verification/ots/tools/sonarscanner.md");
+            requirementFiles = ("docs/reqstream/ots/tools/sonarscanner.yaml");
+        }
+    }
+
     part def SysML2Tools {
         doc /* OTS tool: DemaConsulting.SysML2Tools.Tool, architecture model validation and diagram rendering tool. */
 
@@ -107,6 +141,16 @@ package OtsTools {
             designFiles = ("docs/design/ots/tools/sysml2tools.md");
             verificationFiles = ("docs/verification/ots/tools/sysml2tools.md");
             requirementFiles = ("docs/reqstream/ots/tools/sysml2tools.yaml");
+        }
+    }
+
+    part def TextLint {
+        doc /* OTS tool: DemaConsulting.TextLint.Tool, spell-checking tool. */
+
+        metadata info : SoftwareInfo {
+            designFiles = ("docs/design/ots/tools/textlint.md");
+            verificationFiles = ("docs/verification/ots/tools/textlint.md");
+            requirementFiles = ("docs/reqstream/ots/tools/textlint.yaml");
         }
     }
 
