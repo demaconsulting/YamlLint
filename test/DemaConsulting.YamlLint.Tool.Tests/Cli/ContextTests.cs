@@ -522,6 +522,57 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test creating a context with a log file in a folder that does not exist creates the folder and the log.
+    /// </summary>
+    [Fact]
+    public void Context_Create_LogFlag_MissingFolder_CreatesLogFile()
+    {
+        // Arrange: a log path two levels below a folder that does not exist
+        var missing = Path.Combine(Path.GetTempPath(), $"context_test_{Guid.NewGuid()}");
+        var logFile = Path.Combine(missing, "logs", "tool.log");
+        try
+        {
+            // Act: create the context and write one line
+            using (var context = Context.Create(["--log", logFile]))
+            {
+                context.WriteLine("Test message");
+            }
+
+            // Assert: the folder and the log file exist and the log holds the line
+            Assert.Contains("Test message", File.ReadAllText(logFile));
+        }
+        finally
+        {
+            if (Directory.Exists(missing))
+            {
+                Directory.Delete(missing, recursive: true);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Test creating a context with a log file whose folder cannot be created throws InvalidOperationException.
+    /// </summary>
+    [Fact]
+    public void Context_Create_LogFlag_FolderCannotBeCreated_ThrowsInvalidOperationException()
+    {
+        // Arrange: a file that stands where the folder of the log file must be
+        var blockingFile = Path.Combine(Path.GetTempPath(), $"context_test_{Guid.NewGuid()}.txt");
+        File.WriteAllText(blockingFile, "not a folder");
+        try
+        {
+            // Act & Assert: the failure is wrapped with the name of the log file
+            var exception = Assert.Throws<InvalidOperationException>(
+                () => Context.Create(["--log", Path.Combine(blockingFile, "tool.log")]));
+            Assert.StartsWith("Failed to open log file", exception.Message);
+        }
+        finally
+        {
+            File.Delete(blockingFile);
+        }
+    }
+
+    /// <summary>
     ///     Test creating a context with positional arguments collects them as paths in order.
     /// </summary>
     [Fact]

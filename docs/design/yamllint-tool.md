@@ -83,14 +83,12 @@ construct safe temporary file paths.
   A run with `--no-warnings` does not report warnings, and they do not count for `--strict`. With `--fix` the
   files that have fixable problems are rewritten, and the exit code is that of the problems that remain
   (with `--dry-run`, which writes nothing, at least 1 when a file would change).
-- *Constraints*: Unknown arguments cause exit code 1 and an error message on stderr. Argument
-  errors are found before `--silent` and `--log` take effect, so they are always printed and never
-  logged. `--config` and `--config-data` cannot be used together. `--dry-run` needs `--fix`, and `--fix`
-  cannot be used with `--list-files`. An option that takes a value
-  (`--log`, `--results`, `--result`, `--depth`, `-c`, `--config`, `-d`, `--config-data`, `-f`,
-  `--format`) takes the next argument as its value unless that argument is itself a recognized option
-  (or `--`), in which case the command line is rejected with exit code 1: `--results --validate`
-  is an error, never a results file named `--validate`.
+- *Constraints*: Unknown arguments cause exit code 1 and an error message on stderr (see Standard Error for how
+  `--silent` and `--log` apply to errors). `--config` and `--config-data` cannot be used together. `--dry-run` needs
+  `--fix`, and `--fix` cannot be used with `--list-files`. An option that takes a value (`--log`, `--results`,
+  `--result`, `--depth`, `-c`, `--config`, `-d`, `--config-data`, `-f`, `--format`) takes the next argument as its value
+  unless that argument is itself a recognized option (or `--`), in which case the command line is rejected with exit
+  code 1: `--results --validate` is an error, never a results file named `--validate`.
 
 **Help Command**: Built-in help, answered from help cards embedded in the tool assembly.
 
@@ -125,8 +123,13 @@ construct safe temporary file paths.
 - *Contract*: Writes error messages in red when a failure occurs: configuration errors as
   `file(line,col): error: message`, files that could not be checked, and cancellation. Also
   writes notes that are not failures, such as "No YAML files were found" and the fixes that
-  a fix run refused. Suppressed when
-  `--silent` is active but the exit code is still set to 1 for errors.
+  a fix run refused.
+- *Errors, `--silent`, and `--log`*: Argument errors, and a log file that cannot be opened, are found before
+  the context exists, so they are always printed as one `Error: {message}` line and never logged. Every later
+  error goes through the context, so `--silent` hides it on the console and `--log` records it. The exit code is
+  1 either way. A failure caused by arguments, files, input data, or an output that cannot be written that reaches
+  `Program.Main` is printed as one `Error:` line with exit code 1; any other exception is printed as
+  `Unexpected error: {message}` and re-thrown.
 - *Constraints*: Color output requires a terminal that supports `ConsoleColor`.
 
 **Log File**: Optional persistent output file.
@@ -135,9 +138,9 @@ construct safe temporary file paths.
 - *Role*: Provider.
 - *Contract*: When `--log <file>` is supplied, all `Context.WriteLine` and `Context.WriteError`
   output is written to the file regardless of `--silent`. The file is truncated at open.
-- *Constraints*: The path must be writable; failure to open the file raises an
-  `InvalidOperationException` and causes exit code 1. A later write failure does not stop the run:
-  the log is dropped, the loss is reported once on stderr, and the exit code is 1.
+- *Constraints*: The folder of the file is created when it does not exist. A folder that cannot be created or a file
+  that cannot be opened raises an `InvalidOperationException` and causes exit code 1. A later write failure does not
+  stop the run: the log is dropped, the loss is reported once on stderr, and the exit code is 1.
 
 **YAML Files (fix)**: The files that `--fix` rewrites.
 
@@ -156,8 +159,8 @@ construct safe temporary file paths.
   are serialized to the file. Extension `.trx` selects MSTest TRX format; `.xml` selects JUnit
   XML format.
 - *Constraints*: Any other extension causes an error message and exit code 1; no file is written.
-  A file that cannot be written (for example because its directory does not exist) causes an error
-  message and exit code 1.
+  The folder of the file is created when it does not exist. A file that cannot be written (for example because a
+  file stands where its folder must be) causes an error message and exit code 1.
 
 ## Dependencies
 

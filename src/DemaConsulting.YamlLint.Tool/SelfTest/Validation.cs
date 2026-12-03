@@ -531,10 +531,14 @@ internal static class Validation
                 return;
             }
 
+            // Create the folder of the results file when it does not exist, then write the file
+            PathHelpers.CreateParentDirectory(context.ResultsFile);
             File.WriteAllText(context.ResultsFile, content);
             context.WriteLine($"Results written to {context.ResultsFile}");
         }
-        // Generic catch is justified here as a top-level handler to log file write errors
+        // Generic catch is justified here as a top-level handler to log file write errors, including a
+        // folder that cannot be created (IOException, UnauthorizedAccessException, NotSupportedException,
+        // or ArgumentException for a malformed path)
         catch (Exception ex)
         {
             context.WriteError($"Error: Failed to write results file: {ex.Message}");

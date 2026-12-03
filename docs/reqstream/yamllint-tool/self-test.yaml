@@ -40,6 +40,7 @@ sections:
             children:
               - YamlLintTool-Validation-TrxResults
               - YamlLintTool-Validation-XmlResults
+              - YamlLintTool-Validation-ResultsFolder
             tests:
               - SelfTestSubsystem_ValidationWorkflow_WithTrxFile_GeneratesResults
               - SelfTestSubsystem_ValidationWorkflow_WithJUnitFile_GeneratesResults
@@ -64,12 +65,12 @@ sections:
               written.
             justification: |
               Prevents silent loss of validation evidence when the results file cannot be created, for
-              example because its directory does not exist, so that CI/CD pipelines notice the missing
-              evidence.
+              example because a file stands where its folder must be, so that CI/CD pipelines notice the
+              missing evidence.
             children:
               - YamlLintTool-Validation-ResultsWriteFailure
             tests:
-              - SelfTestSubsystem_ValidationWorkflow_ResultsFileInMissingDirectory_ReportsErrorAndFails
+              - SelfTestSubsystem_ValidationWorkflow_ResultsFolderIsFile_ReportsErrorAndFails
 
           - id: YamlLintTool-SelfTest-LintValidation
             title: >-

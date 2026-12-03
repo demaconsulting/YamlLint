@@ -109,7 +109,7 @@ The following command-line options are supported:
 | `--` | End of options; the arguments that follow are paths |
 
 `--dry-run` needs `--fix`, `--fix` cannot be combined with `--list-files`, and `-c` cannot be combined with `-d`; these
-are usage errors.
+are usage errors. `--log` and `--results` create the folder of their file when it does not exist.
 
 ## Silent Mode and Logging
 
@@ -131,7 +131,9 @@ Error: Unsupported argument '--unknown'
 
 This behavior enables automated scripts and CI/CD pipelines to detect and surface
 misconfiguration failures automatically. Argument errors are found before `--silent` and `--log`
-take effect, so they are always printed and never logged.
+take effect, so they are always printed and never logged. Errors found later, such as a results
+file that cannot be written, follow `--silent` and `--log`: they are hidden from the console by
+`--silent`, written to the log file by `--log`, and still give exit code 1.
 
 ## Output Formats
 

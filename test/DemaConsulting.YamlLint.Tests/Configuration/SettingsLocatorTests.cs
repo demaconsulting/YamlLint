@@ -31,6 +31,7 @@ namespace DemaConsulting.YamlLint.Tests.Configuration;
 ///     a test that expects no result first checks that no parent of the temporary folder holds a
 ///     configuration and is skipped on a machine where one does.
 /// </remarks>
+[Collection("Sequential")]
 public class SettingsLocatorTests
 {
     /// <summary>

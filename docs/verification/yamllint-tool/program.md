@@ -119,3 +119,28 @@ tested by `Program_Run_WithQuestionMarkFlag_DisplaysUsage`.
 is not an option; the captured console output contains the help topic index and no banner, and
 the exit code is 0, confirming the help command is answered before the options are parsed. This
 scenario is tested by `Program_Main_WithHelpVerb_PrintsHelpIndex`.
+
+**Program_Main_WithInvalidArgs_ReportsErrorWithoutParameterName**: `Main` is called with an unknown argument;
+stderr is exactly `Error: Unsupported argument '--invalid-argument'`, without a `(Parameter 'args')` suffix, and
+the exit code is 1. This scenario is tested by `Program_Main_WithInvalidArgs_ReportsErrorWithoutParameterName`.
+
+**Program_Main_WithBlockedLogFolder_ReportsErrorAndReturnsOne**: `Main` is called with a log file below an
+existing file; stderr is one `Error: Failed to open log file` line and the exit code is 1. This scenario is tested
+by `Program_Main_WithBlockedLogFolder_ReportsErrorAndReturnsOne`.
+
+**Program_Main_OutputFailsWithExpectedError_ReportsErrorAndReturnsOne**: For each expected failure type
+(`IOException`, `UnauthorizedAccessException`, `FormatException`, `InvalidDataException`), standard output is
+replaced by a writer that raises it, and `Main` runs `--version`; the failure travels through the run to `Main`,
+stderr is exactly `Error: {message}`, and the exit code is 1. This scenario is tested by
+`Program_Main_OutputFailsWithExpectedError_ReportsErrorAndReturnsOne`.
+
+**Program_Main_OutputFailsWithUnexpectedError_ReportsUnexpectedErrorAndRethrows**: Standard output raises a
+`NullReferenceException`; `Main` writes `Unexpected error: {message}` and re-throws it for the runtime. This
+scenario is tested by `Program_Main_OutputFailsWithUnexpectedError_ReportsUnexpectedErrorAndRethrows`.
+
+**Program_IsExpectedError_ExpectedFailure_ReturnsTrue**: The argument, operation, file-system (including
+`IOException` subclasses), and data failure types are classed as expected errors. This scenario is tested by
+`Program_IsExpectedError_ExpectedFailure_ReturnsTrue`.
+
+**Program_IsExpectedError_UnexpectedFailure_ReturnsFalse**: A `NullReferenceException` is not classed as an
+expected error. This scenario is tested by `Program_IsExpectedError_UnexpectedFailure_ReturnsFalse`.

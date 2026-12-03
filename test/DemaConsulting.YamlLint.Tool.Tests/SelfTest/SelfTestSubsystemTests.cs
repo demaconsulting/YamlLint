@@ -225,13 +225,15 @@ public class SelfTestSubsystemTests
     }
 
     /// <summary>
-    ///     Test that self-test subsystem reports a results file that cannot be written and fails the run.
+    ///     Test that self-test subsystem reports a results file whose folder cannot be created and fails the run.
     /// </summary>
     [Fact]
-    public void SelfTestSubsystem_ValidationWorkflow_ResultsFileInMissingDirectory_ReportsErrorAndFails()
+    public void SelfTestSubsystem_ValidationWorkflow_ResultsFolderIsFile_ReportsErrorAndFails()
     {
-        // Arrange: a results path in a directory that does not exist; capture stderr
-        var resultsFile = Path.Combine(Path.GetTempPath(), $"test_{Guid.NewGuid()}", "results.xml");
+        // Arrange: a file that stands where the folder of the results file must be; capture stderr
+        var blockingFile = Path.Combine(Path.GetTempPath(), $"test_{Guid.NewGuid()}.txt");
+        File.WriteAllText(blockingFile, "not a folder");
+        var resultsFile = Path.Combine(blockingFile, "results.xml");
         var originalError = Console.Error;
         try
         {
@@ -249,6 +251,7 @@ public class SelfTestSubsystemTests
         finally
         {
             Console.SetError(originalError);
+            File.Delete(blockingFile);
         }
     }
 

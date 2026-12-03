@@ -26,13 +26,17 @@ The verification evidence of the OTS tools is in `ots/tools/`:
 
 - ApiMark (*apimark.md*) — API reference generation tool
 - BuildMark (*buildmark.md*) — build-notes documentation tool
+- CanvasNet (*canvasnet.md*) — diagram rendering tool run as a Pandoc filter
 - FileAssert (*fileassert.md*) — document assertion tool
+- LintMark (*lintmark.md*) — Markdown lint and auto-fix tool
 - Pandoc (*pandoc.md*) — Markdown-to-HTML conversion tool
 - ReqStream (*reqstream.md*) — requirements traceability tool
 - ReviewMark (*reviewmark.md*) — file review enforcement tool
 - SarifMark (*sarifmark.md*) — SARIF report conversion tool
 - SonarMark (*sonarmark.md*) — SonarCloud quality report tool
+- SonarScanner (*sonarscanner.md*) — SonarCloud analysis submission tool
 - SysML2Tools (*sysml2tools.md*) — architecture model validation and diagram rendering tool
+- TextLint (*textlint.md*) — spell-checking tool
 - VersionMark (*versionmark.md*) — tool-version documentation tool
 - WeasyPrint (*weasyprint.md*) — HTML-to-PDF conversion tool
 - xUnit (*xunit.md*) — unit-testing framework

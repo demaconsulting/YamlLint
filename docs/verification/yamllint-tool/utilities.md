@@ -50,3 +50,7 @@ succeeds. This scenario is tested by
 passed to `Directory.CreateDirectory`; the directory is created at the expected location within
 the base directory. This scenario is tested by
 `UtilitiesSubsystem_DirectoryCreationWorkflow_ValidPaths_CreatesDirectories`.
+
+**UtilitiesSubsystem_OutputFileWorkflow_MissingFolder_CreatesFolderForFile**: A safe output path below a folder
+that does not exist is prepared with `CreateParentDirectory` and then written; the file holds the written text.
+This scenario is tested by `UtilitiesSubsystem_OutputFileWorkflow_MissingFolder_CreatesFolderForFile`.

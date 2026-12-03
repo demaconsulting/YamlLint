@@ -26,17 +26,15 @@ assertions on its actual pipeline output:
   against the actual YamlLint model and fails the build on any syntax or reference error.
   A build failure here is direct evidence that lint did not pass against the real model; a
   successful build is direct evidence that it did.
-- **Render pipeline evidence**: The build-docs job runs `dotnet sysml2tools render` to produce one
-  SVG file per declared view under `docs/design/generated/`, immediately before Pandoc compiles
-  `docs/design/*.md` (which embed those SVG files by filename) and WeasyPrint renders the result to
-  PDF. A missing SVG does **not** fail the Pandoc/WeasyPrint build - the compiled HTML/PDF simply
-  omits the diagram silently - so a successful Pandoc/WeasyPrint build is not sufficient evidence
-  that render succeeded. Instead, `SysML2Tools_DesignDiagramsSvg` is a FileAssert test that runs
-  immediately after the render step and directly asserts that each expected SVG file
-  (`SoftwareStructureView.svg`, `YamlLintToolView.svg`, `CliView.svg`, `SelfTestView.svg`,
-  `UtilitiesView.svg`, `ToolchainView.svg`) exists in `docs/design/generated/`, has a non-trivial size, and is
-  well-formed XML with an `<svg>` root element. This is the only evidence that render actually
-  produced the required diagrams against the real model.
+- **Render pipeline evidence**: The build-docs job runs `dotnet sysml2tools render` to produce one SVG file per declared
+  view under `docs/design/generated/`, immediately before Pandoc compiles `docs/design/*.md` (which embed those SVG
+  files by filename) and WeasyPrint renders the result to PDF. A missing SVG does **not** fail the Pandoc/WeasyPrint
+  build - the compiled HTML/PDF simply omits the diagram silently - so a successful Pandoc/WeasyPrint build is not
+  sufficient evidence that render succeeded. Instead, `SysML2Tools_DesignDiagramsSvg` is a FileAssert test that runs
+  immediately after the render step and directly asserts that each expected SVG file (one per view declared in
+  `design-views.sysml`, from `SoftwareStructureView.svg` to `ToolchainView.svg`) exists in `docs/design/generated/`, has
+  a non-trivial size, and is well-formed XML with an `<svg>` root element. This is the only evidence that render
+  actually produced the required diagrams against the real model.
 
 ### Test Scenarios
 
@@ -62,7 +60,7 @@ against a known-good model fixture as part of its built-in self-test suite.
 #### SysML2Tools_DesignDiagramsSvg
 
 **Scenario**: FileAssert asserts, immediately after the real `dotnet sysml2tools render` step runs
-against this project's actual model, that each of the five expected SVG files exists in
+against this project's actual model, that the SVG file of every declared view exists in
 `docs/design/generated/`, has a non-trivial size, and is well-formed XML with an `<svg>` root
 element.
 

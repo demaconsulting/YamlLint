@@ -52,10 +52,15 @@ parses as XML with a `testsuites` root, and holds a test case without failure fo
 self-tests. This scenario is tested by
 `Validation_Run_WithXmlResultsFile_WritesXmlFile`.
 
-**Validation_Run_ResultsFileInMissingDirectory_ReportsErrorAndExitsOne**: `Validation.Run` is called
-with a context whose `ResultsFile` is in a directory that does not exist; no file exists afterward, the
-context's exit code is 1, and the log names `Failed to write results file`. This scenario is tested by
-`Validation_Run_ResultsFileInMissingDirectory_ReportsErrorAndExitsOne`.
+**Validation_Run_ResultsFolderIsFile_ReportsErrorAndExitsOne**: `Validation.Run` is called with a context whose
+`ResultsFile` is below an existing file, so its folder cannot be created; no file exists afterward, the
+context's exit code is 1, and the log names `Error: Failed to write results file` once. This scenario is tested
+by `Validation_Run_ResultsFolderIsFile_ReportsErrorAndExitsOne`.
+
+**Validation_Run_ResultsFileInMissingDirectory_CreatesFolderAndWritesFile**: `Validation.Run` is called with a
+context whose `ResultsFile` is two levels below a folder that does not exist; the folder is created, the results
+file is written, and the exit code is 0. This scenario is tested by
+`Validation_Run_ResultsFileInMissingDirectory_CreatesFolderAndWritesFile`.
 
 **Validation_Run_WithUnsupportedResultsFormat_DoesNotWriteFile**: `Validation.Run` is called
 with a context whose `ResultsFile` has a `.json` extension (unsupported); no file is created,

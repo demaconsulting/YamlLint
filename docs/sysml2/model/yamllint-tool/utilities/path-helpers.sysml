@@ -2,7 +2,7 @@ package YamlLintTool_PathHelpers {
     private import SoftwareItemMetadata::*;
 
     part def PathHelpers {
-        doc /* Safe path-combination utility guarding against path-traversal. */
+        doc /* Safe path-combination utility guarding against path-traversal, and output-folder creation. */
 
         metadata info : SoftwareInfo {
             sourceFiles = ("src/DemaConsulting.YamlLint.Tool/Utilities/PathHelpers.cs");

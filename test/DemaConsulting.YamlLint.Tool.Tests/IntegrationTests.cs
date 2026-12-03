@@ -1300,21 +1300,112 @@ public class IntegrationTests
     }
 
     /// <summary>
-    ///     Test that a results file that cannot be written makes the run fail.
+    ///     Test that --validate creates the missing folder of the results file and writes the file there.
     /// </summary>
     [Fact]
-    public void YamlLintTool_ValidateWithUnwritableResults_DirectoryMissing_ReturnsNonZero()
+    public void YamlLintTool_ValidateWithResults_DirectoryMissing_CreatesFolderAndWritesFile()
     {
-        // Arrange: a results path in a directory that does not exist
-        var resultsFile = Path.Combine(Path.GetTempPath(), $"missing_{Guid.NewGuid()}", "results.trx");
+        // Arrange: a results path two levels below a folder that does not exist
+        var missing = Path.Combine(Path.GetTempPath(), $"missing_{Guid.NewGuid()}");
+        var resultsFile = Path.Combine(missing, "sub", "results.trx");
+        try
+        {
+            // Act: run validation with that results file
+            var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "--validate", "--results", resultsFile);
 
-        // Act: run validation with that results file
-        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "--validate", "--results", resultsFile);
+            // Assert: the run succeeded and the results file exists in the new folder
+            Assert.Equal(0, exitCode);
+            Assert.True(File.Exists(resultsFile), $"Results file was not written: {output}");
+        }
+        finally
+        {
+            if (Directory.Exists(missing))
+            {
+                Directory.Delete(missing, recursive: true);
+            }
+        }
+    }
 
-        // Assert: the write failure is reported and the exit code is non-zero
-        Assert.NotEqual(0, exitCode);
-        Assert.Contains("Failed to write results file", output);
-        Assert.False(File.Exists(resultsFile), "No results file can exist in a missing directory");
+    /// <summary>
+    ///     Test that a results file whose folder cannot be created makes the run fail with an error.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_ValidateWithUnwritableResults_FolderIsFile_ReturnsNonZero()
+    {
+        // Arrange: a file that stands where the folder of the results file must be
+        var blockingFile = Path.Combine(Path.GetTempPath(), $"blocking_{Guid.NewGuid()}.txt");
+        File.WriteAllText(blockingFile, "not a folder");
+        var resultsFile = Path.Combine(blockingFile, "results.trx");
+        try
+        {
+            // Act: run validation with that results file
+            var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "--validate", "--results", resultsFile);
+
+            // Assert: the write failure is reported once as an error and the exit code is 1
+            Assert.Equal(1, exitCode);
+            Assert.Contains("Error: Failed to write results file", output);
+            Assert.DoesNotContain("Error: Error:", output);
+            Assert.False(File.Exists(resultsFile));
+        }
+        finally
+        {
+            File.Delete(blockingFile);
+        }
+    }
+
+    /// <summary>
+    ///     Test that --log creates the missing folder of the log file and writes the log there.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_LogFlag_MissingFolder_CreatesFolderAndWritesLog()
+    {
+        // Arrange: a log path two levels below a folder that does not exist
+        var missing = Path.Combine(Path.GetTempPath(), $"missing_{Guid.NewGuid()}");
+        var logFile = Path.Combine(missing, "logs", "tool.log");
+        try
+        {
+            // Act: run the tool with that log file
+            var exitCode = Runner.Run(out _, "dotnet", _dllPath, "--version", "--log", logFile);
+
+            // Assert: the run succeeded and the log holds the version
+            Assert.Equal(0, exitCode);
+            Assert.True(File.Exists(logFile), "Log file was not created");
+            Assert.False(string.IsNullOrWhiteSpace(File.ReadAllText(logFile)));
+        }
+        finally
+        {
+            if (Directory.Exists(missing))
+            {
+                Directory.Delete(missing, recursive: true);
+            }
+        }
+    }
+
+    /// <summary>
+    ///     Test that a log file whose folder cannot be created is reported as one error with exit code 1.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_LogFlag_FolderIsFile_ReportsErrorAndExitsOne()
+    {
+        // Arrange: a file that stands where the folder of the log file must be
+        var blockingFile = Path.Combine(Path.GetTempPath(), $"blocking_{Guid.NewGuid()}.txt");
+        File.WriteAllText(blockingFile, "not a folder");
+        try
+        {
+            // Act: run the tool with a log file that cannot be created
+            var exitCode = Runner.Run(
+                out var output, "dotnet", _dllPath, "--version", "--log", Path.Combine(blockingFile, "tool.log"));
+
+            // Assert: one 'Error:' line, no stack trace, exit code 1
+            Assert.Equal(1, exitCode);
+            Assert.Contains("Error: Failed to open log file", output);
+            Assert.DoesNotContain("Unexpected error", output);
+            Assert.DoesNotContain("   at ", output);
+        }
+        finally
+        {
+            File.Delete(blockingFile);
+        }
     }
 
     /// <summary>

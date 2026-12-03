@@ -527,5 +527,187 @@ public class ProgramTests
         Assert.Throws<ArgumentNullException>(() => Program.RequestCancellation(null!, _ => { }));
         Assert.Throws<ArgumentNullException>(() => Program.RequestCancellation(cancellation, null!));
     }
+
+    /// <summary>
+    ///     Test that Main prints an argument error as exactly 'Error: ' and the message, without a parameter name.
+    /// </summary>
+    [Fact]
+    public void Program_Main_WithInvalidArgs_ReportsErrorWithoutParameterName()
+    {
+        // Arrange: capture stderr
+        var originalError = Console.Error;
+        try
+        {
+            using var errWriter = new StringWriter();
+            Console.SetError(errWriter);
+
+            // Act: invoke Main with an invalid argument
+            var result = Program.Main(["--invalid-argument"]);
+
+            // Assert: exit code 1 and the message carries no "(Parameter 'args')" suffix
+            Assert.Equal(1, result);
+            Assert.Equal("Error: Unsupported argument '--invalid-argument'", errWriter.ToString().Trim());
+        }
+        finally
+        {
+            Console.SetError(originalError);
+        }
+    }
+
+    /// <summary>
+    ///     Test that Main reports a log file whose folder cannot be created as one 'Error:' line with exit code 1.
+    /// </summary>
+    [Fact]
+    public void Program_Main_WithBlockedLogFolder_ReportsErrorAndReturnsOne()
+    {
+        // Arrange: a file that stands where the folder of the log file must be; capture stderr
+        var blockingFile = Path.Combine(Path.GetTempPath(), $"program_test_{Guid.NewGuid()}.txt");
+        File.WriteAllText(blockingFile, "not a folder");
+        var originalError = Console.Error;
+        try
+        {
+            using var errWriter = new StringWriter();
+            Console.SetError(errWriter);
+
+            // Act: invoke Main with a log file that cannot be created
+            var result = Program.Main(["--version", "--log", Path.Combine(blockingFile, "tool.log")]);
+
+            // Assert: Main's expected-error catch printed one 'Error:' line and returned 1
+            var error = errWriter.ToString().Trim();
+            Assert.Equal(1, result);
+            Assert.StartsWith("Error: Failed to open log file", error);
+            Assert.Single(error.Split('\n'));
+        }
+        finally
+        {
+            Console.SetError(originalError);
+            File.Delete(blockingFile);
+        }
+    }
+
+    /// <summary>
+    ///     Test that Main reports each expected failure type raised during a run as one 'Error:' line with exit
+    ///     code 1, end to end.
+    /// </summary>
+    /// <param name="exceptionType">The failure that standard output raises when the run writes to it.</param>
+    /// <remarks>
+    ///     Standard output that can no longer be written (a closed pipe, a full disk) raises the failure from
+    ///     inside the run, so the failure travels the real path through <see cref="Program.Main"/>.
+    /// </remarks>
+    [Theory]
+    [InlineData(typeof(IOException))]
+    [InlineData(typeof(UnauthorizedAccessException))]
+    [InlineData(typeof(FormatException))]
+    [InlineData(typeof(InvalidDataException))]
+    public void Program_Main_OutputFailsWithExpectedError_ReportsErrorAndReturnsOne(Type exceptionType)
+    {
+        // Arrange: standard output fails with the given failure; capture stderr
+        var failure = (Exception)Activator.CreateInstance(exceptionType, "The output cannot be written.")!;
+        var originalOut = Console.Out;
+        var originalError = Console.Error;
+        try
+        {
+            using var errWriter = new StringWriter();
+            Console.SetOut(new ThrowingWriter(failure));
+            Console.SetError(errWriter);
+
+            // Act: run a command that writes to standard output
+            var result = Program.Main(["--version"]);
+
+            // Assert: one 'Error:' line with the message, and exit code 1
+            Assert.Equal(1, result);
+            Assert.Equal("Error: The output cannot be written.", errWriter.ToString().Trim());
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+            Console.SetError(originalError);
+        }
+    }
+
+    /// <summary>
+    ///     Test that Main reports a failure that is not expected as an unexpected error and re-throws it.
+    /// </summary>
+    [Fact]
+    public void Program_Main_OutputFailsWithUnexpectedError_ReportsUnexpectedErrorAndRethrows()
+    {
+        // Arrange: standard output fails with a programming fault; capture stderr
+        var originalOut = Console.Out;
+        var originalError = Console.Error;
+        try
+        {
+            using var errWriter = new StringWriter();
+            Console.SetOut(new ThrowingWriter(new NullReferenceException("A defect.")));
+            Console.SetError(errWriter);
+
+            // Act & Assert: the fault is re-thrown for the runtime and reported as unexpected
+            Assert.Throws<NullReferenceException>(() => Program.Main(["--version"]));
+            Assert.Equal("Unexpected error: A defect.", errWriter.ToString().Trim());
+        }
+        finally
+        {
+            Console.SetOut(originalOut);
+            Console.SetError(originalError);
+        }
+    }
+
+    /// <summary>
+    ///     Test that the classification used by Main's expected-error catch includes every argument, file, and
+    ///     data failure type, including subclasses.
+    /// </summary>
+    [Fact]
+    public void Program_IsExpectedError_ExpectedFailure_ReturnsTrue()
+    {
+        // Arrange: one failure of every expected kind, including IOException subclasses
+        Exception[] failures =
+        [
+            new ArgumentException("message"),
+            new InvalidOperationException("message"),
+            new IOException("message"),
+            new FileNotFoundException("message"),
+            new DirectoryNotFoundException("message"),
+            new UnauthorizedAccessException("message"),
+            new FormatException("message"),
+            new InvalidDataException("message")
+        ];
+
+        // Act & Assert: each is classed as an expected error
+        Assert.All(failures, failure => Assert.True(Program.IsExpectedError(failure), failure.GetType().Name));
+    }
+
+    /// <summary>
+    ///     Test that a programming fault is not classed as an expected error.
+    /// </summary>
+    [Fact]
+    public void Program_IsExpectedError_UnexpectedFailure_ReturnsFalse()
+    {
+        // Arrange: a failure that indicates a defect, not bad input
+        var exception = new NullReferenceException("message");
+
+        // Act: classify the failure
+        var expected = Program.IsExpectedError(exception);
+
+        // Assert: it is not classed as expected, so it stays on the unexpected-error path
+        Assert.False(expected);
+    }
+
+    /// <summary>
+    ///     A console writer that fails every write with a given exception, like a broken output pipe.
+    /// </summary>
+    /// <param name="failure">The exception every write throws.</param>
+    private sealed class ThrowingWriter(Exception failure) : TextWriter
+    {
+        /// <inheritdoc />
+        public override System.Text.Encoding Encoding => System.Text.Encoding.UTF8;
+
+        /// <inheritdoc />
+        public override void Write(char value) => throw failure;
+
+        /// <inheritdoc />
+        public override void Write(string? value) => throw failure;
+
+        /// <inheritdoc />
+        public override void WriteLine(string? value) => throw failure;
+    }
 }
 

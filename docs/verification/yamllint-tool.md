@@ -175,10 +175,23 @@ with a file with a problem and a missing path; the console and the log file both
 failure, and the exit code is 1. This scenario is tested by
 `YamlLintTool_LogFlag_LintRun_WritesReportAndErrorsToFile`.
 
-**YamlLintTool_ValidateWithUnwritableResults_DirectoryMissing_ReturnsNonZero**: `--validate` is combined
-with a results path in a directory that does not exist; the output reports `Failed to write results
-file`, no file exists, and the exit code is non-zero. This scenario is tested by
-`YamlLintTool_ValidateWithUnwritableResults_DirectoryMissing_ReturnsNonZero`.
+**YamlLintTool_ValidateWithUnwritableResults_FolderIsFile_ReturnsNonZero**: `--validate` is combined with a
+results path whose folder is an existing file, so the folder cannot be created; the output reports
+`Error: Failed to write results file` once, no file exists, and the exit code is 1. This scenario is tested by
+`YamlLintTool_ValidateWithUnwritableResults_FolderIsFile_ReturnsNonZero`.
+
+**YamlLintTool_ValidateWithResults_DirectoryMissing_CreatesFolderAndWritesFile**: `--validate` is combined with
+a results path two levels below a folder that does not exist; the folder is created, the results file is
+written, and the exit code is 0. This scenario is tested by
+`YamlLintTool_ValidateWithResults_DirectoryMissing_CreatesFolderAndWritesFile`.
+
+**YamlLintTool_LogFlag_MissingFolder_CreatesFolderAndWritesLog**: `--version` is combined with a log path two
+levels below a folder that does not exist; the folder is created, the log holds the output, and the exit code
+is 0. This scenario is tested by `YamlLintTool_LogFlag_MissingFolder_CreatesFolderAndWritesLog`.
+
+**YamlLintTool_LogFlag_FolderIsFile_ReportsErrorAndExitsOne**: `--log` names a path whose folder is an existing
+file; the output is one `Error: Failed to open log file` line without a stack trace, and the exit code is 1.
+This scenario is tested by `YamlLintTool_LogFlag_FolderIsFile_ReportsErrorAndExitsOne`.
 
 **YamlLintTool_Validate_Run_CreatesFilesOnlyBelowTemporaryDirectory**: `--validate` runs as a process in an empty
 working directory with `TMP`, `TEMP`, and `TMPDIR` set to an existing, watched temporary directory. It exits with 0; a
