@@ -17,6 +17,7 @@ N/A - standard test environment.
 - All unit tests pass with zero failures.
 - The fix sorts the entries of a mapping with their comments, keeps blank lines, indentation, and the end of the text in
   place, keeps ignored keys where they are, and the engine refuses a sort that would put an alias before its anchor.
+  The fix is unsafe: it is applied only with the unsafe fixes.
 - A key that sorts before the last key of its mapping that was in order is reported at its first character with the
   message `wrong ordering of key "NAME" in mapping`, and a key that is out of order does not become the key that later
   keys are compared with.
@@ -139,6 +140,6 @@ is tested by `KeyOrderingRule_Fix_SyntaxError_LeavesTheTextUnchanged`.
 edits, which give the sorted text. This scenario is tested by
 `KeyOrderingRule_Analyze_TwoFindingsInOneMapping_ShareTheEditsThatSortIt`.
 
-**KeyOrderingRule_Analyze_Contract_PartialFixabilityLayoutPhaseAndKeyOrderRelaxation**: The rule is partially fixable,
-in the layout phase, with the relaxation of the key order, and null arguments are rejected. This scenario is tested by
-`KeyOrderingRule_Analyze_Contract_PartialFixabilityLayoutPhaseAndKeyOrderRelaxation`.
+**KeyOrderingRule_Analyze_Contract_PartialFixabilityUnsafeLayoutPhaseAndKeyOrderRelaxation**: The rule is partially
+fixable, with unsafe fixes, in the layout phase, with the relaxation of the key order, and null arguments are rejected.
+This scenario is tested by `KeyOrderingRule_Analyze_Contract_PartialFixabilityUnsafeLayoutPhaseAndKeyOrderRelaxation`.

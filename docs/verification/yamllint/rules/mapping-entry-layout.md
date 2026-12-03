@@ -22,8 +22,6 @@ N/A - standard test environment.
 - A mapping without entries has no layout.
 - A new order moves entries with their leading comments and keeps blank lines, indentation, and the end of the text in
   place, replaces only the positions that change, and gives no edit for the same order; flow entries swap their spans.
-- The removal of a block entry, of the first entry that shares its line, and of a flow entry gives a valid mapping, and
-  the removal of the last entry or of an index outside the entries gives nothing.
 - `null` arguments are rejected.
 
 #### Test Scenarios
@@ -64,19 +62,6 @@ so the text still ends without a line break. This scenario is tested by
 **MappingEntryLayout_Reorder_FlowMapping_SwapsTheSpansOfTheEntries**: The comma and the comment between the entries of a
 flow mapping stay in place. This scenario is tested by
 `MappingEntryLayout_Reorder_FlowMapping_SwapsTheSpansOfTheEntries`.
-
-**MappingEntryLayout_Remove_BlockEntry_RemovesItsLinesWithTheLeadingComments**: The first entry is removed with its
-comment. This scenario is tested by `MappingEntryLayout_Remove_BlockEntry_RemovesItsLinesWithTheLeadingComments`.
-
-**MappingEntryLayout_Remove_FlowEntry_RemovesTheCommaAfterIt**: The entry and its comma are removed. This scenario is
-tested by `MappingEntryLayout_Remove_FlowEntry_RemovesTheCommaAfterIt`.
-
-**MappingEntryLayout_Remove_FirstEntryThatSharesItsLine_LetsTheNextEntryTakeItsPlace**: The next entry follows the
-hyphen, with and without a comment before it. This scenario is tested by
-`MappingEntryLayout_Remove_FirstEntryThatSharesItsLine_LetsTheNextEntryTakeItsPlace`.
-
-**MappingEntryLayout_Remove_LastEntryOrOutOfRange_ReturnsNull**: There is nothing to remove for the last entry or for an
-index outside the entries. This scenario is tested by `MappingEntryLayout_Remove_LastEntryOrOutOfRange_ReturnsNull`.
 
 **MappingEntryLayout_NullArguments_ThrowArgumentNullException**: Each null argument is named. This scenario is tested by
 `MappingEntryLayout_NullArguments_ThrowArgumentNullException`.

@@ -4,9 +4,9 @@
 
 #### Purpose
 
-`MappingEntryLayout` finds the text that each entry of a mapping occupies and builds the edits that remove or reorder
-entries. The fixes of `key-duplicates` (remove the entry before a repeat) and `key-ordering` (sort the entries) both
-move whole entries with their comments, so one unit serves both and they agree on what belongs to an entry.
+`MappingEntryLayout` finds the text that each entry of a mapping occupies and builds the edits that reorder entries.
+The fix of `key-ordering` (sort the entries) moves whole entries with their comments, so the unit knows what belongs to
+an entry. It no longer removes entries: the rule `key-duplicates`, which needed the removal, is report-only.
 
 #### Data Model
 
@@ -51,15 +51,6 @@ that blank lines, indentation, and the end of the text stay with the position. O
 first position that changes to the last. For a flow mapping one edit per position that changes replaces the span of the
 entry there with the span of the entry that goes there.
 
-**MappingEntryLayout.Remove(layout, index)**: Builds the edit that removes an entry that another entry follows.
-
-- *Returns*: the edit, or `null` for the last entry and for an index outside the entries.
-
-A block entry is removed from its leading comments to the end of its terminator. The first entry that shares its line is
-removed from its key up to the key of the next entry, or up to the leading comments of the next entry when it has some,
-so that the next entry takes its place after the text that precedes it. A flow entry is removed from its key up to the
-key of the next entry, which takes the comma and the blanks with it.
-
 #### Error Handling
 
 A `null` argument throws `ArgumentNullException`. Text with a syntax error never throws: the layout reads the tokens
@@ -73,5 +64,4 @@ that the stream allows to check, and a mapping that cannot be laid out gives `nu
 
 #### Callers
 
-- **KeyDuplicatesRule** — removes the entry before a repeated key.
 - **KeyOrderingRule** — sorts the entries of a mapping.

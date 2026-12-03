@@ -62,8 +62,12 @@ is the path as it was passed in, and the full path for a file that the search fo
 `YamlFixer` (namespace `DemaConsulting.YamlLint.Fixing`) fixes with the same settings: `FixText` fixes a string and
 gives a `FixedFile` (the text before and after, the applied and refused fixes, the remaining problems, and
 `ToUnifiedDiff()`), and `FixFilesAsync` fixes the files of a `FixFilesRequest` and writes the ones that changed
-(`WriteChanges = false` is a dry run). `LintProblem.Fixable` tells for every problem of a lint run whether the fixer
-has a fix for it:
+(`WriteChanges = false` is a dry run). `FixOptions.UnsafeFixes` (default `false`; pass it in
+`FixFilesRequest.Options` or
+to `FixText`) also applies the fixes of `truthy`, `octal-values`, `float-values`, and `key-ordering`, which change how a
+value is written or the order of keys; `RuleCatalog.GetFixSafety` tells the rules with such fixes, and the rule
+`key-duplicates` is never fixed. `LintProblem.Fixable` tells for every problem of a lint run whether a plain fix run has
+a fix for it, and `LintProblem.UnsafeFixable` whether only a run with the unsafe fixes has one:
 
 ```csharp
 using DemaConsulting.YamlLint.Configuration;

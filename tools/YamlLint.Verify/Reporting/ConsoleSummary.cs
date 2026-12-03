@@ -123,6 +123,14 @@ internal static class ConsoleSummary
             {
                 output.WriteLine($"  {group.Key.Name(),-22} {group.Count(),7}");
             }
+
+            // The problems of the rules that the fixer leaves by design (report-only, or unsafe with the unsafe fixes off)
+            var byDesign = pairs.SelectMany(static p => p.Findings).Where(static f => f.Kind == FindingKind.NotFixedByDesign)
+                .GroupBy(static f => f.Rule, StringComparer.Ordinal).OrderBy(static g => g.Key, StringComparer.Ordinal).ToList();
+            if (byDesign.Count > 0)
+            {
+                output.WriteLine($"  not fixed by design (expected): {string.Join(", ", byDesign.Select(static g => $"{g.Key} {g.Count()}"))}");
+            }
         }
     }
 

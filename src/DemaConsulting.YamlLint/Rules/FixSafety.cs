@@ -21,14 +21,25 @@
 namespace DemaConsulting.YamlLint.Rules;
 
 /// <summary>
-///     A key that a mapping repeats: the entry that repeats it and the first entry with the same key.
+///     Whether the fixes of a rule are applied by default or only when the caller opts in to unsafe fixes.
 /// </summary>
 /// <remarks>
-///     A fixer that keeps the last value of a repeated key removes the tokens of <see cref="Original"/> from its
-///     key token up to its end token; every entry in between stays. Instances are immutable and safe for
-///     concurrent use.
+///     A safe fix changes formatting only: the data that the file loads to is identical under YAML 1.1 and
+///     YAML 1.2. An unsafe fix changes how a value is written or in what order the keys of a mapping are; the
+///     fixing engine applies it only when <c>FixOptions.UnsafeFixes</c> is set, and even then only within the
+///     differences that the rule declares. A rule without a fix is always <see cref="Safe"/>, which has no meaning
+///     for it.
 /// </remarks>
-/// <param name="Key">The decoded key.</param>
-/// <param name="Original">The first entry of the mapping with this key.</param>
-/// <param name="Duplicate">The entry that repeats the key, which the rule reports.</param>
-internal sealed record KeyDuplicate(string Key, MappingKeyEntry Original, MappingKeyEntry Duplicate);
+public enum FixSafety
+{
+    /// <summary>
+    ///     The fixes of the rule change formatting only and are applied by default.
+    /// </summary>
+    Safe = 0,
+
+    /// <summary>
+    ///     The fixes of the rule change how a value is written, or the order of the keys, and are applied only
+    ///     when unsafe fixes are enabled.
+    /// </summary>
+    Unsafe = 1
+}

@@ -82,23 +82,27 @@ the column `relaxed`; `disabled` means that the preset leaves the rule off.
 | `document-start` | warning | disabled | yes: [[document-start]] | partial |
 | `empty-lines` | error | warning | yes: [[empty-lines]] | yes |
 | `empty-values` | disabled | disabled | yes: [[empty-values]] | partial |
-| `float-values` | disabled | disabled | yes: [[float-values]] | partial |
+| `float-values` | disabled | disabled | yes: [[float-values]] | unsafe |
 | `hyphens` | error | warning | yes: [[hyphens]] | yes |
 | `indentation` | error | warning | yes: [[indentation]] | partial |
-| `key-duplicates` | error | error | yes: [[key-duplicates]] | partial |
-| `key-ordering` | disabled | disabled | yes: [[key-ordering]] | partial |
+| `key-duplicates` | error | error | yes: [[key-duplicates]] | no |
+| `key-ordering` | disabled | disabled | yes: [[key-ordering]] | unsafe |
 | `line-length` | error | warning | yes: [[line-length]] | partial |
 | `new-line-at-end-of-file` | error | error | yes: [[new-line-at-end-of-file]] | yes |
 | `new-lines` | error | error | yes: [[new-lines]] | yes |
-| `octal-values` | disabled | disabled | yes: [[octal-values]] | partial |
+| `octal-values` | disabled | disabled | yes: [[octal-values]] | unsafe |
 | `quoted-strings` | disabled | disabled | yes: [[quoted-strings]] | partial |
 | `trailing-spaces` | error | error | yes: [[trailing-spaces]] | partial |
-| `truthy` | warning | disabled | yes: [[truthy]] | yes |
+| `truthy` | warning | disabled | yes: [[truthy]] | unsafe |
 
-**Fixable.** `yamllint --fix` repairs the problems of a rule when the column
-says `yes`, and repairs most of them when it says `partial`; each rule card
+**Fixable.** `yamllint --fix` repairs the formatting problems of a rule when
+the column says `yes`, and most of them when it says `partial`; each rule card
 says what is left. The rule `indentation` says `partial`: it re-indents the
-lines it can move safely and leaves the rest reported. See [[fixing]].
+lines it can move safely and leaves the rest reported. `unsafe` means that the
+fix changes how a value is written or the order of keys, so it runs only with
+`--fix --unsafe-fixes`. `no` means that you resolve the problem by hand: a
+repeated key (`key-duplicates`) is never fixed, because every fix deletes data.
+`--fix` never changes a value. See [[fixing]].
 
 **How to change a rule.**
 

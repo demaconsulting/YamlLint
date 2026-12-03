@@ -45,7 +45,7 @@ internal sealed record VerifyServices(ITheirLinter Theirs, IPyYamlLoader PyYaml,
     public static VerifyServices Create(VerifyOptions options)
     {
         ArgumentNullException.ThrowIfNull(options);
-        IYamlFixAdapter fixer = options.Fixer == VerifyOptions.IdentityFixer ? new IdentityFixAdapter() : new YamlFixerAdapter();
+        IYamlFixAdapter fixer = options.Fixer == VerifyOptions.IdentityFixer ? new IdentityFixAdapter() : new YamlFixerAdapter(options.UnsafeFixes);
         return new VerifyServices(new PythonYamllint(options.Python), new PyYamlLoader(options.Python), fixer);
     }
 }

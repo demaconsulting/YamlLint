@@ -37,11 +37,13 @@ false): the first allowed word with that meaning, in the order `true`, `True`, `
 `ON` (and likewise for false), where only the first three are candidates in a YAML 1.2 document; when no allowed word
 has the meaning, the tagged scalar `!!bool true` or `!!bool false`, which the rule never reports.
 
-**Analyze(document, context)**: The fix. `TruthyRule` implements `IFixableRule` in the content phase without a
-relaxation, and its descriptor states `RuleFixability.Full`. Every finding of `FindValues` becomes one `RuleFix` with
-one edit that replaces the scalar, so the report and the fix cannot disagree. A `null` document or context throws
-`ArgumentNullException` when the method is called. The fix keeps the data: `yes` and `true` are one value for the data
-check, and so is `!!bool true`.
+**Analyze(document, context)**: The fix. `TruthyRule` implements `IFixableRule` in the content phase, its fixes are
+unsafe, and its relaxation is `Yaml12Values`; its descriptor states `RuleFixability.Full` and `FixSafety.Unsafe`. Every
+finding of `FindValues` becomes one `RuleFix` with one edit that replaces the scalar, so the report and the fix cannot
+disagree. A `null` document or context throws `ArgumentNullException` when the method is called. The fix keeps the data
+that YAML 1.1 loads: `yes` and `true` are one value for that check, and so is `!!bool true`. It is unsafe because a
+YAML 1.2 loader reads `yes` as text and `true` as a boolean, so the YAML 1.2 data changes; therefore it is applied only
+with the unsafe fixes, and until then the problem is `UnsafeFixable`.
 
 #### Error Handling
 

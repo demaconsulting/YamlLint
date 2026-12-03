@@ -1462,11 +1462,42 @@ public class RulesSubsystemTests
     [InlineData("truthy", "a: yes\nb: Off\n")]
     [InlineData("octal-values", "a: 010\nb: 0o10\n")]
     [InlineData("empty-values", "a:\nb: {c: }\nd:\n  -\n")]
-    [InlineData("key-duplicates", "a: 1\nb: 2\na: 3\n")]
     [InlineData("key-ordering", "b: 1\na: 2\n")]
     [InlineData("quoted-strings", "a: b\nc: \"d\"\n")]
     public void RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData(string ruleId, string text) =>
         AssertFixRemovesTheFindingsAndKeepsTheData(ruleId, text, new Dictionary<string, OptionValue>());
+
+    /// <summary>
+    ///     Validates that the fix of the unsafe rules is applied only with the unsafe fixes: a default fixing run leaves
+    ///     the text and reports the problems as fixable only with the unsafe fixes, and a run with the unsafe fixes
+    ///     rewrites the text while keeping what a YAML 1.1 loader reads.
+    /// </summary>
+    [Theory]
+    [InlineData("truthy", "a: yes\nb: Off\n", "a: true\nb: false\n")]
+    [InlineData("octal-values", "a: 010\n", "a: 8\n")]
+    [InlineData("float-values", "a: .5\n", "a: 0.5\n", "require-numeral-before-decimal")]
+    [InlineData("key-ordering", "b: 1\na: 2\n", "a: 2\nb: 1\n")]
+    public void RulesSubsystem_UnsafeRules_AreFixedOnlyWithUnsafeFixes(string ruleId, string text, string expected, string? option = null)
+    {
+        // Arrange: settings that enable only the rule, with the option that makes it report the text
+        var settings = option is null
+            ? FixSupport.Only(ruleId)
+            : FixSupport.Only(ruleId, RuleFixing.Bool(option, true));
+
+        // Act: fix by default and with the unsafe fixes
+        var byDefault = YamlFixer.FixText(text, "a.yaml", settings);
+        var withUnsafe = YamlFixer.FixText(text, "a.yaml", settings, new FixOptions { UnsafeFixes = true });
+
+        // Assert: the default run changes nothing and says what could fix it; the unsafe run fixes it
+        Assert.Multiple(
+            () => Assert.Equal(text, byDefault.FixedText),
+            () => Assert.Empty(byDefault.AppliedFixes),
+            () => Assert.NotEmpty(byDefault.RemainingProblems),
+            () => Assert.All(byDefault.RemainingProblems, problem => Assert.False(problem.Fixable)),
+            () => Assert.All(byDefault.RemainingProblems, problem => Assert.True(problem.UnsafeFixable)),
+            () => Assert.Equal(expected, withUnsafe.FixedText),
+            () => Assert.Empty(withUnsafe.RemainingProblems));
+    }
 
     /// <summary>
     ///     Validates the same for the rules whose findings need an option that the defaults leave off.

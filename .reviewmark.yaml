@@ -644,7 +644,6 @@ reviews:
       - "docs/design/yamllint/rules/key-duplicates-rule.md"
       - "docs/verification/yamllint/rules/key-duplicates-rule.md"
       - "src/**/Rules/KeyDuplicatesRule.cs"
-      - "src/**/Rules/KeyDuplicate.cs"
       - "test/**/Rules/KeyDuplicatesRuleTests.cs"
 
   - id: YamlLint-Rules-KeyOrderingRule
@@ -871,6 +870,7 @@ reviews:
       - "src/**/Rules/TextEdit.cs"
       - "src/**/Rules/FixContext.cs"
       - "src/**/Rules/FixPhase.cs"
+      - "src/**/Rules/FixSafety.cs"
       - "src/**/Rules/DataRelaxation.cs"
       - "src/**/Rules/RuleFixability.cs"
       - "test/**/Rules/RuleFixTests.cs"

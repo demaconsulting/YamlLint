@@ -217,99 +217,6 @@ public class MappingEntryLayoutTests
     }
 
     /// <summary>
-    ///     Validates the removal of an entry of a block mapping, with its leading comments.
-    /// </summary>
-    [Fact]
-    public void MappingEntryLayout_Remove_BlockEntry_RemovesItsLinesWithTheLeadingComments()
-    {
-        // Arrange: a commented entry in front of another entry
-        const string text = "# one\na: 1\nb: 2\n";
-        var (_, layout) = Read(text);
-
-        // Act: remove the first entry
-        var edit = MappingEntryLayout.Remove(layout, 0);
-
-        // Assert: only the second entry is left
-        Assert.Equal("b: 2\n", TextEditor.Apply(text, [edit!.Value]));
-    }
-
-    /// <summary>
-    ///     Validates the removal of an entry of a flow mapping, with the comma after it.
-    /// </summary>
-    [Fact]
-    public void MappingEntryLayout_Remove_FlowEntry_RemovesTheCommaAfterIt()
-    {
-        // Arrange: a flow mapping of three entries
-        const string text = "{a: 1, b: 2, c: 3}\n";
-        var (_, layout) = Read(text);
-
-        // Act: remove the middle entry
-        var edit = MappingEntryLayout.Remove(layout, 1);
-
-        // Assert: the entry and its comma are gone
-        Assert.Equal("{a: 1, c: 3}\n", TextEditor.Apply(text, [edit!.Value]));
-    }
-
-    /// <summary>
-    ///     Validates that removing an entry of a flow mapping keeps the comments between it and the next entry,
-    ///     while a comment inside its own value goes with the entry.
-    /// </summary>
-    [Theory]
-    [InlineData("{a: 1, # c\n b: 2}\n", 0, "{ # c\n b: 2}\n")]
-    [InlineData("{ a: 1, # c\n  b: 2}\n", 0, "{ # c\n  b: 2}\n")]
-    [InlineData("{a: 1,\n # one\n # two\n b: 2}\n", 0, "{ # one\n # two\n b: 2}\n")]
-    [InlineData("{a: 1, # c\r\n b: 2}\r\n", 0, "{ # c\r\n b: 2}\r\n")]
-    [InlineData("{a: 1 # c\n , b: 2}\n", 0, "{ # c\n  b: 2}\n")]
-    [InlineData("{a: 1, b: 2, # c\n c: 3}\n", 1, "{a: 1, # c\n c: 3}\n")]
-    [InlineData("{a: [1, # inside\n 2], b: 3}\n", 0, "{b: 3}\n")]
-    public void MappingEntryLayout_Remove_FlowEntryWithComments_KeepsTheCommentsBetweenEntries(string text, int index, string expected)
-    {
-        // Arrange: a flow mapping with comments between its entries
-        var (_, layout) = Read(text);
-
-        // Act: remove one entry
-        var edit = MappingEntryLayout.Remove(layout, index);
-
-        // Assert: the entry and its comma are gone and the comments between the entries are still there
-        Assert.Equal(expected, TextEditor.Apply(text, [edit!.Value]));
-    }
-
-    /// <summary>
-    ///     Validates the removal of the first entry of a mapping that shares its line, with and without a comment
-    ///     in front of the next entry.
-    /// </summary>
-    [Theory]
-    [InlineData("- a: 1\n  b: 2\n", "- b: 2\n")]
-    [InlineData("- a: 1\n  # c\n  b: 2\n", "-   # c\n  b: 2\n")]
-    public void MappingEntryLayout_Remove_FirstEntryThatSharesItsLine_LetsTheNextEntryTakeItsPlace(string text, string expected)
-    {
-        // Arrange: a mapping in a sequence
-        var (_, layout) = Read(text);
-
-        // Act: remove the first entry
-        var edit = MappingEntryLayout.Remove(layout, 0);
-
-        // Assert: the next entry follows the hyphen
-        Assert.Equal(expected, TextEditor.Apply(text, [edit!.Value]));
-    }
-
-    /// <summary>
-    ///     Validates that the last entry and an index outside the entries cannot be removed.
-    /// </summary>
-    [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    [InlineData(-1)]
-    public void MappingEntryLayout_Remove_LastEntryOrOutOfRange_ReturnsNull(int index)
-    {
-        // Arrange: a mapping of two entries
-        var (_, layout) = Read("a: 1\nb: 2\n");
-
-        // Act and assert: there is no entry after it, so no edit
-        Assert.Null(MappingEntryLayout.Remove(layout, index));
-    }
-
-    /// <summary>
     ///     Validates that null arguments are rejected.
     /// </summary>
     [Fact]
@@ -325,6 +232,5 @@ public class MappingEntryLayoutTests
         Assert.Equal("mapping", Assert.Throws<ArgumentNullException>(() => MappingEntryLayout.Read(document, null!)).ParamName);
         Assert.Equal("layout", Assert.Throws<ArgumentNullException>(() => MappingEntryLayout.Reorder(null!, [0, 1])).ParamName);
         Assert.Equal("order", Assert.Throws<ArgumentNullException>(() => MappingEntryLayout.Reorder(layout, null!)).ParamName);
-        Assert.Equal("layout", Assert.Throws<ArgumentNullException>(() => MappingEntryLayout.Remove(null!, 0)).ParamName);
     }
 }

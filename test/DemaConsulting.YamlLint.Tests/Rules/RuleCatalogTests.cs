@@ -383,7 +383,7 @@ public class RuleCatalogTests
         ["float-values"] = RuleFixability.Partial,
         ["hyphens"] = RuleFixability.Full,
         ["indentation"] = RuleFixability.Partial,
-        ["key-duplicates"] = RuleFixability.Partial,
+        ["key-duplicates"] = RuleFixability.None,
         ["key-ordering"] = RuleFixability.Partial,
         ["line-length"] = RuleFixability.Partial,
         ["new-line-at-end-of-file"] = RuleFixability.Full,
@@ -502,6 +502,64 @@ public class RuleCatalogTests
         {
             Assert.Equal(row.Fixability != RuleFixability.None, row.IsFixable);
             Assert.Equal(row.Fixability, row.Catalog);
+        });
+    }
+
+    /// <summary>
+    ///     Validates the exact counts of the fixabilities of the 23 rules: 9 fixable fully, 13 partially, and 1
+    ///     (<c>key-duplicates</c>) report-only.
+    /// </summary>
+    [Fact]
+    public void RuleCatalog_GetFixability_ExactCounts_NineFullThirteenPartialOneNone()
+    {
+        // Arrange: the fixability of every implemented rule
+        var counts = RuleCatalog.ImplementedRuleIds.GroupBy(RuleCatalog.GetFixability).ToDictionary(g => g.Key, g => g.Count());
+
+        // Act and assert: the counts that the documentation states
+        Assert.Multiple(
+            () => Assert.Equal(9, counts[RuleFixability.Full]),
+            () => Assert.Equal(13, counts[RuleFixability.Partial]),
+            () => Assert.Equal(1, counts[RuleFixability.None]),
+            () => Assert.Equal(["key-duplicates"], RuleCatalog.ImplementedRuleIds.Where(id => RuleCatalog.GetFixability(id) == RuleFixability.None)));
+    }
+
+    /// <summary>
+    ///     Validates which rules have unsafe fixes: the four that rewrite how a value is written or the order of keys.
+    /// </summary>
+    [Fact]
+    public void RuleCatalog_GetFixSafety_UnsafeRules_AreTheValueAndOrderRules()
+    {
+        // Arrange: the rules whose fix safety is unsafe
+        var unsafeRules = RuleCatalog.ImplementedRuleIds.Where(id => RuleCatalog.GetFixSafety(id) == FixSafety.Unsafe).ToList();
+
+        // Act and assert: exactly the four rules, each of them fixable, and none for unknown names
+        Assert.Multiple(
+            () => Assert.Equal(["float-values", "key-ordering", "octal-values", "truthy"], unsafeRules),
+            () => Assert.All(unsafeRules, id => Assert.NotEqual(RuleFixability.None, RuleCatalog.GetFixability(id))),
+            () => Assert.Equal(FixSafety.Safe, RuleCatalog.GetFixSafety("key-duplicates")),
+            () => Assert.Equal(FixSafety.Safe, RuleCatalog.GetFixSafety("no-such-rule")),
+            () => Assert.Equal(FixSafety.Safe, RuleCatalog.GetFixSafety(null!)));
+    }
+
+    /// <summary>
+    ///     Validates that the safety of a descriptor is the safety of its rule, and that a safe rule declares no
+    ///     data relaxation, so that its fixes must keep the data under YAML 1.1 and YAML 1.2.
+    /// </summary>
+    [Fact]
+    public void RuleCatalog_Descriptors_SafetyMatchesTheRuleAndSafeRulesHaveNoRelaxation()
+    {
+        // Arrange: every fixable rule, created with default options
+        var rules = RuleCatalog.Descriptors
+            .Select(d => (d.Id, d.Safety, Rule: d.Create(new Dictionary<string, OptionValue>()).Rule as IFixableRule))
+            .Where(row => row.Rule is not null)
+            .ToList();
+
+        // Act and assert: the descriptor and the rule agree; safe rules have no relaxation; unsafe rules declare one
+        Assert.NotEmpty(rules);
+        Assert.All(rules, row =>
+        {
+            Assert.Equal(row.Safety, row.Rule!.Safety);
+            Assert.Equal(row.Safety == FixSafety.Safe, row.Rule.Relaxation == DataRelaxation.None);
         });
     }
 }

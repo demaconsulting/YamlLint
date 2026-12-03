@@ -33,7 +33,8 @@ namespace DemaConsulting.YamlLint.Rules;
 ///     </para>
 ///     <para>
 ///         A fix must keep the loaded data of the document; the fixing engine checks that after every pass and
-///         refuses a pass that changes data, except for the differences that <see cref="Relaxation"/> allows.
+///         refuses a pass that changes data, under YAML 1.1 and under YAML 1.2, except for the differences that
+///         <see cref="Relaxation"/> allows an unsafe rule.
 ///         Implementations are immutable and safe for concurrent use, perform no I/O, and cannot be canceled.
 ///     </para>
 /// </remarks>
@@ -48,6 +49,13 @@ internal interface IFixableRule : ILintRule
     ///     Gets the differences in the loaded data that the fixes of this rule may cause on purpose.
     /// </summary>
     DataRelaxation Relaxation { get; }
+
+    /// <summary>
+    ///     Gets whether the fixes of this rule are applied by default (<see cref="FixSafety.Safe"/>) or only when
+    ///     unsafe fixes are enabled (<see cref="FixSafety.Unsafe"/>). A safe rule declares no
+    ///     <see cref="Relaxation"/>; the value must match the one of the descriptor of the rule.
+    /// </summary>
+    FixSafety Safety { get; }
 
     /// <summary>
     ///     Analyzes a document and yields every finding with the edits that fix it.

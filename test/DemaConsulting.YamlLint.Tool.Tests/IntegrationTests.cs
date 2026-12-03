@@ -130,6 +130,94 @@ public class IntegrationTests
     }
 
     /// <summary>
+    ///     Test that in a separate process a plain fix leaves the problems that only unsafe fixes repair, names the
+    ///     option, and that the option applies them.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_FixUnsafeFixes_UnsafeProblems_AreFixedOnlyWithTheOption()
+    {
+        // Arrange: a temporary directory with a file that has a truthy word and keys out of order
+        var directory = Directory.CreateTempSubdirectory("yamllint-tool-unsafe-").FullName;
+        try
+        {
+            File.WriteAllText(
+                Path.Combine(directory, ".yamllint.yaml"),
+                "extends: default\nrules:\n  key-ordering: enable\n");
+            var file = Path.Combine(directory, "a.yaml");
+            const string text = "---\nb: yes\na: 1\n";
+            File.WriteAllText(file, text);
+
+            // Act: fix without and with the unsafe fixes
+            var plainExit = Runner.RunInDirectory(out var plain, directory, "dotnet", _dllPath, "--fix", "a.yaml");
+            var plainText = File.ReadAllText(file);
+            var unsafeExit = Runner.RunInDirectory(out var withUnsafe, directory, "dotnet", _dllPath, "--fix", "--unsafe-fixes", "a.yaml");
+
+            // Assert: the plain run leaves the file and names the option; the unsafe run rewrites the value and sorts the keys
+            Assert.Equal(1, plainExit);
+            Assert.Equal(text, plainText);
+            Assert.Contains("2 problems can also be fixed with --unsafe-fixes", plain);
+            Assert.Equal(0, unsafeExit);
+            Assert.Equal("---\na: 1\nb: true\n", File.ReadAllText(file));
+            Assert.Contains("fixed 2 problems (key-ordering 1, truthy 1)", withUnsafe);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///     Test that in a separate process the option without fix is a usage error.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_UnsafeFixes_WithoutFix_ReportsErrorAndExitsOne()
+    {
+        // Arrange: (none — constructor initializes _dllPath)
+
+        // Act: run the option alone
+        var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "--unsafe-fixes", ".");
+
+        // Assert: the usage error names both options
+        Assert.Equal(1, exitCode);
+        Assert.Contains("--unsafe-fixes can only be used together with --fix", output);
+    }
+
+    /// <summary>
+    ///     Test that in a separate process the repeated key of issue 19 is left alone with and without the unsafe
+    ///     fixes, is still reported, and fails the run.
+    /// </summary>
+    /// <param name="unsafeFixes">Whether the unsafe fixes are enabled.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void YamlLintTool_Fix_RepeatedKey_IsLeftAndReportedAndExitsOne(bool unsafeFixes)
+    {
+        // Arrange: a temporary directory with the file of the issue
+        var directory = Directory.CreateTempSubdirectory("yamllint-tool-repeated-key-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(directory, ".yamllint.yaml"), "extends: default\n");
+            var file = Path.Combine(directory, "a.yaml");
+            const string text = "---\ntools:\n  - name: one\nother: 1\ntools:\n  - name: two\n";
+            File.WriteAllText(file, text);
+
+            // Act: fix
+            var exitCode = unsafeFixes
+                ? Runner.RunInDirectory(out var output, directory, "dotnet", _dllPath, "--fix", "--unsafe-fixes", "a.yaml")
+                : Runner.RunInDirectory(out output, directory, "dotnet", _dllPath, "--fix", "a.yaml");
+
+            // Assert: the file is unchanged, the problem is reported, and the exit code is 1
+            Assert.Equal(1, exitCode);
+            Assert.Equal(text, File.ReadAllText(file));
+            Assert.Contains("duplication of key \"tools\" in mapping  (key-duplicates)", output);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
     ///     Test that a problem that no fix repairs still fails a fix run in a separate process.
     /// </summary>
     [Fact]
@@ -364,6 +452,11 @@ public class IntegrationTests
     [Theory]
     [InlineData("new-lines", "yes")]
     [InlineData("line-length", "partial")]
+    [InlineData("truthy", "unsafe")]
+    [InlineData("octal-values", "unsafe")]
+    [InlineData("float-values", "unsafe")]
+    [InlineData("key-ordering", "unsafe")]
+    [InlineData("key-duplicates", "no")]
     [InlineData("syntax", "no")]
     public void YamlLintTool_RuleHelp_RuleCard_StatesFixability(string rule, string fixable)
     {

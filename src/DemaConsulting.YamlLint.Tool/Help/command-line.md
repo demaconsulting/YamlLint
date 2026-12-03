@@ -87,7 +87,8 @@ order.
 | `-s`, `--strict` | Exit with code 2 when only warnings were found. |
 | `--no-warnings` | Do not report warnings. |
 | `--list-files` | List the files that would be linted, and exit. |
-| `--fix` | Fix the problems that have a fix, in the files; see [[fixing]]. |
+| `--fix` | Fix the formatting problems that have a safe fix, in the files; see [[fixing]]. |
+| `--unsafe-fixes` | With `--fix`: also run the unsafe fixes (values, key order). |
 | `--dry-run` | With `--fix`: print the diff of each change and write nothing. |
 | `-v`, `--version` | Print only the version. |
 | `-?`, `-h`, `--help` | Print the short usage text. |
@@ -97,7 +98,7 @@ order.
 | `--results <file>` | Write the self-test results as `.trx` or `.xml`. `--result` also works. |
 | `--depth <n>` | First heading level of the self-test report, 1 to 6; default 1. |
 
-Do not give both `-c` and `-d`. `--dry-run` needs `--fix`, and `--fix` cannot be
+Do not give both `-c` and `-d`. `--dry-run` and `--unsafe-fixes` need `--fix`, and `--fix` cannot be
 combined with `--list-files`; both are usage errors. `auto` is `github` when
 `GITHUB_ACTIONS` is `true`, else `standard`. The formats are in
 [[output-formats]].

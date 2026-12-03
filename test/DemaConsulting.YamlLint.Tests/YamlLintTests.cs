@@ -848,8 +848,8 @@ public class YamlLintTests
         // Assert: the messages, positions, and levels of yamllint, in order
         Assert.Equal(
             [
-                new LintProblem("v.yaml", 2, 4, RuleLevel.Warning, "truthy", "truthy value should be one of [false, true]", Fixable: true),
-                new LintProblem("v.yaml", 3, 7, RuleLevel.Error, "octal-values", "forbidden implicit octal value \"010\"", Fixable: true),
+                new LintProblem("v.yaml", 2, 4, RuleLevel.Warning, "truthy", "truthy value should be one of [false, true]", UnsafeFixable: true),
+                new LintProblem("v.yaml", 3, 7, RuleLevel.Error, "octal-values", "forbidden implicit octal value \"010\"", UnsafeFixable: true),
                 new LintProblem("v.yaml", 4, 4, RuleLevel.Error, "float-values", "forbidden infinite value \".inf\""),
                 new LintProblem("v.yaml", 5, 3, RuleLevel.Error, "empty-values", "empty value in block mapping", Fixable: true)
             ],
@@ -1029,10 +1029,11 @@ public class YamlLintTests
 
     /// <summary>
     ///     Test that a text with truthy words, an octal number, an empty value, a repeated key, repeated anchors, keys out of
-    ///     order, and unquoted strings is fixed into a text that lints clean with the same settings and loads to the same data.
+    ///     order, and unquoted strings is fixed by default only where the data stays the same under YAML 1.1 and YAML 1.2,
+    ///     that the unsafe fixes then rewrite the values and the order of the keys, and that the repeated key is never fixed.
     /// </summary>
     [Fact]
-    public void YamlLint_Fix_ValueKeyAndQuoteProblems_AreFixedAndLintClean()
+    public void YamlLint_Fix_ValueKeyAndQuoteProblems_AreFixedSafelyAndWithUnsafeFixes()
     {
         // Arrange: a text with problems of the rules for values, keys, anchors, and quotes, and settings that switch the checks on
         var text = Yaml.Lines("---", "b: yes", "a: 010", "c:", "dup: 1", "dup: 2", "anchored: &x 1", "other: &x 2", "ref: *x", "q: text");
@@ -1043,17 +1044,31 @@ public class YamlLintTests
             .WithRule("anchors", RuleSettings.Enable(RuleLevel.Error, ("forbid-duplicated-anchors", OptionValue.Boolean(true))))
             .WithRule("quoted-strings", RuleSettings.Enable(RuleLevel.Error, ("quote-type", OptionValue.Text("single"))));
 
-        // Act: fix with the settings
-        var fixedFile = YamlFixer.FixText(text, "a.yaml", settings);
+        // Act: fix with the settings by default, and with the unsafe fixes
+        var safe = YamlFixer.FixText(text, "a.yaml", settings);
+        var withUnsafe = YamlFixer.FixText(text, "a.yaml", settings, new FixOptions { UnsafeFixes = true });
 
-        // Assert: every problem is fixed, the later anchor is renamed with its alias, the earlier repeat is gone, and nothing is refused
+        // Assert: the default run fixes the empty value, the anchor, and the quotes, and leaves the values, the order, and the repeat
         Assert.Multiple(
             () => Assert.Equal(
-                Yaml.Lines("---", "a: 8", "anchored: &x 1", "b: true", "c: null", "dup: 2", "other: &x_2 2", "q: 'text'", "ref: *x_2"),
-                fixedFile.FixedText),
-            () => Assert.Empty(YamlLinter.LintText(fixedFile.FixedText, "a.yaml", settings).Problems),
-            () => Assert.Empty(fixedFile.RefusedFixes),
-            () => Assert.Empty(fixedFile.RemainingProblems));
+                Yaml.Lines("---", "b: yes", "a: 010", "c: null", "dup: 1", "dup: 2", "anchored: &x 1", "other: &x_2 2", "ref: *x_2", "q: 'text'"),
+                safe.FixedText),
+            () => Assert.Equal(
+                ["key-duplicates", "key-ordering", "octal-values", "truthy"],
+                safe.RemainingProblems.Select(p => p.RuleId).Distinct().Order(StringComparer.Ordinal)),
+            () => Assert.Empty(safe.RefusedFixes));
+
+        // Assert: the unsafe run rewrites the values and sorts the keys, and only the repeated key remains
+        var remaining = Assert.Single(withUnsafe.RemainingProblems, p => p.RuleId == "key-duplicates");
+        Assert.Multiple(
+            () => Assert.Equal(withUnsafe.RemainingProblems, [remaining]),
+            () => Assert.False(remaining.Fixable),
+            () => Assert.False(remaining.UnsafeFixable),
+            () => Assert.Contains("a: 8", withUnsafe.FixedText),
+            () => Assert.Contains("b: true", withUnsafe.FixedText),
+            () => Assert.Contains("dup: 1", withUnsafe.FixedText),
+            () => Assert.Contains("dup: 2", withUnsafe.FixedText),
+            () => Assert.Empty(withUnsafe.RefusedFixes));
     }
 
     /// <summary>
@@ -1399,15 +1414,15 @@ public class YamlLintTests
             () => Assert.Equal(
                 [
                     new LintProblem("k.yaml", 3, 4, RuleLevel.Error, "anchors", "found undeclared alias \"x\""),
-                    new LintProblem("k.yaml", 4, 1, RuleLevel.Error, "key-duplicates", "duplication of key \"b\" in mapping", Fixable: true)
+                    new LintProblem("k.yaml", 4, 1, RuleLevel.Error, "key-duplicates", "duplication of key \"b\" in mapping")
                 ],
                 byDefault),
             () => Assert.Equal(
                 [
                     new LintProblem("k.yaml", 2, 4, RuleLevel.Warning, "quoted-strings", "string value is not quoted with any quotes", Fixable: true),
-                    new LintProblem("k.yaml", 3, 1, RuleLevel.Error, "key-ordering", "wrong ordering of key \"a\" in mapping", Fixable: true),
+                    new LintProblem("k.yaml", 3, 1, RuleLevel.Error, "key-ordering", "wrong ordering of key \"a\" in mapping", UnsafeFixable: true),
                     new LintProblem("k.yaml", 3, 4, RuleLevel.Error, "anchors", "found undeclared alias \"x\""),
-                    new LintProblem("k.yaml", 4, 1, RuleLevel.Error, "key-duplicates", "duplication of key \"b\" in mapping", Fixable: true)
+                    new LintProblem("k.yaml", 4, 1, RuleLevel.Error, "key-duplicates", "duplication of key \"b\" in mapping")
                 ],
                 turnedOn));
     }

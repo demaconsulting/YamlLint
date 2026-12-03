@@ -30,15 +30,23 @@ YAML 1.1 reads as a boolean must be quoted where text is needed, so
 `allowed-values: ['on', 'off']` and not `[on, off]`; see [[configuration]].
 
 **`--fix` replaces yamlfix.** Run `yamllint --fix .` instead of `yamlfix`. It
-does not reformat everything in its own style: it fixes the problems that your
-configuration reports, so the fixed file then lints clean with the same
-rules. `--fix --dry-run` shows a diff and exits 1 when a file would change,
-which suits a CI check. See [[fixing]].
+does not reformat everything in its own style: it fixes the formatting problems
+that your configuration reports, so the fixed file then lints clean with the same
+rules, except for the problems that need your decision. `--fix --dry-run` shows
+a diff and exits 1 when a file would change, which suits a CI check. See
+[[fixing]].
 
-**Fixing is safer.** After every pass the tool loads the YAML (as YAML 1.1,
-like yamllint) and compares the data with the data before. A fix that would
-change what the file means is refused and reported as `not fixed`, and a file
-with a syntax error is never changed.
+**Fixing never changes a value by default.** yamlfix rewrites truthy words and
+other values on its own. Here `--fix` fixes formatting only; the rewrites of
+`truthy` (`yes` to `true`), `octal-values`, `float-values`, and the sorting of
+`key-ordering` run only when you add `--unsafe-fixes`. A repeated key
+(`key-duplicates`) is never fixed: resolve it by hand.
+
+**Fixing is safer.** After every pass the tool loads the YAML both as YAML 1.1
+(like yamllint) and as YAML 1.2 and compares the data with the data before. A
+fix that would change what the file means is refused and reported as `not
+fixed`, and a file with a syntax error is never changed. The unsafe fixes may
+change only what their rule declares.
 
 **Line endings.** `--fix` keeps the line endings of a file, with one
 exception: the fix of the `new-lines` rule converts them to the type that the

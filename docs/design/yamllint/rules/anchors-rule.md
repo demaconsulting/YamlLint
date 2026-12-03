@@ -46,7 +46,8 @@ document order, sorted by token:
 - `found unused anchor "NAME"` at the ampersand of a declaration that is the last of its scope and has no use, with
   `forbid-unused-anchors`. After a failure of the scanner the last scope has no end, so its anchors are not reported.
 
-**Analyze(document, context)**: The fix. `AnchorsRule` implements `IFixableRule` in the content phase without a
+**Analyze(document, context)**: The fix. `AnchorsRule` implements `IFixableRule` in the content phase with safe fixes
+and without a
 relaxation, and its descriptor states `RuleFixability.Partial`; `Check` returns the findings of this analysis. A
 duplicated anchor is renamed, with the aliases whose `DeclarationIndex` is that declaration, to the name with an
 underscore and the smallest number from 2 up that no anchor or alias of the text uses, so every alias keeps the node

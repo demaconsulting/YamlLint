@@ -36,9 +36,12 @@ files checked, files changed, fixes applied, errors, and warnings.
 Algorithm:
 
 1. Call `YamlFixer.FixFilesAsync` with the settings, the paths of the context (the working directory when
-   none), the working directory, the settings root, and `WriteChanges` set to the opposite of `--dry-run`. The
-   library selects the files exactly as a lint run does (so `yaml-files` and `ignore` apply), fixes each file
-   until no fix is left, and writes the files that changed.
+   none), the working directory, the settings root, `WriteChanges` set to the opposite of `--dry-run`, and
+   `FixOptions.UnsafeFixes` set from `--unsafe-fixes` (off by default, so that a plain run changes formatting only).
+   The library
+   selects the files exactly as a lint run does (so `yaml-files` and `ignore` apply), fixes each file
+   until no fix is left, and writes the files that changed. A repeated key is never fixed, so the file keeps it and the
+   remaining problems report it with exit code 1 when its level is error.
 2. Compute the exit code with `LintCommand.DetermineExitCode` from the failures, the remaining errors, and the
    remaining warnings (0 warnings with `--no-warnings`). With `--dry-run`, when any file would change, the exit
    code is at least 1, so that a dry run can gate a build.
@@ -50,7 +53,8 @@ Algorithm:
 5. Write each refused fix as a note on stderr, `{path}:{line}:{column}: not fixed ({rule}): {reason}`, and a
    note for a file whose run stopped at the pass limit. Notes do not change the exit code.
 6. Call `ProblemFormatter.Write` with the remaining problems, the failures, the exit code, and the `FixResult`,
-   so that the formats are those of a lint run and the JSON report has the `fix` object.
+   so that the formats are those of a lint run and the JSON report has the `fix` object. The standard format also
+   says how many of the remaining problems `--unsafe-fixes` could fix.
 7. Write the note "No YAML files were found" when nothing was checked and nothing failed, and request the exit
    code.
 
@@ -71,7 +75,8 @@ reports it as a failed fix run. A null `context` or `settings` throws `ArgumentN
 
 - **DemaConsulting.YamlLint** (library) — `YamlFixer`, `FixFilesRequest`, `FixResult`, `FixedFile`,
   `AppliedFix`, `RefusedFix`, `LintResult`, and `YamlLintSettings`.
-- **Context** — the options (`Paths`, `DryRun`, `Strict`, `NoWarnings`, `Format`), `WriteLine`, `WriteError`,
+- **Context** — the options (`Paths`, `DryRun`, `UnsafeFixes`, `Strict`, `NoWarnings`, `Format`), `WriteLine`,
+  `WriteError`,
   `WriteNote`, and `RequestExitCode`.
 - **ProblemFormatter** — writes the remaining problems and the JSON `fix` object.
 - **LintCommand** — `DetermineExitCode`, so that the exit code is computed as for a lint run.

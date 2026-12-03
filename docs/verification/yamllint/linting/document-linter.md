@@ -26,6 +26,8 @@ N/A - standard test environment.
   token-based rules run on the text before a syntax error.
 - A rule ignore skips matching paths only, does not apply to an unknown path or to another rule.
 - Problems are ordered by line, column, and rule identifier.
+- A problem is marked fixable when its rule has a fix that a plain fixing run applies, as fixable only with the unsafe
+  fixes (and not as fixable) when only an unsafe fix of its rule has one, and never as both.
 - `null` arguments are rejected.
 
 #### Test Scenarios
@@ -126,6 +128,11 @@ planned fix, a finding without a fix is not marked and has none, and the fixes a
 scenario is tested by `DocumentLinter_Analyze_FixableProblem_IsMarkedAndHasFix`,
 `DocumentLinter_Analyze_FindingWithoutFix_IsNotFixableAndHasNoPlannedFix`, and
 `DocumentLinter_Analyze_Fixes_AreInRuleOrder`.
+
+**DocumentLinter_Lint_EachImplementedRule_ReportsProblemWithAllFields** also covers the unsafe fixable mark: the problem
+of each implemented rule is fixable when its rule has a fix, and fixable only with the unsafe fixes for `truthy`,
+`octal-values`, `float-values`, and `key-ordering`, and neither for `key-duplicates`. This scenario is tested by
+`DocumentLinter_Lint_EachImplementedRule_ReportsProblemWithAllFields`.
 
 **DocumentLinter_Analyze_SyntaxError_HasNoFixesAndNoFixableProblems**: A document with a syntax error has no fix and no
 fixable problem and says that it has the error; a valid document says that it has none. This scenario is tested by

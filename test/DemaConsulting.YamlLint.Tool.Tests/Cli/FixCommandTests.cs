@@ -898,4 +898,109 @@ public class FixCommandTests
         Assert.Contains("No YAML files were found.", sandbox.Error);
         Assert.Equal(string.Empty, sandbox.Output);
     }
+
+    /// <summary>
+    ///     Test that a plain fix leaves the files that only unsafe fixes could change, reports the problems, and says
+    ///     how many could be fixed with the unsafe fixes.
+    /// </summary>
+    [Fact]
+    public void FixCommand_RunAsync_UnsafeProblemsWithoutUnsafeFixes_LeavesFileAndReportsHowToFixThem()
+    {
+        // Arrange: a file with a truthy word, an octal number, and keys out of order
+        const string yaml = "---\nb: yes\na: 010\n";
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\nrules:\n  octal-values: enable\n  key-ordering: enable\n");
+        sandbox.Write("a.yaml", yaml);
+
+        // Act: fix without the unsafe fixes
+        var exitCode = Fix("a.yaml");
+
+        // Assert: the file is unchanged, the problems remain, and the summary names the option
+        var output = Out(sandbox);
+        Assert.Equal(1, exitCode);
+        Assert.Equal(yaml, Read(sandbox, "a.yaml"));
+        Assert.Contains("(truthy)", output);
+        Assert.Contains("3 problems can also be fixed with --unsafe-fixes", output);
+    }
+
+    /// <summary>
+    ///     Test that the unsafe fixes are applied only when the option is given, also in a dry run.
+    /// </summary>
+    /// <param name="dryRun">Whether the run is a dry run.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FixCommand_RunAsync_UnsafeFixes_AreAppliedOnlyWithTheOption(bool dryRun)
+    {
+        // Arrange: a file with a truthy word, an octal number, and keys out of order
+        const string yaml = "---\nb: yes\na: 010\n";
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", "extends: default\nrules:\n  octal-values: enable\n  key-ordering: enable\n");
+        sandbox.Write("a.yaml", yaml);
+
+        // Act: fix with the unsafe fixes
+        var exitCode = dryRun ? Fix("--unsafe-fixes", "--dry-run", "a.yaml") : Fix("--unsafe-fixes", "a.yaml");
+
+        // Assert: the values are rewritten and the keys sorted, or only previewed in a dry run
+        var output = Out(sandbox);
+        Assert.Equal(dryRun ? 1 : 0, exitCode);
+        Assert.Equal(dryRun ? yaml : "---\na: 8\nb: true\n", Read(sandbox, "a.yaml"));
+        Assert.Contains(dryRun ? "would fix" : "fixed", output);
+        Assert.DoesNotContain("--unsafe-fixes", output);
+    }
+
+    /// <summary>
+    ///     Test that the repeated key of issue 19 is left alone by a fix, with and without the unsafe fixes, that
+    ///     the other fixes are made, and that the exit code stays 1.
+    /// </summary>
+    /// <param name="unsafeFixes">Whether the unsafe fixes are enabled.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void FixCommand_RunAsync_RepeatedKey_IsNeverFixedAndExitsOne(bool unsafeFixes)
+    {
+        // Arrange: the file of the issue
+        const string yaml = "tools:\n  - name: one\nother: 1\ntools:\n  - name: two\n";
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", DefaultConfiguration);
+        sandbox.Write("a.yaml", yaml);
+
+        // Act: fix, with the JSON report
+        var exitCode = unsafeFixes ? Fix("--unsafe-fixes", "-f", "json", "a.yaml") : Fix("-f", "json", "a.yaml");
+
+        // Assert: only the document start was added, the repeated key is still reported and not fixable, exit code 1
+        Assert.Equal(1, exitCode);
+        Assert.Equal("---\n" + yaml, Read(sandbox, "a.yaml"));
+        using var document = JsonDocument.Parse(sandbox.Output);
+        var problem = Assert.Single(document.RootElement.GetProperty("problems").EnumerateArray());
+        Assert.Equal("key-duplicates", problem.GetProperty("rule").GetString());
+        Assert.Equal(JsonValueKind.False, problem.GetProperty("fixable").ValueKind);
+        Assert.Equal(JsonValueKind.False, problem.GetProperty("unsafeFixable").ValueKind);
+        Assert.Equal(0, document.RootElement.GetProperty("summary").GetProperty("unsafeFixable").GetInt32());
+    }
+
+    /// <summary>
+    ///     Test that the JSON report says for each problem whether it is fixable, or fixable only with the unsafe
+    ///     fixes, and counts the latter in the summary.
+    /// </summary>
+    [Fact]
+    public void FixCommand_RunAsync_JsonFormatUnsafeProblem_ReportsUnsafeFixable()
+    {
+        // Arrange: a file with a truthy word only
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", DefaultConfiguration);
+        sandbox.Write("a.yaml", "---\na: yes\n");
+
+        // Act: fix with the JSON report
+        var exitCode = Fix("-f", "json", "a.yaml");
+
+        // Assert: the warning stays, is not fixable, and is fixable with the unsafe fixes
+        Assert.Equal(0, exitCode);
+        using var document = JsonDocument.Parse(sandbox.Output);
+        var problem = Assert.Single(document.RootElement.GetProperty("problems").EnumerateArray());
+        Assert.Equal("truthy", problem.GetProperty("rule").GetString());
+        Assert.Equal(JsonValueKind.False, problem.GetProperty("fixable").ValueKind);
+        Assert.Equal(JsonValueKind.True, problem.GetProperty("unsafeFixable").ValueKind);
+        Assert.Equal(1, document.RootElement.GetProperty("summary").GetProperty("unsafeFixable").GetInt32());
+    }
 }

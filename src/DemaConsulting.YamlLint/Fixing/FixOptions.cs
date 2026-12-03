@@ -50,6 +50,19 @@ public sealed record FixOptions
     public static FixOptions Default { get; } = new();
 
     /// <summary>
+    ///     Gets a value that tells whether the fixes of the unsafe rules are applied. The default is
+    ///     <see langword="false"/>: only fixes that change formatting and keep the loaded data identical under
+    ///     YAML 1.1 and YAML 1.2 are applied.
+    /// </summary>
+    /// <remarks>
+    ///     The unsafe fixes rewrite how a value is written (<c>truthy</c>, <c>octal-values</c>, <c>float-values</c>:
+    ///     the YAML 1.1 value is kept, the YAML 1.2 value may differ) or put the keys of a mapping in order
+    ///     (<c>key-ordering</c>). Each is still guarded: it may change only what its rule declares. The rule
+    ///     <c>key-duplicates</c> has no fix, safe or unsafe.
+    /// </remarks>
+    public bool UnsafeFixes { get; init; }
+
+    /// <summary>
     ///     Gets the number of passes that a run makes at most; the default is <see cref="DefaultMaxPasses"/>.
     /// </summary>
     /// <remarks>

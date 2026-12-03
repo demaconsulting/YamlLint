@@ -6,7 +6,7 @@
 
 `MappingKeyReader` reads the mappings of the token view and the keys of each. The rules `key-duplicates` and
 `key-ordering` both need to know, for every mapping, the keys of its entries in order, and a later fix needs to know
-which tokens belong to each entry, so that it can remove or move one entry with its value and nothing else. One reader
+which tokens belong to each entry, so that it can move one entry with its value and nothing else. One reader
 serves all of them, so that they agree on what a mapping and a key are.
 
 #### Data Model
@@ -58,4 +58,4 @@ that the stream allows to check.
 #### Callers
 
 - **KeyDuplicatesRule** and **KeyOrderingRule** — compare the keys of each mapping.
-- **MappingEntryLayout** — builds the edits that remove or reorder entries from their token spans.
+- **MappingEntryLayout** — builds the edits that reorder entries from their token spans.

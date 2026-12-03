@@ -147,6 +147,9 @@ internal abstract class FlowCollectionRule : IFixableRule
     public DataRelaxation Relaxation => DataRelaxation.None;
 
     /// <inheritdoc/>
+    public FixSafety Safety => FixSafety.Safe;
+
+    /// <inheritdoc/>
     public IEnumerable<RuleFinding> Check(SourceDocument document)
     {
         // Validate eagerly: an iterator method would only throw when the sequence is first enumerated

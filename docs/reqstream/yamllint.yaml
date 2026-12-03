@@ -622,9 +622,9 @@ sections:
       - id: YamlLint-System-FixRules
         title: >-
           The library shall fix the trailing whitespace, line terminators, blank lines, document markers, spacing around
-          colons, commas, hyphens, and flow collections, comments, indentation, over-long lines, truthy words,
-          octal and floating-point numbers, empty values, repeated and unordered keys, quotes, and anchors that its
-          rules report.
+          colons, commas, hyphens, and flow collections, comments, indentation, over-long lines, empty values, quotes,
+          and anchors that its rules report, and, when asked for unsafe fixes, the truthy words, octal and
+          floating-point numbers, and unordered keys that its rules report.
         tags: [system]
         justification: |
           These are the problems that yamllint reports on real files, and a fixer that leaves them to a person is not a
@@ -639,24 +639,59 @@ sections:
           - YamlLint-Rules-FixIndentation
           - YamlLint-Rules-FixLineLength
           - YamlLint-Rules-FixValues
+          - YamlLint-Rules-FixEmptyValues
           - YamlLint-Rules-FixKeys
           - YamlLint-Rules-FixQuotesAndAnchors
         tests:
           - YamlLint_Fix_ProblemsOfSeveralRules_AreFixedAndLintClean
-          - YamlLint_Fix_ValueKeyAndQuoteProblems_AreFixedAndLintClean
+          - YamlLint_Fix_ValueKeyAndQuoteProblems_AreFixedSafelyAndWithUnsafeFixes
 
       - id: YamlLint-System-FixKeepsData
         title: >-
           The library shall fix YAML without changing the data that it loads to, under the rules of YAML 1.1 that
-          yamllint loads with.
+          yamllint loads with and under the core schema of YAML 1.2, unless the caller asks for unsafe fixes.
         tags: [system]
         justification: |
-          A fixer is only useful when its result means what the file meant: a configuration that changes meaning
-          is worse than one that has a long line.
+          A fixer is only useful when its result means what the file meant, whichever loader reads it: a configuration
+          that changes meaning is worse than one that has a long line.
         children:
           - YamlLint-Fixing-KeepsData
         tests:
           - YamlLint_Fix_ValuesAndStructure_AreKeptAsTheyAre
+          - YamlLint_Fix_ValueKeyAndQuoteProblems_AreFixedSafelyAndWithUnsafeFixes
+
+      - id: YamlLint-System-FixUnsafeFixes
+        title: >-
+          The library shall rewrite how a truthy word, an octal number, or a floating-point number is written, and
+          sort the keys of a mapping, only when the caller explicitly asks for unsafe fixes, and shall report the
+          problems that only these fixes repair as fixable only with the unsafe fixes.
+        tags: [system]
+        justification: |
+          A fixer that changes a value or the order of keys by default would make a configuration mean something else
+          to a loader that follows YAML 1.2, or to a person who ordered the keys on purpose, so the user opts in and
+          is told what the opt-in would repair.
+        children:
+          - YamlLint-Fixing-UnsafeFixes
+          - YamlLint-Rules-FixSafetyStated
+          - YamlLint-Linting-FixableFlag
+        tests:
+          - YamlLint_Fix_ValueKeyAndQuoteProblems_AreFixedSafelyAndWithUnsafeFixes
+          - YamlLint_Lint_ValueRuleViolations_ReportsProblems
+          - YamlLint_Lint_KeyAndStringRuleViolations_ReportsProblems
+
+      - id: YamlLint-System-FixRepeatedKeys
+        title: >-
+          The library shall report a key that a mapping has more than once and shall never fix it, with or without
+          the unsafe fixes, so that no entry of a mapping is removed or merged by a fix.
+        tags: [system]
+        justification: |
+          Every way to resolve a repeated key changes the data in a way that only the author can choose, and a fix that
+          deleted an entry would silently lose its value.
+        children:
+          - YamlLint-Rules-FixRepeatedKeys
+        tests:
+          - YamlLint_Fix_ValueKeyAndQuoteProblems_AreFixedSafelyAndWithUnsafeFixes
+          - YamlLint_Lint_KeyAndStringRuleViolations_ReportsProblems
 
       - id: YamlLint-System-FixRefusesDataChange
         title: >-
@@ -746,12 +781,13 @@ sections:
 
       - id: YamlLint-System-FixableProblems
         title: >-
-          The library shall report for each problem whether a fix run repairs it, and shall report a forbidden flow
+          The library shall report for each problem whether a fix run repairs it, whether only a run with the unsafe
+          fixes repairs it, or whether it cannot be fixed, and shall report a repeated key, a forbidden flow
           collection, a syntax error, and the other problems that it cannot fix as not fixable.
         tags: [system]
         justification: |
-          The user wants to know before a fix run which problems it will repair and which are left, and the answer
-          must be true.
+          The user wants to know before a fix run which problems it will repair, which an opt-in would repair, and which
+          are left, and the answer must be true.
         children:
           - YamlLint-Fixing-FixableProblems
           - YamlLint-Linting-FixableFlag

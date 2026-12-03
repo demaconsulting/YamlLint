@@ -16,8 +16,8 @@ The library is built from five subsystems:
   `new-line-at-end-of-file`, `new-lines`, and `empty-lines`), the rules that read the tokens and comments of the YAML
   text (`document-start`, `document-end`, `colons`, `commas`, `hyphens`, `indentation`, `braces`, `brackets`,
   `comments`, and `comments-indentation`), the rules for the values of scalars (`truthy`, `octal-values`,
-  `float-values`, and `empty-values`), and the rules for anchors, keys, and strings (`anchors`, `key-duplicates`,
-  `key-ordering`, and `quoted-strings`). Every rule name that yamllint defines is implemented.
+  `float-values`, and `empty-values`), and the rules for anchors, keys, and strings (`anchors`, `key-duplicates`
+  (report-only), `key-ordering`, and `quoted-strings`). Every rule name that yamllint defines is implemented.
 - **FileSelection**: the gitignore-style pattern matcher and the selection of the files to lint from the paths that
   a user names.
 - **Configuration**: the yamllint-format configuration loader with the built-in `default` and `relaxed`
@@ -26,9 +26,11 @@ The library is built from five subsystems:
   enable, honors the `# yamllint` directive comments, the levels, and the per-rule ignore patterns, and returns the
   problems of all files in a deterministic order, each with the information whether a fix exists for it.
 - **Fixing**: the fixer. It fixes a text or the files of a request with the enabled rules, applies the fixes in passes,
-  verifies after every pass that the data that the YAML loads to is unchanged, refuses a fix that would change it, keeps
+  verifies after every pass that the data that the YAML loads to is unchanged under YAML 1.1 and YAML 1.2, refuses a
+  fix that would change it, keeps
   the encoding and line endings of a file, writes only the files that changed, and returns what was fixed, what was
-  refused, and what remains.
+  refused, and what remains. A plain run fixes formatting only; the fixes that rewrite a value or sort keys are applied
+  only with the explicit option `UnsafeFixes`, and a repeated key is never fixed.
 
 ```mermaid
 flowchart TD
@@ -76,7 +78,8 @@ of its own.
   `LintResult`: the `LintProblem` list (file, line, column, level, rule identifier, message) in a deterministic
   order, the files that could not be checked as `FileFailure` values, the number of files checked, and the counts of
   errors and warnings. A rule identifier is one of `RuleCatalog.ImplementedRuleIds` or `syntax`, the problem for YAML
-  that does not parse. A problem also says whether a fix run has a fix for it (`Fixable`).
+  that does not parse. A problem also says whether a plain fix run has a fix for it (`Fixable`) and whether only a run
+  with the unsafe fixes has one (`UnsafeFixable`).
 - *Constraints*: Stateless and safe for concurrent use, also with shared settings. `LintText` is synchronous and
   not cancelable; `LintFilesAsync` observes its cancellation token before each file and while reading, and
   throws `OperationCanceledException`. Invalid rule options throw `ArgumentException` from the call.
@@ -91,10 +94,12 @@ of its own.
   `FixResult` of `FixedFile` values and `FileFailure` values for files: the fixed text, the applied fixes, the refused
   fixes with their reasons, the remaining problems, the passes made, and, for files, whether the file was written. A
   request with `WriteChanges` false is a dry run, and `FixedFile.ToUnifiedDiff` shows the change. `FixOptions.MaxPasses`
-  bounds the passes (default 10, from 1 to 1000).
+  bounds the passes (default 10, from 1 to 1000), and `FixOptions.UnsafeFixes` (default `false`) enables the fixes that
+  change how a value is written or the order of keys (`truthy`, `octal-values`, `float-values`, and `key-ordering`).
 - *Constraints*: Stateless and safe for concurrent use for different files. `FixText` is synchronous and not cancelable;
-  `FixFilesAsync` observes its cancellation token before each file, while reading, and between passes. The data that a
-  text loads to never changes, a file that does not parse is never changed, and a changed file is replaced in one step
+  `FixFilesAsync` observes its cancellation token before each file, while reading, and between passes. A plain run never
+  changes the data that a text loads to, under YAML 1.1 or YAML 1.2, a repeated key is never fixed, a file that does not
+  parse is never changed, and a changed file is replaced in one step
   and keeps its encoding, byte order mark, and line endings. Invalid rule options throw `ArgumentException` from the
   call.
 
@@ -128,7 +133,8 @@ of its own.
 - *Role*: Provider.
 - *Contract*: `RuleCatalog` lists the 23 rule names that yamllint defines and the ones this version implements, and
   `GetFixability` states for each implemented rule how much of what it reports can be fixed (`RuleFixability`: none,
-  partial, or full); `OptionValue` with `OptionKind` is the typed value of a rule option.
+  partial, or full), `GetFixSafety` whether its fixes are applied by default or only with the unsafe fixes
+  (`FixSafety`: safe or unsafe); `OptionValue` with `OptionKind` is the typed value of a rule option.
 - *Constraints*: Immutable and safe for concurrent use. Within this namespace only these types are public;
   the rule contract, the rule implementations, and the source line model are internal. Across the library, the public
   types are exactly those named in the interface descriptions above; every other type is internal. Every public type
@@ -196,5 +202,6 @@ refused, what remains, and the failures.
   configuration loader, the engine, and the other rules do not change. A rule becomes fixable by also implementing
   the fixable rule contract; the fixing engine does not change.
 - Data safety: a fix must never change the data that the YAML loads to; the engine checks that after every pass, under
-  the rules of YAML 1.1 that yamllint loads with, and a rule that rewrites the data on purpose has to declare the
-  difference.
+  the rules of YAML 1.1 that yamllint loads with and under the core schema of YAML 1.2. Only a rule with unsafe fixes
+  (`truthy`, `octal-values`, `float-values`, `key-ordering`), applied only on request, may declare a difference, and no
+  fix may remove an entry, so a repeated key is only reported.

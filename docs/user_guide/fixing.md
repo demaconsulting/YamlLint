@@ -1,10 +1,13 @@
 # Fixing Files
 
-`--fix` fixes the problems that have a fix and reports the others. It changes only the files that need a change:
+`--fix` repairs the formatting problems that have a safe fix and reports the others. It never changes a value; the
+fixes that do (`truthy`, `octal-values`, `float-values`, and `key-ordering`) run only when you add `--unsafe-fixes`.
+It changes only the files that need a change:
 
 ```bash
 yamllint --fix .
 yamllint --fix --dry-run .
+yamllint --fix --unsafe-fixes --dry-run .
 ```
 
 ## What --fix Does
@@ -28,26 +31,49 @@ Fixed 2 problems in 1 file.
 
 ## The Data Guard
 
-After every pass the tool compares the data that the text loads to with the data before. The comparison follows YAML
-1.1 as yamllint's loader does: `yes` and `true` are the same value, `010` is the number 8, and a plain `8` is not the
-quoted string `"8"`; comments, spacing, quoting style, and the names of anchors do not matter.
+After every pass the tool compares the data that the text loads to with the data before, under two readings. YAML 1.1,
+as yamllint's loader reads it: `yes` and `true` are the same value, `010` is the number 8, and a plain `8` is not the
+quoted string `"8"`. And the core schema of YAML 1.2, which other loaders follow: `yes` is text, `010` is the number 10,
+and only `true` and `false` are booleans. Comments, spacing, quoting style, and the names of anchors do not matter.
 
-A fix never changes what the YAML loads to, with one deliberate exception: `key-ordering` reorders the keys of a
-mapping. A pass that would change the data is not applied: the fixes that would change it are refused, the others are
-applied, and each refused fix is printed as a note such as
-`a.yaml:3:5: not fixed (colons): the fix would change the data that the file loads to`.
+A fix never changes what the YAML loads to under either reading. That is why a plain `--fix` leaves `yes` alone: writing
+`true` would keep the YAML 1.1 value but turn text into a boolean for a YAML 1.2 loader. A pass that would change the
+data is not applied: the fixes that would change it are refused, the others are applied, and each refused fix is
+printed as a note such as `a.yaml:3:5: not fixed (colons): the fix would change the data that the file loads to`.
+
+## Unsafe Fixes
+
+`--unsafe-fixes`, valid only together with `--fix` (also with `--dry-run`), also runs the fixes of four rules, which
+change how a value is written or the order of keys:
+
+- `truthy` writes `true` or `false` for `yes`, `On`, `off`, and the like. A YAML 1.2 loader reads `yes` as text.
+- `octal-values` writes `010` as `8`. A YAML 1.2 loader reads `010` as 10, so the value changes for it.
+- `float-values` writes `.5` as `0.5`.
+- `key-ordering` sorts the keys of a mapping, which may have been ordered on purpose.
+
+Each of these still keeps the value that YAML 1.1 loads (the check of the guard), and a rule may change only what it
+declares. Review the result, or run with `--dry-run` first. Without the option the problems stay, and the report says
+how many the option would fix, for example `3 problems can also be fixed with --unsafe-fixes (...)`. A lint run says
+`can be fixed with --fix --unsafe-fixes`.
+
+The rule `key-duplicates` is never fixed, with or without the option: every way to resolve a repeated key (delete an
+entry, merge the values, rename a key) changes the data in a way that only you can choose, and deleting an entry could
+silently lose its value. It stays reported, and the exit code stays 1 while it is an error.
 
 ## Dry Run
 
 `--dry-run` shows what would change as a unified diff and writes nothing; it exits with code 1 when any file would
 change, so that it can gate a pipeline. It needs `--fix`.
 
-With `--format json` every problem has a `fixable` field, and a fix run adds a `fix` object with the counts, the files
-that changed or had a refused fix, and the diff of a dry run.
+With `--format json` every problem has a `fixable` field (a plain `--fix` has a fix for it) and an `unsafeFixable` field
+(only `--fix --unsafe-fixes` has one), the summary has the count `unsafeFixable`, and a fix run adds a `fix` object with
+the counts, the files that changed or had a refused fix, and the diff of a dry run.
 
 ## Rules and Fixes
 
-These rules have a fix (the help card of each rule says exactly what is left):
+These rules have a fix (the help card of each rule says exactly what is left). The fixes of the rules marked `yes` and
+`partial` are safe and run with `--fix`; the rules marked `unsafe` need `--unsafe-fixes`; `no` means that the rule is
+only reported:
 
 | Rule | Fixable | What the fix does |
 | --- | --- | --- |
@@ -62,13 +88,13 @@ These rules have a fix (the help card of each rule says exactly what is left):
 | `comments-indentation` | yes | Indents the comment like the content after it, or before it when that is nearer |
 | `indentation` | partial | Re-indents lines with their blocks; block scalar lines with other indentation stay |
 | `line-length` | partial | See *Fixing Long Lines* |
-| `truthy` | yes | Writes `true` or `false` for `yes`, `On`, `off`, and the like (the first allowed word) |
-| `octal-values` | partial | Writes `010` as `8` and `0o10` as `'0o10'`; `%YAML 1.2` documents stay |
-| `float-values` | partial | Writes `.5` as `0.5` and `1.0e-3` as `0.001`; `.nan` and `.inf` stay |
+| `truthy` | unsafe | Writes `true` or `false` for `yes`, `On`, `off`, and the like (the first allowed word) |
+| `octal-values` | unsafe | Writes `010` as `8` and `0o10` as `'0o10'`; `%YAML 1.2` documents stay |
+| `float-values` | unsafe | Writes `.5` as `0.5` and `1.0e-3` as `0.001`; `.nan` and `.inf` stay |
 | `empty-values` | partial | Writes `null` after the colon or hyphen; the key of `{key:}` stays |
-| `key-duplicates` | partial | Keeps the last entry of a repeated key and removes earlier ones; merge keys stay |
-| `key-ordering` | partial | Sorts the entries of a mapping with their comments; only the key order changes |
-| `quoted-strings` | partial | Adds, changes, or removes quotes and keeps the value; some values stay |
+| `key-duplicates` | no | Never fixed: a repeated key is reported for you to resolve |
+| `key-ordering` | unsafe | Sorts the entries of a mapping with their comments; only the key order changes |
+| `quoted-strings` | partial | Adds, changes, or removes quotes and keeps the value under both schemas |
 | `anchors` | partial | Renames a repeated anchor and its aliases, removes an unused one; undeclared aliases stay |
 
 `yamllint help rules` shows which rules the installed version fixes, and `yamllint help fixing` explains the details.
@@ -88,10 +114,12 @@ that is too long stay.
 
 ## What Stays Reported
 
-What stays after `--fix` is limited to YAML that does not parse, and to a few rare forms where the only fix would change
+What stays after `--fix` is limited to YAML that does not parse, to a repeated key (`key-duplicates`), to the problems
+of the four unsafe rules while you do not use `--unsafe-fixes`, and to a few rare forms where the only fix would change
 what a loader reads: a document marker `---` that would add a document to a file of only `...` markers, a space before a
 colon after a tag with no key (`!!null : a`), the empty key of `{ : }`, the odd indentation of tabs or of the explicit
 key forms `? a` and `: b` that follow each other, `.nan` and `.inf` that `float-values` forbids, a double-quoted string
-with an escape that single quotes cannot hold, and an alias that is not declared.
+with an escape that single quotes cannot hold, a quoted string whose plain spelling is another type for a YAML 1.1 or
+YAML 1.2 loader (`'1e3'`), and an alias that is not declared.
 
 The fixer of the library is the same engine; see *Using the Library*.

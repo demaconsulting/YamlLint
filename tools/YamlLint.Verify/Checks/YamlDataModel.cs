@@ -69,14 +69,15 @@ internal static partial class YamlDataModel
     ///     Loads a text.
     /// </summary>
     /// <param name="text">The YAML text. Must not be null.</param>
+    /// <param name="yaml12">Whether plain scalars are resolved with the core schema of YAML 1.2 instead of YAML 1.1.</param>
     /// <returns>The canonical form, or the reason the text is not valid YAML.</returns>
-    public static ModelLoad Load(string text)
+    public static ModelLoad Load(string text, bool yaml12 = false)
     {
         ArgumentNullException.ThrowIfNull(text);
         try
         {
             var documents = new List<string>();
-            foreach (var root in ReadDocuments(text))
+            foreach (var root in ReadDocuments(text, yaml12))
             {
                 documents.Add(Canonicalize(root, [], 0));
             }
@@ -122,11 +123,45 @@ internal static partial class YamlDataModel
     }
 
     /// <summary>
+    ///     Resolves a plain, untagged scalar to its canonical form, as a loader of the core schema of YAML 1.2 does:
+    ///     only <c>true</c> and <c>false</c> are booleans, an integer is decimal, <c>0o</c> octal or <c>0x</c> hex,
+    ///     a number has no underscores and no sexagesimal form, and there are no timestamps.
+    /// </summary>
+    /// <param name="value">The text of the scalar. Must not be null.</param>
+    /// <returns>The canonical form.</returns>
+    public static string ResolvePlainYaml12(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        if (Bool12Pattern().IsMatch(value))
+        {
+            return Bool(value);
+        }
+
+        if (Int12Pattern().IsMatch(value))
+        {
+            return Int12(value);
+        }
+
+        if (Float12Pattern().IsMatch(value))
+        {
+            return Float(value);
+        }
+
+        return value switch
+        {
+            "<<" => "m",
+            "" or "~" or "null" or "Null" or "NULL" => "n",
+            _ => Str(value)
+        };
+    }
+
+    /// <summary>
     ///     Reads the documents of a text into node trees.
     /// </summary>
     /// <param name="text">The text.</param>
+    /// <param name="yaml12">Whether plain scalars are resolved as YAML 1.2.</param>
     /// <returns>The root node of every document.</returns>
-    private static IEnumerable<Node> ReadDocuments(string text)
+    private static IEnumerable<Node> ReadDocuments(string text, bool yaml12)
     {
         using var reader = new StringReader(text);
         var parser = new Parser(reader);
@@ -150,7 +185,7 @@ internal static partial class YamlDataModel
                     open.Pop();
                     break;
                 case Scalar scalar:
-                    Attach(new Node(NodeKind.Scalar, TagOf(scalar.Tag), scalar.Value, scalar.Style), scalar.Anchor, anchors, open, ref root);
+                    Attach(new Node(NodeKind.Scalar, TagOf(scalar.Tag), scalar.Value, scalar.Style) { Yaml12 = yaml12 }, scalar.Anchor, anchors, open, ref root);
                     break;
                 case SequenceStart sequence:
                     Attach(new Node(NodeKind.Sequence, TagOf(sequence.Tag), null, ScalarStyle.Any), sequence.Anchor, anchors, open, ref root);
@@ -301,7 +336,7 @@ internal static partial class YamlDataModel
         var value = node.Text ?? string.Empty;
         if (node.Tag is null)
         {
-            return node.Style == ScalarStyle.Plain ? ResolvePlain(value) : Str(value);
+            return node.Style == ScalarStyle.Plain ? ResolvePlainFor(node.Yaml12, value) : Str(value);
         }
 
         if (node.Tag == "!")
@@ -315,16 +350,89 @@ internal static partial class YamlDataModel
         }
 
         // An explicit tag of the YAML schema: the value is converted the way the tag says
-        return node.Tag[YamlTagPrefix.Length..] switch
+        return TaggedForm(node.Tag[YamlTagPrefix.Length..], value, node.Yaml12);
+    }
+
+    /// <summary>
+    ///     Resolves a plain scalar under YAML 1.1 or YAML 1.2.
+    /// </summary>
+    /// <param name="yaml12">Whether to use the core schema of YAML 1.2.</param>
+    /// <param name="value">The text.</param>
+    /// <returns>The canonical form.</returns>
+    private static string ResolvePlainFor(bool yaml12, string value) =>
+        yaml12 ? ResolvePlainYaml12(value) : ResolvePlain(value);
+
+    /// <summary>
+    ///     Converts the value of a scalar with an explicit tag of the YAML schema.
+    /// </summary>
+    /// <param name="type">The name of the tag without its prefix, such as <c>int</c>.</param>
+    /// <param name="value">The text.</param>
+    /// <param name="yaml12">Whether to use the core schema of YAML 1.2.</param>
+    /// <returns>The canonical form: the converted value, or the text when it does not fit the tag.</returns>
+    private static string TaggedForm(string type, string value, bool yaml12) => type switch
+    {
+        "str" => Str(value),
+        "null" => "n",
+        "bool" => BoolIsTyped(value, yaml12) ? Bool(value) : Str(value),
+        "int" => IntIsTyped(value, yaml12) ? IntOf(value, yaml12) : Str(value),
+        "float" => FloatIsTyped(value, yaml12) ? Float(value) : Str(value),
+        "timestamp" => $"t{value.Length}:{value}",
+        var other => $"<{YamlTagPrefix}{other}>{Str(value)}"
+    };
+
+    /// <summary>
+    ///     Determines whether a text is a boolean under YAML 1.1 or YAML 1.2.
+    /// </summary>
+    /// <param name="value">The text.</param>
+    /// <param name="yaml12">Whether to use the core schema of YAML 1.2.</param>
+    /// <returns><see langword="true"/> when the text is a boolean spelling of the schema.</returns>
+    private static bool BoolIsTyped(string value, bool yaml12) =>
+        yaml12 ? Bool12Pattern().IsMatch(value) : BoolPattern().IsMatch(value);
+
+    /// <summary>
+    ///     Determines whether a text is an integer under YAML 1.1 or YAML 1.2.
+    /// </summary>
+    /// <param name="value">The text.</param>
+    /// <param name="yaml12">Whether to use the core schema of YAML 1.2.</param>
+    /// <returns><see langword="true"/> when the text is an integer spelling of the schema.</returns>
+    private static bool IntIsTyped(string value, bool yaml12) =>
+        yaml12 ? Int12Pattern().IsMatch(value) : IntPattern().IsMatch(value);
+
+    /// <summary>
+    ///     Determines whether a text is a float under YAML 1.1 or YAML 1.2.
+    /// </summary>
+    /// <param name="value">The text.</param>
+    /// <param name="yaml12">Whether to use the core schema of YAML 1.2.</param>
+    /// <returns><see langword="true"/> when the text is a float spelling of the schema.</returns>
+    private static bool FloatIsTyped(string value, bool yaml12) =>
+        yaml12 ? Float12Pattern().IsMatch(value) : FloatPattern().IsMatch(value);
+
+    /// <summary>
+    ///     Formats an integer under YAML 1.1 or YAML 1.2.
+    /// </summary>
+    /// <param name="value">The text, which matches the integer pattern of the schema.</param>
+    /// <param name="yaml12">Whether to use the core schema of YAML 1.2.</param>
+    /// <returns>The canonical form.</returns>
+    private static string IntOf(string value, bool yaml12) => yaml12 ? Int12(value) : Int(value);
+
+    /// <summary>
+    ///     Formats an integer of the YAML 1.2 core schema.
+    /// </summary>
+    /// <param name="value">The text, which matches the YAML 1.2 integer pattern.</param>
+    /// <returns>The canonical form, the same as <see cref="Int"/> gives for the same number.</returns>
+    private static string Int12(string value)
+    {
+        if (value.StartsWith("0x", StringComparison.Ordinal))
         {
-            "str" => Str(value),
-            "null" => "n",
-            "bool" => BoolPattern().IsMatch(value) ? Bool(value) : Str(value),
-            "int" => IntPattern().IsMatch(value) ? Int(value) : Str(value),
-            "float" => FloatPattern().IsMatch(value) ? Float(value) : Str(value),
-            "timestamp" => $"t{value.Length}:{value}",
-            var other => $"<{YamlTagPrefix}{other}>{Str(value)}"
-        };
+            return "i:" + BigInteger.Parse("0" + value[2..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture);
+        }
+
+        if (value.StartsWith("0o", StringComparison.Ordinal))
+        {
+            return "i:" + value[2..].Aggregate(BigInteger.Zero, static (sum, digit) => (sum * 8) + (digit - '0')).ToString(CultureInfo.InvariantCulture);
+        }
+
+        return "i:" + BigInteger.Parse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture);
     }
 
     /// <summary>
@@ -445,6 +553,27 @@ internal static partial class YamlDataModel
     private static partial Regex TimestampPattern();
 
     /// <summary>
+    ///     The words that the YAML 1.2 core schema loads as booleans.
+    /// </summary>
+    /// <returns>The pattern.</returns>
+    [GeneratedRegex(@"^(?:true|True|TRUE|false|False|FALSE)$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 5000)]
+    private static partial Regex Bool12Pattern();
+
+    /// <summary>
+    ///     The integers of the YAML 1.2 core schema: decimal, octal with 0o, and hex.
+    /// </summary>
+    /// <returns>The pattern.</returns>
+    [GeneratedRegex(@"^(?:[-+]?[0-9]+|0o[0-7]+|0x[0-9a-fA-F]+)$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 5000)]
+    private static partial Regex Int12Pattern();
+
+    /// <summary>
+    ///     The floats of the YAML 1.2 core schema, including infinity and not a number.
+    /// </summary>
+    /// <returns>The pattern.</returns>
+    [GeneratedRegex(@"^(?:[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$", RegexOptions.CultureInvariant, matchTimeoutMilliseconds: 5000)]
+    private static partial Regex Float12Pattern();
+
+    /// <summary>
     ///     What kind of node a <see cref="Node"/> is.
     /// </summary>
     private enum NodeKind
@@ -499,6 +628,9 @@ internal static partial class YamlDataModel
 
         /// <summary>Gets or sets the node an alias refers to.</summary>
         public Node? Target { get; set; }
+
+        /// <summary>Gets or sets a value indicating whether a plain scalar is resolved as YAML 1.2 instead of YAML 1.1.</summary>
+        public bool Yaml12 { get; init; }
 
         /// <summary>Gets or sets the canonical form once it is known.</summary>
         public string? Cached { get; set; }

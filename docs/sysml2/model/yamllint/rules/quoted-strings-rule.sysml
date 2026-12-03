@@ -25,4 +25,6 @@ package YamlLint_QuotedStringsRule {
     dependency QuotedStringsRule to YamlLint_TokenStream::TokenStream;
     // The rule decides whether the quotes of a string are needed
     dependency QuotedStringsRule to YamlLint_ScalarQuoting::ScalarQuoting;
+    // The rule keeps the quotes of a string whose plain spelling is another type under YAML 1.2
+    dependency QuotedStringsRule to YamlLint_ScalarResolver::ScalarResolver;
 }

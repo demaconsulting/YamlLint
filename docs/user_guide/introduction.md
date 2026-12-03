@@ -43,8 +43,10 @@ separate documents.
 
 YamlLint lints with all 23 of yamllint's rules (the line rules and the rules for document markers, spacing,
 indentation, flow collections, comments, anchors, keys, and the values of scalars) and reports YAML that cannot be
-parsed. `yamllint --fix` fixes the problems of all the rules, some of them partly. A fix never changes what the YAML
-loads to, with one deliberate exception: `key-ordering` reorders the keys of a mapping. A fix that would change the
+parsed. `yamllint --fix` fixes the formatting problems of the rules that have a safe fix, some of them partly, and
+never changes a value. A fix never changes what the YAML loads to, under YAML 1.1 or YAML 1.2. The fixes that rewrite
+how a value is written or the order of keys (`truthy`, `octal-values`, `float-values`, and `key-ordering`) run only with
+the explicit option `--unsafe-fixes`, and a repeated key (`key-duplicates`) is never fixed. A fix that would change the
 loaded data is refused and reported with its reason, while the other fixes are still applied; the problems that remain
 are reported. YAML that cannot be parsed is never changed: its `syntax` problem is reported and the file is left as it
 is.

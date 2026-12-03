@@ -136,9 +136,10 @@ a temporary folder, for `--validate`.
 
    Read it as `line:column  level  message  (rule)`. The exit code is 1
    because the level is `error`.
-3. **Fix it.** Run `yamllint --fix` to repair every problem that has a fix; add
+3. **Fix it.** Run `yamllint --fix` to repair the formatting problems that have a safe fix; add
    `--dry-run` first to see the change without writing it (`yamllint help
-   fixing` explains both). To fix a problem by hand, or one that no fix
+   fixing` explains both, and `--unsafe-fixes`, which also rewrites values and
+   sorts keys). To fix a problem by hand, or one that no fix
    repairs, run `yamllint help <rule>` with the rule from the
    parentheses, such as
    [[#rule-help]].

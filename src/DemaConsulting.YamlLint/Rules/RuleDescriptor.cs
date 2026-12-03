@@ -39,7 +39,12 @@ namespace DemaConsulting.YamlLint.Rules;
 ///     rule that does not implement <see cref="IFixableRule"/>. A rule that implements the interface must
 ///     state <see cref="RuleFixability.Partial"/> or <see cref="RuleFixability.Full"/>.
 /// </param>
+/// <param name="Safety">
+///     Whether the fixes of the rule are applied by default or only with unsafe fixes; the default is
+///     <see cref="FixSafety.Safe"/>, which is also the value of a rule without a fix.
+/// </param>
 internal sealed record RuleDescriptor(
     string Id,
     Func<IReadOnlyDictionary<string, OptionValue>, RuleCreation> Create,
-    RuleFixability Fixability = RuleFixability.None);
+    RuleFixability Fixability = RuleFixability.None,
+    FixSafety Safety = FixSafety.Safe);

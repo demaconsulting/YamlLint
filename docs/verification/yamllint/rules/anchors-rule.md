@@ -17,8 +17,8 @@ N/A - standard test environment.
 
 - All unit tests pass with zero failures.
 - The fix renames a repeated anchor with its aliases to an unused name, removes an unused anchor with the blanks that
-  belong to it, and leaves undeclared aliases, unusual names, and anchors on a key without text as problems that are not
-  fixable.
+  belong to it, keeping every alias and the data under YAML 1.1 and YAML 1.2, and leaves undeclared aliases, unusual
+  names, and anchors on a key without text as problems that are not fixable.
 - An alias whose anchor is not declared before it in its document is reported at the asterisk with `found undeclared
   alias "NAME"`, by default; declared aliases and text without aliases are not reported.
 - An anchor whose name an earlier anchor of its document has is reported at the ampersand with `found duplicated anchor

@@ -203,8 +203,25 @@ public class DataSnapshotTests
     {
         // Arrange: a scalar with and without the tag that its spelling already implies
 
-        // Act and assert: the data is the same
-        Assert.True(Equivalent(first, second));
+        // Act and assert: the YAML 1.1 data is the same
+        Assert.True(Equivalent(first, second, DataRelaxation.Yaml12Values));
+    }
+
+    /// <summary>
+    ///     Validates that a core tag that states the type of a spelling that both schemas resolve alike is the same
+    ///     data under both schemas, and that one that only YAML 1.1 resolves is not.
+    /// </summary>
+    [Fact]
+    public void DataSnapshot_IsEquivalentTo_CoreTagUnderBothSchemas_FollowsTheSpelling()
+    {
+        // Arrange: tags on spellings that are the same type under both schemas, and on one that is not
+        // Act and assert: the first are equivalent without a relaxation, the last one is not
+        Assert.Multiple(
+            () => Assert.True(Equivalent("a: !!bool true\n", "a: True\n")),
+            () => Assert.True(Equivalent("a: !!int 10\n", "a: 10\n")),
+            () => Assert.True(Equivalent("a: !!str yes\n", "a: 'yes'\n")),
+            () => Assert.False(Equivalent("a: !!bool yes\n", "a: true\n")),
+            () => Assert.False(Equivalent("a: !!int 010\n", "a: 8\n")));
     }
 
     /// <summary>
@@ -360,8 +377,8 @@ public class DataSnapshotTests
         var firstText = "a: " + first + "\n";
         var secondText = "a: " + second + "\n";
 
-        // Act and assert: they are equivalent
-        Assert.True(Equivalent(firstText, secondText));
+        // Act and assert: they are equivalent when the YAML 1.1 reading is compared
+        Assert.True(Equivalent(firstText, secondText, DataRelaxation.Yaml12Values));
     }
 
     /// <summary>
@@ -516,83 +533,113 @@ public class DataSnapshotTests
     }
 
     /// <summary>
-    ///     Validates that a removed duplicate key keeps the data only with the duplicate keys relaxation, and that the last value wins.
+    ///     Validates that a removed duplicate key is a change of the data, with every relaxation, because no fix may
+    ///     delete an entry (issue 19).
     /// </summary>
     [Fact]
-    public void DataSnapshot_IsEquivalentTo_DuplicateKeyRemoved_EquivalentOnlyWithDuplicateKeysRelaxation()
+    public void DataSnapshot_IsEquivalentTo_DuplicateKeyRemoved_ReturnsFalseWithEveryRelaxation()
     {
-        // Arrange: a mapping that repeats a key and the mapping that keeps its last value
+        // Arrange: a mapping that repeats a key and the mapping that keeps its last value, also nested
         const string duplicated = "a: 1\nb: 2\na: 3\n";
         const string deduplicated = "b: 2\na: 3\n";
+        const string nestedDuplicated = "m:\n  a: 1\n  a: 2\n";
+        const string nestedDeduplicated = "m:\n  a: 2\n";
 
-        // Act and assert: equivalent with the duplicate keys relaxation only
+        // Act and assert: different, whatever is allowed
         Assert.Multiple(
             () => Assert.False(Equivalent(duplicated, deduplicated, DataRelaxation.None)),
             () => Assert.False(Equivalent(duplicated, deduplicated, DataRelaxation.KeyOrder)),
-            () => Assert.True(Equivalent(duplicated, deduplicated, DataRelaxation.DuplicateKeys)),
-            () => Assert.True(Equivalent(duplicated, deduplicated, DataRelaxation.DuplicateKeys | DataRelaxation.KeyOrder)));
+            () => Assert.False(Equivalent(duplicated, deduplicated, DataRelaxation.Yaml12Values | DataRelaxation.KeyOrder)),
+            () => Assert.False(Equivalent(nestedDuplicated, nestedDeduplicated, DataRelaxation.KeyOrder | DataRelaxation.Yaml12Values)));
     }
 
     /// <summary>
-    ///     Validates that the duplicate keys relaxation alone does not allow unique keys to change their order.
+    ///     Validates that a spelling that has one value under YAML 1.1 and another under YAML 1.2 is not the same
+    ///     data without the YAML 1.2 relaxation.
     /// </summary>
-    [Fact]
-    public void DataSnapshot_IsEquivalentTo_UniqueKeysReorderedWithDuplicateKeysRelaxation_ReturnsFalse()
+    [Theory]
+    [InlineData("a: yes\n", "a: true\n")]
+    [InlineData("a: no\n", "a: false\n")]
+    [InlineData("a: 0755\n", "a: 493\n")]
+    [InlineData("a: 1_000\n", "a: 1000\n")]
+    [InlineData("a: 0b11\n", "a: 3\n")]
+    [InlineData("a: 1:30\n", "a: 90\n")]
+    public void DataSnapshot_IsEquivalentTo_YamlOneOneValueKeptYamlOneTwoChanged_OnlyWithYaml12ValuesRelaxation(
+        string first, string second)
     {
-        // Arrange: a mapping and the same mapping with its unique keys in another order
-        const string first = "b: 2\na: 1\n";
-        const string reordered = "a: 1\nb: 2\n";
+        // Arrange: two spellings that are the same value to yamllint's loader and different to a YAML 1.2 loader
 
-        // Act and assert: different with the duplicate keys relaxation, equivalent only with the key order relaxation
+        // Act and assert: not equivalent by default, equivalent when only the YAML 1.1 reading is compared
         Assert.Multiple(
-            () => Assert.False(Equivalent(first, reordered, DataRelaxation.DuplicateKeys)),
-            () => Assert.True(Equivalent(first, reordered, DataRelaxation.KeyOrder)),
-            () => Assert.True(Equivalent(first, reordered, DataRelaxation.DuplicateKeys | DataRelaxation.KeyOrder)));
+            () => Assert.False(Equivalent(first, second, DataRelaxation.None)),
+            () => Assert.True(Equivalent(first, second, DataRelaxation.Yaml12Values)));
     }
 
     /// <summary>
-    ///     Validates that removing a duplicate key and moving another key at once is detected with the duplicate keys relaxation alone.
+    ///     Validates that a spelling that has one value under YAML 1.2 and another under YAML 1.1 is not the same data.
+    /// </summary>
+    [Theory]
+    [InlineData("a: '0o10'\n", "a: 0o10\n")]
+    [InlineData("a: 'yes'\n", "a: yes\n")]
+    [InlineData("a: '010'\n", "a: 010\n")]
+    [InlineData("a: '2001-01-01'\n", "a: 2001-01-01\n")]
+    public void DataSnapshot_IsEquivalentTo_UnquotingChangesAValueUnderOneSchema_ReturnsFalse(string quoted, string plain)
+    {
+        // Arrange: a quoted text and its unquoted spelling
+
+        // Act and assert: the unquoted spelling is not text under at least one of the schemas, so the data differs
+        Assert.False(Equivalent(quoted, plain, DataRelaxation.None));
+    }
+
+    /// <summary>
+    ///     Validates that spellings that have the same value under both schemas are equivalent.
+    /// </summary>
+    [Theory]
+    [InlineData("a: 'text'\n", "a: text\n")]
+    [InlineData("a:\n", "a: null\n")]
+    [InlineData("a: 'true'\n", "a: \"true\"\n")]
+    [InlineData("a: 1\n", "a: !!int 1\n")]
+    [InlineData("a: &x [1]\nb: *x\n", "a: &y [1]\nb: *y\n")]
+    public void DataSnapshot_IsEquivalentTo_SameValueUnderBothSchemas_ReturnsTrue(string first, string second)
+    {
+        // Arrange: two spellings of the same data
+
+        // Act and assert: equivalent under both schemas, without any relaxation
+        Assert.True(Equivalent(first, second, DataRelaxation.None));
+    }
+
+    /// <summary>
+    ///     Validates that the YAML 1.2 relaxation does not hide a change of the YAML 1.1 value, of the keys, or of the
+    ///     structure.
     /// </summary>
     [Fact]
-    public void DataSnapshot_IsEquivalentTo_DuplicateKeyRemovedAndKeysReordered_ReturnsFalseWithDuplicateKeysRelaxation()
+    public void DataSnapshot_IsEquivalentTo_Yaml12ValuesRelaxation_StillComparesTheYamlOneOneData()
     {
-        // Arrange: a mapping that repeats a key, and the mapping that keeps the last value but moves it to the front
-        const string duplicated = "a: 1\nb: 2\na: 3\n";
-        const string moved = "a: 3\nb: 2\n";
-
-        // Act and assert: the remaining key keeps the place of its last occurrence only
+        // Arrange: changed values and a reordering
+        // Act and assert: still different
         Assert.Multiple(
-            () => Assert.False(Equivalent(duplicated, moved, DataRelaxation.DuplicateKeys)),
-            () => Assert.True(Equivalent(duplicated, moved, DataRelaxation.DuplicateKeys | DataRelaxation.KeyOrder)));
-    }
-    /// <summary>
-    ///     Validates that keeping the first value of a duplicate key is not the same data, as a loader keeps the last.
-    /// </summary>
-    [Fact]
-    public void DataSnapshot_IsEquivalentTo_DuplicateKeyKeepingFirstValue_ReturnsFalse()
-    {
-        // Arrange: a mapping that repeats a key and a mapping that keeps the first value
-        const string duplicated = "a: 1\na: 2\n";
-        const string firstKept = "a: 1\n";
-
-        // Act and assert: they are different even with the relaxation
-        Assert.False(Equivalent(duplicated, firstKept, DataRelaxation.DuplicateKeys));
+            () => Assert.False(Equivalent("a: yes\n", "a: false\n", DataRelaxation.Yaml12Values)),
+            () => Assert.False(Equivalent("a: 0755\n", "a: 755\n", DataRelaxation.Yaml12Values)),
+            () => Assert.False(Equivalent("a: 1\nb: 2\n", "b: 2\na: 1\n", DataRelaxation.Yaml12Values)),
+            () => Assert.False(Equivalent("a: 1\n", "a: [1]\n", DataRelaxation.Yaml12Values)));
     }
 
     /// <summary>
-    ///     Validates that the duplicate keys relaxation collapses duplicates in nested mappings too.
+    ///     Validates that an alias keeps its structure under both schemas: the content that it refers to is compared.
     /// </summary>
     [Fact]
-    public void DataSnapshot_IsEquivalentTo_NestedDuplicateKey_IsCollapsedWithDuplicateKeysRelaxation()
+    public void DataSnapshot_IsEquivalentTo_AnchorRenamedOrAliasContentChanged_FollowsTheContent()
     {
-        // Arrange: nested mappings with a repeated key
-        const string duplicated = "m:\n  a: 1\n  a: 2\n";
-        const string deduplicated = "m:\n  a: 2\n";
+        // Arrange: a renamed anchor, and an anchor whose content differs only under YAML 1.2
+        const string anchored = "a: &x yes\nb: *x\n";
+        const string renamed = "a: &y yes\nb: *y\n";
+        const string rewritten = "a: &x true\nb: *x\n";
 
-        // Act and assert: equivalent with the relaxation only
+        // Act and assert: the rename is the same data; the rewrite is the same only for YAML 1.1
         Assert.Multiple(
-            () => Assert.False(Equivalent(duplicated, deduplicated)),
-            () => Assert.True(Equivalent(duplicated, deduplicated, DataRelaxation.DuplicateKeys)));
+            () => Assert.True(Equivalent(anchored, renamed, DataRelaxation.None)),
+            () => Assert.False(Equivalent(anchored, rewritten, DataRelaxation.None)),
+            () => Assert.True(Equivalent(anchored, rewritten, DataRelaxation.Yaml12Values)));
     }
 
     /// <summary>

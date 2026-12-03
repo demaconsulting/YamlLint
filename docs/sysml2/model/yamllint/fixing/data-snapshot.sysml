@@ -17,7 +17,7 @@ package YamlLint_DataSnapshot {
     dependency DataSnapshot to OtsDependencies::YamlDotNet;
     // Which exceptions of the YAML library are failures of the text is decided in one place
     dependency DataSnapshot to YamlLint_TokenStream::TokenStream;
-    // A plain scalar is compared by the value that a YAML 1.1 loader gives it
+    // A plain scalar is compared by the value that a YAML 1.1 loader gives it and by the value of the YAML 1.2 core schema
     dependency DataSnapshot to YamlLint_ScalarResolver::ScalarResolver;
     // A rule declares the differences of the data that its fixes may cause
     dependency DataSnapshot to YamlLint_FixableRule::FixableRule;

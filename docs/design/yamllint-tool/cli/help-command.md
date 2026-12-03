@@ -23,8 +23,11 @@ checks (`line-length`, `trailing-spaces`, `new-line-at-end-of-file`, `new-lines`
 `quoted-strings`). The rule cards are root cards because HelpCards has no suffix lookup: `yamllint help line-length`
 must resolve to the card `line-length`. The `fixing` card has the aliases `fix` and `autofix` and three child cards,
 `fixing/rules` (which rules are fixed and what is left), `fixing/long-lines` (how `line-length` is fixed), and
-`fixing/json` (the `fixable` field and the `fix` object); the children are not root cards, so they are reached with
-`yamllint help fixing rules`.
+`fixing/json` (the `fixable` and `unsafeFixable` fields and the `fix` object); the children are not root cards, so they
+are reached with
+`yamllint help fixing rules`. The cards `command-line` and `fixing` explain `--unsafe-fixes` and that a fix never
+changes a value, and a test checks that they, the cards of the four rules with unsafe fixes, and the card of
+`key-duplicates` say so.
 
 **PurposeTags**: `string[]` (private) — `tutorial`, `reference`, and `troubleshooting`. Every card
 carries at least one of these tags.
@@ -59,8 +62,10 @@ the HelpCards build targets. The rules for writing them are in the *Help Cards* 
 `CONTRIBUTING.md`. Every rule card has the same skeleton so that an agent learns it once: what the
 rule checks, the exact message and column (*Reported as*), a table of options with defaults, the
 failing and the corrected YAML, and numbered *How to fix* steps. After the *Reported as*
-paragraph, the card has the line `**Fixable:** yes`, `partial`, or `no`, which says whether `yamllint --fix` fixes
-the problems of the rule; the word is the one that the library reports for the rule (`RuleCatalog.GetFixability`),
+paragraph, the card has the line `**Fixable:** yes`, `partial`, `unsafe`, or `no`, which says whether `yamllint --fix`
+fixes the problems of the rule (`unsafe`: only `yamllint --fix --unsafe-fixes` does, for `truthy`, `octal-values`,
+`float-values`, and `key-ordering`; `no`: never, as for `key-duplicates`);
+the word is the one that the library reports for the rule (`RuleCatalog.GetFixability` and `GetFixSafety`),
 and a test fails when a card and the library disagree. The card of the `syntax` problem says `no` and that a file with a
 syntax error is never changed. The data file
 `Help/trailing-spaces/spaces.txt` holds the one example that needs trailing spaces, which a card
@@ -69,7 +74,8 @@ cannot save a configuration under the name `.yamllint.yaml`, so they name their 
 files with `-c`.
 
 **Rule status**: the `rules` card lists all 23 yamllint rule ids with their card, and has a column that says whether
-`--fix` fixes the problems of the rule (`yes`, `partial`, or `no`, from the library). A test compares this list with
+`--fix` fixes the problems of the rule (`yes`, `partial`, `unsafe`, or `no`, from the library). A test compares this
+list with
 `RuleCatalog`, so a rule that becomes checked cannot ship without its card and its entry.
 
 #### Key Methods

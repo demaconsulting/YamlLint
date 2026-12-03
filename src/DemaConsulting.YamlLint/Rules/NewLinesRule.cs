@@ -81,6 +81,9 @@ internal sealed class NewLinesRule : IFixableRule
     public DataRelaxation Relaxation => DataRelaxation.None;
 
     /// <inheritdoc/>
+    public FixSafety Safety => FixSafety.Safe;
+
+    /// <inheritdoc/>
     public IEnumerable<RuleFinding> Check(SourceDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);

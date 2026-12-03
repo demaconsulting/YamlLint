@@ -502,8 +502,8 @@ sections:
 
       - id: YamlLintTool-System-Fix
         title: >-
-          The tool shall fix the problems that have a fix in the files that it lints, and write the files that
-          changed, when `--fix` is set.
+          The tool shall fix the problems that have a fix that changes formatting only in the files that it lints,
+          and write the files that changed, when `--fix` is set.
         tags: [system]
         justification: |
           Reported problems that a person or an AI agent has to repair by hand cost time and invite mistakes.
@@ -648,15 +648,61 @@ sections:
           - YamlLintTool_FixJson_FileWithProblems_ReportsFixObject
 
       - id: YamlLintTool-System-FixableProblems
-        title: The tool shall state for every problem of the JSON report whether `--fix` has a fix for it.
+        title: >-
+          The tool shall state for every problem of the JSON report whether `--fix` has a fix for it, or only
+          `--fix --unsafe-fixes` has, and count the latter in the summary.
         tags: [system]
         justification: |
-          A program or an AI agent that reads the report decides from this field whether to run the fix or to
-          repair the problem itself.
+          A program or an AI agent that reads the report decides from these fields whether to run the fix, to ask the
+          user to allow the unsafe fixes, or to repair the problem itself.
         children:
           - YamlLintTool-Cli-FixableProblems
         tests:
           - YamlLintTool_FixJson_Problems_StateFixablePerProblem
+          - FixCommand_RunAsync_JsonFormatUnsafeProblem_ReportsUnsafeFixable
+
+      - id: YamlLintTool-System-FixUnsafeFixes
+        title: >-
+          The tool shall apply the fixes that change how a value is written or the order of keys only when
+          `--unsafe-fixes` is set together with `--fix`, and shall otherwise leave the files unchanged and tell how
+          many problems `--unsafe-fixes` would fix.
+        tags: [system]
+        justification: |
+          The tool promises that a plain `--fix` never changes what a YAML file loads to, whichever loader reads it,
+          so that a build can run it unattended; the rewrite of values and of the order of keys is an explicit choice
+          of the user.
+        children:
+          - YamlLintTool-Cli-FixUnsafeFixes
+        tests:
+          - YamlLintTool_FixUnsafeFixes_UnsafeProblems_AreFixedOnlyWithTheOption
+          - FixCommand_RunAsync_UnsafeFixes_AreAppliedOnlyWithTheOption
+          - FixCommand_RunAsync_UnsafeProblemsWithoutUnsafeFixes_LeavesFileAndReportsHowToFixThem
+
+      - id: YamlLintTool-System-UnsafeFixesNeedFix
+        title: The tool shall reject `--unsafe-fixes` given without `--fix` with an error and exit code 1.
+        tags: [system]
+        justification: |
+          Unsafe fixes of nothing is a mistake of the command line; it must not pass as a lint run that the user
+          believes has fixed the problems.
+        children:
+          - YamlLintTool-Cli-UnsafeFixesNeedFix
+        tests:
+          - YamlLintTool_UnsafeFixes_WithoutFix_ReportsErrorAndExitsOne
+          - Context_Create_UnsafeFixesWithoutFix_ThrowsArgumentException
+
+      - id: YamlLintTool-System-FixRepeatedKeys
+        title: >-
+          The tool shall leave a repeated key unchanged when `--fix` is set, with or without `--unsafe-fixes`, report
+          it as a problem that is not fixable, and exit with code 1.
+        tags: [system]
+        justification: |
+          Every way to resolve a repeated key changes the data in a way that only the author can choose, and a fix that
+          deleted an entry would silently lose its value, so the key is left for a person.
+        children:
+          - YamlLintTool-Cli-FixRepeatedKeys
+        tests:
+          - YamlLintTool_Fix_RepeatedKey_IsLeftAndReportedAndExitsOne
+          - FixCommand_RunAsync_RepeatedKey_IsNeverFixedAndExitsOne
 
       - id: YamlLintTool-System-FixCancellation
         title: The tool shall report a canceled fix run as a failure with exit code 1.
@@ -695,24 +741,27 @@ sections:
 
       - id: YamlLintTool-System-FixHelp
         title: >-
-          The tool shall explain `--fix` and `--dry-run` in the help topic `fixing` and its child topics, with
-          examples that give the result they state.
+          The tool shall explain `--fix`, `--dry-run`, and `--unsafe-fixes` in the help topic `fixing` and its child
+          topics, with examples that give the result they state.
         tags: [system]
         justification: |
           A person or an AI agent that has only the installed tool must learn from it how to repair files, how
-          to preview the repair, what the tool promises, and what it does not fix.
+          to preview the repair, how to allow the fixes that change values, what the tool promises, and what it does
+          not fix.
         children:
           - YamlLintTool-HelpCommand-FixingTopic
           - YamlLintTool-HelpCommand-FixingChildTopics
           - YamlLintTool-HelpCommand-FixingExamples
+          - YamlLintTool-HelpCommand-UnsafeFixes
         tests:
           - YamlLintTool_HelpTopics_FixingTopic_ExplainsFixAndLeadsToChildTopics
           - YamlLintTool_HelpExamples_AllCommandExamples_GiveStatedResults
+          - HelpCommand_CreateOptions_UnsafeFixes_AreExplainedByTheCards
 
       - id: YamlLintTool-System-FixableRuleHelp
         title: >-
           The tool shall state in the help of each rule, and in the list of the rules, whether `--fix` fixes the
-          problems of the rule.
+          problems of the rule, whether only `--unsafe-fixes` does, or whether the rule has no fix.
         tags: [system]
         justification: |
           A person or an AI agent that sees a problem must know whether the fix can repair it or whether to

@@ -74,18 +74,23 @@ construct safe temporary file paths.
 - *Contract*: Accepts the `help` command as the first argument (see Help Command below), or
   `yamllint [options] [paths...]` with the options `-c`/`--config <file>`,
   `-d`/`--config-data <preset-or-yaml>`, `-f`/`--format <standard|parsable|github|json>`,
-  `-s`/`--strict`, `--no-warnings`, `--list-files`, `--fix`, `--dry-run`, `-v`/`--version`, `-?`/`-h`/`--help`,
+  `-s`/`--strict`, `--no-warnings`, `--list-files`, `--fix`, `--dry-run`, `--unsafe-fixes`, `-v`/`--version`,
+  `-?`/`-h`/`--help`,
   `--silent`, `--validate`, `--results <file>`, `--result <file>` (legacy alias for
   `--results`), `--depth <n>`, and `--log <file>`. `--` ends the options; every argument that is not
   an option is a path, and without paths the current directory is linted. Exit codes: 0 when no
   error-level problem was found (warnings are allowed), 1 for error-level problems and for any
   configuration, usage, or file failure, 2 when only warnings were found and `--strict` is set.
   A run with `--no-warnings` does not report warnings, and they do not count for `--strict`. With `--fix` the
-  files that have fixable problems are rewritten, and the exit code is that of the problems that remain
-  (with `--dry-run`, which writes nothing, at least 1 when a file would change).
+  files that have fixable problems are rewritten, with fixes that change formatting only and never a value, and the
+  exit code is that of the problems that remain
+  (with `--dry-run`, which writes nothing, at least 1 when a file would change). With `--fix --unsafe-fixes` the fixes
+  that change how a value is written (`truthy`, `octal-values`, `float-values`) or the order of keys (`key-ordering`)
+  are also applied. A repeated key (`key-duplicates`) is never fixed.
 - *Constraints*: Unknown arguments cause exit code 1 and an error message on stderr (see Standard Error for how
-  `--silent` and `--log` apply to errors). `--config` and `--config-data` cannot be used together. `--dry-run` needs
-  `--fix`, and `--fix` cannot be used with `--list-files`. An option that takes a value (`--log`, `--results`,
+  `--silent` and `--log` apply to errors). `--config` and `--config-data` cannot be used together. `--dry-run` and
+  `--unsafe-fixes` need `--fix`, and `--fix` cannot be used with `--list-files`. An option that takes a value
+  (`--log`, `--results`,
   `--result`, `--depth`, `-c`, `--config`, `-d`, `--config-data`, `-f`, `--format`) takes the next argument as its value
   unless that argument is itself a recognized option (or `--`), in which case the command line is rejected with exit
   code 1: `--results --validate` is an error, never a results file named `--validate`.
@@ -109,11 +114,13 @@ construct safe temporary file paths.
 - *Contract*: Writes the version, the banner with the help text or the validation summary, or the
   lint report, depending on the flags provided. A lint or fix run prints no banner: its stdout is the
   report in the selected format (with a fix run, the line of each changed file and the totals first, in
-  the text formats) and nothing else, so that `parsable` and `json` output can be
+  the text formats; the standard format adds, after its summary, a line that tells how many problems only
+  `--unsafe-fixes` can fix) and nothing else, so that `parsable` and `json` output can be
   parsed. Suppressed when `--silent` is active; the log file still receives all output.
 - *Constraints*: The `standard` format is for people. The `parsable`, `github`, and `json`
   formats are contracts: `file:line:column: [level] message (rule)`, GitHub Actions workflow
-  commands, and one JSON object with a `fixable` field for each problem and, for a fix run, a `fix` object
+  commands, and one JSON object with `fixable` and `unsafeFixable` fields for each problem, the count `unsafeFixable`
+  in its summary, and, for a fix run, a `fix` object
   (see the *ProblemFormatter* design).
 
 **Standard Error**: Error message output written to `Console.Error`.
@@ -147,9 +154,11 @@ construct safe temporary file paths.
 - *Type*: File.
 - *Role*: Provider.
 - *Contract*: With `--fix`, each selected file whose text changed is written by the library, with its
-  encoding, byte order mark, and line terminators kept. With `--dry-run` no file is written.
+  encoding, byte order mark, and line terminators kept. With `--dry-run` no file is written. The unsafe fixes are
+  requested from the library only with `--unsafe-fixes`.
 - *Constraints*: A file with a syntax error is never changed. A file that cannot be written is a failure that
-  causes exit code 1; the other files are still fixed.
+  causes exit code 1; the other files are still fixed. A repeated key is left as it is, with or without
+  `--unsafe-fixes`, and stays among the remaining problems.
 
 **Results File**: Optional self-validation results file.
 

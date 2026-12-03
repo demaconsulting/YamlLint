@@ -50,11 +50,15 @@ without it), so tests inject the environment instead of changing the process.
 
 **ListFiles**: `bool` — `true` when `--list-files` was present.
 
-**Fix**: `bool` — `true` when `--fix` was present: the problems that have a fix are fixed instead of only
+**Fix**: `bool` — `true` when `--fix` was present: the problems that have a safe fix are fixed instead of only
 reported.
 
 **DryRun**: `bool` — `true` when `--dry-run` was present; only valid together with `--fix`, and then the fix
 shows what it would change and writes no file.
+
+**UnsafeFixes**: `bool` — `true` when `--unsafe-fixes` was present; only valid together with `--fix` (also with
+`--dry-run`), and then the fixes that change how a value is written or the order of keys are applied too. It is
+`false` otherwise, so a plain `--fix` never changes a value.
 
 **_requestedExitCode**: `int` — the highest code passed to `RequestExitCode`; 0 by default.
 
@@ -75,10 +79,12 @@ Delegates to the private `ArgumentParser` helper to parse flags, then opens the 
 `--log` was present. An argument that starts with `-` is an option; any other argument, and every argument after `--`,
 is a path. A lone `-` is not supported. The value of an option that takes a value (`--log`, `--results`, `--result`,
 `--depth`, `-c`, `--config`, `-d`, `--config-data`, `-f`, `--format`) is the next argument, unless that argument is
-itself a recognized option (including `--`, `--fix`, and `--dry-run`): `--results --validate` is an error, not a results
+itself a recognized option (including `--`, `--fix`, `--dry-run`, and `--unsafe-fixes`): `--results --validate` is an
+error, not a results
 file named `--validate`. Any other argument, including text that merely starts with a dash such as the YAML
 `--- {extends: default}`, is accepted as the value. Throws `ArgumentException` for unknown or malformed arguments, for a
-format name other than the five values, when `--config` and `--config-data` are both present, when `--dry-run` is
+format name other than the five values, when `--config` and `--config-data` are both present, when `--dry-run` or
+`--unsafe-fixes` is
 present without `--fix`, and when `--fix` and `--list-files` are both present; throws `InvalidOperationException` if the
 log file cannot be opened.
 
@@ -132,7 +138,8 @@ or missing required value, a message that names the option that was found in pla
 (`{arg} requires {description}, but the next argument is the option '{value}'`), a message that
 names the five values for an unknown format, a
 message that the two configuration options cannot be used together, and the messages
-`--dry-run can only be used together with --fix` and `--fix and --list-files cannot be used together`.
+`--dry-run can only be used together with --fix`, `--unsafe-fixes can only be used together with --fix`, and
+`--fix and --list-files cannot be used together`.
 `InvalidOperationException`
 ("Failed to open log file '{path}': {detail}") when the folder of the `--log` file cannot be created (it is
 created with `PathHelpers.CreateParentDirectory` when missing) or the file cannot be opened. Both
@@ -162,7 +169,7 @@ because the exit code has been read by then.
 - **Program** — creates `Context` via `Context.Create` and calls `WriteLine` and `WriteError`.
 - **LintCommand** — reads the lint options, including `Fix`, and calls `WriteError`, `WriteNote`, and
   `RequestExitCode`.
-- **FixCommand** — reads `Paths`, `DryRun`, `Strict`, `NoWarnings`, and `Format` and calls
+- **FixCommand** — reads `Paths`, `DryRun`, `UnsafeFixes`, `Strict`, `NoWarnings`, and `Format` and calls
   `WriteLine`, `WriteError`, `WriteNote`, and `RequestExitCode`.
 - **ProblemFormatter** — reads `Format`, `NoWarnings`, and `Strict` and calls `WriteLine`.
 - **Validation** — receives `Context` from `Program` and calls `WriteLine` and `WriteError`.

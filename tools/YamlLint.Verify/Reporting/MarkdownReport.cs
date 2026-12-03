@@ -140,6 +140,22 @@ internal static class MarkdownReport
         {
             text.AppendLine(CultureInfo.InvariantCulture, $"| {group.Key.Name()} | {group.Count()} |");
         }
+
+        // The problems of the rules that the fixer leaves by design are expected, so they are counted here, not failures
+        var byDesign = summary.Pairs.SelectMany(static p => p.Findings).Where(static f => f.Kind == FindingKind.NotFixedByDesign)
+            .GroupBy(static f => f.Rule, StringComparer.Ordinal).OrderBy(static g => g.Key, StringComparer.Ordinal).ToList();
+        if (byDesign.Count > 0)
+        {
+            text.AppendLine();
+            text.AppendLine("Not fixed by design (report-only rules, and unsafe rules when the unsafe fixes are off; expected):");
+            text.AppendLine();
+            text.AppendLine("| Rule | Problems left |");
+            text.AppendLine("| --- | ---: |");
+            foreach (var group in byDesign)
+            {
+                text.AppendLine(CultureInfo.InvariantCulture, $"| {group.Key} | {group.Count()} |");
+            }
+        }
     }
 
     /// <summary>

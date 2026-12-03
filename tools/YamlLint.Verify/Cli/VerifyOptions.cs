@@ -99,6 +99,9 @@ internal sealed class VerifyOptions
           --dema-root <dir>          The DEMA root (default C:\work\DemaConsulting\BuildTools).
           --fixer <library|identity> fix-check only: the adapter of the library fixer (default) or a fixer that
                                      changes nothing, to test the checks themselves.
+          --unsafe-fixes             fix-check only: also run the unsafe fixes (truthy, octal-values, float-values,
+                                     key-ordering). The data must still be unchanged for YAML 1.1 (both loaders);
+                                     the YAML 1.2 check, which the safe run also makes, is skipped.
           --report <file>            Write a Markdown report of the run to this file.
           --jobs <n>                 Degree of parallelism (default: processor count).
           --timeout <seconds>        Per file and configuration (default 120).
@@ -158,6 +161,11 @@ internal sealed class VerifyOptions
     ///     Gets or sets the fixer of fix-check: <see cref="LibraryFixer"/> or <see cref="IdentityFixer"/>.
     /// </summary>
     public string Fixer { get; set; } = LibraryFixer;
+
+    /// <summary>
+    ///     Gets or sets a value indicating whether fix-check also runs the unsafe fixes of the library.
+    /// </summary>
+    public bool UnsafeFixes { get; set; }
 
     /// <summary>
     ///     Gets or sets the path of the Markdown report, or <see langword="null"/> for none.
@@ -226,6 +234,9 @@ internal sealed class VerifyOptions
                     break;
                 case "--fixer":
                     options.Fixer = ParseFixer(Value(args, ref i, arg));
+                    break;
+                case "--unsafe-fixes":
+                    options.UnsafeFixes = true;
                     break;
                 case "--report":
                     options.ReportPath = Value(args, ref i, arg);

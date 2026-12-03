@@ -232,12 +232,14 @@ public class YamlLinterTests
         var problems = YamlLinter.LintText(text, "a.yaml", settings).Problems;
 
         // Assert: exactly one problem, of the rule that the text violates, with the level of the settings; the problem is
-        // fixable when its rule has a fix for it (not for an undeclared alias or a forbidden not-a-number value)
-        var fixable = RuleCatalog.GetFixability(ruleId) != RuleFixability.None
+        // fixable when its rule has a fix for it (not for an undeclared alias or a forbidden not-a-number value), and
+        // fixable only with the unsafe fixes when the rule is an unsafe rule
+        var hasFix = RuleCatalog.GetFixability(ruleId) != RuleFixability.None
             && !message.Contains("undeclared", StringComparison.Ordinal)
             && !message.Contains("not a number", StringComparison.Ordinal);
+        var isUnsafe = RuleCatalog.GetFixSafety(ruleId) == FixSafety.Unsafe;
         Assert.Equal(
-            [new LintProblem("a.yaml", line, column, Enum.Parse<RuleLevel>(level), ruleId, message, Fixable: fixable)],
+            [new LintProblem("a.yaml", line, column, Enum.Parse<RuleLevel>(level), ruleId, message, Fixable: hasFix && !isUnsafe, UnsafeFixable: hasFix && isUnsafe)],
             problems);
     }
 

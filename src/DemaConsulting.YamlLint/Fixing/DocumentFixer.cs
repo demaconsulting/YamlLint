@@ -78,7 +78,7 @@ internal static class DocumentFixer
         var applied = new List<AppliedFix>();
         var refused = new List<RefusedFix>();
         var seen = new HashSet<string>(StringComparer.Ordinal) { current };
-        var analysis = DocumentLinter.Analyze(SourceDocument.Create(current), displayPath, ignorePath, rules);
+        var analysis = DocumentLinter.Analyze(SourceDocument.Create(current), displayPath, ignorePath, rules, options.UnsafeFixes);
         var passes = 0;
         var reachedLimit = false;
 
@@ -114,7 +114,7 @@ internal static class DocumentFixer
             current = pass.Text;
             applied.AddRange(pass.Applied);
             passes++;
-            analysis = DocumentLinter.Analyze(SourceDocument.Create(current), displayPath, ignorePath, rules);
+            analysis = DocumentLinter.Analyze(SourceDocument.Create(current), displayPath, ignorePath, rules, options.UnsafeFixes);
         }
 
         return new FixOutcome(current, passes, reachedLimit, applied, refused, analysis.Problems);
@@ -224,10 +224,10 @@ internal static class DocumentFixer
     /// <returns><see langword="true"/> when the result parses and loads to the same data.</returns>
     private static bool KeepsData(string current, DataSnapshot baseline, List<PlannedFix> fixes)
     {
-        // A rule may declare differences that a loader does not notice, but only for its own fixes: the fixes
+        // An unsafe rule may declare differences that a loader does not notice, but only for its own fixes: the fixes
         // of every distinct declaration are checked on their own against exactly that declaration, so that the
-        // relaxation of one rule never lets the fix of another rule change the data
-        var groups = fixes.GroupBy(planned => planned.Rule.Relaxation).ToList();
+        // relaxation of one rule never lets the fix of another rule change the data. A safe rule has no relaxation
+        var groups = fixes.GroupBy(Declared).ToList();
         if (groups.Count > 1 && groups.Any(group => !KeepsData(current, baseline, [.. group], group.Key)))
         {
             return false;
@@ -251,6 +251,14 @@ internal static class DocumentFixer
         var after = DataSnapshot.TryRead(TextEditor.Apply(current, fixes.SelectMany(planned => planned.Fix.Edits)));
         return after is not null && baseline.IsEquivalentTo(after, relaxation);
     }
+
+    /// <summary>
+    ///     Gets the data relaxation that applies to a planned fix: none for a safe rule, whatever it declares.
+    /// </summary>
+    /// <param name="planned">The planned fix.</param>
+    /// <returns>The relaxation to check the fix against.</returns>
+    private static DataRelaxation Declared(PlannedFix planned) =>
+        planned.Rule.Safety == FixSafety.Safe ? DataRelaxation.None : planned.Rule.Relaxation;
 
     /// <summary>
     ///     The result of one pass.

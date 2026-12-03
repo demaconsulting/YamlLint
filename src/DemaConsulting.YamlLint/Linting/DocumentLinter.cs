@@ -133,9 +133,13 @@ internal static class DocumentLinter
     ///     the root, so that no rule ignores it.
     /// </param>
     /// <param name="rules">The rules to run. Must not be <see langword="null"/>.</param>
+    /// <param name="unsafeFixes">
+    ///     Whether the fixes of unsafe rules are collected. When <see langword="false"/> (the default), the
+    ///     problems that only an unsafe fix could remove have <see cref="LintProblem.UnsafeFixable"/> set and no fix.
+    /// </param>
     /// <returns>
     ///     The problems, exactly as <see cref="Lint"/> returns them, with <see cref="LintProblem.Fixable"/> set
-    ///     for the problems that have a fix, and the fixes in the order of the rules. A document with a syntax
+    ///     for the problems that have a fix that this run applies, and the fixes in the order of the rules. A document with a syntax
     ///     problem has no fixes and no fixable problems, because the fixing engine does not change a document
     ///     that does not parse.
     /// </returns>
@@ -144,7 +148,8 @@ internal static class DocumentLinter
         SourceDocument document,
         string displayPath,
         string? ignorePath,
-        IReadOnlyList<ConfiguredRule> rules)
+        IReadOnlyList<ConfiguredRule> rules,
+        bool unsafeFixes = false)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(displayPath);
@@ -185,13 +190,21 @@ internal static class DocumentLinter
             if (configured.Rule is IFixableRule fixable)
             {
                 // A fixable rule reports its findings together with their fixes, so that a problem knows
-                // whether it can be fixed
+                // whether it can be fixed; the fixes of an unsafe rule are used only when unsafe fixes are enabled
+                var applies = unsafeFixes || fixable.Safety == FixSafety.Safe;
                 foreach (var fix in fixable.Analyze(document, context).Where(f => !directives.IsDisabled(id, f.Finding.Line)))
                 {
                     var problem = new LintProblem(
-                        displayPath, fix.Finding.Line, fix.Finding.Column, configured.Level, id, fix.Finding.Message, fix.IsFixable);
+                        displayPath,
+                        fix.Finding.Line,
+                        fix.Finding.Column,
+                        configured.Level,
+                        id,
+                        fix.Finding.Message,
+                        fix.IsFixable && applies,
+                        fix.IsFixable && !applies);
                     problems.Add(problem);
-                    if (fix.IsFixable)
+                    if (problem.Fixable)
                     {
                         fixes.Add(new PlannedFix(fixable, fix, problem));
                     }
@@ -219,7 +232,7 @@ internal static class DocumentLinter
             }
 
             // The fixing engine leaves a document that does not parse alone
-            return new DocumentAnalysis([.. problems.Select(p => p with { Fixable = false })], [], true);
+            return new DocumentAnalysis([.. problems.Select(p => p with { Fixable = false, UnsafeFixable = false })], [], true);
         }
 
         return new DocumentAnalysis(problems, fixes, false);

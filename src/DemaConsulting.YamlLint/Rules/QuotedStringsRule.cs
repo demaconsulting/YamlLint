@@ -199,6 +199,9 @@ internal sealed class QuotedStringsRule : IFixableRule
     public DataRelaxation Relaxation => DataRelaxation.None;
 
     /// <inheritdoc/>
+    public FixSafety Safety => FixSafety.Safe;
+
+    /// <inheritdoc/>
     public IEnumerable<RuleFinding> Check(SourceDocument document)
     {
         // Validate eagerly: an iterator method would only throw when the sequence is first enumerated
@@ -254,7 +257,10 @@ internal sealed class QuotedStringsRule : IFixableRule
 
             // Loaders disagree on some texts in a plain scalar of a flow collection; the rule does not report these
             var loadersDisagree = issue.InFlow && ScalarQuoting.IsAmbiguousInFlow(issue.Value, issue.IsKey);
-            return joinsColon || loadersDisagree || issue.Value.EndsWith(':') ? null : issue.Value;
+            // A plain spelling that a YAML 1.2 loader reads as a number or a boolean (such as 1e3) would change the value
+            // there, so the quotes stay: no fix may change the data under either schema
+            var otherTypeInYaml12 = !ScalarResolver.CanonicalYaml12(issue.Value).StartsWith("str:", StringComparison.Ordinal);
+            return joinsColon || loadersDisagree || otherTypeInYaml12 || issue.Value.EndsWith(':') ? null : issue.Value;
         }
 
         // The colon of a plain key of a flow mapping is read as a part of the key; there is no safe spelling

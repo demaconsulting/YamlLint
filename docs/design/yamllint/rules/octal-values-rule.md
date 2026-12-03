@@ -38,12 +38,14 @@ file has now: for `010` the decimal value of the octal digits (computed without 
 which YAML 1.1 reads as text, the single-quoted scalar `'0o10'`. In a document that declares YAML 1.2, `010` becomes
 the number without leading zeros (`10`, and `0` for only zeros) and `0o10` becomes the decimal value.
 
-**Analyze(document, context)**: The fix. `OctalValuesRule` implements `IFixableRule` in the content phase without a
-relaxation, and its descriptor states `RuleFixability.Partial`. Every finding of `FindValues` becomes one `RuleFix` with
+**Analyze(document, context)**: The fix. `OctalValuesRule` implements `IFixableRule` in the content phase, its fixes are
+unsafe, and its relaxation is `Yaml12Values`; its descriptor states `RuleFixability.Partial` and `FixSafety.Unsafe`.
+Every finding of `FindValues` becomes one `RuleFix` with
 one edit that replaces the scalar, except that the edit is made only when the replacement loads as the same value as the
 scalar under YAML 1.1 (`ScalarResolver`, with a single-quoted replacement read as text): in a document that declares
 YAML 1.2 the replacement has another value for the data check, so the finding has no fix. A `null` document or context
-throws `ArgumentNullException` when the method is called.
+throws `ArgumentNullException` when the method is called. The fix is unsafe because a YAML 1.2 loader reads `010` as the
+number 10, so the new spelling `8` changes the YAML 1.2 data; it is applied only with the unsafe fixes.
 
 #### Error Handling
 

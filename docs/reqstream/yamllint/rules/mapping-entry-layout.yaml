@@ -1,8 +1,8 @@
 ---
 # Software Unit Requirements for the MappingEntryLayout Unit
 #
-# The MappingEntryLayout unit reads the text that each entry of a mapping occupies and builds the edits that remove or
-# reorder entries, for the fixes of the rules for repeated and unordered keys.
+# The MappingEntryLayout unit reads the text that each entry of a mapping occupies and builds the edits that reorder
+# entries, for the fix of the rule for unordered keys.
 
 sections:
   - title: YamlLint Requirements
@@ -16,7 +16,7 @@ sections:
                   The MappingEntryLayout shall give each entry of a block mapping the lines from its key to the last
                   line of its value, including the comments in them, with the line terminator of the last line.
                 justification: |
-                  A fix moves or removes whole lines, so it needs exactly the lines that belong to an entry.
+                  A fix moves whole lines, so it needs exactly the lines that belong to an entry.
                 tests:
                   - MappingEntryLayout_Read_BlockMapping_EntriesOccupyTheirLines
                   - MappingEntryLayout_Read_NestedValueAndEndOfText_EntryCoversAllItsLines
@@ -27,8 +27,8 @@ sections:
                   comment lines directly below it that are indented deeper than the keys, and shall leave blank lines
                   and detached comments between the entries.
                 justification: |
-                  A comment that explains an entry has to move or go with it, and the groups that blank lines form have
-                  to stay.
+                  A comment that explains an entry has to move with it, and the groups that blank lines form have to
+                  stay.
                 tests:
                   - MappingEntryLayout_Read_Comments_AreAttachedToTheirEntries
 
@@ -55,7 +55,7 @@ sections:
                 title: >-
                   The MappingEntryLayout shall give no layout for a mapping that has no entry.
                 justification: |
-                  There is nothing to move or remove in such a mapping.
+                  There is nothing to move in such a mapping.
                 tests:
                   - MappingEntryLayout_Read_MappingWithoutEntries_ReturnsNull
 
@@ -87,36 +87,6 @@ sections:
                   The commas of a flow mapping do not belong to an entry.
                 tests:
                   - MappingEntryLayout_Reorder_FlowMapping_SwapsTheSpansOfTheEntries
-
-              - id: YamlLint-MappingEntryLayout-RemoveBlock
-                title: >-
-                  The MappingEntryLayout shall build for the removal of an entry of a block mapping the edit that
-                  removes its lines with its leading comments, and for the first entry that shares its line the edit
-                  that lets the next entry take its place.
-                justification: |
-                  A repeated key is fixed by removing the entry before the repeat, and the rest of the mapping has to
-                  stay valid.
-                tests:
-                  - MappingEntryLayout_Remove_BlockEntry_RemovesItsLinesWithTheLeadingComments
-                  - MappingEntryLayout_Remove_FirstEntryThatSharesItsLine_LetsTheNextEntryTakeItsPlace
-
-              - id: YamlLint-MappingEntryLayout-RemoveFlow
-                title: >-
-                  The MappingEntryLayout shall build for the removal of an entry of a flow mapping the edit that removes
-                  the entry with the comma after it.
-                justification: |
-                  A comma that stays behind would leave an empty entry.
-                tests:
-                  - MappingEntryLayout_Remove_FlowEntry_RemovesTheCommaAfterIt
-
-              - id: YamlLint-MappingEntryLayout-RemoveLast
-                title: >-
-                  The MappingEntryLayout shall build no edit for the removal of the last entry or of an index outside
-                  the entries.
-                justification: |
-                  Only an entry that a later entry repeats is removed, so the last entry is never removed.
-                tests:
-                  - MappingEntryLayout_Remove_LastEntryOrOutOfRange_ReturnsNull
 
               - id: YamlLint-MappingEntryLayout-NullArguments
                 title: >-

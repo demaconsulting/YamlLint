@@ -22,7 +22,8 @@ sequential test collection.
 - The JSON output always parses and states the summary, the problems, the failures, and the help
   commands.
 - `--no-warnings` leaves warnings out of every format, including the counts.
-- The JSON output states `fixable` for every problem and, for a fix run, the `fix` object, with the diff of each
+- The JSON output states `fixable` and `unsafeFixable` for every problem, the number of unsafe fixable problems in the
+  summary, and, for a fix run, the `fix` object, with the diff of each
   changed file for a dry run only.
 
 #### Test Scenarios
@@ -117,6 +118,10 @@ scenario is tested by `ProblemFormatter_Helpers_NullText_ThrowsArgumentNullExcep
 **ProblemFormatter_Write_JsonFormat_StatesFixablePerProblem**: Problems that have a fix and problems that have
 none are written with `fixable` true and false. This scenario is tested by
 `ProblemFormatter_Write_JsonFormat_StatesFixablePerProblem`.
+
+The `unsafeFixable` field, its count in the summary, and the line after the summary of the standard format that names
+`--unsafe-fixes` are verified through the fix command, in `FixCommandTests.cs` (see *FixCommand*), because the formatter
+reads them from the problems that a fix run reports.
 
 **ProblemFormatter_Write_JsonFormatWithoutFixResult_HasNoFixObject**: The JSON report of a lint run has no `fix`
 object. This scenario is tested by `ProblemFormatter_Write_JsonFormatWithoutFixResult_HasNoFixObject`.

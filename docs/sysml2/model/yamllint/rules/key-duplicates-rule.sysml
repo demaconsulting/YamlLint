@@ -2,13 +2,10 @@ package YamlLint_KeyDuplicatesRule {
     private import SoftwareItemMetadata::*;
 
     part def KeyDuplicatesRule {
-        doc /* The key-duplicates rule: forbids a key that appears more than once in a mapping. */
+        doc /* The key-duplicates rule: forbids a key that appears more than once in a mapping. The rule is report-only and has no fix. */
 
         metadata info : SoftwareInfo {
-            sourceFiles = (
-                "src/DemaConsulting.YamlLint/Rules/KeyDuplicatesRule.cs",
-                "src/DemaConsulting.YamlLint/Rules/KeyDuplicate.cs"
-            );
+            sourceFiles = ("src/DemaConsulting.YamlLint/Rules/KeyDuplicatesRule.cs");
             testFiles = ("test/DemaConsulting.YamlLint.Tests/Rules/KeyDuplicatesRuleTests.cs");
             designFiles = ("docs/design/yamllint/rules/key-duplicates-rule.md");
             verificationFiles = ("docs/verification/yamllint/rules/key-duplicates-rule.md");

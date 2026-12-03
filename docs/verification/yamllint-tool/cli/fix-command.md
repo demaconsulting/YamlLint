@@ -27,6 +27,9 @@ cannot be written needs the read-only attribute of Windows and is skipped on the
 - The exit code is that of the remaining problems and failures (0, 1, or 2), and a dry run that would change a file
   exits with at least 1.
 - A dry run writes no file and prints the unified diff of each change.
+- The fixes that rewrite a value or sort keys are applied only with `--unsafe-fixes`, also in a dry run; without it
+  the file is unchanged and the output says how many problems the option would fix.
+- A repeated key is never fixed, with or without `--unsafe-fixes`, is reported as not fixable, and exits with 1.
 - A fix that the library refused is a note on stderr and does not change the exit code by itself.
 
 #### Test Scenarios
@@ -131,6 +134,25 @@ position, message, and reason, and its problem as fixable. This scenario is test
 **FixCommand_RunAsync_JsonFormatForbiddenBraces_ProblemIsNotFixable**: A problem that has no fix is `fixable` false
 and the `fix` object lists no file. This scenario is tested by
 `FixCommand_RunAsync_JsonFormatForbiddenBraces_ProblemIsNotFixable`.
+
+**FixCommand_RunAsync_UnsafeProblemsWithoutUnsafeFixes_LeavesFileAndReportsHowToFixThem**: A file with a truthy word, an
+octal number, and keys out of order is not changed by a plain `--fix`, the three problems are reported, exit code 1, and
+the line `3 problems can also be fixed with --unsafe-fixes` follows the summary. This scenario is tested by
+`FixCommand_RunAsync_UnsafeProblemsWithoutUnsafeFixes_LeavesFileAndReportsHowToFixThem`.
+
+**FixCommand_RunAsync_UnsafeFixes_AreAppliedOnlyWithTheOption**: With `--unsafe-fixes` the same file becomes
+`a: 8` and `b: true` in order, exit code 0; with `--unsafe-fixes --dry-run` the file is unchanged, `would fix` is
+written, and the exit code is 1; neither prints the hint. This scenario is tested by
+`FixCommand_RunAsync_UnsafeFixes_AreAppliedOnlyWithTheOption`.
+
+**FixCommand_RunAsync_RepeatedKey_IsNeverFixedAndExitsOne**: For the file of issue 19, with and without
+`--unsafe-fixes`, only the document start is added, the repeated key is the only problem, `fixable` and `unsafeFixable`
+are false, the summary count is 0, and the exit code is 1. This scenario is tested by
+`FixCommand_RunAsync_RepeatedKey_IsNeverFixedAndExitsOne`.
+
+**FixCommand_RunAsync_JsonFormatUnsafeProblem_ReportsUnsafeFixable**: In the JSON report, a truthy problem has `fixable`
+false and `unsafeFixable` true, and the summary counts one. This scenario is tested by
+`FixCommand_RunAsync_JsonFormatUnsafeProblem_ReportsUnsafeFixable`.
 
 **FixCommand_RunAsync_ParsableFormat_ReportsRemainingProblemsOneLineEach**: With `-f parsable`, the fix line is
 followed by one line for each remaining problem, and there is no rule help. This scenario is tested by

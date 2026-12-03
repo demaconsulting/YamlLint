@@ -21,20 +21,19 @@
 namespace DemaConsulting.YamlLint.Rules;
 
 /// <summary>
-///     The differences in the loaded data that a fix is allowed to cause, because they do not change what a
-///     loader returns.
+///     The differences in the loaded data that an unsafe fix is allowed to cause, because the rule declares them.
 /// </summary>
 /// <remarks>
-///     The parse-equivalence check that guards every pass compares the data before and after exactly. A rule
-///     whose fix is a deliberate rewrite that loaders do not notice, such as removing an earlier duplicate key
-///     (loaders keep the last value) or putting the keys of a mapping in order, names the differences it needs
-///     here; the check then ignores them for the passes in which that rule's fixes are applied.
+///     The parse-equivalence check that guards every pass compares the data before and after exactly, under both
+///     YAML 1.1 and YAML 1.2 (core schema) resolution. A safe fix never declares a relaxation. The fix of a rule
+///     that is applied only with the unsafe-fixes option may declare the differences it needs here; the check then
+///     ignores exactly those for the passes in which that rule's fixes are applied.
 /// </remarks>
 [Flags]
 internal enum DataRelaxation
 {
     /// <summary>
-    ///     No difference is allowed: the data must be identical.
+    ///     No difference is allowed: the data must be identical under YAML 1.1 and YAML 1.2.
     /// </summary>
     None = 0,
 
@@ -44,7 +43,9 @@ internal enum DataRelaxation
     KeyOrder = 1,
 
     /// <summary>
-    ///     A key that occurs more than once in a mapping counts once, with the value of its last occurrence.
+    ///     The data must stay identical under YAML 1.1, but may differ under YAML 1.2: the fix rewrites how a value
+    ///     is written (<c>yes</c> to <c>true</c>, <c>0755</c> to <c>493</c>) and keeps what yamllint's loader reads.
     /// </summary>
-    DuplicateKeys = 2
+    Yaml12Values = 2
 }
+

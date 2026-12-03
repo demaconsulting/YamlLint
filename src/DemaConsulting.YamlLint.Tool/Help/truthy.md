@@ -113,11 +113,14 @@ that is not one of the 18 words, or a value that is not a list, is an error. `ch
 name is an error. A configuration with a bad option is rejected with its
 position, and nothing is linted.
 
-**Fixable:** yes. `yamllint --fix` writes the first allowed word that has the
-same meaning as the word it replaces: `yes`, `On`, and `off` become `true`,
-`true`, and `false` with the default options. When no allowed word has that
-meaning, as with `allowed-values: []`, it writes the tagged `!!bool true` or
-`!!bool false`. The data of the file does not change. See [[fixing]].
+**Fixable:** unsafe. `yamllint --fix` leaves it, because rewriting `yes` as
+`true` changes the value for a YAML 1.2 loader, which reads `yes` as text and
+`true` as a boolean; `--fix` never changes a value. Only
+`yamllint --fix --unsafe-fixes` writes the first allowed word that has the
+same meaning as the word it replaces for yamllint's YAML 1.1 loader: `yes`,
+`On`, and `off` become `true`, `true`, and `false` with the default options.
+When no allowed word has that meaning, as with `allowed-values: []`, it writes
+the tagged `!!bool true` or `!!bool false`. Review the result. See [[fixing]].
 
 A file with a syntax error is checked up to the error. The rule does not see
 text that the YAML scanner could not read; fix the syntax problem first (see
@@ -140,7 +143,7 @@ debug: true
 mode: true
 ```
 
-**How to fix.** Run `yamllint --fix` for what the Fixable line above covers. To fix it by hand:
+**How to fix.** Run `yamllint --fix --unsafe-fixes` for what the Fixable line covers (review it). By hand:
 
 1. If you meant a boolean, write `true` or `false`. If you meant text, quote
    it: `country: 'no'`.

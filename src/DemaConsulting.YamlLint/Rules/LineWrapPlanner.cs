@@ -916,9 +916,10 @@ internal sealed class LineWrapPlanner
     ///     Determines whether a plain scalar loads as text, so that writing it in quotes keeps its type.
     /// </summary>
     /// <param name="text">The text of the scalar.</param>
-    /// <returns><see langword="true"/> when the scalar is a string for a YAML 1.1 loader.</returns>
+    /// <returns><see langword="true"/> when the scalar is a string for a YAML 1.1 loader and for a YAML 1.2 loader.</returns>
     private static bool ScalarKeepsText(string text) =>
-        ScalarResolver.Canonical(text).StartsWith("str:", StringComparison.Ordinal);
+        ScalarResolver.Canonical(text).StartsWith("str:", StringComparison.Ordinal)
+        && ScalarResolver.CanonicalYaml12(text).StartsWith("str:", StringComparison.Ordinal);
 
     /// <summary>
     ///     Gets the value of the scalar that ends at an offset.

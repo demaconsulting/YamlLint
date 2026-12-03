@@ -229,6 +229,32 @@ public class FixingSubsystemTests
     }
 
     /// <summary>
+    ///     Validates that values spelled like signed, prefixed, huge, or incomplete integers (which the YAML 1.2 data
+    ///     check reads under the core schema) make neither the linter nor the fixer throw.
+    /// </summary>
+    [Fact]
+    public void FixingSubsystem_IntegerSpellingsAsValues_NeverThrow()
+    {
+        // Arrange: a document with the spellings as values, with trailing spaces for the fixer to remove
+        const string text =
+            "a: -0x1   \nb: +0o10\nc: 0x1F\nd: 0o17\ne: -17\nf: +17\n" +
+            "g: 123456789012345678901234567890123456789012345678901234567890\n" +
+            "h: 0x\ni: 0o\nj: 0b\nk: +\nl: -1_\nm: 1_000\nn: 1:30\no: -0b1\np: 0x_\nq: 0b_\n" +
+            "r: 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF\ns: yes\n";
+
+        // Act: lint and fix with the default settings and with every rule
+        var linted = Record.Exception(() => YamlLinter.LintText(text, "a.yaml", EdgeInputs.AllRules));
+        var fixedDefault = YamlFixer.FixText(text, "a.yaml", YamlLintSettings.Default);
+        var fixedAll = YamlFixer.FixText(text, "a.yaml", EdgeInputs.AllRules);
+
+        // Assert: no exception, and the trailing spaces are gone
+        Assert.Multiple(
+            () => Assert.Null(linted),
+            () => Assert.DoesNotContain("-0x1   ", fixedDefault.FixedText),
+            () => Assert.DoesNotContain("-0x1   ", fixedAll.FixedText));
+    }
+
+    /// <summary>
     ///     Validates that a verbatim tag that is not a URI is left alone and reported as a syntax problem.
     /// </summary>
     [Fact]
@@ -628,8 +654,9 @@ public class FixingSubsystemTests
     }
 
     /// <summary>
-    ///     Validates that a rule that declares a relaxation may put the keys in order or remove an earlier duplicate key, that
-    ///     a rule that does not is refused, and that a change of a value is refused whatever the rule declares.
+    ///     Validates that an unsafe rule that declares a relaxation may put the keys in order or rewrite a value
+    ///     while keeping the YAML 1.1 value, that a rule that does not is refused, that no rule may remove an
+    ///     entry, and that a change of a value is refused whatever the rule declares.
     /// </summary>
     [Fact]
     public void FixingSubsystem_RuleRelaxations_AllowOnlyWhatTheRuleDeclares()
@@ -646,24 +673,27 @@ public class FixingSubsystemTests
                     relaxation,
                     (document, _) => document.Text == text
                         ? [RuleFix.Of(new RuleFinding(1, 1, "rewrite"), TextEdit.Replace(0, text.Length, replacement))]
-                        : []))],
-                FixOptions.Default,
+                        : [],
+                    relaxation == DataRelaxation.None ? FixSafety.Safe : FixSafety.Unsafe))],
+                new FixOptions { UnsafeFixes = true },
                 CancellationToken.None);
 
-        // Act: reorder keys, remove an earlier duplicate key, remove a later duplicate key, and change a value
+        // Act: reorder keys, rewrite a value, remove duplicate keys, and change a value
         var reordered = Fix("b: 2\na: 1\n", "a: 1\nb: 2\n", DataRelaxation.KeyOrder);
         var notDeclared = Fix("b: 2\na: 1\n", "a: 1\nb: 2\n", DataRelaxation.None);
-        var deduplicated = Fix("a: 1\na: 2\n", "a: 2\n", DataRelaxation.DuplicateKeys);
-        var firstKept = Fix("a: 1\na: 2\n", "a: 1\n", DataRelaxation.DuplicateKeys | DataRelaxation.KeyOrder);
-        var changed = Fix("a: 1\n", "a: 2\n", DataRelaxation.DuplicateKeys | DataRelaxation.KeyOrder);
+        var rewritten = Fix("a: yes\n", "a: true\n", DataRelaxation.Yaml12Values);
+        var firstRemoved = Fix("a: 1\na: 2\n", "a: 2\n", DataRelaxation.Yaml12Values | DataRelaxation.KeyOrder);
+        var lastRemoved = Fix("a: 1\na: 2\n", "a: 1\n", DataRelaxation.Yaml12Values | DataRelaxation.KeyOrder);
+        var changed = Fix("a: 1\n", "a: 2\n", DataRelaxation.Yaml12Values | DataRelaxation.KeyOrder);
 
         // Assert: only the declared differences are accepted
         Assert.Multiple(
             () => Assert.Equal("a: 1\nb: 2\n", reordered.Text),
             () => Assert.Equal("b: 2\na: 1\n", notDeclared.Text),
             () => Assert.Single(notDeclared.Refused),
-            () => Assert.Equal("a: 2\n", deduplicated.Text),
-            () => Assert.Equal("a: 1\na: 2\n", firstKept.Text),
+            () => Assert.Equal("a: true\n", rewritten.Text),
+            () => Assert.Equal("a: 1\na: 2\n", firstRemoved.Text),
+            () => Assert.Equal("a: 1\na: 2\n", lastRemoved.Text),
             () => Assert.Equal("a: 1\n", changed.Text),
             () => Assert.Single(changed.Refused));
     }

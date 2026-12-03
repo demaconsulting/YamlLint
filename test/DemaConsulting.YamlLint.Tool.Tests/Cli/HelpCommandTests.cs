@@ -213,21 +213,24 @@ public class HelpCommandTests
             var status = cells[3];
             Assert.Equal(RuleCatalog.IsImplemented(entry.Id), status.StartsWith("yes", StringComparison.Ordinal));
             Assert.Equal(!RuleCatalog.IsImplemented(entry.Id), status.StartsWith("not yet", StringComparison.Ordinal));
-            Assert.Equal(FixableWord(RuleCatalog.GetFixability(entry.Id)), cells[4]);
+            Assert.Equal(FixableWord(entry.Id), cells[4]);
         });
     }
 
     /// <summary>
-    ///     Gets the word that the help cards use for a fixability.
+    ///     Gets the word that the help cards use for the fixability of a rule.
     /// </summary>
-    /// <param name="fixability">The fixability that the library reports for a rule.</param>
-    /// <returns><c>yes</c> for full, <c>partial</c>, or <c>no</c>.</returns>
-    private static string FixableWord(RuleFixability fixability) => fixability switch
-    {
-        RuleFixability.Full => "yes",
-        RuleFixability.Partial => "partial",
-        _ => "no"
-    };
+    /// <param name="ruleId">The rule.</param>
+    /// <returns><c>unsafe</c> for a rule that is fixed only with the unsafe fixes, else <c>yes</c> for full, <c>partial</c>, or <c>no</c>.</returns>
+    private static string FixableWord(string ruleId) =>
+        RuleCatalog.GetFixSafety(ruleId) == FixSafety.Unsafe
+            ? "unsafe"
+            : RuleCatalog.GetFixability(ruleId) switch
+            {
+                RuleFixability.Full => "yes",
+                RuleFixability.Partial => "partial",
+                _ => "no"
+            };
 
     /// <summary>
     ///     Test that every rule card states, right after the paragraph that says how the problem is reported,
@@ -250,7 +253,7 @@ public class HelpCommandTests
         // and mentions yamllint --fix in the line and in the "How to fix" list
         Assert.All(lines, entry =>
         {
-            var expected = $"**Fixable:** {FixableWord(RuleCatalog.GetFixability(entry.Id))}.";
+            var expected = $"**Fixable:** {FixableWord(entry.Id)}.";
             Assert.True(entry.Start >= 0, $"Card '{entry.Id}' has no Fixable line.");
             Assert.StartsWith(expected, entry.Body[entry.Start..], StringComparison.Ordinal);
             Assert.True(
@@ -268,6 +271,28 @@ public class HelpCommandTests
                 Assert.Contains("yamllint --fix", howToFix, StringComparison.Ordinal);
             }
         });
+    }
+
+    /// <summary>
+    ///     Test that the command-line and fixing cards describe the unsafe-fixes option, and that the cards of the
+    ///     rules that need it or never fix say so.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_CreateOptions_UnsafeFixes_AreExplainedByTheCards()
+    {
+        // Arrange: the catalog the tool ships, each card as one line of text
+        var catalog = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration());
+        string Text(string id) => string.Join(' ', catalog.Find(id)!.Body.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+        // Act and assert: the option is listed and explained, the four rules point at it, key-duplicates never fixes
+        Assert.Multiple(
+            () => Assert.Contains("`--unsafe-fixes` | With `--fix`", Text("command-line"), StringComparison.Ordinal),
+            () => Assert.Contains("never changes a value", Text("fixing"), StringComparison.Ordinal),
+            () => Assert.Contains("only with `--unsafe-fixes`", Text("fixing"), StringComparison.Ordinal),
+            () => Assert.All(
+                new[] { "truthy", "octal-values", "float-values", "key-ordering" },
+                id => Assert.Contains("yamllint --fix --unsafe-fixes", Text(id), StringComparison.Ordinal)),
+            () => Assert.Contains("never changes a repeated key", Text("key-duplicates"), StringComparison.Ordinal));
     }
 
     /// <summary>

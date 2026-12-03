@@ -47,18 +47,29 @@ internal static class FixSupport
             .WithRule(ruleId, RuleSettings.Enable(RuleLevel.Error, options));
 
     /// <summary>
-    ///     Fixes a text with settings in which only one rule is enabled and checks what every fix must satisfy.
+    ///     Fixes a text with settings in which only one rule is enabled and checks what every fix must satisfy. The
+    ///     unsafe fixes are enabled when the rule is an unsafe rule, and then the data check allows exactly the
+    ///     differences that the rule declares.
     /// </summary>
     /// <param name="text">The text.</param>
     /// <param name="ruleId">The rule to enable.</param>
     /// <param name="options">The options of the rule.</param>
     /// <returns>The fixed file, after the shared checks passed.</returns>
-    public static FixedFile FixOnly(string text, string ruleId, params (string Name, OptionValue Value)[] options) =>
-        FixChecked(text, Only(ruleId, options));
+    public static FixedFile FixOnly(string text, string ruleId, params (string Name, OptionValue Value)[] options)
+    {
+        var settings = Only(ruleId, options);
+        if (RuleCatalog.GetFixSafety(ruleId) == FixSafety.Safe)
+        {
+            return FixChecked(text, settings);
+        }
+
+        var rule = (IFixableRule)RuleCatalog.Create(ruleId, options.ToDictionary(o => o.Name, o => o.Value)).Rule!;
+        return FixChecked(text, settings, rule.Relaxation, true);
+    }
 
     /// <summary>
-    ///     Fixes a text with settings in which only one rule is enabled, like <see cref="FixOnly"/>, for a rule that
-    ///     rewrites the data on purpose in a way that a loader does not notice.
+    ///     Fixes a text with settings in which only one rule is enabled, like <see cref="FixOnly"/>, with the unsafe
+    ///     fixes enabled and a given difference in the data allowed.
     /// </summary>
     /// <param name="text">The text.</param>
     /// <param name="relaxation">The difference in the data that the rule declares.</param>
@@ -66,7 +77,7 @@ internal static class FixSupport
     /// <param name="options">The options of the rule.</param>
     /// <returns>The fixed file, after the shared checks passed.</returns>
     public static FixedFile FixOnlyRelaxed(string text, DataRelaxation relaxation, string ruleId, params (string Name, OptionValue Value)[] options) =>
-        FixChecked(text, Only(ruleId, options), relaxation);
+        FixChecked(text, Only(ruleId, options), relaxation, true);
 
     /// <summary>
     ///     Fixes a text and checks that the data is unchanged and that fixing again changes nothing.
@@ -74,10 +85,12 @@ internal static class FixSupport
     /// <param name="text">The text.</param>
     /// <param name="settings">The settings.</param>
     /// <param name="relaxation">The difference in the data that is allowed.</param>
+    /// <param name="unsafeFixes">Whether the unsafe fixes are enabled.</param>
     /// <returns>The fixed file, after the shared checks passed.</returns>
-    public static FixedFile FixChecked(string text, YamlLintSettings settings, DataRelaxation relaxation = DataRelaxation.None)
+    public static FixedFile FixChecked(string text, YamlLintSettings settings, DataRelaxation relaxation = DataRelaxation.None, bool unsafeFixes = false)
     {
-        var fixedFile = YamlFixer.FixText(text, "a.yaml", settings);
+        var options = new FixOptions { UnsafeFixes = unsafeFixes };
+        var fixedFile = YamlFixer.FixText(text, "a.yaml", settings, options);
 
         // The loaded data is the same before and after, unless the text did not parse in the first place
         var before = DataSnapshot.TryRead(text);
@@ -89,7 +102,7 @@ internal static class FixSupport
         }
 
         // Fixing the fixed text again is a no-op
-        var again = YamlFixer.FixText(fixedFile.FixedText, "a.yaml", settings);
+        var again = YamlFixer.FixText(fixedFile.FixedText, "a.yaml", settings, options);
         Assert.Equal(fixedFile.FixedText, again.FixedText);
         Assert.Empty(again.AppliedFixes);
         return fixedFile;

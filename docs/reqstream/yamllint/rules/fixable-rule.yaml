@@ -2,8 +2,8 @@
 # Software Unit Requirements for the FixableRule Unit
 #
 # The FixableRule unit is the contract that lets a rule fix the problems it reports: the finding together with its
-# edits, the text edit, the context of the document, the phase and the data relaxation of the fixes, and the
-# fixability that a rule states. A rule opts in by implementing the contract; the fixing engine uses nothing else.
+# edits, the text edit, the context of the document, the phase, the safety, and the data relaxation of the fixes, and
+# the fixability that a rule states. A rule opts in by implementing the contract; the fixing engine uses nothing else.
 # Each requirement states one observable behavior.
 
 sections:
@@ -78,13 +78,23 @@ sections:
 
               - id: YamlLint-FixableRule-RelaxationFlags
                 title: >-
-                  The FixableRule shall offer the data relaxations for the order of keys and for earlier duplicate keys
-                  as flags that combine, and none as the absence of a relaxation.
+                  The FixableRule shall offer the data relaxations for the order of keys and for the YAML 1.2 reading
+                  of a rewritten value as flags that combine, and none as the absence of a relaxation.
                 justification: |
-                  A rule that rewrites the data on purpose declares exactly what it needs, and the engine allows
-                  exactly that.
+                  A rule whose fix is applied only with the unsafe fixes declares exactly what it needs, and the engine
+                  allows exactly that. A relaxation that removes or collapses entries does not exist.
                 tests:
                   - DataRelaxation_Flags_AreDistinctAndCombine
+
+              - id: YamlLint-FixableRule-SafetyValues
+                title: >-
+                  The FixableRule shall state for each rule that can fix whether its fixes are safe or unsafe, with safe
+                  as the default, and a safe rule shall declare no data relaxation.
+                justification: |
+                  A fix that changes only the formatting is applied by default, and a fix that rewrites a value or the
+                  order of keys only when the caller opts in; the engine and the help of a rule need the statement.
+                tests:
+                  - RuleCatalog_Descriptors_SafetyMatchesTheRuleAndSafeRulesHaveNoRelaxation
 
               - id: YamlLint-FixableRule-FixabilityValues
                 title: >-

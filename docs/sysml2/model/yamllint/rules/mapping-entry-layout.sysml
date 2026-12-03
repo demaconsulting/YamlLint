@@ -2,7 +2,7 @@ package YamlLint_MappingEntryLayout {
     private import SoftwareItemMetadata::*;
 
     part def MappingEntryLayout {
-        doc /* The text that each entry of a mapping occupies, and the edits that remove or reorder entries with their comments, for the fixes of the rules for repeated and unordered keys. */
+        doc /* The text that each entry of a mapping occupies, and the edits that reorder entries with their comments, for the fix of the rule for unordered keys. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (

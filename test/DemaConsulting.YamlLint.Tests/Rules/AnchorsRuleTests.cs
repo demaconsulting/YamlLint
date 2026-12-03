@@ -584,6 +584,7 @@ public class AnchorsRuleTests
     [InlineData("a: &x [1]\nb: &x [2]\nc: [*x, *x]\n", "a: &x [1]\nb: &x_2 [2]\nc: [*x_2, *x_2]\n")]
     [InlineData("a: &x 1\nb: &x 2", "a: &x 1\nb: &x_2 2")]
     [InlineData("a: &x [1\nb: &x 2\n", "a: &x [1\nb: &x 2\n")]
+    [InlineData("a: &x yes\nb: &x 0o10\nc: *x\nd: [*x]\n", "a: &x yes\nb: &x_2 0o10\nc: *x_2\nd: [*x_2]\n")]
     [InlineData("", "")]
     public void AnchorsRule_Fix_DuplicatedAnchors_AreRenamedWithTheirAliases(string text, string expected)
     {

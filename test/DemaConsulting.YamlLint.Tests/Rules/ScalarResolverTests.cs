@@ -223,4 +223,118 @@ public class ScalarResolverTests
         // Act and assert: null is rejected
         Assert.Throws<ArgumentNullException>(() => ScalarResolver.Canonical(null!));
     }
+
+    /// <summary>
+    ///     Validates the reading under the core schema of YAML 1.2: only <c>true</c> and <c>false</c> are booleans, an
+    ///     integer is decimal, <c>0o</c> octal, or <c>0x</c> hexadecimal, and the YAML 1.1 forms (words such as
+    ///     <c>yes</c>, a leading zero, underscores, sexagesimal numbers, binary, timestamps) are text or other numbers.
+    /// </summary>
+    /// <param name="value">The scalar.</param>
+    /// <param name="expected">The expected canonical form.</param>
+    [Theory]
+    [InlineData("", "null")]
+    [InlineData("~", "null")]
+    [InlineData("Null", "null")]
+    [InlineData("true", "bool:true")]
+    [InlineData("True", "bool:true")]
+    [InlineData("FALSE", "bool:false")]
+    [InlineData("yes", "str:yes")]
+    [InlineData("On", "str:On")]
+    [InlineData("no", "str:no")]
+    [InlineData("10", "int:10")]
+    [InlineData("-7", "int:-7")]
+    [InlineData("+7", "int:7")]
+    [InlineData("010", "int:10")]
+    [InlineData("0o10", "int:8")]
+    [InlineData("0x1F", "int:31")]
+    [InlineData("0o17", "int:15")]
+    [InlineData("-17", "int:-17")]
+    [InlineData("+17", "int:17")]
+    [InlineData("-0x1", "str:-0x1")]
+    [InlineData("+0x1", "str:+0x1")]
+    [InlineData("+0o10", "str:+0o10")]
+    [InlineData("-0o10", "str:-0o10")]
+    [InlineData("0x", "str:0x")]
+    [InlineData("0o", "str:0o")]
+    [InlineData("0o8", "str:0o8")]
+    [InlineData("0xG", "str:0xG")]
+    [InlineData("+", "str:+")]
+    [InlineData("-", "str:-")]
+    [InlineData("1\n", "str:1\n")]
+    [InlineData("123456789012345678901234567890", "int:123456789012345678901234567890")]
+    [InlineData("-123456789012345678901234567890", "int:-123456789012345678901234567890")]
+    [InlineData("0xFFFFFFFFFFFFFFFFFFFFFFFF", "int:79228162514264337593543950335")]
+    [InlineData("0b101", "str:0b101")]
+    [InlineData("1_000", "str:1_000")]
+    [InlineData("1:30", "str:1:30")]
+    [InlineData("1.5", "float:1.5")]
+    [InlineData(".5", "float:0.5")]
+    [InlineData("1e3", "float:1000")]
+    [InlineData("1.5E-3", "float:0.0015")]
+    [InlineData("-.inf", "float:-inf")]
+    [InlineData(".NaN", "float:nan")]
+    [InlineData("2001-01-01", "str:2001-01-01")]
+    [InlineData("<<", "merge")]
+    [InlineData("text", "str:text")]
+    public void ScalarResolver_CanonicalYaml12_Spelling_ReturnsTheCoreSchemaForm(string value, string expected)
+    {
+        // Arrange: the spelling
+
+        // Act: resolve it under YAML 1.2
+        var form = ScalarResolver.CanonicalYaml12(value);
+
+        // Assert: the form of the core schema
+        Assert.Equal(expected, form);
+    }
+
+    /// <summary>
+    ///     Validates that the two schemas agree on the spellings that they read alike and differ on the others.
+    /// </summary>
+    [Fact]
+    public void ScalarResolver_CanonicalYaml12_AgainstYamlOneOne_AgreesOnSharedSpellingsAndDiffersOnTheOthers()
+    {
+        // Arrange: spellings that both schemas read alike, and spellings that only YAML 1.1 types
+        string[] shared = ["true", "FALSE", "null", "~", "12", "1.5", ".inf", "text"];
+        string[] differing = ["yes", "off", "010", "0b11", "1_000", "1:30", "2001-01-01", "0o10"];
+
+        // Act and assert: the forms agree for the first group and differ for the second
+        Assert.Multiple(
+            () => Assert.All(shared, value => Assert.Equal(ScalarResolver.Canonical(value), ScalarResolver.CanonicalYaml12(value))),
+            () => Assert.All(differing, value => Assert.NotEqual(ScalarResolver.Canonical(value), ScalarResolver.CanonicalYaml12(value))));
+    }
+
+    /// <summary>
+    ///     Validates that no spelling that resembles a number makes either resolver throw.
+    /// </summary>
+    [Fact]
+    public void ScalarResolver_Canonical_NumberLikeEdgeSpellings_NeverThrow()
+    {
+        // Arrange: incomplete, signed, prefixed, underscored, sexagesimal, and very long spellings
+        string[] values =
+        [
+            "0b", "0x", "0o", "+", "-", "+0", "-0", "0b_", "0x_", "0_", "-0_", "1_", "_1", "1__0", "1:30", "1:", ":30",
+            "1:60", "+1:30", "-1:30.5", "1:30.", ".", "0.", ".0", "-.", "1e", "1.e+", "1.0e+999", "-0x1", "+0o10", "-0o7",
+            "0xZ", "0b2", "08", "09_", new string('9', 5000), "-" + new string('7', 3000), "0x" + new string('F', 3000),
+            "0o" + new string('7', 3000), "0b" + new string('1', 3000), "1" + string.Concat(Enumerable.Repeat(":59", 500))
+        ];
+
+        // Act and assert: neither resolver throws
+        Assert.All(values, value =>
+        {
+            Assert.NotNull(ScalarResolver.Canonical(value));
+            Assert.NotNull(ScalarResolver.CanonicalYaml12(value));
+        });
+    }
+
+    /// <summary>
+    ///     Validates that a null scalar is rejected by the YAML 1.2 reading.
+    /// </summary>
+    [Fact]
+    public void ScalarResolver_CanonicalYaml12_NullValue_ThrowsArgumentNullException()
+    {
+        // Arrange: no preparation is needed
+
+        // Act and assert: null is rejected
+        Assert.Throws<ArgumentNullException>(() => ScalarResolver.CanonicalYaml12(null!));
+    }
 }

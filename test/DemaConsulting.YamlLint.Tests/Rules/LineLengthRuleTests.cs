@@ -847,6 +847,24 @@ public class LineLengthRuleTests
     }
 
     /// <summary>
+    ///     Validates that a long single-word plain scalar that is text for YAML 1.1 but a number for YAML 1.2 is not
+    ///     rewritten as a double-quoted scalar: that would change the value under YAML 1.2.
+    /// </summary>
+    [Fact]
+    public void LineLengthRule_Fix_LongWordThatIsANumberUnderYaml12_IsNotQuoted()
+    {
+        // Arrange: a number-like word without a dot, which is text under YAML 1.1 and a float under YAML 1.2
+        const string text = "a: 1e999999999999999999999999\n";
+
+        // Act: fix with only this rule enabled; the helper asserts that both schemas load the same data
+        var fixedFile = FixSupport.FixOnly(text, "line-length", Max(20));
+
+        // Assert: the word moves to the next line but is not quoted, and the line, which is one word, is no problem
+        Assert.Equal("a:\n  1e999999999999999999999999\n", fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+    }
+
+    /// <summary>
     ///     Validates the last resort for literal scalars: the value is rewritten as a double-quoted scalar with
     ///     escaped line continuations, so that the value is the same.
     /// </summary>

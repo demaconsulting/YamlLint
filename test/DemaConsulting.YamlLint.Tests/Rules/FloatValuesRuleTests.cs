@@ -839,19 +839,21 @@ public class FloatValuesRuleTests
     }
 
     /// <summary>
-    ///     Validates the contract of the rule as a fixable rule: partially fixable, in the content phase, without
-    ///     a relaxation of the data.
+    ///     Validates the contract of the rule as a fixable rule: partially fixable, only with the unsafe fixes, in the
+    ///     content phase, with the relaxation of the YAML 1.2 values.
     /// </summary>
     [Fact]
-    public void FloatValuesRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation()
+    public void FloatValuesRule_Analyze_Contract_PartialFixabilityUnsafeContentPhaseAndYaml12ValuesRelaxation()
     {
         // Arrange: the rule created with the defaults
         var rule = RuleFixing.Create(FloatValuesRule.Descriptor);
 
         // Act and assert: the catalog and the rule agree, and the arguments are validated
         Assert.Equal(RuleFixability.Partial, RuleCatalog.GetFixability("float-values"));
+        Assert.Equal(FixSafety.Unsafe, RuleCatalog.GetFixSafety("float-values"));
+        Assert.Equal(FixSafety.Unsafe, rule.Safety);
         Assert.Equal(FixPhase.Content, rule.Phase);
-        Assert.Equal(DataRelaxation.None, rule.Relaxation);
+        Assert.Equal(DataRelaxation.Yaml12Values, rule.Relaxation);
         Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!, FixContext.Default)).ParamName);
         Assert.Equal("context", Assert.Throws<ArgumentNullException>(() => rule.Analyze(SourceDocument.Create("a: 1\n"), null!)).ParamName);
     }

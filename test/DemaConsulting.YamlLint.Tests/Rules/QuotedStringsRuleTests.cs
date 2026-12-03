@@ -1172,4 +1172,35 @@ public class QuotedStringsRuleTests
         // Assert: the plain scalar is replaced with single quotes
         Assert.Equal([TextEdit.Replace(3, 4, "'b'")], fix.Edits);
     }
+
+    /// <summary>
+    ///     Validates that removing redundant quotes never changes the data under YAML 1.1 or YAML 1.2: a quoted text
+    ///     that is a number, a boolean, a null, or a timestamp under either schema keeps its quotes, and the fixer data
+    ///     check (both schemas, no relaxation) passes for every text.
+    /// </summary>
+    [Theory]
+    [InlineData("a: '0o10'\n", "a: '0o10'\n")]
+    [InlineData("a: 'yes'\n", "a: 'yes'\n")]
+    [InlineData("a: 'on'\n", "a: 'on'\n")]
+    [InlineData("a: 'True'\n", "a: 'True'\n")]
+    [InlineData("a: 'null'\n", "a: 'null'\n")]
+    [InlineData("a: '~'\n", "a: '~'\n")]
+    [InlineData("a: '2001-01-01'\n", "a: '2001-01-01'\n")]
+    [InlineData("a: '1_000'\n", "a: '1_000'\n")]
+    [InlineData("a: '0x1F'\n", "a: '0x1F'\n")]
+    [InlineData("a: '010'\n", "a: '010'\n")]
+    [InlineData("a: '1e3'\n", "a: '1e3'\n")]
+    [InlineData("a: '.5'\n", "a: '.5'\n")]
+    [InlineData("a: '1:30'\n", "a: '1:30'\n")]
+    [InlineData("a: 'text'\nb: 'yes'\n", "a: text\nb: 'yes'\n")]
+    public void QuotedStringsRule_Fix_RedundantQuotesOnTextThatLoadsAsAnotherTypeUnderOneSchema_KeepsTheQuotes(string text, string expected)
+    {
+        // Arrange: quoted strings whose unquoted spelling is text under one schema and another type under the other
+
+        // Act: fix with the check for redundant quotes on; the helper asserts that both schemas load the same data
+        var fixedFile = FixSupport.FixOnly(text, "quoted-strings", RuleFixing.Str("required", "only-when-needed"));
+
+        // Assert: only a string that is plain text under both schemas loses its quotes
+        Assert.Equal(expected, fixedFile.FixedText);
+    }
 }

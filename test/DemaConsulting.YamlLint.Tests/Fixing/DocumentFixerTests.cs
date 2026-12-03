@@ -66,13 +66,26 @@ public class DocumentFixerTests
         [.. rules.Select(FakeFixableRule.Configure)];
 
     /// <summary>
+    ///     The options that enable the unsafe fixes, which the fake rules with a relaxation need.
+    /// </summary>
+    private static readonly FixOptions WithUnsafeFixes = new() { UnsafeFixes = true };
+
+    /// <summary>
     ///     Combines the relaxations that a fake rule declares.
     /// </summary>
     /// <param name="keyOrder">Whether the key order relaxation is declared.</param>
-    /// <param name="duplicateKeys">Whether the duplicate keys relaxation is declared.</param>
+    /// <param name="yaml12Values">Whether the YAML 1.2 values relaxation is declared.</param>
     /// <returns>The flags.</returns>
-    private static DataRelaxation Relaxation(bool keyOrder, bool duplicateKeys) =>
-        (keyOrder ? DataRelaxation.KeyOrder : DataRelaxation.None) | (duplicateKeys ? DataRelaxation.DuplicateKeys : DataRelaxation.None);
+    private static DataRelaxation Relaxation(bool keyOrder, bool yaml12Values) =>
+        (keyOrder ? DataRelaxation.KeyOrder : DataRelaxation.None) | (yaml12Values ? DataRelaxation.Yaml12Values : DataRelaxation.None);
+
+    /// <summary>
+    ///     Gets the safety of a fake rule: a rule that declares a relaxation is unsafe.
+    /// </summary>
+    /// <param name="relaxation">The relaxation.</param>
+    /// <returns>The safety.</returns>
+    private static FixSafety SafetyOf(DataRelaxation relaxation) =>
+        relaxation == DataRelaxation.None ? FixSafety.Safe : FixSafety.Unsafe;
 
     /// <summary>
     ///     Creates a rule that replaces the whole text by another text while the text is the given one.
@@ -89,7 +102,8 @@ public class DocumentFixerTests
             relaxation,
             (document, _) => document.Text == from
                 ? [RuleFix.Of(new RuleFinding(1, 1, id + " found"), TextEdit.Replace(0, from.Length, to))]
-                : []);
+                : [],
+            SafetyOf(relaxation));
 
     /// <summary>
     ///     Creates a rule that replaces the first occurrence of a text by another text, while the text occurs.
@@ -110,7 +124,8 @@ public class DocumentFixerTests
                 return offset < 0
                     ? []
                     : [RuleFix.Of(FakeFixableRule.FindingAt(document.Text, offset, id + " found"), TextEdit.Replace(offset, offset + from.Length, to))];
-            });
+            },
+            SafetyOf(relaxation));
     /// <summary>
     ///     Creates a rule that makes the first line one character longer, until it has five characters.
     /// </summary>
@@ -562,27 +577,81 @@ public class DocumentFixerTests
     ///     Validates that a reordering of keys is refused unless the rule declares that it may reorder keys.
     /// </summary>
     /// <param name="keyOrder">Whether the rule declares the key order relaxation.</param>
-    /// <param name="duplicateKeys">Whether the rule declares the duplicate keys relaxation.</param>
+    /// <param name="yaml12Values">Whether the rule declares the YAML 1.2 values relaxation.</param>
     /// <param name="expectedApplied">Whether the fix is applied.</param>
     [Theory]
     [InlineData(false, false, false)]
     [InlineData(true, false, true)]
     [InlineData(false, true, false)]
     [InlineData(true, true, true)]
-    public void DocumentFixer_Fix_KeyReordering_NeedsKeyOrderRelaxation(bool keyOrder, bool duplicateKeys, bool expectedApplied)
+    public void DocumentFixer_Fix_KeyReordering_NeedsKeyOrderRelaxation(bool keyOrder, bool yaml12Values, bool expectedApplied)
     {
         // Arrange: a rule that puts the keys of a mapping in order
         const string text = "b: 2\na: 1\n";
-        var rule = RewritingWholeText("order", text, "a: 1\nb: 2\n", Relaxation(keyOrder, duplicateKeys));
+        var rule = RewritingWholeText("order", text, "a: 1\nb: 2\n", Relaxation(keyOrder, yaml12Values));
 
-        // Act: fix
-        var outcome = Fix(text, Fakes(rule));
+        // Act: fix with the unsafe fixes enabled
+        var outcome = Fix(text, Fakes(rule), WithUnsafeFixes);
 
-        // Assert: applied with the key order relaxation, refused without it (the duplicate keys relaxation is no permission to reorder)
+        // Assert: applied with the key order relaxation, refused without it (the YAML 1.2 relaxation is no permission to reorder)
         Assert.Multiple(
             () => Assert.Equal(expectedApplied ? "a: 1\nb: 2\n" : text, outcome.Text),
             () => Assert.Equal(expectedApplied ? 1 : 0, outcome.Applied.Count),
             () => Assert.Equal(expectedApplied ? 0 : 1, outcome.Refused.Count));
+    }
+
+    /// <summary>
+    ///     Validates that the fixes of an unsafe rule are not applied, and its problems are reported as fixable only
+    ///     with the unsafe fixes, unless the unsafe fixes are enabled.
+    /// </summary>
+    [Fact]
+    public void DocumentFixer_Fix_UnsafeRuleWithoutUnsafeFixes_LeavesTheTextAndReportsUnsafeFixable()
+    {
+        // Arrange: a rule that puts the keys of a mapping in order and is unsafe
+        const string text = "b: 2\na: 1\n";
+        var rule = RewritingWholeText("order", text, "a: 1\nb: 2\n", DataRelaxation.KeyOrder);
+
+        // Act: fix by default, and with the unsafe fixes
+        var byDefault = Fix(text, Fakes(rule));
+        var withUnsafe = Fix(text, Fakes(rule), WithUnsafeFixes);
+
+        // Assert: nothing happens by default and the problem says why; with the option the fix is applied
+        var problem = Assert.Single(byDefault.Remaining);
+        Assert.Multiple(
+            () => Assert.Equal(text, byDefault.Text),
+            () => Assert.Empty(byDefault.Applied),
+            () => Assert.Empty(byDefault.Refused),
+            () => Assert.False(problem.Fixable),
+            () => Assert.True(problem.UnsafeFixable),
+            () => Assert.Equal("a: 1\nb: 2\n", withUnsafe.Text),
+            () => Assert.Empty(withUnsafe.Remaining));
+    }
+
+    /// <summary>
+    ///     Validates that a safe rule that declares a relaxation gets none: its fix must keep the data under both
+    ///     schemas.
+    /// </summary>
+    [Fact]
+    public void DocumentFixer_Fix_SafeRuleDeclaringARelaxation_GetsNone()
+    {
+        // Arrange: a safe rule that reorders keys and declares the key order relaxation anyway
+        const string text = "b: 2\na: 1\n";
+        var rule = new FakeFixableRule(
+            "order",
+            FixPhase.Layout,
+            DataRelaxation.KeyOrder,
+            (document, _) => document.Text == text
+                ? [RuleFix.Of(new RuleFinding(1, 1, "order found"), TextEdit.Replace(0, text.Length, "a: 1\nb: 2\n"))]
+                : [],
+            FixSafety.Safe);
+
+        // Act: fix, with the unsafe fixes enabled
+        var outcome = Fix(text, Fakes(rule), WithUnsafeFixes);
+
+        // Assert: the fix is refused
+        Assert.Multiple(
+            () => Assert.Equal(text, outcome.Text),
+            () => Assert.Single(outcome.Refused));
     }
 
     /// <summary>
@@ -598,7 +667,7 @@ public class DocumentFixerTests
         var strict = ReplacingFirst("sneaky", "  d: 4\n  c: 3\n", "  c: 3\n  d: 4\n", DataRelaxation.None);
 
         // Act: fix
-        var outcome = Fix(text, Fakes(relaxed, strict));
+        var outcome = Fix(text, Fakes(relaxed, strict), WithUnsafeFixes);
 
         // Assert: the relaxed fix is applied, the strict one is refused because it changes the key order
         Assert.Multiple(
@@ -613,14 +682,14 @@ public class DocumentFixerTests
     [Fact]
     public void DocumentFixer_Fix_FixesOfRulesWithOtherRelaxations_EachNeedTheirOwnRelaxation()
     {
-        // Arrange: one rule sorts a mapping and declares only duplicate keys; another removes a duplicate
-        // key and declares the key order relaxation only
-        const string text = "m:\n  b: 2\n  a: 1\nn:\n  e: 1\n  e: 2\n";
-        var sorting = ReplacingFirst("order", "  b: 2\n  a: 1\n", "  a: 1\n  b: 2\n", DataRelaxation.DuplicateKeys);
-        var deduplicating = ReplacingFirst("dedupe", "  e: 1\n  e: 2\n", "  e: 2\n", DataRelaxation.KeyOrder);
+        // Arrange: one rule sorts a mapping and declares only the YAML 1.2 values; another rewrites yes as true
+        // and declares the key order relaxation only
+        const string text = "m:\n  b: 2\n  a: 1\nn:\n  e: yes\n";
+        var sorting = ReplacingFirst("order", "  b: 2\n  a: 1\n", "  a: 1\n  b: 2\n", DataRelaxation.Yaml12Values);
+        var rewriting = ReplacingFirst("truthy", "  e: yes\n", "  e: true\n", DataRelaxation.KeyOrder);
 
         // Act: fix
-        var outcome = Fix(text, Fakes(sorting, deduplicating));
+        var outcome = Fix(text, Fakes(sorting, rewriting), WithUnsafeFixes);
 
         // Assert: both fixes are refused, because neither rule declared what its fix changes
         Assert.Multiple(
@@ -635,63 +704,92 @@ public class DocumentFixerTests
     [Fact]
     public void DocumentFixer_Fix_FixesOfRulesWithTheirOwnRelaxations_AreAppliedTogether()
     {
-        // Arrange: one rule sorts a mapping and another removes a duplicate key, each declaring what it needs
-        const string text = "m:\n  b: 2\n  a: 1\nn:\n  e: 1\n  e: 2\n";
+        // Arrange: one rule sorts a mapping and another rewrites a value, each declaring what it needs
+        const string text = "m:\n  b: 2\n  a: 1\nn:\n  e: yes\n";
         var sorting = ReplacingFirst("order", "  b: 2\n  a: 1\n", "  a: 1\n  b: 2\n", DataRelaxation.KeyOrder);
-        var deduplicating = ReplacingFirst("dedupe", "  e: 1\n  e: 2\n", "  e: 2\n", DataRelaxation.DuplicateKeys);
+        var rewriting = ReplacingFirst("truthy", "  e: yes\n", "  e: true\n", DataRelaxation.Yaml12Values);
 
         // Act: fix
-        var outcome = Fix(text, Fakes(sorting, deduplicating));
+        var outcome = Fix(text, Fakes(sorting, rewriting), WithUnsafeFixes);
 
         // Assert: both are applied in the first pass
         Assert.Multiple(
-            () => Assert.Equal("m:\n  a: 1\n  b: 2\nn:\n  e: 2\n", outcome.Text),
+            () => Assert.Equal("m:\n  a: 1\n  b: 2\nn:\n  e: true\n", outcome.Text),
             () => Assert.Equal(1, outcome.Passes),
             () => Assert.Empty(outcome.Refused));
     }
+
     /// <summary>
-    ///     Validates that the removal of a duplicate key is refused unless the rule declares that it may remove duplicates.
+    ///     Validates that a value rewrite that changes the YAML 1.2 reading is refused unless the rule declares it.
     /// </summary>
     /// <param name="keyOrder">Whether the rule declares the key order relaxation.</param>
-    /// <param name="duplicateKeys">Whether the rule declares the duplicate keys relaxation.</param>
+    /// <param name="yaml12Values">Whether the rule declares the YAML 1.2 values relaxation.</param>
     /// <param name="expectedApplied">Whether the fix is applied.</param>
     [Theory]
     [InlineData(false, false, false)]
     [InlineData(true, false, false)]
     [InlineData(false, true, true)]
     [InlineData(true, true, true)]
-    public void DocumentFixer_Fix_DuplicateKeyRemoval_NeedsDuplicateKeysRelaxation(bool keyOrder, bool duplicateKeys, bool expectedApplied)
+    public void DocumentFixer_Fix_ValueRewriteKeepingYamlOneOne_NeedsYaml12ValuesRelaxation(bool keyOrder, bool yaml12Values, bool expectedApplied)
     {
-        // Arrange: a rule that removes the first of two entries with the same key
-        const string text = "a: 1\na: 2\n";
-        var rule = RewritingWholeText("dedupe", text, "a: 2\n", Relaxation(keyOrder, duplicateKeys));
+        // Arrange: a rule that writes yes as true, which is the same value for yamllint and another value in YAML 1.2
+        const string text = "a: yes\n";
+        var rule = RewritingWholeText("truthy", text, "a: true\n", Relaxation(keyOrder, yaml12Values));
 
         // Act: fix
-        var outcome = Fix(text, Fakes(rule));
+        var outcome = Fix(text, Fakes(rule), WithUnsafeFixes);
 
-        // Assert: applied with the relaxation, refused without it
+        // Assert: applied with the YAML 1.2 values relaxation, refused without it
         Assert.Multiple(
-            () => Assert.Equal(expectedApplied ? "a: 2\n" : text, outcome.Text),
+            () => Assert.Equal(expectedApplied ? "a: true\n" : text, outcome.Text),
             () => Assert.Equal(expectedApplied ? 1 : 0, outcome.Applied.Count),
             () => Assert.Equal(expectedApplied ? 0 : 1, outcome.Refused.Count));
     }
 
     /// <summary>
-    ///     Validates that removing the last entry of a duplicate key is refused even with the relaxation, because the loader keeps the last value.
+    ///     Validates that a safe rule is held to the data of both schemas.
     /// </summary>
     [Fact]
-    public void DocumentFixer_Fix_DuplicateKeyRemovalKeepingFirstValue_IsRefusedEvenWithRelaxation()
+    public void DocumentFixer_Fix_SafeRuleChangingTheYamlOneTwoReading_IsRefused()
     {
-        // Arrange: a rule that removes the last of two entries with the same key
+        // Arrange: a safe rule that writes yes as true
+        const string text = "a: yes\n";
+        var rule = RewritingWholeText("safe", text, "a: true\n", DataRelaxation.None);
+
+        // Act: fix, with the unsafe fixes enabled
+        var outcome = Fix(text, Fakes(rule), WithUnsafeFixes);
+
+        // Assert: the YAML 1.2 reading of the data changed, so the fix is refused
+        Assert.Multiple(
+            () => Assert.Equal(text, outcome.Text),
+            () => Assert.Single(outcome.Refused));
+    }
+
+    /// <summary>
+    ///     Validates that the removal of a duplicate key is refused whatever the rule declares: no fix may delete an entry.
+    /// </summary>
+    /// <param name="keyOrder">Whether the rule declares the key order relaxation.</param>
+    /// <param name="yaml12Values">Whether the rule declares the YAML 1.2 values relaxation.</param>
+    /// <param name="keepLast">Whether the rule keeps the last entry, as a loader does, instead of the first.</param>
+    [Theory]
+    [InlineData(false, false, true)]
+    [InlineData(true, false, true)]
+    [InlineData(false, true, true)]
+    [InlineData(true, true, true)]
+    [InlineData(true, true, false)]
+    public void DocumentFixer_Fix_DuplicateKeyRemoval_IsRefusedWithEveryRelaxation(bool keyOrder, bool yaml12Values, bool keepLast)
+    {
+        // Arrange: a rule that removes one of two entries with the same key
         const string text = "a: 1\na: 2\n";
-        var rule = RewritingWholeText("dedupe", text, "a: 1\n", DataRelaxation.DuplicateKeys);
+        var rule = RewritingWholeText("dedupe", text, keepLast ? "a: 2\n" : "a: 1\n", Relaxation(keyOrder, yaml12Values));
 
         // Act: fix
-        var outcome = Fix(text, Fakes(rule));
+        var outcome = Fix(text, Fakes(rule), WithUnsafeFixes);
 
         // Assert: refused
         Assert.Multiple(
             () => Assert.Equal(text, outcome.Text),
+            () => Assert.Empty(outcome.Applied),
             () => Assert.Single(outcome.Refused));
     }
 

@@ -92,13 +92,16 @@ temporary folder for each test. No services or special configuration are require
 - A canceled token stops linting.
 - A text with problems of several rules is fixed into a text that lints clean with the same settings; values that YAML
   1.1 reads as a boolean or an octal number, quoted values, anchors and aliases, and block scalar content stay as they
-  are.
+  are. A default fixing run fixes formatting only: a truthy word, an octal number, and the order of keys stay as they
+  are and are reported as fixable only with the unsafe fixes, a repeated key stays and is reported as not fixable, and
+  with the unsafe fixes the values are rewritten and the keys sorted while both entries of the repeated key stay.
 - A fix that would change the data is refused and reported with a reason while the other fixes are applied; a file that
   does not parse is not modified and reports its syntax problem.
 - Fixed files keep their encoding, byte order mark, and line endings, only the files that changed are written, and a dry
   run writes nothing and reports the fixed text and its unified diff.
 - The rule settings, the directive comments, and the ignore patterns of a rule decide what is fixed.
-- A lint run says for each problem whether it is fixable, and the problems that remain after a fix are those that a lint
+- A lint run says for each problem whether it is fixable, whether only the unsafe fixes fix it, or whether it is not
+  fixable, and the problems that remain after a fix are those that a lint
   of the fixed text reports.
 - A missing path is a failure of a fix run while the other files are fixed, and a canceled token stops fixing.
 
@@ -245,7 +248,8 @@ and the relaxed settings do not check comments. This scenario is tested by
 **YamlLint_Lint_ValueRuleViolations_ReportsProblems**: A document with a truthy word, an octal number, an infinite
 value, and an empty value is linted with the default settings plus the three rules that the default settings leave off;
 the four problems are reported with the message and position of yamllint, the truthy problem as a warning and the others
-as errors. This scenario is tested by `YamlLint_Lint_ValueRuleViolations_ReportsProblems`.
+as errors; the truthy and octal problems are marked fixable only with the unsafe fixes, and the other two are as before.
+This scenario is tested by `YamlLint_Lint_ValueRuleViolations_ReportsProblems`.
 
 **YamlLint_Lint_ValueRulePresets_FollowTheirDefinition**: The default settings report truthy words as warnings and leave
 the octal, float, and empty values rules off, and the relaxed settings leave all four off. This scenario is tested by
@@ -254,7 +258,8 @@ the octal, float, and empty values rules off, and the relaxed settings leave all
 **YamlLint_Lint_KeyAndStringRuleViolations_ReportsProblems**: A document with an alias that no anchor declares, a
 repeated key, a key out of order, and a plain string is linted with the default settings, which report the alias and the
 repeated key as errors, and with settings that turn on the key order and the quoted strings, which add the other two;
-each is reported with the message and position of yamllint. This scenario is tested by
+each is reported with the message and position of yamllint; the repeated key is not fixable, not even with the unsafe
+fixes, and the key order problem is marked fixable only with the unsafe fixes. This scenario is tested by
 `YamlLint_Lint_KeyAndStringRuleViolations_ReportsProblems`.
 
 **YamlLint_Lint_KeyAndStringRulePresets_FollowTheirDefinition**: The default and the relaxed settings report the alias
@@ -304,11 +309,13 @@ lines, a long comment, a missing start marker, and a missing final line feed is 
 result lints clean, nothing is refused, and nothing remains. This scenario is tested by
 `YamlLint_Fix_ProblemsOfSeveralRules_AreFixedAndLintClean`.
 
-**YamlLint_Fix_ValueKeyAndQuoteProblems_AreFixedAndLintClean**: A text with a truthy word, an octal number, an empty
-value, a repeated key, repeated anchors with an alias, keys out of order, and an unquoted string is fixed with the
-settings that switch those checks on; the result is the sorted text with canonical values, the later anchor is renamed
-with its alias, the result lints clean, nothing is refused, and nothing remains. This scenario is tested by
-`YamlLint_Fix_ValueKeyAndQuoteProblems_AreFixedAndLintClean`.
+**YamlLint_Fix_ValueKeyAndQuoteProblems_AreFixedSafelyAndWithUnsafeFixes**: A text with a truthy word, an octal number,
+an empty value, a repeated key, repeated anchors with an alias, keys out of order, and an unquoted string is fixed with
+the settings that switch those checks on, by default and with the unsafe fixes. The default run fixes the empty value,
+renames the later anchor with its alias, and quotes the string, leaves the truthy word, the octal number, the order of
+the keys, and the repeated key, and refuses nothing. The run with the unsafe fixes also rewrites the values and sorts
+the keys, keeps both entries of the repeated key, and leaves only that problem, not fixable. This scenario is tested by
+`YamlLint_Fix_ValueKeyAndQuoteProblems_AreFixedSafelyAndWithUnsafeFixes`.
 
 **YamlLint_Fix_ValuesAndStructure_AreKeptAsTheyAre**: A document with `yes`, `010`, a quoted `'010'`, an anchor and its
 alias, and a block scalar with a trailing space is fixed; the spacing is fixed, the values, the anchor, and the alias

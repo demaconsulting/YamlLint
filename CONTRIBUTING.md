@@ -188,6 +188,9 @@ dotnet run --project tools/YamlLint.Verify -- lint-diff .corpus --dema --report 
 # fix-check: data, comments, idempotency and lint-clean checks of the fixer (the library fixer is reached
 # through tools/YamlLint.Verify/FixCheck/YamlFixerAdapter.cs; --fixer identity tests the checks alone)
 dotnet run --project tools/YamlLint.Verify -- fix-check .corpus --dema --report artifacts/fix-check.md
+
+# fix-check with the unsafe fixes (truthy, octal-values, float-values, key-ordering): YAML 1.1 and PyYAML data only
+dotnet run --project tools/YamlLint.Verify -- fix-check .corpus --dema --unsafe-fixes --report artifacts/fix-check-unsafe.md
 ```
 
 Useful options are `--config <default|relaxed|repo|file>` (repeatable), `--only <text>`, `--max-files <n>`,

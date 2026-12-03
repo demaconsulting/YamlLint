@@ -2,7 +2,7 @@ package YamlLint_MappingKeyReader {
     private import SoftwareItemMetadata::*;
 
     part def MappingKeyReader {
-        doc /* The mappings of the token view and the keys of their entries, which the rules for repeated and unordered keys share and a fix uses to move or remove an entry. */
+        doc /* The mappings of the token view and the keys of their entries, which the rules for repeated and unordered keys share and a fix uses to move an entry. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (

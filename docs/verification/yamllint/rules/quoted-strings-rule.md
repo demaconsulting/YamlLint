@@ -17,8 +17,10 @@ N/A - standard test environment.
 #### Acceptance Criteria
 
 - All unit tests pass with zero failures.
-- The fix adds, changes, or removes quotes so that the value stays the same, and leaves a value that the allowed quotes
-  cannot hold, and plain spellings that loaders read differently in a flow collection, as problems that are not fixable.
+- The fix adds, changes, or removes quotes so that the value stays the same under YAML 1.1 and YAML 1.2, and leaves a
+  value that the allowed quotes cannot hold, plain spellings that loaders read differently in a flow collection, and
+  plain spellings that are another type under one schema (`'1e3'`, `'0o10'`, `'yes'`), as problems that are not
+  fixable.
 - A plain string that follows a block or flow entry, a value indicator, a key, or a tag is reported at its first
   character with `string value is not quoted with QUOTE-TYPE quotes` by default; quoted strings, values that are not
   strings, values after an anchor or a `!!` tag, block scalars, empty values, and lone scalars are not reported.
@@ -208,6 +210,12 @@ with the value unchanged. This scenario is tested by `QuotedStringsRule_Fix_Wron
 
 **QuotedStringsRule_Fix_RedundantQuotes_AreRemoved**: Redundant quotes are removed, and quotes that the value needs
 stay. This scenario is tested by `QuotedStringsRule_Fix_RedundantQuotes_AreRemoved`.
+
+**QuotedStringsRule_Fix_RedundantQuotesOnTextThatLoadsAsAnotherTypeUnderOneSchema_KeepsTheQuotes**: Quotes stay on a
+string whose plain spelling is a number, a boolean, a null, or a timestamp under YAML 1.1 or under YAML 1.2 (`'1e3'`,
+`'0o10'`, `'yes'`, `'010'`, `'.5'`), the fixer checks the data under both schemas, and only a string that is text under
+both loses its quotes. This scenario is tested by
+`QuotedStringsRule_Fix_RedundantQuotesOnTextThatLoadsAsAnotherTypeUnderOneSchema_KeepsTheQuotes`.
 
 **QuotedStringsRule_Fix_CheckKeys_AppliesTheFixToKeys** and
 **QuotedStringsRule_Fix_RedundantlyQuotedKey_IsUnquotedWhenSafe**: Keys are fixed only with `check-keys`, and a quoted

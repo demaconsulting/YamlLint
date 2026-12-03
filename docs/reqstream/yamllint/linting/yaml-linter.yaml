@@ -395,6 +395,16 @@ sections:
                   - YamlLinter_LintText_ForbiddenFlowMapping_IsNotFixable
                   - YamlLinter_LintText_TrailingSpacesInBlockScalar_IsNotFixable
 
+              - id: YamlLint-YamlLinter-ProblemUnsafeFixable
+                title: >-
+                  The YamlLinter shall mark a problem that only an unsafe fix can repair as fixable only with the
+                  unsafe fixes, and not as fixable.
+                justification: |
+                  Consumers tell the user which problems a plain fix run will repair and which only the unsafe fixes
+                  will, and both answers must be true.
+                tests:
+                  - YamlLinter_LintText_TokenRuleViolation_ReportsProblemOfThatRule
+
               - id: YamlLint-YamlLinter-SyntaxNotFixable
                 title: >-
                   The YamlLinter shall not mark the problem of a syntax error as fixable.

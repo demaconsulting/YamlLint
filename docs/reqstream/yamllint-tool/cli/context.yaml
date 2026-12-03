@@ -267,6 +267,27 @@ sections:
                 tests:
                   - Context_Create_FixAndDryRunFlags_SetsBoth
 
+              - id: YamlLintTool-Context-UnsafeFixesOption
+                title: >-
+                  The Context class shall parse the `--unsafe-fixes` flag together with `--fix`, alone or with
+                  `--dry-run`, in any order, and shall leave it off when it is not given.
+                justification: |
+                  The flag is the explicit opt-in to the fixes that change how a value is written or the order of keys,
+                  so a plain `--fix` must never enable it.
+                tests:
+                  - Context_Create_FixAndUnsafeFixesFlags_SetsBoth
+                  - Context_Create_FixDryRunAndUnsafeFixes_ParsesAllOfThem
+
+              - id: YamlLintTool-Context-UnsafeFixesNeedFix
+                title: >-
+                  The Context class shall reject `--unsafe-fixes` given without `--fix` with an error that names both
+                  options.
+                justification: |
+                  Unsafe fixes of nothing is a mistake of the command line, and it must not pass as a lint run that the
+                  user believes has fixed the problems.
+                tests:
+                  - Context_Create_UnsafeFixesWithoutFix_ThrowsArgumentException
+
               - id: YamlLintTool-Context-DryRunNeedsFix
                 title: >-
                   The Context class shall reject `--dry-run` given without `--fix` with an error that names both

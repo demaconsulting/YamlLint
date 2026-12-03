@@ -7,8 +7,9 @@ example, and how to fix the problem.
 ## The Rules
 
 The columns `default` and `relaxed` give the level of the rule in each preset (`off` reports nothing). The column
-`Fix` tells whether `yamllint --fix` fixes the problems of the rule: `yes` fixes them all, and `partial` fixes most and
-leaves a few forms reported; see *Fixing Files*.
+`Fix` tells whether `yamllint --fix` fixes the problems of the rule: `yes` fixes them all, `partial` fixes most and
+leaves a few forms reported, `unsafe` fixes them only with `--unsafe-fixes` because the fix changes how a value is
+written or the order of keys, and `no` is never fixed; see *Fixing Files*.
 
 | Rule | Checks | `default` | `relaxed` | Fix |
 | --- | --- | --- | --- | --- |
@@ -27,13 +28,13 @@ leaves a few forms reported; see *Fixing Files*.
 | `brackets` | A forbidden flow sequence `[...]`, or spaces inside the brackets | error | warning | partial |
 | `comments` | A comment with no space after `#`, or too close to its content | warning | off | yes |
 | `comments-indentation` | A comment on its own line not indented like the content around it | warning | off | yes |
-| `truthy` | A plain `yes`, `no`, `on`, `off`, or other boolean spelling not allowed | warning | off | yes |
-| `octal-values` | A plain number such as `010` or `0o10` that a loader may read as octal | off | off | partial |
-| `float-values` | A float such as `.5`, `10e-6`, `.nan`, or `.inf` that an option forbids | off | off | partial |
+| `truthy` | A plain `yes`, `no`, `on`, `off`, or other boolean spelling not allowed | warning | off | unsafe |
+| `octal-values` | A plain number such as `010` or `0o10` that a loader may read as octal | off | off | unsafe |
+| `float-values` | A float such as `.5`, `10e-6`, `.nan`, or `.inf` that an option forbids | off | off | unsafe |
 | `empty-values` | A mapping value or a hyphen with no content, which loads as null | off | off | partial |
 | `anchors` | An alias of an undeclared anchor; with options, a repeated or unused anchor | error | error | partial |
-| `key-duplicates` | A key that a mapping has more than once | error | error | partial |
-| `key-ordering` | A key that sorts before the key before it, by Unicode code point | off | off | partial |
+| `key-duplicates` | A key that a mapping has more than once | error | error | no |
+| `key-ordering` | A key that sorts before the key before it, by Unicode code point | off | off | unsafe |
 | `quoted-strings` | A string that is not quoted, wrongly quoted, or redundantly quoted | off | off | partial |
 
 In the `relaxed` preset `braces` and `brackets` allow `max-spaces-inside: 1`, `indentation` uses

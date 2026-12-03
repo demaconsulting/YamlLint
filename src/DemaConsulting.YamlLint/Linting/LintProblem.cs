@@ -45,11 +45,17 @@ namespace DemaConsulting.YamlLint.Linting;
 /// <param name="RuleId">The identifier of the rule that found the problem, such as <c>line-length</c>, or <c>syntax</c>.</param>
 /// <param name="Message">The message that describes the problem, using the wording of yamllint.</param>
 /// <param name="Fixable">
-///     <see langword="true"/> when the fixing engine has a fix for this problem, so that <c>YamlFixer</c> (in the
+///     <see langword="true"/> when the fixing engine has a fix for this problem that a plain fixing run applies, so that <c>YamlFixer</c> (in the
 ///     <c>DemaConsulting.YamlLint.Fixing</c> namespace) will try it; <see langword="false"/> otherwise, which is
 ///     the value of every problem of a rule without a fix, of a kind of problem that the fix of a rule leaves
-///     to the user, and of the <c>syntax</c> problem. The fix of a problem is still refused when it would change
-///     the loaded data of the file. The default is <see langword="false"/>.
+///     to the user, of a problem that only an unsafe fix can remove (see <paramref name="UnsafeFixable"/>), and of the <c>syntax</c> problem. The fix of a problem is still refused when it would change
+///     the loaded data of the file beyond what the rule declares. The default is <see langword="false"/>.
+/// </param>
+/// <param name="UnsafeFixable">
+///     <see langword="true"/> when the problem has a fix that the fixing engine applies only when unsafe fixes
+///     are enabled (<c>FixOptions.UnsafeFixes</c>), because the fix changes how a value is written or the order of
+///     the keys; never <see langword="true"/> together with <paramref name="Fixable"/>. The default is
+///     <see langword="false"/>.
 /// </param>
 public sealed record LintProblem(
     string FilePath,
@@ -58,4 +64,5 @@ public sealed record LintProblem(
     RuleLevel Level,
     string RuleId,
     string Message,
-    bool Fixable = false);
+    bool Fixable = false,
+    bool UnsafeFixable = false);

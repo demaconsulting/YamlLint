@@ -281,13 +281,16 @@ sections:
               - id: YamlLint-QuotedStringsRule-FixRemoveQuotes
                 title: >-
                   The QuotedStringsRule shall give for a redundantly quoted string one fix that writes the value as a
-                  plain scalar, except where a plain spelling would join the colon after a key or where loaders disagree
-                  on a plain scalar of a flow collection.
+                  plain scalar, except where a plain spelling would join the colon after a key, where loaders disagree
+                  on a plain scalar of a flow collection, or where the plain spelling is not text under both YAML 1.1
+                  and YAML 1.2.
                 justification: |
-                  Removing quotes is only safe when the plain scalar loads as the same string for every loader.
+                  Removing quotes is only safe when the plain scalar loads as the same string under both schemas for
+                  every loader; a plain 1e3 is text under YAML 1.1 and a number under YAML 1.2.
                 tests:
                   - QuotedStringsRule_Fix_RedundantQuotes_AreRemoved
                   - QuotedStringsRule_Fix_RedundantlyQuotedKey_IsUnquotedWhenSafe
+                  - QuotedStringsRule_Fix_RedundantQuotesOnTextThatLoadsAsAnotherTypeUnderOneSchema_KeepsTheQuotes
 
               - id: YamlLint-QuotedStringsRule-FixKeysAndPatterns
                 title: >-
@@ -310,8 +313,8 @@ sections:
 
               - id: YamlLint-QuotedStringsRule-FixFixability
                 title: >-
-                  The QuotedStringsRule shall state its fixability as partial, in the content phase, without a
-                  relaxation of the data.
+                  The QuotedStringsRule shall state its fixability as partial, with safe fixes, in the content phase,
+                  without a relaxation of the data.
                 justification: |
                   Some of the problems that the rule reports have no fix, and the help of the rule says so.
                 tests:

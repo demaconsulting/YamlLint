@@ -210,12 +210,16 @@ public class DocumentLinterTests
         var problems = Lint(text, Enabling(ruleId));
 
         // Assert: exactly one problem, of the rule that the text violates, with the level of the settings; the problem is
-        // fixable when its rule has a fix for it (not for an undeclared alias or a forbidden infinite value)
-        var fixable = RuleCatalog.GetFixability(ruleId) != RuleFixability.None
+        // fixable when its rule has a fix for it (not for an undeclared alias or a forbidden infinite value), and
+        // fixable only with the unsafe fixes when the rule is an unsafe rule
+        var hasFix = RuleCatalog.GetFixability(ruleId) != RuleFixability.None
             && !message.Contains("undeclared", StringComparison.Ordinal)
             && !message.Contains("infinite", StringComparison.Ordinal)
             && !message.Contains("not a number", StringComparison.Ordinal);
-        Assert.Equal([new LintProblem("a.yaml", line, column, RuleLevel.Error, ruleId, message, Fixable: fixable)], problems);
+        var isUnsafe = RuleCatalog.GetFixSafety(ruleId) == FixSafety.Unsafe;
+        Assert.Equal(
+            [new LintProblem("a.yaml", line, column, RuleLevel.Error, ruleId, message, Fixable: hasFix && !isUnsafe, UnsafeFixable: hasFix && isUnsafe)],
+            problems);
     }
 
     /// <summary>

@@ -18,7 +18,8 @@ N/A - standard test environment.
 
 - All unit tests pass with zero failures.
 - The fix writes each reported number with the value that YAML 1.1 loads for it, only for the forbidden forms, and
-  leaves a number of a YAML 1.2 document as a problem that is not fixable.
+  leaves a number of a YAML 1.2 document as a problem that is not fixable. The fix is unsafe: it is applied only with
+  the unsafe fixes, because the YAML 1.2 reading of the data changes.
 - A zero followed by octal digits and `0o` followed by octal digits are reported with their messages at the column just
   after the number; numbers with a sign, an underscore, the digit 8 or 9, or other text are not.
 - Quoted, block, and tagged scalars, comments, and plain scalars of several lines are not reported; a scalar after an
@@ -130,6 +131,7 @@ stays reported. This scenario is tested by `OctalValuesRule_Fix_Yaml12Document_S
 **OctalValuesRule_Analyze_Finding_HasTheReplacementOfTheScalarAsItsEdit**: A finding has one edit that replaces the
 scalar. This scenario is tested by `OctalValuesRule_Analyze_Finding_HasTheReplacementOfTheScalarAsItsEdit`.
 
-**OctalValuesRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation**: The rule is partially fixable, in the
-content phase, without a relaxation, and null arguments are rejected. This scenario is tested by
-`OctalValuesRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation`.
+**OctalValuesRule_Analyze_Contract_PartialFixabilityUnsafeContentPhaseAndYaml12ValuesRelaxation**: The rule is partially
+fixable, with unsafe fixes, in the content phase, with the YAML 1.2 values relaxation, and null arguments are rejected.
+This scenario is tested by
+`OctalValuesRule_Analyze_Contract_PartialFixabilityUnsafeContentPhaseAndYaml12ValuesRelaxation`.

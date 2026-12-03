@@ -11,9 +11,10 @@ about what is wrong.
 
 #### Data Model
 
-- `IFixableRule` (internal interface, extends `ILintRule`): `Phase` (the `FixPhase` of its fixes), `Relaxation` (the
-  `DataRelaxation` that its fixes may cause), and `Analyze(document, context)`, which yields one `RuleFix` for every
-  finding that `Check` reports, in document order. `Check` of a fixable rule returns the findings of `Analyze`.
+- `IFixableRule` (internal interface, extends `ILintRule`): `Phase` (the `FixPhase` of its fixes), `Safety` (the
+  `FixSafety`: whether its fixes are applied by default), `Relaxation` (the `DataRelaxation` that its fixes may cause),
+  and `Analyze(document, context)`, which yields one `RuleFix` for every finding that `Check` reports, in document
+  order. `Check` of a fixable rule returns the findings of `Analyze`.
 - `RuleFix` (internal readonly record struct): the `RuleFinding` and the read-only list of `TextEdit`, which is a copy
   that the fix takes when it is created, so that a later change of the collection that was passed does not change the
   fix (missing edits throw `ArgumentNullException`); `IsFixable` is true when the list is not empty.
@@ -26,11 +27,19 @@ about what is wrong.
   writes new lines does not write lines that the rule reports. `Default` has a line feed; `For(document)` takes the
   terminator of the first line that has one, and `For(document, maxLineLength)` also the limit.
 - `FixPhase` (internal enumeration): `Content`, `Layout`, `Wrapping`, in the order in which a pass applies them.
-- `DataRelaxation` (internal flags enumeration): `None`, `KeyOrder`, and `DuplicateKeys`.
+- `DataRelaxation` (internal flags enumeration): `None`, `KeyOrder` (the order of the keys of a mapping may change),
+  and `Yaml12Values` (the data must stay identical under YAML 1.1, but the YAML 1.2 reading of a rewritten value may
+  differ). No relaxation removes or collapses an entry, so a repeated key can never be fixed. Only a rule with unsafe
+  fixes declares a relaxation: the engine gives a safe rule none, whatever it declares.
+- `FixSafety` (public enumeration): `Safe` (the default) and `Unsafe`. A safe fix changes formatting only and keeps the
+  data identical under YAML 1.1 and YAML 1.2; it is applied by default. An unsafe fix rewrites how a value is written
+  or the order of the keys and is applied only when `FixOptions.UnsafeFixes` is set; the rules `truthy`,
+  `octal-values`, `float-values`, and `key-ordering` are unsafe. A rule without a fix is safe, which has no meaning for
+  it.
 - `RuleFixability` (public enumeration): `None`, `Partial`, and `Full`, which the help card of a rule states as
-  `Fixable: no`, `partial`, or `yes`.
-- The `Fixability` of the `RuleDescriptor` (see *RuleCatalog*): none by default; a rule that implements `IFixableRule`
-  must state partial or full.
+  `Fixable: no`, `partial`, or `yes` (`unsafe` for a rule whose fixes are unsafe).
+- The `Fixability` and the `Safety` of the `RuleDescriptor` (see *RuleCatalog*): none and safe by default; a rule that
+  implements `IFixableRule` must state partial or full, and the safety that its `Safety` states.
 
 #### Key Methods
 
@@ -40,7 +49,8 @@ about what is wrong.
 - *Preconditions*: `document` and `context` are not `null`. The sequence may be lazily evaluated, so callers enumerate
   it once.
 - *Postconditions*: the edits of one fix belong together, refer to the text that was checked, and do not conflict with
-  each other; applying them removes the finding and keeps the loaded data, or the engine refuses the fix.
+  each other; applying them removes the finding and keeps the loaded data under YAML 1.1 and YAML 1.2 (except for the
+  relaxation of an unsafe rule), or the engine refuses the fix.
 
 **TextEdit.ConflictsWith(other)**: Two insertions at one offset conflict, because their order would be arbitrary; an
 insertion conflicts with a replacement only when it lies strictly inside it, so touching is fine; two replacements
@@ -65,6 +75,7 @@ cannot be fixed is data (a fix without edits), not an error. The data types perf
 #### Callers
 
 - **Fixable rules** — implement the contract and build fixes.
-- **DocumentLinter** (linting subsystem) — runs `Analyze` for the fixable rules and marks the problems that have a fix.
-- **DocumentFixer**, **TextEditor**, and **DataSnapshot** (fixing subsystem) — read the phase, the relaxation, the
-  edits, and the conflicts.
+- **DocumentLinter** (linting subsystem) — runs `Analyze` for the fixable rules and marks the problems that have a fix,
+  as fixable or, for an unsafe rule while the unsafe fixes are off, as fixable only with the unsafe fixes.
+- **DocumentFixer**, **TextEditor**, and **DataSnapshot** (fixing subsystem) — read the phase, the safety, the
+  relaxation, the edits, and the conflicts.

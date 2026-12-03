@@ -239,14 +239,16 @@ sections:
               - id: YamlLint-LineWrapper-ValueBehindKey
                 title: >-
                   The LineWrapper shall move a value that does not fit behind its key to the next line, indented, with
-                  its tag and anchor, and shall not quote a plain scalar that is not text to do so.
+                  its tag and anchor, and shall not quote a plain scalar that is not text under both YAML 1.1 and
+                  YAML 1.2 to do so.
                 justification: |
                   A short key with a long value is shortened by putting the value on a line of its own, which does not
-                  change the data, while quoting a number would turn it into a string.
+                  change the data, while quoting a number, under either schema, would turn it into a string.
                 tests:
                   - LineLengthRule_Fix_ValueThatDoesNotFitBehindItsKey_MovesToTheNextLine
                   - LineLengthRule_Fix_TagAndAnchor_TravelWithTheValue
                   - LineLengthRule_Fix_NumberThatDoesNotFitAndNoWordsAllowed_IsMovedButNeverQuoted
+                  - LineLengthRule_Fix_LongWordThatIsANumberUnderYaml12_IsNotQuoted
 
               - id: YamlLint-LineWrapper-FlowCollection
                 title: >-

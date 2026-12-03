@@ -25,6 +25,6 @@ package YamlLint_DocumentFixer {
     dependency DocumentFixer to YamlLint_TextEditor::TextEditor;
     // The data before and after a pass is compared by the snapshot
     dependency DocumentFixer to YamlLint_DataSnapshot::DataSnapshot;
-    // The fixes are made by rules that implement the fixable rule contract, with phases and data relaxations
+    // The fixes are made by rules that implement the fixable rule contract, with phases, safety, and data relaxations
     dependency DocumentFixer to YamlLint_FixableRule::FixableRule;
 }

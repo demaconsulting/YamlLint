@@ -49,7 +49,9 @@ N/A - standard test environment.
 - A fixable rule gives for each finding the edits that remove it, against the text that was checked, so that applying
   all edits of a document leaves nothing for the rule to report and does not change the data that the text loads to; a
   finding that a rule leaves to the user, such as a forbidden flow collection, has no edits.
-- Every implemented rule states a fixability other than none exactly when it can fix, and the catalog reports it.
+- Every implemented rule states a fixability other than none exactly when it can fix, and the catalog reports it; the
+  rules `truthy`, `octal-values`, `float-values`, and `key-ordering` have unsafe fixes that a plain fixing run does not
+  apply, and `key-duplicates` has no fix.
 - The spacing rules report spaces around colons, commas, and hyphens with the message and position of yamllint, and a
   limit of -1 switches that check off.
 - The indentation rule reports lines that are not indented like their level with the message and position of yamllint,
@@ -66,7 +68,8 @@ N/A - standard test environment.
 - The options that cannot be used together are reported by name through the catalog, a list of patterns is accepted
   as an option, and a string that loads the same without quotes is reported as redundantly quoted while a string that
   needs its quotes is not.
-- Every rule that reports problems states `Full` or `Partial` and implements the fix contract, with the fix of each
+- Every rule that reports problems states `Full`, `Partial`, or, for `key-duplicates`, none, and implements the fix
+  contract unless it states none, with the fix of each
   problem or without one where no spelling keeps the data.
 
 ### Test Scenarios
@@ -267,12 +270,19 @@ quote has the failure at the quote, the tokens before it, a checked count that l
 comment before them. This scenario is tested by
 `RulesSubsystem_TokenView_TextWithSyntaxError_KeepsTokensBeforeFailure`.
 
-**RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData**: For each of the 14 fixable rules, created through
-the catalog with its defaults, a text that the rule reports is analyzed: every finding of `Check` has a fix, the edits
-of all fixes are applied, the rule reports nothing for the result, and the data that the text loads to is the same. The
-rows are the line rules, the document marker rules, the spacing rules, the flow collection rules, the comment rules, and
-the line-length rule, so this scenario proves the fixes of each group. This scenario is tested by
+**RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData**: For each of the 20 fixable rules of the table,
+created through the catalog with its defaults, a text that the rule reports is analyzed: every finding of `Check` has a
+fix, the edits of all fixes are applied, the rule reports nothing for the result, and the data that the text loads to is
+the same (for the four rules with unsafe fixes, with the difference that the rule declares). The
+rows are the line rules, the document marker rules, the spacing rules, the flow collection rules, the comment rules, the
+value rules, the key order rule, the string quoting rule, and the line-length rule, so this scenario proves the fixes of
+each group; the repeated key rule has no row because it has no fix. This scenario is tested by
 `RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData`.
+
+**RulesSubsystem_UnsafeRules_AreFixedOnlyWithUnsafeFixes**: For `truthy`, `octal-values`, `float-values`, and
+`key-ordering`, a default fixing run leaves the text unchanged, applies nothing, and reports every remaining problem as
+not fixable but fixable with the unsafe fixes, while a run with the unsafe fixes rewrites the text and leaves no
+problem. This scenario is tested by `RulesSubsystem_UnsafeRules_AreFixedOnlyWithUnsafeFixes`.
 
 **RulesSubsystem_FixableRules_ForbiddenFlowCollection_IsReportedWithoutFix**: With the option `forbid`, `braces` and
 `brackets` each report their collection and neither has an edit for it. This scenario is tested by
@@ -280,5 +290,5 @@ the line-length rule, so this scenario proves the fixes of each group. This scen
 
 **RulesSubsystem_ImplementedRules_FixabilityMatchesTheContract**: For every implemented rule created through the
 catalog, the fixability that the catalog reports is other than none exactly when the rule implements the fixable
-contract, and the pseudo rule `syntax` has none. This scenario is tested by
+contract, so that `key-duplicates` is report-only, and the pseudo rule `syntax` has none. This scenario is tested by
 `RulesSubsystem_ImplementedRules_FixabilityMatchesTheContract`.

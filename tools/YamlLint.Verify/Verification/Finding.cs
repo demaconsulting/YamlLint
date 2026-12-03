@@ -117,7 +117,13 @@ internal enum FindingKind
     /// <summary>
     ///     Informational: PyYAML cannot load the original file, so the PyYAML data check was skipped.
     /// </summary>
-    PyYamlSkipped
+    PyYamlSkipped,
+
+    /// <summary>
+    ///     Informational (fix-check): a problem remains because its rule is not fixed by design: the rule is
+    ///     report-only (<c>key-duplicates</c>), or its fix is unsafe and the unsafe fixes are off.
+    /// </summary>
+    NotFixedByDesign
 }
 
 /// <summary>
@@ -156,6 +162,7 @@ internal static class FindingKinds
         FindingKind.MessageDiffers => "message-differs",
         FindingKind.SyntaxPositionDiffers => "syntax-position-differs",
         FindingKind.SyntaxFileDifference => "syntax-file-difference",
+        FindingKind.NotFixedByDesign => "not-fixed-by-design",
         _ => "pyyaml-skipped"
     };
 

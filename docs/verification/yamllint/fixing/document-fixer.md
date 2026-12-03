@@ -21,7 +21,10 @@ N/A - standard test environment.
 - All non-overlapping fixes of a phase are applied in one pass; fixes of different phases are applied in the order of
   the phases; an overlapping fix waits and is applied in a later pass.
 - A fix that changes the data or the syntax is refused and listed, the other fixes are applied, and the refused fix is
-  named exactly; a data relaxation allows only the difference that it names.
+  named exactly; a data relaxation allows only the difference that it names, only to a rule with unsafe fixes, and never
+  the removal of an entry; a rule with safe fixes gets no relaxation, whatever it declares.
+- The fixes of a rule with unsafe fixes are applied only when the unsafe fixes are enabled; otherwise the text is left
+  and the problems are reported as fixable only with the unsafe fixes.
 - The loop ends at the cycle, at the pass limit, and on a syntax error, and a canceled token stops it with an exception.
 - The directives and the ignore patterns are honored, and the remaining problems equal a lint of the fixed text.
 
@@ -45,17 +48,19 @@ the next pass, and a fix that waited behind a refused fix is applied in the same
 `DocumentFixer_Fix_FixesOfDifferentPhases_AreAppliedInPhaseOrder`, `DocumentFixer_Fix_OverlappingFix_WaitsForNextPass`,
 and `DocumentFixer_Fix_FixWaitingBehindRefusedFix_IsAppliedInSamePass`.
 
-**Refusal**: A fix that changes the data is refused and the text stays, several refused fixes are all listed, a refused
+**Refusal**: A fix that changes the data, under YAML 1.1 or under YAML 1.2, is refused and the text stays, several
+refused fixes are all listed, a refused
 fix among good fixes leaves the others applied, a refusal in an earlier phase does not stop a later phase, and a fix
 that breaks the syntax is refused. Tested by `DocumentFixer_Fix_FixChangesData_IsRefusedAndTextUnchanged`,
 `DocumentFixer_Fix_SeveralRefusedFixes_AreAllListed`, `DocumentFixer_Fix_RefusedFixAmongGoodFixes_OthersAreApplied`,
-`DocumentFixer_Fix_RefusedFixInEarlierPhase_LaterPhaseIsStillFixed`, and `DocumentFixer_Fix_FixBreaksSyntax_IsRefused`.
+`DocumentFixer_Fix_RefusedFixInEarlierPhase_LaterPhaseIsStillFixed`,
+`DocumentFixer_Fix_SafeRuleChangingTheYamlOneTwoReading_IsRefused`, and `DocumentFixer_Fix_FixBreaksSyntax_IsRefused`.
 
-**Data relaxations**: Reordering keys needs the key order relaxation, removing an earlier duplicate key needs the
-duplicate keys relaxation, removing the last one is refused even with it, and the duplicate keys relaxation alone does
-not allow keys to be reordered. Tested by `DocumentFixer_Fix_KeyReordering_NeedsKeyOrderRelaxation`,
-`DocumentFixer_Fix_DuplicateKeyRemoval_NeedsDuplicateKeysRelaxation`, and
-`DocumentFixer_Fix_DuplicateKeyRemovalKeepingFirstValue_IsRefusedEvenWithRelaxation`.
+**Data relaxations**: Reordering keys needs the key order relaxation, rewriting a value while keeping its YAML 1.1 value
+needs the YAML 1.2 values relaxation, and removing an entry of a repeated key is refused with every relaxation. Tested
+by `DocumentFixer_Fix_KeyReordering_NeedsKeyOrderRelaxation`,
+`DocumentFixer_Fix_ValueRewriteKeepingYamlOneOne_NeedsYaml12ValuesRelaxation`, and
+`DocumentFixer_Fix_DuplicateKeyRemoval_IsRefusedWithEveryRelaxation`.
 
 **Relaxations per rule**: A relaxation covers only the fixes of the rule that declared it. A pass that mixes a rule with
 the key order relaxation and a rule without a relaxation applies the first and refuses the second when it reorders keys;
@@ -63,6 +68,14 @@ rules with other relaxations than the ones their fixes need are both refused; ru
 applied together. Tested by `DocumentFixer_Fix_MixedRelaxedAndStrictFixes_OnlyRelaxedFixMayChangeTheData`,
 `DocumentFixer_Fix_FixesOfRulesWithOtherRelaxations_EachNeedTheirOwnRelaxation`, and
 `DocumentFixer_Fix_FixesOfRulesWithTheirOwnRelaxations_AreAppliedTogether`.
+
+**Safe rules get no relaxation**: A rule with safe fixes that declares a relaxation is checked as if it declared none,
+so
+a fix that changes the data is refused. Tested by `DocumentFixer_Fix_SafeRuleDeclaringARelaxation_GetsNone`.
+
+**Unsafe fixes**: A rule with unsafe fixes leaves the text unchanged without the unsafe fixes, and its problem is
+reported as fixable only with them. Tested by
+`DocumentFixer_Fix_UnsafeRuleWithoutUnsafeFixes_LeavesTheTextAndReportsUnsafeFixable`.
 
 **End of the loop**: Rules that undo each other, and a rule that toggles the text, stop at the cycle; a rule that needs
 four passes honors the limit; a document with a syntax error is never changed; a canceled token, also between passes,

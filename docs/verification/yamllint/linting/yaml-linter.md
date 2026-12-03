@@ -72,7 +72,9 @@ scenario is tested by `YamlLinter_LintText_ProblemsOfSeveralRules_AreInLineOrder
 values that are not numbers) turned on in the settings), a text that violates only that rule is linted with the default
 settings. Exactly one problem is reported, with the rule, the message and position of yamllint, and the level of the
 settings (a warning for `comments`, `comments-indentation`, `document-start`, and `truthy`; an error for the others),
-and the field that says whether the problem is fixable is `true` only for a rule that has a fix. This
+and the field that says whether the problem is fixable is `true` only for a rule that has a fix that a plain fixing run
+applies, and the field that says that only the unsafe fixes fix it is `true` for the problems of `truthy`,
+`octal-values`, `float-values`, and `key-ordering`. This
 scenario is tested by `YamlLinter_LintText_TokenRuleViolation_ReportsProblemOfThatRule`.
 
 **YamlLinter_LintText_RelaxedPreset_ReportsLineLengthAsWarning**: Under the relaxed preset a long line is a warning

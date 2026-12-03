@@ -31,6 +31,8 @@ N/A - standard test environment.
 - A fix run fixes the files that have fixable problems and writes only the files that changed, reports the
   problems that remain in the selected format, exits as a lint run does for the remaining problems, changes
   no file with `--dry-run` and exits with 1 when a file would change, and leaves a file with a syntax error alone.
+  It applies the fixes that rewrite a value or sort keys only with `--unsafe-fixes`, never fixes a repeated key, and
+  states in the JSON report for each problem whether it is fixable or fixable only with `--unsafe-fixes`.
 
 ### Test Scenarios
 
@@ -250,3 +252,13 @@ This scenario is tested by `CliSubsystem_CancellationFlow_CanceledFixRun_Reports
 with `--list-files`, are usage errors with the exit code 1 and the message that names both options; nothing is
 printed on stdout and no file is changed. This scenario is tested by
 `CliSubsystem_InvalidArgs_FixOptionMisuse_ReportsErrorAndExitsOne`.
+
+The options `--unsafe-fixes` (its parsing, its use without `--fix` as a usage error, and its effect on a fix run, a dry
+run, and the reports) are verified at the unit level by `Context_Create_FixAndUnsafeFixesFlags_SetsBoth`,
+`Context_Create_FixDryRunAndUnsafeFixes_ParsesAllOfThem`,
+`Context_Create_UnsafeFixesWithoutFix_ThrowsArgumentException`,
+`FixCommand_RunAsync_UnsafeFixes_AreAppliedOnlyWithTheOption`,
+`FixCommand_RunAsync_UnsafeProblemsWithoutUnsafeFixes_LeavesFileAndReportsHowToFixThem`,
+`FixCommand_RunAsync_RepeatedKey_IsNeverFixedAndExitsOne`, and
+`FixCommand_RunAsync_JsonFormatUnsafeProblem_ReportsUnsafeFixable`, which run the real `Context`, `FixCommand`, and
+`ProblemFormatter` with the library.

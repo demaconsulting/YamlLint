@@ -71,7 +71,8 @@ internal static class FixCommand
                 Paths = context.Paths,
                 WorkingDirectory = workingDirectory,
                 SettingsRoot = settingsRoot,
-                WriteChanges = !context.DryRun
+                WriteChanges = !context.DryRun,
+                Options = new FixOptions { UnsafeFixes = context.UnsafeFixes }
             },
             cancellationToken).ConfigureAwait(false);
 

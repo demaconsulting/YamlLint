@@ -18,10 +18,12 @@ flags and write output. It also answers the built-in `help` command and runs the
 - *Type*: In-process .NET static method.
 - *Role*: Provider.
 - *Contract*: Parses `string[] args` into flag properties (including the paths, `--config`,
-  `--config-data`, `--format`, `--strict`, `--no-warnings`, `--list-files`, `--fix`, and `--dry-run`) and opens the log
+  `--config-data`, `--format`, `--strict`, `--no-warnings`, `--list-files`, `--fix`, `--dry-run`, and
+  `--unsafe-fixes`) and opens the log
   file if `--log` is present. Returns a fully initialized `Context`. Accepts `--result` as a
   legacy alias for `--results`.
-- *Constraints*: Throws `ArgumentException` for unknown or malformed arguments, for `--dry-run` without `--fix`,
+- *Constraints*: Throws `ArgumentException` for unknown or malformed arguments, for `--dry-run` or `--unsafe-fixes`
+  without `--fix`,
   and for `--fix` together with `--list-files`; throws
   `InvalidOperationException` when the log file cannot be opened.
 
@@ -83,7 +85,8 @@ the options select.
 
 - *Type*: In-process .NET static method.
 - *Role*: Provider.
-- *Contract*: Calls the library to fix the files, writes the changed files (not with `--dry-run`), reports each
+- *Contract*: Calls the library to fix the files (with the unsafe fixes only for `--unsafe-fixes`), writes the changed
+  files (not with `--dry-run`), reports each
   changed file and the total, writes notes about refused fixes to stderr, hands the remaining problems to
   `ProblemFormatter`, and sets the exit code. See the FixCommand design.
 - *Constraints*: Contains no fixing logic; a cancellation propagates to `LintCommand`.

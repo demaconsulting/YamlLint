@@ -24,8 +24,11 @@ examples:
     content: '{{tool}} --fix -d "{extends: default, rules: {document-start: {present: false}}}" two.yaml'
     expect: 'not fixed (document-start)'
 ---
-Each rule card has a line `Fixable` with `yes`, `partial`, or `no`; so has the
-table in [[rules]].
+Each rule card has a line `Fixable` with `yes`, `partial`, `unsafe`, or `no`;
+so has the table in [[rules]]. `yes` and `partial` rules are fixed by plain
+`--fix`, because their fixes change formatting only and keep what the file loads
+to under YAML 1.1 and under YAML 1.2. `unsafe` rules are fixed only with
+`--fix --unsafe-fixes`; `no` rules are never fixed.
 
 | Rule | Fixable | What is left for you |
 | --- | --- | --- |
@@ -44,12 +47,12 @@ table in [[rules]].
 | `comments` | yes | |
 | `comments-indentation` | yes | |
 | `indentation` | partial | A line of a block scalar that is indented differently from the first line. |
-| `truthy` | yes | |
-| `octal-values` | partial | A number in a document with `%YAML 1.2`. |
-| `float-values` | partial | `.nan`, `.inf`, and numbers that a YAML 1.1 loader reads as text, such as `1e3`. |
+| `truthy` | unsafe | `yes` becomes `true`, which is text for YAML 1.2. Only with `--unsafe-fixes`. |
+| `octal-values` | unsafe | `010` becomes `8`. Only with `--unsafe-fixes`; not in a `%YAML 1.2` document. |
+| `float-values` | unsafe | `.5` becomes `0.5`. Only with `--unsafe-fixes`; not `.nan`, `.inf`, or `1e3`. |
 | `empty-values` | partial | The key of `{key:}`. |
-| `key-duplicates` | partial | Keys that load differently (`1` and `"1"`), and repeated merge keys. |
-| `key-ordering` | partial | A mapping that cannot be sorted without putting an alias before its anchor. |
+| `key-duplicates` | no | Never: every fix deletes or merges data. Resolve it by hand. |
+| `key-ordering` | unsafe | Only with `--unsafe-fixes`; not when an alias would come before its anchor. |
 | `quoted-strings` | partial | A value that the allowed quotes cannot hold, or that loaders read differently. |
 | `anchors` | partial | An undeclared alias, and names that loaders read differently. |
 | `syntax` | no | Everything: a syntax error is never fixed. |
@@ -63,10 +66,13 @@ is such a case; the command from
 [[#refused]]
 removes the first marker and refuses the second.
 
-**Key order.** The rule `key-ordering` changes the order of the keys of a
-mapping, which is the one change that `--fix` makes to what a file loads to;
-the order of the keys is not data for a loader. A mapping that cannot be
-sorted without breaking an alias is left alone and reported as refused.
+**Unsafe fixes.** The fixes of `truthy`, `octal-values`, `float-values`, and
+`key-ordering` change how a value is written or the order of the keys of a
+mapping, so `--fix` does not run them. `--fix --unsafe-fixes` runs them, and
+still guards each one: it may change only what its rule declares (the YAML 1.2
+reading of a rewritten value, or the order of keys) and nothing else. Review
+the diff, or use `--dry-run`, first. The rule `key-duplicates` has no fix at
+all, with or without the option.
 
 **Good practice.** Commit your files first, run `yamllint --fix --dry-run` to
 see the change, run `yamllint --fix`, and review the diff. Then lint again;

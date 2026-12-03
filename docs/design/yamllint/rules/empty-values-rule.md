@@ -40,10 +40,12 @@ sequence has a token after the indicator that is not one of those, so it is not 
 `ValueEdit` that inserts the text ` null` (a space and the word) at the offset just after the indicator, which gives
 the value that the entry has now and leaves the rest of the line, including a comment, as it is.
 
-**Analyze(document, context)**: The fix. `EmptyValuesRule` implements `IFixableRule` in the content phase without a
-relaxation, and its descriptor states `RuleFixability.Partial`. Every finding of `FindValues` becomes one `RuleFix` with
+**Analyze(document, context)**: The fix. `EmptyValuesRule` implements `IFixableRule` in the content phase with safe
+fixes and without a relaxation, and its descriptor states `RuleFixability.Partial`. Every finding of `FindValues`
+becomes one `RuleFix` with
 its insertion, except the finding at the end of a plain scalar (the key of `{key:}`): a loader that reads that key
-without the colon reads other data than one that does not, so that finding has no fix. A `null` document or context
+without the colon reads other data than one that does not, so that finding has no fix. The inserted `null` is the value
+of the empty entry under YAML 1.1 and YAML 1.2, so the fix is safe. A `null` document or context
 throws `ArgumentNullException` when the method is called.
 
 #### Error Handling

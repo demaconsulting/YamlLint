@@ -37,9 +37,12 @@ that sorts before it is a violation and does not become the last key; any other 
 an anchor or a tag, aliases, and collections are not compared, and the pairs of a flow sequence are not mappings. The
 result is ordered by the position of the key.
 
-**Analyze(document, context)**: The fix. `KeyOrderingRule` implements `IFixableRule` in the layout phase with the
-relaxation of the key order, and its descriptor states `RuleFixability.Partial`; `Check` returns the findings of this
-analysis. All the findings of one mapping carry the same edits, which sort the whole mapping: the entries whose keys the
+**Analyze(document, context)**: The fix. `KeyOrderingRule` implements `IFixableRule` in the layout phase, its fixes are
+unsafe, and its relaxation is the key order; its descriptor states `RuleFixability.Partial` and `FixSafety.Unsafe`, and
+`Check` returns the findings of this
+analysis. The fix is unsafe because the order of the keys may have been chosen on purpose, so it is applied only with
+the unsafe fixes. All the findings of one mapping carry the same edits, which sort the whole mapping: the entries whose
+keys the
 rule checks (scalar keys that are not ignored) are sorted stably by `Compare` and put in the positions of those entries,
 the other entries stay where they are, and `MappingEntryLayout.Reorder` moves each entry with its leading comments, its
 lines, and the comments in them, and keeps blank lines, indentation, and the end of the text in the positions. A mapping
