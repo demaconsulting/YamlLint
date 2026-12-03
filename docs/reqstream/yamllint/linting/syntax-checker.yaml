@@ -37,6 +37,22 @@ sections:
                   - SyntaxChecker_Check_TextThatPyYamlRejects_ReportsTheFirstFailure
                   - SyntaxChecker_Check_WellFormedYaml_ReturnsNull
 
+              - id: YamlLint-SyntaxChecker-QuotedScalarIndentation
+                title: >-
+                  The SyntaxChecker shall report a continuation line of a multi-line double-quoted scalar that is not
+                  indented more than the block collection that holds the scalar as the message `syntax error:
+                  continuation line of a quoted scalar must be indented more than its key` at the first such
+                  continuation line, and shall report nothing when the continuation lines are indented more.
+                justification: |
+                  YAML 1.2 requires the continuation lines of such a scalar to be indented more than its key, and the
+                  YAML library rejects the text, although PyYAML, and so Python yamllint, accepts it. The error is kept,
+                  and it must say what to change and where, instead of a reason about the scanner that leaves the
+                  user to find the line.
+                tests:
+                  - SyntaxChecker_Check_QuotedScalarNotIndentedBehindKey_ReportsActionableMessage
+                  - SyntaxChecker_Check_QuotedScalarIndentedBehindKey_ReturnsNull
+                  - FixingSubsystem_QuotedScalarNotIndentedBehindKey_IsNotModified
+
               - id: YamlLint-SyntaxChecker-PyYamlFailureOrder
                 title: >-
                   The SyntaxChecker shall report, of a failure of the scanner and a failure of the parser of PyYAML,

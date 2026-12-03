@@ -85,6 +85,45 @@ public class SyntaxCheckerTests
     }
 
     /// <summary>
+    ///     Validates that a continuation line of a double-quoted scalar that is not indented more than its key (the
+    ///     text of issue 16 and the yaml-test-suite case QB6E) is reported at that line with an actionable message.
+    /// </summary>
+    [Theory]
+    [InlineData("key:\n  child: \"first line\n  continued at the parent's indentation\"\n", 3, 3)]
+    [InlineData("---\nquoted: \"a\nb\nc\"\n", 3, 1)]
+    [InlineData("key:\n  child: \"first\n    fine\n  bad\"\n", 4, 3)]
+    [InlineData("- a: \"x\n  y\"\n", 2, 3)]
+    public void SyntaxChecker_Check_QuotedScalarNotIndentedBehindKey_ReportsActionableMessage(string text, int line, int column)
+    {
+        // Arrange: the text under test
+
+        // Act: check
+        var finding = SyntaxChecker.Check(text);
+
+        // Assert: the error is at the first continuation line that is not indented enough, and says what to change
+        Assert.Equal(
+            new RuleFinding(line, column, "syntax error: continuation line of a quoted scalar must be indented more than its key"),
+            finding);
+    }
+
+    /// <summary>
+    ///     Validates that a multi-line double-quoted scalar whose continuation lines are indented more than its key is
+    ///     well-formed.
+    /// </summary>
+    [Fact]
+    public void SyntaxChecker_Check_QuotedScalarIndentedBehindKey_ReturnsNull()
+    {
+        // Arrange: the text of issue 16 with the continuation line indented one level deeper than the key
+        var text = Yaml.Lines("key:", "  child: \"first line", "    continued deeper\"");
+
+        // Act: check
+        var finding = SyntaxChecker.Check(text);
+
+        // Assert: no syntax error
+        Assert.Null(finding);
+    }
+
+    /// <summary>
     ///     Validates that the reason of an unquoted scalar error is the parser's, in the style of yamllint.
     /// </summary>
     [Fact]

@@ -45,7 +45,15 @@ that it does not read). Of the two, the one that comes first in the text is repo
 the reason that PyYAML gives (for example `syntax error: found character '\t' that cannot start any token` for the tab
 in `[ots]<tab>`, and `syntax error: expected '<document start>', but found '<block mapping start>'` for the bare
 document in `---`, `scalar`, `...`, `key: value`), at its position. A tab inside a quoted scalar, a block scalar, or a
-comment is not a failure. The text that the reader itself rejects keeps the reason of the reader.
+comment is not a failure. The text that the reader itself rejects keeps the reason of the reader, with one exception:
+when the reader rejects a continuation line of a multi-line double-quoted scalar that is not indented more than the
+innermost block collection that is open (`key:` / `  child: "first line` / `  continued"`, the case QB6E of the
+yaml-test-suite; YAML 1.2 requires more indentation, and PyYAML accepts the text), the reader only gives the start of
+the scalar and the reason `while scanning a multi-line double-quoted scalar, found wrong indentation`. The finding is
+then placed at the first non-blank line after the start of the scalar that is indented no more than that collection (at
+its first character; the first non-blank continuation line when none can be told), with the message
+`syntax error: continuation line of a quoted scalar must be indented more than its key`. The acceptance is not changed:
+only the message and its position. The reader accepts the same text in a single-quoted scalar, and so does this unit.
 
 #### Error Handling
 
