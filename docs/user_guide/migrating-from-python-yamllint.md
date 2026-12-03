@@ -75,7 +75,8 @@ The rules report the message and position of Python's yamllint 1.38. The differe
   continuation lines to be indented more than the key (the yaml-test-suite case QB6E), so the error is kept. The message
   names the continuation line: `continuation line of a quoted scalar must be indented more than its key`. Indent the
   continuation lines further, or use a block scalar (`|` or `>`). The same text in a single-quoted scalar is not
-  reported.- A single line without a final line break gets line 1 from `document-end`, where yamllint reports line 0.
+  reported.
+- A single line without a final line break gets line 1 from `document-end`, where yamllint reports line 0.
 - A comment on the last line of a file that has no final line break is checked, where yamllint can miss it.
 - A carriage return that is not followed by a line feed, at the end of a file, is not a line break for the line rules,
   and the YAML parser reads it as one.
