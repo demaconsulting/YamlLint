@@ -2,6 +2,20 @@
   "version": "2.0.0",
   "tasks": [
     {
+      "label": "restore tools",
+      "command": "dotnet",
+      "type": "process",
+      "args": [
+        "tool",
+        "restore"
+      ],
+      "problemMatcher": [],
+      "presentation": {
+        "reveal": "always",
+        "panel": "shared"
+      }
+    },
+    {
       "label": "build",
       "command": "dotnet",
       "type": "process",
@@ -75,6 +89,9 @@
     },
     {
       "label": "lint markdown",
+      "dependsOn": [
+        "restore tools"
+      ],
       "command": "dotnet",
       "type": "shell",
       "args": [
@@ -88,6 +105,9 @@
     },
     {
       "label": "spell check",
+      "dependsOn": [
+        "restore tools"
+      ],
       "command": "dotnet",
       "type": "shell",
       "args": [
@@ -132,6 +152,9 @@
     },
     {
       "label": "verify requirements",
+      "dependsOn": [
+        "restore tools"
+      ],
       "command": "dotnet",
       "type": "shell",
       "args": [

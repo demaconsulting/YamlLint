@@ -4,7 +4,7 @@
 #   Applies the available auto-fixers with progress output. A fixer run always exits 0.
 #   Run this after making changes to automatically handle formatting
 #   so agents and developers do not need to respond to lint output.
-#   Handles: dotnet format, LintMark (markdown), yamllint --fix (this repository's own YamlLint tool), YAML line endings.
+#   Handles: dotnet format, LintMark (markdown), yamllint --fix (this repository's own YamlLint tool).
 #
 # USAGE:
 #   pwsh ./fix.ps1 -Help                      Print the usage text and exit 0
@@ -114,7 +114,7 @@ if ($Check) {
 # yamllint and LintMark fix only the changed, still-existing files, so a change to one file never
 # rewrites others. A fixer runs over the whole repository when its configuration changed or when
 # more than $maxScopedFiles files changed (a long command line costs more than a full run).
-# The same vendored and generated folders are skipped as by Convert-YamlLineEndings.
+# Vendored and generated folders are skipped.
 # ==============================================================================
 
 $maxScopedFiles = 200
@@ -150,17 +150,7 @@ function Get-ScopedFiles {
     return [pscustomobject]@{ Files = $selected; Reason = $null }
 }
 
-# Normalizes the given YAML files to LF line endings (UTF-8 without a BOM), as Convert-YamlLineEndings does for all
-function Convert-ListedYamlLineEndings {
-    param([string[]]$Files)
-    $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
-    foreach ($file in $Files) {
-        $path = (Resolve-Path -LiteralPath $file).Path
-        $raw = [System.IO.File]::ReadAllText($path)
-        $fixed = $raw.Replace("`r`n", "`n")
-        if ($raw -ne $fixed) { [System.IO.File]::WriteAllText($path, $fixed, $utf8NoBom) }
-    }
-}
+
 
 # ==============================================================================
 # FIXER SELECTION
@@ -272,7 +262,8 @@ if ($run.yamllint) {
     if (-not $wholeRepo) { Write-Host "Fixing: YAML ($($yamlFiles.Count) changed files)..." }
     else { Write-Host "Fixing: YAML..." }
     # Builds this repository's own YamlLint tool from source (dogfooding) and runs 'yamllint --fix' with it.
-    # Fix problems that remain are reported by lint.ps1, so the output is not repeated here.
+    # The new-lines rule gives LF line endings. Problems that remain are reported by lint.ps1, so the output
+    # is not repeated here.
     $yamlLintProject = 'src/DemaConsulting.YamlLint.Tool'
     $yamlLintDll = Join-Path $yamlLintProject 'bin/Release/net10.0/DemaConsulting.YamlLint.Tool.dll'
     dotnet build $yamlLintProject -c Release -f net10.0 --nologo -v quiet > $null 2>&1
@@ -287,7 +278,6 @@ if ($run.yamllint) {
             }
         }
     }
-    if (-not $wholeRepo) { Convert-ListedYamlLineEndings $yamlFiles } else { Convert-YamlLineEndings }
 } else {
     Write-Host "Fixing: YAML... skipped ($($skipReason.yamllint))"
 }
