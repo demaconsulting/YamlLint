@@ -119,7 +119,15 @@ sections:
                   compliance workflows.
                 tests:
                   - Context_Create_LogFlag_InvalidPath_ThrowsInvalidOperationException
+                  - Context_Create_LogFlag_FolderCannotBeCreated_ThrowsInvalidOperationException
 
+              - id: YamlLintTool-Context-LogFolder
+                title: The Context class shall create the missing folder of the log file before opening it.
+                justification: |
+                  A log directed into a folder that a later CI step collects must not fail only because the
+                  folder does not exist yet.
+                tests:
+                  - Context_Create_LogFlag_MissingFolder_CreatesLogFile
               - id: YamlLintTool-Context-LogWriteFailure
                 title: >-
                   The Context class shall report a log file that can no longer be written once on stderr and fail

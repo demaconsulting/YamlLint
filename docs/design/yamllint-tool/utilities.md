@@ -26,6 +26,15 @@ that escapes the base directory.
   `NotSupportedException` or `PathTooLongException` from underlying BCL path operations. The check is
   lexical: symbolic links below the base are not resolved, so callers pass a trusted base directory.
 
+**PathHelpers.CreateParentDirectory**: Creates the missing folders of an output file path.
+
+- *Type*: In-process .NET static method.
+- *Role*: Provider.
+- *Contract*: Accepts the path of an output file and creates every missing folder on it; an existing folder is left
+  as it is.
+- *Constraints*: Throws `ArgumentNullException` or `ArgumentException` for a null, empty, blank, or malformed path,
+  and `IOException`, `UnauthorizedAccessException`, or `NotSupportedException` when a folder cannot be created.
+
 ### Design
 
 The `Utilities` subsystem contains only the `PathHelpers` unit. It has no dependencies on other
@@ -35,4 +44,6 @@ tool units or subsystems; it uses only .NET BCL types (`Path`, `ArgumentNullExce
 no state, and throws immediately on invalid input. All calls to `SafePathCombine` in the
 codebase originate from the `SelfTest` subsystem (`Validation`), which uses it to construct
 log and result file paths inside temporary directories created during self-validation test
-execution.
+execution. `CreateParentDirectory` is called by `Context` before it opens the log file and by `Validation`
+before it writes the results file, so every output file of the tool can be written into a folder that does not exist
+yet.

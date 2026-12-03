@@ -208,13 +208,45 @@ sections:
         title: The tool shall return a non-zero exit code and report an error when the results file cannot be written.
         tags: [system]
         justification: |
-          A results file that cannot be created, for example because its directory does not exist, must not
-          pass silently: a non-zero exit code enables CI/CD pipelines to detect the missing validation
+          A results file that cannot be created, for example because a file stands where its folder must be,
+          must not pass silently: a non-zero exit code enables CI/CD pipelines to detect the missing validation
           evidence in compliance-critical workflows.
         children:
           - YamlLintTool-SelfTest-ResultsWriteFailure
         tests:
-          - YamlLintTool_ValidateWithUnwritableResults_DirectoryMissing_ReturnsNonZero
+          - YamlLintTool_ValidateWithUnwritableResults_FolderIsFile_ReturnsNonZero
+
+      - id: YamlLintTool-System-OutputFolder
+        title: >-
+          The tool shall create the missing folder of a log or results file before writing it, and report an
+          error with exit code 1 when the folder cannot be created.
+        tags: [system]
+        justification: |
+          Users and CI pipelines commonly direct output into a folder that a later step collects, such as
+          `artifacts/logs/`. Creating the folder is the conventional behavior of command-line tools; failing
+          with an unhandled exception would lose the evidence of the run.
+        children:
+          - YamlLintTool-Utilities-OutputFolder
+        tests:
+          - YamlLintTool_ValidateWithResults_DirectoryMissing_CreatesFolderAndWritesFile
+          - YamlLintTool_LogFlag_MissingFolder_CreatesFolderAndWritesLog
+          - YamlLintTool_LogFlag_FolderIsFile_ReportsErrorAndExitsOne
+          - YamlLintTool_ValidateWithUnwritableResults_FolderIsFile_ReturnsNonZero
+
+      - id: YamlLintTool-System-ErrorReporting
+        title: >-
+          The tool shall report an expected failure, such as an invalid argument or a file that cannot be
+          written, as an `Error:` message with exit code 1 instead of crashing.
+        tags: [system]
+        justification: |
+          A one-line message that names the problem lets users correct their input, and exit code 1 lets
+          CI/CD pipelines detect the failure. A stack trace or a runtime crash code hides the cause and looks
+          like a defect in the tool.
+        children:
+          - YamlLintTool-Program-ExpectedErrors
+        tests:
+          - YamlLintTool_OptionValue_OptionInPlaceOfValue_ReportsErrorAndExitsOne
+          - YamlLintTool_LogFlag_FolderIsFile_ReportsErrorAndExitsOne
 
       - id: YamlLintTool-System-SafeFilePaths
         title: >-

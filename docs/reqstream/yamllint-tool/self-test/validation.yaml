@@ -71,11 +71,19 @@ sections:
                   The Validation class shall report an error and set exit code 1 when the results file cannot be
                   written.
                 justification: |
-                  A results file that cannot be created, for example because its directory does not exist,
-                  must not pass silently: the validation evidence would be lost without anyone noticing.
+                  A results file that cannot be created, for example because a file stands where its folder
+                  must be, must not pass silently: the validation evidence would be lost without anyone noticing.
                 tests:
-                  - Validation_Run_ResultsFileInMissingDirectory_ReportsErrorAndExitsOne
+                  - Validation_Run_ResultsFolderIsFile_ReportsErrorAndExitsOne
 
+              - id: YamlLintTool-Validation-ResultsFolder
+                title: >-
+                  The Validation class shall create the missing folder of the results file before writing it.
+                justification: |
+                  Validation evidence directed into a folder that a later CI step collects must not be lost
+                  only because the folder does not exist yet.
+                tests:
+                  - Validation_Run_ResultsFileInMissingDirectory_CreatesFolderAndWritesFile
               - id: YamlLintTool-Validation-LintDetectsProblems
                 title: >-
                   The Validation class shall run a self-test that lints a file with trailing spaces and a line

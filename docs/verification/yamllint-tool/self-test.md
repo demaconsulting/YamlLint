@@ -50,10 +50,10 @@ both files are created and parse with the correct roots and contents, and exit c
 scenario is tested by
 `SelfTestSubsystem_ValidationWorkflow_WithBothResultFiles_GeneratesBothResults`.
 
-**SelfTestSubsystem_ValidationWorkflow_ResultsFileInMissingDirectory_ReportsErrorAndFails**:
-`Validation.Run` is called with a context whose `ResultsFile` is in a directory that does not exist; no
-file exists afterward and `context.ExitCode` is 1. This scenario is tested by
-`SelfTestSubsystem_ValidationWorkflow_ResultsFileInMissingDirectory_ReportsErrorAndFails`.
+**SelfTestSubsystem_ValidationWorkflow_ResultsFolderIsFile_ReportsErrorAndFails**:
+`Validation.Run` is called with a context whose `ResultsFile` is below an existing file, so its folder cannot
+be created; no file exists afterward and `context.ExitCode` is 1. This scenario is tested by
+`SelfTestSubsystem_ValidationWorkflow_ResultsFolderIsFile_ReportsErrorAndFails`.
 
 **SelfTestSubsystem_ValidationWorkflow_WithUnsupportedExtension_EmitsErrorAndNoFile**:
 `Validation.Run` is called with a context whose `ResultsFile` has a `.bad` extension; no file

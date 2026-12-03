@@ -95,3 +95,23 @@ result is accepted and returned unchanged. The scenario documents the trust assu
 (callers pass a trusted base directory); it is skipped silently where the environment does not allow
 creating symbolic links. This scenario is tested by
 `PathHelpers_SafePathCombine_LinkInsideBase_IsNotResolved`.
+
+**PathHelpers_CreateParentDirectory_MissingFolder_CreatesFolder**: A file path two levels below a folder that does
+not exist is passed; every missing folder is created and the file itself is not. This scenario is tested by
+`PathHelpers_CreateParentDirectory_MissingFolder_CreatesFolder`.
+
+**PathHelpers_CreateParentDirectory_ExistingFolder_KeepsContents**: A file path in an existing folder that holds a
+file is passed; the existing file is unchanged. This scenario is tested by
+`PathHelpers_CreateParentDirectory_ExistingFolder_KeepsContents`.
+
+**PathHelpers_CreateParentDirectory_FolderIsFile_ThrowsIOException**: A file path below an existing file is
+passed; an `IOException` is thrown because the folder cannot be created. This scenario is tested by
+`PathHelpers_CreateParentDirectory_FolderIsFile_ThrowsIOException`.
+
+**PathHelpers_CreateParentDirectory_NullPath_ThrowsArgumentNullException**: `null` is passed; an
+`ArgumentNullException` is thrown. This scenario is tested by
+`PathHelpers_CreateParentDirectory_NullPath_ThrowsArgumentNullException`.
+
+**PathHelpers_CreateParentDirectory_EmptyPath_ThrowsArgumentException**: An empty and a blank path are passed;
+each throws an `ArgumentException`. This scenario is tested by
+`PathHelpers_CreateParentDirectory_EmptyPath_ThrowsArgumentException`.

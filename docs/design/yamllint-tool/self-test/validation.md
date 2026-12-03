@@ -93,8 +93,9 @@ tests.
 
 Determines the format from the file extension: `.trx` uses `TrxSerializer.Serialize`; `.xml`
 uses `JUnitSerializer.Serialize`. Any other extension calls `context.WriteError` with a
-descriptive message and returns without writing. File-write exceptions are caught by a broad
-`catch (Exception)` and reported via `context.WriteError`.
+descriptive message and returns without writing. Otherwise creates the folder of the file with
+`PathHelpers.CreateParentDirectory` and writes it. File-write exceptions, including a folder that cannot be created,
+are caught by a broad `catch (Exception)` and reported via `context.WriteError`.
 
 **CreateTestResult**: Creates a `TestResult` pre-populated with class and code-base metadata.
 
@@ -139,7 +140,8 @@ the method returns without writing a file, causing `context.ExitCode` to return 
 
 - **Context** — output channel for header lines, test result lines, and summary totals.
 - **Program** — `Program.Run` is called within each test runner to exercise the tool.
-- **PathHelpers** — `SafePathCombine` constructs log file paths inside temporary directories. The base
+- **PathHelpers** — `CreateParentDirectory` creates the folder of the results file. `SafePathCombine` constructs log
+  file paths inside temporary directories. The base
   is a directory that `Validation` created itself and the names are fixed, which satisfies the trusted-base
   requirement of `SafePathCombine` (it does not resolve symbolic links).
 - **DemaConsulting.TestResults** — `TestResults`, `TestResult`, and `TestOutcome` types for

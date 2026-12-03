@@ -134,7 +134,8 @@ names the five values for an unknown format, a
 message that the two configuration options cannot be used together, and the messages
 `--dry-run can only be used together with --fix` and `--fix and --list-files cannot be used together`.
 `InvalidOperationException`
-("Failed to open log file '{path}': {detail}") when the `--log` file cannot be opened. Both
+("Failed to open log file '{path}': {detail}") when the folder of the `--log` file cannot be created (it is
+created with `PathHelpers.CreateParentDirectory` when missing) or the file cannot be opened. Both
 exceptions propagate to `Program.Main`.
 
 `RequestExitCode` throws `ArgumentOutOfRangeException` for a code other than 0, 1, or 2, so that
@@ -152,8 +153,8 @@ because the exit code has been read by then.
 
 #### Dependencies
 
-- **.NET BCL** — `Console`, `StreamWriter`, and `Path` are the only dependencies. No other
-  tool units are used; `OutputFormat` is the enumeration of the formats.
+- **.NET BCL** — `Console`, `StreamWriter`, and `Path`.
+- **PathHelpers** — `CreateParentDirectory` creates the folder of the log file. No other tool units are used; `OutputFormat` is the enumeration of the formats.
 
 #### Callers
 

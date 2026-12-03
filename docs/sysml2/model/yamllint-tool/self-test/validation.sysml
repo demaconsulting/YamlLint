@@ -18,4 +18,7 @@ package YamlLintTool_Validation {
 
     // The self-test results are recorded in the TestResults model and written as TRX or JUnit XML
     dependency Validation to OtsDependencies::TestResults;
+
+    // Temporary file paths are combined safely, and the missing folder of the results file is created
+    dependency Validation to YamlLintTool_PathHelpers::PathHelpers;
 }

@@ -18,4 +18,7 @@ package YamlLintTool_Context {
             requirementFiles = ("docs/reqstream/yamllint-tool/cli/context.yaml");
         }
     }
+
+    // The log file is opened only after its missing folder is created
+    dependency Context to YamlLintTool_PathHelpers::PathHelpers;
 }

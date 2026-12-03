@@ -107,6 +107,7 @@ sections:
             children:
               - YamlLintTool-Context-LogOutput
               - YamlLintTool-Context-LogFailure
+              - YamlLintTool-Context-LogFolder
               - YamlLintTool-Context-LogWriteFailure
               - YamlLintTool-Context-LogWriteNoThrow
             tests:

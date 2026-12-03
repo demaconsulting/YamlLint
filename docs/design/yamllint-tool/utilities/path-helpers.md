@@ -43,6 +43,17 @@ paths, platform case-sensitivity, and directory-separator normalization natively
 check treats a double-dot segment as escaping only when it is the entire relative result or is
 followed by a directory separator, avoiding false positives for valid names such as `"..data"`.
 
+**CreateParentDirectory**: Creates the folder that will hold an output file, when that folder does not exist.
+
+- *Parameters*: `string filePath` — the output file path, absolute or relative to the current directory; not null,
+  empty, or blank.
+- *Returns*: `void`.
+- *Postconditions*: The folder of `filePath` exists. A bare file name refers to the current folder, which already
+  exists; an existing folder is left as it is.
+
+Resolves the path with `Path.GetFullPath`, takes its folder with `Path.GetDirectoryName`, and calls
+`Directory.CreateDirectory`, which creates every missing folder on the path.
+
 #### Trust Assumption
 
 The check is lexical and performs no file-system I/O, so it does not resolve symbolic links or reparse
@@ -57,7 +68,10 @@ the temporary directory that it created itself and fixed file names.
 (`"Invalid path component: {relativePath}"`) when `relativePath` is rooted or the combined path escapes
 the base directory.
 `NotSupportedException` and `PathTooLongException` may propagate from underlying BCL path
-operations (`Path.Combine`, `Path.GetFullPath`). No logging or error accumulation is performed;
+operations (`Path.Combine`, `Path.GetFullPath`).
+`CreateParentDirectory` throws `ArgumentNullException` for a null path and `ArgumentException` for an empty, blank,
+or malformed path; `IOException` (for example when a file has the folder's name), `UnauthorizedAccessException`, and
+`NotSupportedException` propagate from `Directory.CreateDirectory`. Each caller reports them as an expected error. No logging or error accumulation is performed;
 callers receive exceptions directly.
 
 #### Dependencies
@@ -68,4 +82,6 @@ callers receive exceptions directly.
 #### Callers
 
 - **Validation** — calls `PathHelpers.SafePathCombine` to construct log file paths and
-  temporary directory paths during self-validation test execution.
+  temporary directory paths during self-validation test execution, and `CreateParentDirectory` before it writes
+  the results file.
+- **Context** — calls `CreateParentDirectory` before it opens the log file.

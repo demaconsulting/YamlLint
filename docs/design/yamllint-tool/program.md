@@ -31,9 +31,20 @@ First calls `HelpCommand.Default.TryRun(args, out exitCode)`. The `help` command
 would reject it; when the help command answers, `Main` returns its exit code. Otherwise creates a `Context` using
 `Context.Create(args)`, subscribes to `Console.CancelKeyPress` so that Ctrl+C cancels a `CancellationTokenSource`
 instead of ending the process (the handler calls `RequestCancellation`), calls `RunWithCancellation(context, token)`,
-and returns `context.ExitCode`. Catches `ArgumentException` and `InvalidOperationException` — writes
+and returns `context.ExitCode`. Catches every exception that `IsExpectedError` accepts — writes
 `"Error: {message}"` to stderr and returns 1. Catches any other `Exception` — writes `"Unexpected error: {message}"` to
 stderr and re-throws so the runtime can record it.
+
+**IsExpectedError**: Internal; decides whether an exception that reached `Main` is an expected failure.
+
+- *Parameters*: `Exception ex` — the exception; not null.
+- *Returns*: `true` for `ArgumentException`, `InvalidOperationException`, `IOException` and its subclasses,
+  `UnauthorizedAccessException`, `FormatException`, and `InvalidDataException`; otherwise `false`.
+
+These failures come from what the user supplied or from the environment (for example a standard output that can no
+longer be written). The tool parses its own arguments and makes no network calls. YAML is parsed only by the library,
+which reports parse failures as problems and never throws a parser exception, so no YamlDotNet exception is listed: one
+that reached `Main` would be a defect and stays on the unexpected-error path.
 
 **RequestCancellation**: Internal; the logic of the Ctrl+C handler, separate from the console event so
 that it can be tested without raising one.
@@ -83,8 +94,7 @@ global install, and the notes that the library and Python's `yamllint` are diffe
 
 ### Error Handling
 
-`Main` handles errors at two levels. Expected errors (`ArgumentException` and
-`InvalidOperationException`) are written to stderr as `"Error: {message}"` and cause exit
+`Main` handles errors at two levels. Expected errors, as decided by `IsExpectedError`, are written to stderr as `"Error: {message}"` and cause exit
 code 1 without a stack trace. Unexpected errors (`Exception`) are written to stderr as
 `"Unexpected error: {message}"` and re-thrown so the runtime can record them in event logs.
 `Run`, `RunWithCancellation`, `PrintBanner`, and `PrintHelp` do not catch exceptions; all errors

@@ -322,27 +322,69 @@ public class ValidationTests
     }
 
     /// <summary>
-    ///     Test that Run reports an error and fails when the results file cannot be written.
+    ///     Test that Run creates the missing folder of the results file and writes the file.
     /// </summary>
     [Fact]
-    public void Validation_Run_ResultsFileInMissingDirectory_ReportsErrorAndExitsOne()
+    public void Validation_Run_ResultsFileInMissingDirectory_CreatesFolderAndWritesFile()
     {
-        // Arrange: a results path in a directory that does not exist, and a log to capture the error
+        // Arrange: a results path two levels below a folder that does not exist
         var missing = Path.Combine(Path.GetTempPath(), $"validation_test_{Guid.NewGuid()}");
-        var resultsFile = Path.Combine(missing, "results.trx");
-        using var log = new TemporaryLog();
-        using (var context = Context.Create(["--silent", "--results", resultsFile, "--log", log.Path]))
+        var resultsFile = Path.Combine(missing, "sub", "results.trx");
+        try
         {
-            // Act: run validation, which cannot write the results
-            Validation.Run(context);
+            using (var context = Context.Create(["--silent", "--results", resultsFile]))
+            {
+                // Act: run validation, which must create the folder first
+                Validation.Run(context);
 
-            // Assert: no file exists and the run failed
-            Assert.False(File.Exists(resultsFile));
-            Assert.Equal(1, context.ExitCode);
+                // Assert: the run succeeded
+                Assert.Equal(0, context.ExitCode);
+            }
+
+            // Assert: the results file was written into the new folder
+            Assert.True(File.Exists(resultsFile));
         }
+        finally
+        {
+            if (Directory.Exists(missing))
+            {
+                Directory.Delete(missing, recursive: true);
+            }
+        }
+    }
 
-        // Assert: the log names the failure to write the results file
-        Assert.Contains("Failed to write results file", log.Read());
+    /// <summary>
+    ///     Test that Run reports an error and fails when the folder of the results file cannot be created.
+    /// </summary>
+    [Fact]
+    public void Validation_Run_ResultsFolderIsFile_ReportsErrorAndExitsOne()
+    {
+        // Arrange: a file that stands where the folder of the results file must be, and a log to capture the error
+        var blockingFile = Path.Combine(Path.GetTempPath(), $"validation_test_{Guid.NewGuid()}.txt");
+        File.WriteAllText(blockingFile, "not a folder");
+        var resultsFile = Path.Combine(blockingFile, "results.trx");
+        using var log = new TemporaryLog();
+        try
+        {
+            using (var context = Context.Create(["--silent", "--results", resultsFile, "--log", log.Path]))
+            {
+                // Act: run validation, which cannot write the results
+                Validation.Run(context);
+
+                // Assert: no file exists and the run failed
+                Assert.False(File.Exists(resultsFile));
+                Assert.Equal(1, context.ExitCode);
+            }
+
+            // Assert: the log names the failure once, with a single 'Error:' prefix
+            var text = log.Read();
+            Assert.Contains("Error: Failed to write results file", text);
+            Assert.DoesNotContain("Error: Error:", text);
+        }
+        finally
+        {
+            File.Delete(blockingFile);
+        }
     }
 
     /// <summary>

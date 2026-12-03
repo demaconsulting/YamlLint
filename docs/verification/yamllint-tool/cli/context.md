@@ -139,6 +139,15 @@ scenario is tested by `Context_WriteError_WritesToLogFile`.
 `InvalidOperationException` is thrown because the log file cannot be opened. This
 scenario is tested by `Context_Create_LogFlag_InvalidPath_ThrowsInvalidOperationException`.
 
+**Context_Create_LogFlag_MissingFolder_CreatesLogFile**: `--log` names a path two levels below a folder that
+does not exist; the context creates the folder and the log file, and a written line appears in the log. This
+scenario is tested by `Context_Create_LogFlag_MissingFolder_CreatesLogFile`.
+
+**Context_Create_LogFlag_FolderCannotBeCreated_ThrowsInvalidOperationException**: `--log` names a path whose
+folder is an existing file; `InvalidOperationException` is thrown with a message that starts with
+`Failed to open log file`. This scenario is tested by
+`Context_Create_LogFlag_FolderCannotBeCreated_ThrowsInvalidOperationException`.
+
 **Context_Create_PathArguments_SetsPathsInOrder**: `Context.Create` is called with
 `["src", "--strict", "docs/a.yaml", "."]`; `Paths` is `src`, `docs/a.yaml`, `.` and `Strict` is
 true. This scenario is tested by `Context_Create_PathArguments_SetsPathsInOrder`.

@@ -64,10 +64,10 @@ internal static class Program
     ///         <see cref="Context.Create(string[])"/> would reject it. Its exit code is returned as is.
     ///     </para>
     ///     <para>
-    ///         <see cref="ArgumentException"/> and <see cref="InvalidOperationException"/> are treated as
-    ///         expected errors: their messages are written to stderr and exit code 1 is returned without
-    ///         a stack trace. Any other exception is written to stderr and then re-thrown so that the
-    ///         runtime can record it in event logs.
+    ///         Expected failures (see <see cref="IsExpectedError"/>) have their messages written to
+    ///         stderr as <c>Error: {message}</c>, and exit code 1 is returned without a stack trace. Any
+    ///         other exception is written to stderr and then re-thrown so that the runtime can record it
+    ///         in event logs.
     ///     </para>
     /// </remarks>
     public static int Main(string[] args)
@@ -102,15 +102,9 @@ internal static class Program
             // Return the exit code from the context
             return context.ExitCode;
         }
-        catch (ArgumentException ex)
+        catch (Exception ex) when (IsExpectedError(ex))
         {
-            // Print expected argument exceptions and return error code
-            Console.Error.WriteLine($"Error: {ex.Message}");
-            return 1;
-        }
-        catch (InvalidOperationException ex)
-        {
-            // Print expected operation exceptions and return error code
+            // Print expected failures (bad arguments, file or data problems) and return error code
             Console.Error.WriteLine($"Error: {ex.Message}");
             return 1;
         }
@@ -121,6 +115,34 @@ internal static class Program
             throw;
         }
     }
+
+    /// <summary>
+    ///     Determines whether an exception is an expected failure that is reported as a plain error.
+    /// </summary>
+    /// <param name="ex">The exception that reached <see cref="Main"/>. Must not be null.</param>
+    /// <returns>
+    ///     <see langword="true"/> for argument and operation errors, file-system errors
+    ///     (<see cref="IOException"/> and its subclasses, <see cref="UnauthorizedAccessException"/>), and
+    ///     bad-data errors (<see cref="FormatException"/>, <see cref="InvalidDataException"/>);
+    ///     otherwise <see langword="false"/>.
+    /// </returns>
+    /// <remarks>
+    ///     These failures come from what the user supplied (arguments, files, data) or from the
+    ///     environment (for example a standard output that can no longer be written), so a one-line
+    ///     <c>Error:</c> message and exit code 1 serve the user better than a stack trace and a runtime
+    ///     crash code. The tool parses its own arguments (<see cref="ArgumentException"/>) and makes no
+    ///     network calls. YAML is parsed only by the library, which reports parse failures as problems and
+    ///     never throws a parser exception, so no YamlDotNet exception is listed: one reaching
+    ///     <see cref="Main"/> would be a defect and stays on the unexpected-error path. Stateless and
+    ///     thread-safe.
+    /// </remarks>
+    internal static bool IsExpectedError(Exception ex) =>
+        ex is ArgumentException
+            or InvalidOperationException
+            or IOException
+            or UnauthorizedAccessException
+            or FormatException
+            or InvalidDataException;
 
     /// <summary>
     ///     Handles a Ctrl+C request: keeps the process alive and cancels the run.
