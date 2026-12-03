@@ -68,9 +68,9 @@ internal static partial class ScalarResolver
             return value.ToLowerInvariant() is "yes" or "true" or "on" ? "bool:true" : "bool:false";
         }
 
-        if (IntegerPattern().IsMatch(value))
+        if (IntegerPattern().IsMatch(value) && TryParseInteger(value, out var number))
         {
-            return "int:" + ParseInteger(value).ToString(CultureInfo.InvariantCulture);
+            return "int:" + number.ToString(CultureInfo.InvariantCulture);
         }
 
         if (FloatPattern().IsMatch(value))
@@ -116,9 +116,9 @@ internal static partial class ScalarResolver
             return "bool:false";
         }
 
-        if (Yaml12IntegerPattern().IsMatch(value))
+        if (Yaml12IntegerPattern().IsMatch(value) && TryParseYaml12Integer(value, out var number))
         {
-            return "int:" + ParseYaml12Integer(value).ToString(CultureInfo.InvariantCulture);
+            return "int:" + number.ToString(CultureInfo.InvariantCulture);
         }
 
         if (Yaml12FloatPattern().IsMatch(value))
@@ -133,70 +133,74 @@ internal static partial class ScalarResolver
     ///     Matches the integer spellings of the YAML 1.2 core schema.
     /// </summary>
     /// <returns>The pattern.</returns>
-    [GeneratedRegex("^(?:[-+]?[0-9]+|0o[0-7]+|0x[0-9a-fA-F]+)$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?:[-+]?[0-9]+|0o[0-7]+|0x[0-9a-fA-F]+)\z", RegexOptions.CultureInvariant)]
     private static partial Regex Yaml12IntegerPattern();
 
     /// <summary>
     ///     Matches the floating point spellings of the YAML 1.2 core schema.
     /// </summary>
     /// <returns>The pattern.</returns>
-    [GeneratedRegex(@"^(?:[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?:[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))\z", RegexOptions.CultureInvariant)]
     private static partial Regex Yaml12FloatPattern();
 
     /// <summary>
     ///     Parses a text that <see cref="Yaml12IntegerPattern"/> matched.
     /// </summary>
     /// <param name="value">The text.</param>
-    /// <returns>The integer value.</returns>
-    private static BigInteger ParseYaml12Integer(string value)
+    /// <param name="number">The integer value, of any size, when the parse succeeded.</param>
+    /// <returns><see langword="true"/> when the text was read; otherwise, <see langword="false"/>, and never an exception.</returns>
+    private static bool TryParseYaml12Integer(string value, out BigInteger number)
     {
+        // The hexadecimal and octal spellings are unsigned in the core schema
         if (value.StartsWith("0x", StringComparison.Ordinal))
         {
-            return BigInteger.Parse("0" + value[2..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture);
+            return BigInteger.TryParse("0" + value[2..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out number);
         }
 
         if (value.StartsWith("0o", StringComparison.Ordinal))
         {
-            return value[2..].Aggregate(BigInteger.Zero, (sum, digit) => (sum * 8) + (digit - '0'));
+            number = value[2..].Aggregate(BigInteger.Zero, (sum, digit) => (sum * 8) + (digit - '0'));
+            return true;
         }
 
-        return BigInteger.Parse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
+        return BigInteger.TryParse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out number);
     }
 
     /// <summary>
     ///     Matches the boolean spellings of YAML 1.1.
     /// </summary>
     /// <returns>The pattern.</returns>
-    [GeneratedRegex("^(?:yes|Yes|YES|no|No|NO|true|True|TRUE|false|False|FALSE|on|On|ON|off|Off|OFF)$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?:yes|Yes|YES|no|No|NO|true|True|TRUE|false|False|FALSE|on|On|ON|off|Off|OFF)\z", RegexOptions.CultureInvariant)]
     private static partial Regex BooleanPattern();
 
     /// <summary>
     ///     Matches the integer spellings of YAML 1.1.
     /// </summary>
     /// <returns>The pattern.</returns>
-    [GeneratedRegex("^(?:[-+]?0b[0-1_]+|[-+]?0[0-7_]+|[-+]?(?:0|[1-9][0-9_]*)|[-+]?0x[0-9a-fA-F_]+|[-+]?[1-9][0-9_]*(?::[0-5]?[0-9])+)$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?:[-+]?0b[0-1_]+|[-+]?0[0-7_]+|[-+]?(?:0|[1-9][0-9_]*)|[-+]?0x[0-9a-fA-F_]+|[-+]?[1-9][0-9_]*(?::[0-5]?[0-9])+)\z", RegexOptions.CultureInvariant)]
     private static partial Regex IntegerPattern();
 
     /// <summary>
     ///     Matches the floating point spellings of YAML 1.1.
     /// </summary>
     /// <returns>The pattern.</returns>
-    [GeneratedRegex(@"^(?:[-+]?(?:[0-9][0-9_]*)\.[0-9_]*(?:[eE][-+][0-9]+)?|\.[0-9][0-9_]*(?:[eE][-+][0-9]+)?|[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+\.[0-9_]*|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?:[-+]?(?:[0-9][0-9_]*)\.[0-9_]*(?:[eE][-+][0-9]+)?|\.[0-9][0-9_]*(?:[eE][-+][0-9]+)?|[-+]?[0-9][0-9_]*(?::[0-5]?[0-9])+\.[0-9_]*|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))\z", RegexOptions.CultureInvariant)]
     private static partial Regex FloatPattern();
 
     /// <summary>
     ///     Matches the timestamp spellings of YAML 1.1.
     /// </summary>
     /// <returns>The pattern.</returns>
-    [GeneratedRegex(@"^(?:[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]|[0-9][0-9][0-9][0-9]-[0-9][0-9]?-[0-9][0-9]?(?:[Tt]|[ \t]+)[0-9][0-9]?:[0-9][0-9]:[0-9][0-9](?:\.[0-9]*)?(?:[ \t]*(?:Z|[-+][0-9][0-9]?(?::[0-9][0-9])?))?)$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?:[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]|[0-9][0-9][0-9][0-9]-[0-9][0-9]?-[0-9][0-9]?(?:[Tt]|[ \t]+)[0-9][0-9]?:[0-9][0-9]:[0-9][0-9](?:\.[0-9]*)?(?:[ \t]*(?:Z|[-+][0-9][0-9]?(?::[0-9][0-9])?))?)\z", RegexOptions.CultureInvariant)]
     private static partial Regex TimestampPattern();
 
     /// <summary>
     ///     Parses a text that <see cref="IntegerPattern"/> matched.
     /// </summary>
     /// <param name="value">The text.</param>
-    /// <returns>The integer value.</returns>
-    private static BigInteger ParseInteger(string value)
+    /// <param name="number">The integer value, of any size, when the parse succeeded.</param>
+    /// <returns><see langword="true"/> when the text was read; otherwise, <see langword="false"/>, and never an exception.</returns>
+    private static bool TryParseInteger(string value, out BigInteger number)
     {
         var text = value.Replace("_", string.Empty, StringComparison.Ordinal);
         var negative = text.StartsWith('-');
@@ -206,13 +210,19 @@ internal static partial class ScalarResolver
         }
 
         BigInteger magnitude;
+        var parsed = true;
         if (text.Contains(SexagesimalSeparator, StringComparison.Ordinal))
         {
-            magnitude = text.Split(SexagesimalSeparator).Aggregate(BigInteger.Zero, (sum, part) => (sum * 60) + BigInteger.Parse(part, CultureInfo.InvariantCulture));
+            magnitude = BigInteger.Zero;
+            foreach (var part in text.Split(SexagesimalSeparator))
+            {
+                parsed &= BigInteger.TryParse(part, NumberStyles.None, CultureInfo.InvariantCulture, out var digits);
+                magnitude = (magnitude * 60) + digits;
+            }
         }
         else if (text.StartsWith("0x", StringComparison.Ordinal))
         {
-            magnitude = BigInteger.Parse("0" + text[2..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture);
+            parsed = BigInteger.TryParse("0" + text[2..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out magnitude);
         }
         else if (text.StartsWith("0b", StringComparison.Ordinal))
         {
@@ -224,10 +234,11 @@ internal static partial class ScalarResolver
         }
         else
         {
-            magnitude = BigInteger.Parse(text, CultureInfo.InvariantCulture);
+            parsed = BigInteger.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out magnitude);
         }
 
-        return negative ? -magnitude : magnitude;
+        number = negative ? -magnitude : magnitude;
+        return parsed;
     }
 
     /// <summary>

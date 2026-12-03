@@ -51,6 +51,8 @@ sections:
                 tests:
                   - ScalarResolver_CanonicalYaml12_Spelling_ReturnsTheCoreSchemaForm
                   - ScalarResolver_CanonicalYaml12_AgainstYamlOneOne_AgreesOnSharedSpellingsAndDiffersOnTheOthers
+                  - ScalarResolver_Canonical_NumberLikeEdgeSpellings_NeverThrow
+                  - FixingSubsystem_IntegerSpellingsAsValues_NeverThrow
                   - DataSnapshot_IsEquivalentTo_SameValueUnderBothSchemas_ReturnsTrue
                   - DataSnapshot_IsEquivalentTo_UnquotingChangesAValueUnderOneSchema_ReturnsFalse
 

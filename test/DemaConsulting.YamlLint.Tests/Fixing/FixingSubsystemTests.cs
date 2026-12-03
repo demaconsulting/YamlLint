@@ -229,6 +229,32 @@ public class FixingSubsystemTests
     }
 
     /// <summary>
+    ///     Validates that values spelled like signed, prefixed, huge, or incomplete integers (which the YAML 1.2 data
+    ///     check reads under the core schema) make neither the linter nor the fixer throw.
+    /// </summary>
+    [Fact]
+    public void FixingSubsystem_IntegerSpellingsAsValues_NeverThrow()
+    {
+        // Arrange: a document with the spellings as values, with trailing spaces for the fixer to remove
+        const string text =
+            "a: -0x1   \nb: +0o10\nc: 0x1F\nd: 0o17\ne: -17\nf: +17\n" +
+            "g: 123456789012345678901234567890123456789012345678901234567890\n" +
+            "h: 0x\ni: 0o\nj: 0b\nk: +\nl: -1_\nm: 1_000\nn: 1:30\no: -0b1\np: 0x_\nq: 0b_\n" +
+            "r: 0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF\ns: yes\n";
+
+        // Act: lint and fix with the default settings and with every rule
+        var linted = Record.Exception(() => YamlLinter.LintText(text, "a.yaml", EdgeInputs.AllRules));
+        var fixedDefault = YamlFixer.FixText(text, "a.yaml", YamlLintSettings.Default);
+        var fixedAll = YamlFixer.FixText(text, "a.yaml", EdgeInputs.AllRules);
+
+        // Assert: no exception, and the trailing spaces are gone
+        Assert.Multiple(
+            () => Assert.Null(linted),
+            () => Assert.DoesNotContain("-0x1   ", fixedDefault.FixedText),
+            () => Assert.DoesNotContain("-0x1   ", fixedAll.FixedText));
+    }
+
+    /// <summary>
     ///     Validates that a verbatim tag that is not a URI is left alone and reported as a syntax problem.
     /// </summary>
     [Fact]

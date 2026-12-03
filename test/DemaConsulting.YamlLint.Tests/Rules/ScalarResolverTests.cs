@@ -247,6 +247,23 @@ public class ScalarResolverTests
     [InlineData("010", "int:10")]
     [InlineData("0o10", "int:8")]
     [InlineData("0x1F", "int:31")]
+    [InlineData("0o17", "int:15")]
+    [InlineData("-17", "int:-17")]
+    [InlineData("+17", "int:17")]
+    [InlineData("-0x1", "str:-0x1")]
+    [InlineData("+0x1", "str:+0x1")]
+    [InlineData("+0o10", "str:+0o10")]
+    [InlineData("-0o10", "str:-0o10")]
+    [InlineData("0x", "str:0x")]
+    [InlineData("0o", "str:0o")]
+    [InlineData("0o8", "str:0o8")]
+    [InlineData("0xG", "str:0xG")]
+    [InlineData("+", "str:+")]
+    [InlineData("-", "str:-")]
+    [InlineData("1\n", "str:1\n")]
+    [InlineData("123456789012345678901234567890", "int:123456789012345678901234567890")]
+    [InlineData("-123456789012345678901234567890", "int:-123456789012345678901234567890")]
+    [InlineData("0xFFFFFFFFFFFFFFFFFFFFFFFF", "int:79228162514264337593543950335")]
     [InlineData("0b101", "str:0b101")]
     [InlineData("1_000", "str:1_000")]
     [InlineData("1:30", "str:1:30")]
@@ -284,6 +301,29 @@ public class ScalarResolverTests
         Assert.Multiple(
             () => Assert.All(shared, value => Assert.Equal(ScalarResolver.Canonical(value), ScalarResolver.CanonicalYaml12(value))),
             () => Assert.All(differing, value => Assert.NotEqual(ScalarResolver.Canonical(value), ScalarResolver.CanonicalYaml12(value))));
+    }
+
+    /// <summary>
+    ///     Validates that no spelling that resembles a number makes either resolver throw.
+    /// </summary>
+    [Fact]
+    public void ScalarResolver_Canonical_NumberLikeEdgeSpellings_NeverThrow()
+    {
+        // Arrange: incomplete, signed, prefixed, underscored, sexagesimal, and very long spellings
+        string[] values =
+        [
+            "0b", "0x", "0o", "+", "-", "+0", "-0", "0b_", "0x_", "0_", "-0_", "1_", "_1", "1__0", "1:30", "1:", ":30",
+            "1:60", "+1:30", "-1:30.5", "1:30.", ".", "0.", ".0", "-.", "1e", "1.e+", "1.0e+999", "-0x1", "+0o10", "-0o7",
+            "0xZ", "0b2", "08", "09_", new string('9', 5000), "-" + new string('7', 3000), "0x" + new string('F', 3000),
+            "0o" + new string('7', 3000), "0b" + new string('1', 3000), "1" + string.Concat(Enumerable.Repeat(":59", 500))
+        ];
+
+        // Act and assert: neither resolver throws
+        Assert.All(values, value =>
+        {
+            Assert.NotNull(ScalarResolver.Canonical(value));
+            Assert.NotNull(ScalarResolver.CanonicalYaml12(value));
+        });
     }
 
     /// <summary>

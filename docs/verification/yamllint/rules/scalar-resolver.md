@@ -42,9 +42,13 @@ under one schema and another type under the other makes the data differ. Tested 
 
 **YAML 1.2 spellings**: Under the core schema only `true` and `false` are booleans, an integer is decimal, `0o` octal,
 or `0x` hexadecimal, and `yes`, a leading zero, underscores, sexagesimal numbers, binary, and timestamps are text or
-other numbers; the two schemas agree on the shared spellings and differ on the others. Tested by
-`ScalarResolver_CanonicalYaml12_Spelling_ReturnsTheCoreSchemaForm` and
-`ScalarResolver_CanonicalYaml12_AgainstYamlOneOne_AgreesOnSharedSpellingsAndDiffersOnTheOthers`.
+other numbers; the two schemas agree on the shared spellings and differ on the others. The `0o` and `0x` spellings are
+unsigned, so `-0x1` and `+0o10` are text, and no spelling (incomplete, signed, underscored, sexagesimal, or of any
+length) makes either reading throw. Tested by
+`ScalarResolver_CanonicalYaml12_Spelling_ReturnsTheCoreSchemaForm`,
+`ScalarResolver_CanonicalYaml12_AgainstYamlOneOne_AgreesOnSharedSpellingsAndDiffersOnTheOthers`,
+`ScalarResolver_Canonical_NumberLikeEdgeSpellings_NeverThrow`, and
+`FixingSubsystem_IntegerSpellingsAsValues_NeverThrow`.
 
 **YAML 1.2 null value**: A null value is rejected. Tested by
 `ScalarResolver_CanonicalYaml12_NullValue_ThrowsArgumentNullException`.
