@@ -94,12 +94,11 @@ global install, and the notes that the library and Python's `yamllint` are diffe
 
 ### Error Handling
 
-`Main` handles errors at two levels. Expected errors, as decided by `IsExpectedError`, are written to stderr as `"Error: {message}"` and cause exit
-code 1 without a stack trace. Unexpected errors (`Exception`) are written to stderr as
-`"Unexpected error: {message}"` and re-thrown so the runtime can record them in event logs.
-`Run`, `RunWithCancellation`, `PrintBanner`, and `PrintHelp` do not catch exceptions; all errors
-propagate to `Main`. `LintCommand` reports its own failures and cancellation through the
-`Context`.
+`Main` handles errors at two levels. Expected errors, as decided by `IsExpectedError`, are written to stderr as
+`"Error: {message}"` and cause exit code 1 without a stack trace. Unexpected errors (`Exception`) are written to stderr
+as `"Unexpected error: {message}"` and re-thrown so the runtime can record them in event logs. `Run`,
+`RunWithCancellation`, `PrintBanner`, and `PrintHelp` do not catch exceptions; all errors propagate to `Main`.
+`LintCommand` reports its own failures and cancellation through the `Context`.
 
 ### Dependencies
 

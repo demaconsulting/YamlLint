@@ -65,14 +65,13 @@ the temporary directory that it created itself and fixed file names.
 #### Error Handling
 
 `SafePathCombine` throws `ArgumentNullException` for null inputs. It throws `ArgumentException`
-(`"Invalid path component: {relativePath}"`) when `relativePath` is rooted or the combined path escapes
-the base directory.
-`NotSupportedException` and `PathTooLongException` may propagate from underlying BCL path
-operations (`Path.Combine`, `Path.GetFullPath`).
-`CreateParentDirectory` throws `ArgumentNullException` for a null path and `ArgumentException` for an empty, blank,
-or malformed path; `IOException` (for example when a file has the folder's name), `UnauthorizedAccessException`, and
-`NotSupportedException` propagate from `Directory.CreateDirectory`. Each caller reports them as an expected error. No logging or error accumulation is performed;
-callers receive exceptions directly.
+(`"Invalid path component: {relativePath}"`) when `relativePath` is rooted or the combined path escapes the base
+directory. `NotSupportedException` and `PathTooLongException` may propagate from underlying BCL path operations
+(`Path.Combine`, `Path.GetFullPath`). `CreateParentDirectory` throws `ArgumentNullException` for a null path and
+`ArgumentException` for an empty, blank, or malformed path; `IOException` (for example when a file has the folder's
+name), `UnauthorizedAccessException`, and `NotSupportedException` propagate from `Directory.CreateDirectory`. Each
+caller reports them as an expected error. No logging or error accumulation is performed; callers receive exceptions
+directly.
 
 #### Dependencies
 

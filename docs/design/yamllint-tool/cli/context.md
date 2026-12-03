@@ -154,7 +154,8 @@ because the exit code has been read by then.
 #### Dependencies
 
 - **.NET BCL** — `Console`, `StreamWriter`, and `Path`.
-- **PathHelpers** — `CreateParentDirectory` creates the folder of the log file. No other tool units are used; `OutputFormat` is the enumeration of the formats.
+- **PathHelpers** — `CreateParentDirectory` creates the folder of the log file. No other tool units are used;
+  `OutputFormat` is the enumeration of the formats.
 
 #### Callers
 

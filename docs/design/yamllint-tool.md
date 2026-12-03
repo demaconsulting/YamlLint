@@ -84,12 +84,11 @@ construct safe temporary file paths.
   files that have fixable problems are rewritten, and the exit code is that of the problems that remain
   (with `--dry-run`, which writes nothing, at least 1 when a file would change).
 - *Constraints*: Unknown arguments cause exit code 1 and an error message on stderr (see Standard Error for how
-  `--silent` and `--log` apply to errors). `--config` and `--config-data` cannot be used together. `--dry-run` needs `--fix`, and `--fix`
-  cannot be used with `--list-files`. An option that takes a value
-  (`--log`, `--results`, `--result`, `--depth`, `-c`, `--config`, `-d`, `--config-data`, `-f`,
-  `--format`) takes the next argument as its value unless that argument is itself a recognized option
-  (or `--`), in which case the command line is rejected with exit code 1: `--results --validate`
-  is an error, never a results file named `--validate`.
+  `--silent` and `--log` apply to errors). `--config` and `--config-data` cannot be used together. `--dry-run` needs
+  `--fix`, and `--fix` cannot be used with `--list-files`. An option that takes a value (`--log`, `--results`,
+  `--result`, `--depth`, `-c`, `--config`, `-d`, `--config-data`, `-f`, `--format`) takes the next argument as its value
+  unless that argument is itself a recognized option (or `--`), in which case the command line is rejected with exit
+  code 1: `--results --validate` is an error, never a results file named `--validate`.
 
 **Help Command**: Built-in help, answered from help cards embedded in the tool assembly.
 
@@ -139,9 +138,9 @@ construct safe temporary file paths.
 - *Role*: Provider.
 - *Contract*: When `--log <file>` is supplied, all `Context.WriteLine` and `Context.WriteError`
   output is written to the file regardless of `--silent`. The file is truncated at open.
-- *Constraints*: The folder of the file is created when it does not exist. A folder that cannot be created or a
-  file that cannot be opened raises an `InvalidOperationException` and causes exit code 1. A later write failure does not stop the run:
-  the log is dropped, the loss is reported once on stderr, and the exit code is 1.
+- *Constraints*: The folder of the file is created when it does not exist. A folder that cannot be created or a file
+  that cannot be opened raises an `InvalidOperationException` and causes exit code 1. A later write failure does not
+  stop the run: the log is dropped, the loss is reported once on stderr, and the exit code is 1.
 
 **YAML Files (fix)**: The files that `--fix` rewrites.
 
