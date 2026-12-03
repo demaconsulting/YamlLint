@@ -28,8 +28,8 @@ qualification evidence comes from yamllint --validate --results results.trx.][wo
 YamlLint provides:
 
 - 📏 **23 Rules**: Checks every yamllint rule, from spacing to quoting
-- 🔧 **Auto-Fix**: Repairs all 23 rules with `--fix`, some only partly
-- 🔒 **Data Guard**: Refuses any fix that would change the loaded data
+- 🔧 **Auto-Fix**: Repairs formatting with `--fix`, never values; `--unsafe-fixes` opts in to value rewrites
+- 🔒 **Data Guard**: Refuses any fix that would change the loaded data under YAML 1.1 or YAML 1.2
 - 👀 **Dry Run**: Previews fixes as a diff and exits 1 on changes
 - 🔄 **yamllint Compatible**: Reads `.yamllint.yaml`, presets, and `extends`
 - 🙈 **Directive Comments**: Honors yamllint disable and enable comments
@@ -74,8 +74,11 @@ yamllint
 # Lint specific files and folders
 yamllint src/ config.yaml
 
-# Fix what can be fixed, then report what remains
+# Fix the formatting that can be fixed, then report what remains
 yamllint --fix .
+
+# Also rewrite truthy words, octal and float numbers, and sort keys (changes how values are written; review the result)
+yamllint --fix --unsafe-fixes .
 
 # Preview the fixes as a unified diff, writing nothing (exit 1 if any file would change)
 yamllint --fix --dry-run .

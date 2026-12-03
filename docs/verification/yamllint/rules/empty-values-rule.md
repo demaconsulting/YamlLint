@@ -17,7 +17,8 @@ N/A - standard test environment.
 #### Acceptance Criteria
 
 - All unit tests pass with zero failures.
-- The fix writes `null` after the indicator of each forbidden empty value, keeps comments and line endings, and leaves
+- The fix writes `null` after the indicator of each forbidden empty value, which is the value under YAML 1.1 and YAML
+  1.2 already, keeps comments and line endings, and leaves
   the key of `{key:}` as a problem that is not fixable.
 - A colon of a block mapping, a colon of a flow mapping (also before the closing brace), and a hyphen of a block
   sequence with nothing after it are reported with their messages at the column just after the indicator.

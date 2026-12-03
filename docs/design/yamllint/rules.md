@@ -17,12 +17,12 @@ of an offset into a position), `TokenStream` (the token view of a text), `PyYaml
 rejects and the YAML reader accepts, with the position and the reason of PyYAML), `TokenSpacing` (the measurement of the
 space between two tokens that several rules share, with the edit that fixes it), `FlowCollectionRule` (the algorithm and
 the options that the rules for braces and brackets share), `FixableRule` (the contract that lets a rule fix its
-findings: the fix, the edit, the context, the phase, the data relaxation, and the fixability), `FixEdits` (the edits
-that several fixes share and the lines of block scalar content), `ScalarResolver` (the YAML 1.1 value of a plain
-scalar), `LineWrapper` (the wrapping policy of the fix of long lines), `PlainScalarScanner` (the plain scalars of a
-document, with the context that the rules for truthy, octal, and float values share), `MappingKeyReader` (the mappings
-of a document and the keys of their entries, which the rules for repeated and unordered keys share),
-`MappingEntryLayout` (the text that each entry of a mapping occupies, and the edits that remove or reorder entries),
+findings: the fix, the edit, the context, the phase, the safety, the data relaxation, and the fixability), `FixEdits`
+(the edits that several fixes share and the lines of block scalar content), `ScalarResolver` (the YAML 1.1 and YAML 1.2
+value of a plain scalar), `LineWrapper` (the wrapping policy of the fix of long lines), `PlainScalarScanner` (the plain
+scalars of a document, with the context that the rules for truthy, octal, and float values share), `MappingKeyReader`
+(the mappings of a document and the keys of their entries, which the rules for repeated and unordered keys share),
+`MappingEntryLayout` (the text that each entry of a mapping occupies, and the edits that reorder entries),
 `ScalarQuoting` (the decision whether a string needs quotes to keep its value), and one unit for each implemented rule:
 `TrailingSpacesRule`, `NewLineAtEndOfFileRule`, `NewLinesRule`, `LineLengthRule`, `EmptyLinesRule`, `DocumentStartRule`,
 `DocumentEndRule`, `ColonsRule`, `CommasRule`, `HyphensRule`, `IndentationRule`, `BracesRule`, `BracketsRule`,
@@ -65,12 +65,17 @@ configuration loader and the linting engine.
 - *Constraints*: `Create` throws `ArgumentException` for a name that is not a rule name that yamllint defines;
   callers validate names first.
 
-**RuleCatalog.GetFixability, RuleFixability**: The public statement of how much of what a rule reports can be fixed.
+**RuleCatalog.GetFixability, GetFixSafety, RuleFixability, FixSafety**: The public statement of how much of what a rule
+reports can be fixed, and whether a plain fix run applies the fixes.
 
-- *Type*: In-process .NET public static method of `RuleCatalog` and the public enumeration `RuleFixability`.
+- *Type*: In-process .NET public static methods of `RuleCatalog` and the public enumerations `RuleFixability` and
+  `FixSafety`.
 - *Role*: Provider.
 - *Contract*: `GetFixability(id)` returns `None`, `Partial`, or `Full` for an implemented rule, as its descriptor states
-  it, and `None` for any other name, for `null`, and for a rule that is not implemented.
+  it, and `None` for any other name, for `null`, and for a rule that is not implemented. `GetFixSafety(id)` returns
+  `Unsafe` for the rules whose fixes change how a value is written or the order of keys (`truthy`, `octal-values`,
+  `float-values`, and `key-ordering`), which are applied only when the caller enables the unsafe fixes, and `Safe` for
+  every other name, including a rule without a fix such as `key-duplicates`, for `null`, and for unknown names.
 - *Constraints*: Stateless and safe for concurrent use.
 
 **IFixableRule, RuleFix, TextEdit, FixContext, FixPhase, DataRelaxation**: The internal contract of a rule that can fix
@@ -80,8 +85,8 @@ its findings.
 - *Role*: Provider (to the rules) and consumer (the linting and fixing engines).
 - *Contract*: `Analyze(document, context)` yields one `RuleFix` for each finding that `Check` reports, with the edits
   that remove it against the text that was checked; a finding that cannot be fixed has no edits. `Phase` orders the
-  fixes (content, layout, wrapping) and `Relaxation` declares the differences of the loaded data that the fixes may
-  cause on purpose.
+  fixes (content, layout, wrapping), `Safety` tells whether the fixes are applied by default, and `Relaxation` declares
+  the differences of the loaded data that the fixes of an unsafe rule may cause on purpose; a safe rule declares none.
 - *Constraints*: Implementations are immutable and safe for concurrent use and perform no I/O.
 
 **SourceDocument.Create, Tokens, GetPosition**: The internal views of a text.
@@ -216,8 +221,6 @@ flowchart TD
     KeyDuplicatesRule --> SourceDocument
     KeyDuplicatesRule --> TokenStream
     KeyDuplicatesRule --> MappingKeyReader
-    KeyDuplicatesRule --> MappingEntryLayout
-    KeyDuplicatesRule --> ScalarResolver
     KeyOrderingRule --> RuleOptions
     KeyOrderingRule --> SourceDocument
     KeyOrderingRule --> TokenStream
@@ -252,13 +255,18 @@ is that replacement: `TruthyRule` writes `true` or `false` (or the first allowed
 boolean), `OctalValuesRule` writes the value that YAML 1.1 loads and has no fix for a number in a `%YAML 1.2` document,
 `FloatValuesRule` writes the decimal with a zero or without an exponent only when `ScalarResolver` says that YAML 1.1
 loads the same value, and `EmptyValuesRule` inserts ` null` except for the key of `{key:}`, which the scanner reads with
-its colon. `KeyDuplicatesRule` and `KeyOrderingRule` read the mappings and keys of the token view through
-`MappingKeyReader`, and build their edits with `MappingEntryLayout`: the first removes the entry before a repeated key
-(and declares the relaxation of duplicate keys; it compares what a loader reads as the key with `ScalarResolver`, and
-leaves repeated merge keys), the second sorts the entries of a mapping with their comments (and declares the relaxation
-of the key order, in the layout phase). `AnchorsRule` reads the anchors and aliases itself and renames a duplicated
+its colon. The fixes of the first three are unsafe: they keep the value that YAML 1.1 loads, but a YAML 1.2 loader may
+read the new spelling differently (`yes` is text there), so they are applied only with the unsafe fixes and declare the
+`Yaml12Values` relaxation; `null` is the value of an empty value under both schemas, so the fix of `EmptyValuesRule` is
+safe. `KeyDuplicatesRule` and `KeyOrderingRule` read the mappings and keys of the token view through `MappingKeyReader`.
+`KeyDuplicatesRule` only reports a repeated key: it is not an `IFixableRule`, because no way to resolve a repeated key
+keeps the data. `KeyOrderingRule` sorts the entries of a mapping with their comments, builds its edits with
+`MappingEntryLayout`, and, because the order of keys is a choice of the author, has an unsafe fix that declares the
+`KeyOrder` relaxation, in the layout phase. `AnchorsRule` reads the anchors and aliases itself and renames a duplicated
 anchor with its aliases or removes an unused one, and `QuotedStringsRule` decides with `ScalarQuoting` whether a string
-needs quotes and writes the new spelling with the one-line writers of `LineWrapper`; `ScalarQuoting` scans a candidate
+needs quotes and writes the new spelling with the one-line writers of `LineWrapper`; both keep the data under YAML 1.1
+and YAML 1.2, so `QuotedStringsRule` keeps the quotes of a string whose plain spelling is another type under either
+schema (`'1e3'`). `ScalarQuoting` scans a candidate
 text with the YAML scanner, so it uses YamlDotNet too. `IndentationRule` re-indents lines with `IndentationLineMover`
 and `IndentationShifts`, leaving the lines of block scalars to `BlockScalarLines`. Every rule states `Full` when every
 finding has a fix and `Partial` when some kinds of finding stay without one.
@@ -269,8 +277,9 @@ cannot disagree. The edits refer to the text that was checked, so the fixes of m
 together by the `Fixing` subsystem, which also decides by the data that the text loads to whether a fix may stay. The
 helpers that fixes share are in `TokenSpacing` (the edit of a gap), `FixEdits` (the removal of a marker, the move of a
 block, and the lines of block scalar content), and `LineWrapper` (the shortening of long lines, with `ScalarResolver` to
-keep the type of a plain scalar). A rule states in its descriptor how much of what it reports it can fix; a rule that
-has no fix states none, and the design of the `Fixing` subsystem lists what making such a rule fixable takes.
+keep the type of a plain scalar under both schemas). A rule states in its descriptor how much of what it reports it can
+fix and whether its fixes are safe or unsafe; a rule that has no fix states none, and the design of the `Fixing`
+subsystem lists what making such a rule fixable takes.
 
 A rule is created once for a set of options and then checks many documents, so rule instances are immutable. All
 units of the subsystem are stateless or immutable and safe for concurrent use. The rules are synchronous, CPU
@@ -278,7 +287,7 @@ bound, and perform no I/O; they cannot be canceled, and the linting engine obser
 
 The subsystem uses .NET base class library types, and YamlDotNet inside `TokenStream` and `ScalarQuoting` only; no type
 of YamlDotNet appears in another unit or in a public signature. Its public types are `RuleCatalog`, `OptionValue`,
-`OptionKind`, and `RuleFixability`; everything else is internal to the library.
+`OptionKind`, `RuleFixability`, and `FixSafety`; everything else is internal to the library.
 
 #### Known Differences from yamllint
 

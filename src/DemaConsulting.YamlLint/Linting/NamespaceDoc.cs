@@ -67,7 +67,11 @@ namespace DemaConsulting.YamlLint.Linting;
 ///         <c>Message</c> (yamllint's wording for the implemented rules; for <c>syntax</c> it is <c>syntax error: </c>
 ///         followed by the reason that the YAML parser gives, such as <c>while parsing a block mapping, did not find
 ///         expected key</c>, reported at the line and column where the parser stopped). A <c>LintResult</c> orders its problems by file (in the order they
-///         were checked), then line, column, and rule id, so the same input always gives the same output.
+///         were checked), then line, column, and rule id, so the same input always gives the same output. <c>Fixable</c>
+///         tells whether a plain fix run (<c>YamlFixer</c>, in <c>DemaConsulting.YamlLint.Fixing</c>) has a fix for the
+///         problem, and <c>UnsafeFixable</c> whether only a fix run with <c>FixOptions.UnsafeFixes</c> has one (the
+///         rules <c>truthy</c>, <c>octal-values</c>, <c>float-values</c>, and <c>key-ordering</c>); both are
+///         <see langword="false"/> for <c>syntax</c> and for <c>key-duplicates</c>, which is never fixed.
 ///         <b>The help command:</b> the <c>yamllint</c> command-line tool (package
 ///         <c>DemaConsulting.YamlLint.Tool</c>) explains each rule with <c>yamllint help &lt;RuleId&gt;</c>, for
 ///         example <c>yamllint help line-length</c>; an application that shows problems to people can print that

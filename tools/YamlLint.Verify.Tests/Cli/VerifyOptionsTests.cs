@@ -173,6 +173,22 @@ public class VerifyOptionsTests
         Assert.Contains("lint-diff", VerifyOptions.Usage, StringComparison.Ordinal);
         Assert.Contains("fix-check", VerifyOptions.Usage, StringComparison.Ordinal);
         Assert.Contains("YamlFixerAdapter", VerifyOptions.Usage, StringComparison.Ordinal);
+        Assert.Contains("--unsafe-fixes", VerifyOptions.Usage, StringComparison.Ordinal);
         Assert.Contains("Exit code: 0", VerifyOptions.Usage, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Validates that the unsafe fixes of fix-check are off by default and on with the option.
+    /// </summary>
+    [Fact]
+    public void VerifyOptions_Parse_UnsafeFixes_IsOffByDefault()
+    {
+        // Arrange and act: parse without and with the option
+        var plain = VerifyOptions.Parse(["fix-check", "x"]);
+        var withUnsafe = VerifyOptions.Parse(["fix-check", "x", "--unsafe-fixes"]);
+
+        // Assert: only the second enables the unsafe fixes
+        Assert.False(plain.UnsafeFixes);
+        Assert.True(withUnsafe.UnsafeFixes);
     }
 }

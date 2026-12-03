@@ -2,7 +2,7 @@
 # Software Unit Requirements for the KeyDuplicatesRule Unit
 #
 # The KeyDuplicatesRule unit implements the key-duplicates rule: it forbids a key that appears more than once in a
-# mapping.
+# mapping. The rule is report-only: it has no fix, with or without the unsafe fixes.
 
 sections:
   - title: YamlLint Requirements
@@ -58,26 +58,6 @@ sections:
                 tests:
                   - KeyDuplicatesRule_Check_RepeatedMergeKeyForbidden_ReportsTheRepeat
                   - KeyDuplicatesRule_Check_MergeKeyOncePerMapping_ReportsNothingWhenForbidden
-
-              - id: YamlLint-KeyDuplicatesRule-Duplicates
-                title: >-
-                  The KeyDuplicatesRule shall give each repeated key with the entry that first has the key and the
-                  entry that repeats it, each with the token indexes of its key token, its key scalar, and the first
-                  token after it.
-                justification: |
-                  A fixer that keeps the last value of a repeated key removes the earlier entry, and needs the exact
-                  tokens of that entry to do so without changing anything else.
-                tests:
-                  - KeyDuplicatesRule_FindDuplicates_RepeatedKey_ReturnsEntriesWithSpans
-
-              - id: YamlLint-KeyDuplicatesRule-DuplicatesArguments
-                title: >-
-                  The KeyDuplicatesRule shall throw an argument null exception when the token view given to the finder
-                  of repeated keys is null.
-                justification: |
-                  A missing token view is a programming error of the caller.
-                tests:
-                  - KeyDuplicatesRule_FindDuplicates_NullStream_ThrowsArgumentNullException
 
               - id: YamlLint-KeyDuplicatesRule-Options
                 title: >-
@@ -156,52 +136,25 @@ sections:
                 tests:
                   - KeyDuplicatesRule_Check_NullDocument_ThrowsArgumentNullException
 
-              - id: YamlLint-KeyDuplicatesRule-FixRemoveEarlier
+              - id: YamlLint-KeyDuplicatesRule-FixNever
                 title: >-
-                  The KeyDuplicatesRule shall give for each repeated key one fix that removes the entry before the
-                  repeat, with its leading comments, its value, and the comments in them, so that the last entry of the
-                  key stays.
+                  The KeyDuplicatesRule shall give no fix for a repeated key or a repeated merge key, with or without
+                  the unsafe fixes, so that a fixing run leaves the text as it is and the problem stays reported and
+                  not fixable.
                 justification: |
-                  A loader keeps the last value of a repeated key, so keeping the last entry keeps the data that the
-                  file loads to.
+                  Every way to resolve a repeated key, whether to delete an entry, merge the values, or rename a key,
+                  changes the data in a way that only the author can choose, and a loader that keeps the last value
+                  would make a deletion silently lose the earlier one.
                 tests:
-                  - KeyDuplicatesRule_Analyze_Repeat_RemovesTheEntryBeforeIt
-                  - KeyDuplicatesRule_Fix_RepeatedKeys_KeepTheLastEntry
+                  - KeyDuplicatesRule_Fix_RepeatedKeys_LeavesTheTextAndTheProblem
+                  - KeyDuplicatesRule_Fix_RepeatedMergeKeysForbidden_LeavesTheTextAndTheProblem
+                  - KeyDuplicatesRule_Fix_Issue19Repro_KeepsBothEntriesAndReportsTheProblem
 
-              - id: YamlLint-KeyDuplicatesRule-FixNoSafeFix
+              - id: YamlLint-KeyDuplicatesRule-FixabilityNone
                 title: >-
-                  The KeyDuplicatesRule shall give no fix for keys that a loader reads as different keys, and for a
-                  repeated merge key.
+                  The KeyDuplicatesRule shall state its fixability as none, and shall not be a rule that can fix.
                 justification: |
-                  Removing an entry of such a repeat would change the data that the file loads to.
+                  The help of the rule and the problems that a lint reports tell the user that a fix run does not
+                  repair the problem, and the statement must be true.
                 tests:
-                  - KeyDuplicatesRule_Fix_KeysThatLoadDifferentlyOrMergeKeys_StayAsProblems
-
-              - id: YamlLint-KeyDuplicatesRule-FixRelaxation
-                title: >-
-                  The KeyDuplicatesRule shall state its fixability as partial, in the content phase, with the
-                  relaxation of duplicate keys.
-                justification: |
-                  The removal of an earlier entry changes the entries of the mapping in a way that a loader does not
-                  notice, and the engine has to know that to check the rest of the data.
-                tests:
-                  - KeyDuplicatesRule_Analyze_Contract_PartialFixabilityContentPhaseAndDuplicateKeysRelaxation
-
-              - id: YamlLint-KeyDuplicatesRule-FixAnchorUsed
-                title: >-
-                  The KeyDuplicatesRule shall leave to the engine the refusal of a fix that removes an anchor that an
-                  alias after it uses.
-                justification: |
-                  An alias that loses its anchor changes the data, and the rule gives the fix so that the engine
-                  reports the refusal.
-                tests:
-                  - KeyDuplicatesRule_Fix_RemovedEntryHasAnAnchorThatIsUsed_IsRefused
-
-              - id: YamlLint-KeyDuplicatesRule-FixNullArguments
-                title: >-
-                  The KeyDuplicatesRule shall throw an argument null exception when the document or the context given to
-                  its analysis is null, when it is called.
-                justification: |
-                  A missing value is a programming error of the caller, and it must show at the call.
-                tests:
-                  - KeyDuplicatesRule_Analyze_Contract_PartialFixabilityContentPhaseAndDuplicateKeysRelaxation
+                  - KeyDuplicatesRule_Create_Contract_IsReportOnly

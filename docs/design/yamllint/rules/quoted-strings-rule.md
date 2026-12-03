@@ -55,13 +55,16 @@ document order.
 **Check(document)**: Validates the argument when it is called and returns the messages of `FindIssues`, at the first
 character of each scalar.
 
-**Analyze(document, context)**: The fix. `QuotedStringsRule` implements `IFixableRule` in the content phase without a
-relaxation, and its descriptor states `RuleFixability.Partial`; `Check` returns the findings of this analysis. Each
+**Analyze(document, context)**: The fix. `QuotedStringsRule` implements `IFixableRule` in the content phase with safe
+fixes and without a relaxation, and its descriptor states `RuleFixability.Partial`; `Check` returns the findings of
+this analysis. Each
 issue of `FindIssues` gets one fix that replaces the scalar token with the new spelling of its decoded value: for a
 string that is not quoted or is quoted wrongly, the allowed style (`QuotedScalarWriter.WriteSingle` or `WriteDouble`),
 and when any style is allowed, single quotes, or double quotes with escapes for a value that single quotes cannot hold;
 for a redundantly quoted string, the value as a plain scalar. There is no fix when the allowed quotes cannot hold the
-value, when a plain key would join the colon after it, or when the plain scalar ends with a colon. A quoted scalar in a
+value, when a plain key would join the colon after it, when the plain scalar ends with a colon, or when the plain
+spelling is not text under the core schema of YAML 1.2 (`'1e3'`, which YAML 1.1 reads as text: unquoted it would be a
+number for another loader), checked with `ScalarResolver.CanonicalYaml12`. A quoted scalar in a
 flow collection whose text loaders read differently without quotes (`ScalarQuoting.IsAmbiguousInFlow`: it has a
 question mark, starts or ends with a colon, or, for a key, has a colon) is never `RedundantlyQuoted`, as the quotes
 cannot be removed without changing the data; this is a deliberate difference from yamllint, which reports it. A `null`
@@ -81,6 +84,7 @@ not match.
 - **SourceDocument** — the document and its token view.
 - **TokenStream** — the kinds, styles, values, and positions of the tokens.
 - **ScalarQuoting** — the decision whether a string resolves to a string and needs quotes.
+- **ScalarResolver** — the YAML 1.2 reading of a plain spelling, so that quotes are not removed where it differs.
 - **LineWrapper** — `QuotedScalarWriter`, which writes a value as a single-quoted or double-quoted scalar.
 - **RuleCatalog** — the `ILintRule`, `RuleFinding`, and `RuleDescriptor` contract.
 

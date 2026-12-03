@@ -26,10 +26,12 @@ the waiting of overlapping fixes, the refusal of a fix that changes the data, an
 
 - *Returns*: the `FixOutcome`.
 - *Preconditions*: `displayPath`, `text` (without a byte order mark), `rules`, and `options` are not `null`.
-- *Postconditions*: the text loads to the same data as before, unless the data relaxation of an applied fix says
-  otherwise; the remaining problems are those of the returned text.
+- *Postconditions*: the text loads to the same data as before under YAML 1.1 and YAML 1.2, unless the data relaxation of
+  an applied fix of an unsafe rule says otherwise; the remaining problems are those of the returned text.
 
-Algorithm: analyze the text with `DocumentLinter.Analyze`. While the analysis shows no syntax error: check the
+Algorithm: analyze the text with `DocumentLinter.Analyze`, passing `FixOptions.UnsafeFixes`, so that the fixes of an
+unsafe rule are collected only when the unsafe fixes are enabled and its problems are otherwise reported as
+`UnsafeFixable` without a fix. While the analysis shows no syntax error: check the
 cancellation token; keep the fixes that have at least one edit that changes the text (`TextEditor.IsNoOp`); when none is
 left, stop with no refused fixes. When `MaxPasses` passes were made, stop and report the limit. Otherwise run a pass.
 When the pass applied nothing, or its text is one that the loop has produced before, stop. Otherwise count the pass,
@@ -54,10 +56,13 @@ the file loads to. Otherwise split the pending fixes in two halves and resolve t
 accepted fixes of the first half are part of the check of the second. The number of checks is at most twice the number
 of fixes, and one in the usual case.
 
-**KeepsData(current, baseline, fixes)**: Groups the fixes by the `DataRelaxation` of their rule. When there is more than
-one group, the fixes of each group are applied alone and must keep the data except for the relaxation of that group, so
-that the relaxation of one rule never covers the fix of another rule. Then all fixes are applied together and must keep
-the data except for the union of the relaxations of the groups. A result that does not parse does not keep the data.
+**KeepsData(current, baseline, fixes)**: Groups the fixes by the `DataRelaxation` that applies to them: the declared
+relaxation of their rule when the rule is unsafe, and none for a rule with safe fixes, whatever it declares. When there
+is more than one group, the fixes of each group are applied alone and must keep the data except for the relaxation of
+that group, so that the relaxation of one rule never covers the fix of another rule. Then all fixes are applied
+together and must keep the data except for the union of the relaxations of the groups. The data is compared under YAML
+1.1 and YAML 1.2 (see `DataSnapshot`), and no relaxation allows the removal of an entry. A result that does not parse
+does not keep the data.
 
 #### Error Handling
 
@@ -70,8 +75,8 @@ loop without a change. Null arguments throw `ArgumentNullException`, and a cance
 - **TextEditor** — the collection and application of edits.
 - **DataSnapshot** — the parse-equivalence check.
 - **DocumentLinter**, **PlannedFix**, **DocumentAnalysis**, **ConfiguredRule** (linting subsystem) — the analysis.
-- **IFixableRule**, **FixPhase**, **DataRelaxation**, **SourceDocument**, **TextEdit** (rules subsystem) — the contract
-  of the fixes.
+- **IFixableRule**, **FixPhase**, **FixSafety**, **DataRelaxation**, **SourceDocument**, **TextEdit** (rules subsystem)
+  — the contract of the fixes.
 
 #### Callers
 

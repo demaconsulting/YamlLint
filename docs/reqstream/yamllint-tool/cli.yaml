@@ -229,14 +229,16 @@ sections:
 
           - id: YamlLintTool-Cli-HelpFixingTopic
             title: >-
-              The Cli subsystem shall print the `fixing` help topic, its child topics, and its examples.
+              The Cli subsystem shall print the `fixing` help topic, its child topics, and its examples, and explain
+              `--unsafe-fixes` in the help cards.
             justification: |
               The automatic repair of files is a main function of the tool and needs a tutorial and a reference
-              with worked examples in the installed help.
+              with worked examples in the installed help, including the opt-in to the fixes that change values.
             children:
               - YamlLintTool-HelpCommand-FixingTopic
               - YamlLintTool-HelpCommand-FixingChildTopics
               - YamlLintTool-HelpCommand-FixingExamples
+              - YamlLintTool-HelpCommand-UnsafeFixes
             tests:
               - CliSubsystem_HelpCommand_FixingTopic_PrintsTopicChildAndExample
 
@@ -605,14 +607,58 @@ sections:
               - CliSubsystem_FixFlow_JsonFormat_ReportsFixAndProblemsInOneObject
 
           - id: YamlLintTool-Cli-FixableProblems
-            title: The Cli subsystem shall state for every problem of the JSON report whether `--fix` has a fix for it.
+            title: >-
+              The Cli subsystem shall state for every problem of the JSON report whether `--fix` has a fix for it, or
+              only `--fix --unsafe-fixes` has, and count the latter in the summary.
             justification: |
-              A program decides from this whether to run the fix or to repair the problem itself.
+              A program decides from this whether to run the fix, to ask the user to allow the unsafe fixes, or to
+              repair the problem itself.
             children:
               - YamlLintTool-ProblemFormatter-JsonFixable
+              - YamlLintTool-ProblemFormatter-JsonUnsafeFixable
               - YamlLintTool-FixCommand-JsonRemainingFixable
+              - YamlLintTool-FixCommand-JsonRemainingUnsafeFixable
             tests:
               - CliSubsystem_FixFlow_JsonFormat_ReportsFixAndProblemsInOneObject
+              - FixCommand_RunAsync_JsonFormatUnsafeProblem_ReportsUnsafeFixable
+
+          - id: YamlLintTool-Cli-FixUnsafeFixes
+            title: >-
+              The Cli subsystem shall apply the fixes that change how a value is written or the order of keys only
+              when `--unsafe-fixes` is set together with `--fix`, also in a dry run, and shall otherwise leave them and
+              tell, after the summary, how many problems `--unsafe-fixes` would fix.
+            justification: |
+              A plain fix run changes formatting only, so that a build can run it without the meaning of a file
+              changing; the rewrite of values is an explicit choice, and the user is told that it exists.
+            children:
+              - YamlLintTool-Context-UnsafeFixesOption
+              - YamlLintTool-FixCommand-UnsafeFixes
+              - YamlLintTool-ProblemFormatter-UnsafeFixHint
+            tests:
+              - FixCommand_RunAsync_UnsafeFixes_AreAppliedOnlyWithTheOption
+              - FixCommand_RunAsync_UnsafeProblemsWithoutUnsafeFixes_LeavesFileAndReportsHowToFixThem
+
+          - id: YamlLintTool-Cli-UnsafeFixesNeedFix
+            title: >-
+              The Cli subsystem shall reject `--unsafe-fixes` without `--fix` with an error and exit code 1 before any
+              file is read.
+            justification: |
+              Unsafe fixes of nothing is a mistake of the command line; it must fail instead of passing as a lint run.
+            children:
+              - YamlLintTool-Context-UnsafeFixesNeedFix
+            tests:
+              - Context_Create_UnsafeFixesWithoutFix_ThrowsArgumentException
+
+          - id: YamlLintTool-Cli-FixRepeatedKeys
+            title: >-
+              The Cli subsystem shall leave a repeated key unchanged and report it as a remaining problem that is not
+              fixable, with or without `--unsafe-fixes`, and exit with 1.
+            justification: |
+              A repeated key is reported for a person and never fixed; the pipeline must still fail on it.
+            children:
+              - YamlLintTool-FixCommand-RepeatedKeys
+            tests:
+              - FixCommand_RunAsync_RepeatedKey_IsNeverFixedAndExitsOne
 
           - id: YamlLintTool-Cli-FixCancellation
             title: >-

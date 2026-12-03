@@ -118,7 +118,7 @@ internal sealed partial class FloatValuesRule : IFixableRule
         return RuleCreation.FromReader(
             reader,
             () => new FloatValuesRule(requireNumeral, forbidScientific, forbidNan, forbidInf));
-    }, RuleFixability.Partial);
+    }, RuleFixability.Partial, FixSafety.Unsafe);
 
     /// <inheritdoc/>
     public string Id => "float-values";
@@ -127,7 +127,10 @@ internal sealed partial class FloatValuesRule : IFixableRule
     public FixPhase Phase => FixPhase.Content;
 
     /// <inheritdoc/>
-    public DataRelaxation Relaxation => DataRelaxation.None;
+    public DataRelaxation Relaxation => DataRelaxation.Yaml12Values;
+
+    /// <inheritdoc/>
+    public FixSafety Safety => FixSafety.Unsafe;
 
     /// <inheritdoc/>
     public IEnumerable<RuleFix> Analyze(SourceDocument document, FixContext context)

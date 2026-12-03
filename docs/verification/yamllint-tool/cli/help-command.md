@@ -66,13 +66,21 @@ the output lists the command of every rule card and of `syntax`. This scenario i
 **HelpCommand_CreateOptions_RulesCard_ListsEveryRuleWithItsStatus**: The table of the `rules` card
 has one row for each of the 23 ids of `RuleCatalog.RuleIds`, its status column says `yes` for every implemented
 rule, and its fixable column holds the word of the
-fixability that `RuleCatalog.GetFixability` reports. This scenario is tested by
+fixability that `RuleCatalog.GetFixability` and `GetFixSafety` report (`unsafe` for the four rules with unsafe
+fixes). This
+scenario is tested by
 `HelpCommand_CreateOptions_RulesCard_ListsEveryRuleWithItsStatus`.
 
 **HelpCommand_CreateOptions_EveryImplementedRule_CardStatesFixabilityOfTheLibrary**: The card of each implemented
-rule has one `**Fixable:**` line after the *Reported as* paragraph, with `yes`, `partial`, or `no` as the library
-reports for the rule, and mentions `yamllint --fix` in that line and in the *How to fix* list. This scenario is
+rule has one `**Fixable:**` line after the *Reported as* paragraph, with `yes`, `partial`, `unsafe`, or `no` as the
+library reports for the rule, and mentions `yamllint --fix` in that line and in the *How to fix* list. This scenario is
 tested by `HelpCommand_CreateOptions_EveryImplementedRule_CardStatesFixabilityOfTheLibrary`.
+
+**HelpCommand_CreateOptions_UnsafeFixes_AreExplainedByTheCards**: The `command-line` card lists `--unsafe-fixes`, the
+`fixing` card says that a fix never changes a value and that the unsafe fixes need the option, the cards of `truthy`,
+`octal-values`, `float-values`, and `key-ordering` point to `yamllint --fix --unsafe-fixes`, and the `key-duplicates`
+card says that a repeated key is never changed. This scenario is tested by
+`HelpCommand_CreateOptions_UnsafeFixes_AreExplainedByTheCards`.
 
 **HelpCommand_CreateOptions_SyntaxCard_StatesThatSyntaxErrorsAreNeverFixed**: The `syntax` card says `no` and that
 syntax errors are never fixed. This scenario is tested by

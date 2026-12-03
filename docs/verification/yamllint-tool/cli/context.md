@@ -15,7 +15,8 @@ N/A - standard test environment.
 
 - All unit tests pass with zero failures.
 - All flag properties are correctly set for each recognized argument.
-- `ArgumentException` is thrown for all unknown or malformed arguments, for `--dry-run` without `--fix`, and for `--fix`
+- `ArgumentException` is thrown for all unknown or malformed arguments, for `--dry-run` or `--unsafe-fixes` without
+  `--fix`, and for `--fix`
   with `--list-files`.
 - `ExitCode` is 1 after `WriteError` is called, 2 after `RequestExitCode(2)` without an error, and
   0 otherwise.
@@ -263,6 +264,14 @@ This scenario is tested by `Context_Create_FixAfterDoubleDash_IsTreatedAsPath`.
 **Context_Create_DryRunWithoutFix_ThrowsArgumentException**: `--dry-run` without `--fix` throws an
 `ArgumentException` that says it can only be used together with `--fix`. This scenario is tested by
 `Context_Create_DryRunWithoutFix_ThrowsArgumentException`.
+
+**Context_Create_FixAndUnsafeFixesFlags_SetsBoth** and **Context_Create_FixDryRunAndUnsafeFixes_ParsesAllOfThem**:
+`--fix` and `--unsafe-fixes`, in either order, and together with `--dry-run`, set all of them, and a plain `--fix`
+leaves `UnsafeFixes` false. These scenarios are tested by the tests of the same names.
+
+**Context_Create_UnsafeFixesWithoutFix_ThrowsArgumentException**: `--unsafe-fixes` without `--fix` throws an
+`ArgumentException` that says it can only be used together with `--fix`. This scenario is tested by
+`Context_Create_UnsafeFixesWithoutFix_ThrowsArgumentException`.
 
 **Context_Create_FixWithListFiles_ThrowsArgumentException** and
 **Context_Create_FixDryRunWithListFiles_ThrowsArgumentException**: `--fix` with `--list-files`, in either order,

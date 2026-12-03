@@ -143,3 +143,34 @@ sections:
                   A rule that promises fixes must have them, and a rule with fixes must say so.
                 tests:
                   - RuleCatalog_Descriptors_FixabilityMatchesTheFixableContractOfTheRule
+
+              - id: YamlLint-RuleCatalog-FixabilityReportOnly
+                title: >-
+                  The RuleCatalog shall report the fixability none for the rule key-duplicates and a fixability other
+                  than none for every other rule that it implements.
+                justification: |
+                  A repeated key is only reported for a person, so the one rule without a fix must be named by the
+                  catalog, and every other implemented rule has a fix.
+                tests:
+                  - RuleCatalog_GetFixability_ExactCounts_NineFullThirteenPartialOneNone
+
+              - id: YamlLint-RuleCatalog-FixSafety
+                title: >-
+                  The RuleCatalog shall report for a rule that it implements whether its fixes are safe or unsafe,
+                  with unsafe for the rules truthy, octal-values, float-values, and key-ordering, and safe for every
+                  other rule, for a name that is not an exact rule identifier, and for a null name.
+                justification: |
+                  The lint of a problem and the help of a rule tell the user whether a fix run repairs it by default or
+                  only with the unsafe fixes, and both ask the catalog.
+                tests:
+                  - RuleCatalog_GetFixSafety_UnsafeRules_AreTheValueAndOrderRules
+
+              - id: YamlLint-RuleCatalog-FixSafetyContract
+                title: >-
+                  The RuleCatalog shall list for each rule that can fix the safety that the rule states, and a rule
+                  with safe fixes shall declare no data relaxation.
+                justification: |
+                  A rule must not be able to apply a rewrite of a value by default, and a catalog that disagrees with
+                  its rules would hide it.
+                tests:
+                  - RuleCatalog_Descriptors_SafetyMatchesTheRuleAndSafeRulesHaveNoRelaxation

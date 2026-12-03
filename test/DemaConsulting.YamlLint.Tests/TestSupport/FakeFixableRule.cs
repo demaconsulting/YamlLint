@@ -42,15 +42,18 @@ internal sealed class FakeFixableRule : IFixableRule
     /// <param name="phase">The phase of the fixes.</param>
     /// <param name="relaxation">The data relaxation that the rule declares.</param>
     /// <param name="analyze">The function that produces the fixes of a document.</param>
+    /// <param name="safety">Whether the fixes are applied by default; the default is <see cref="FixSafety.Safe"/>.</param>
     public FakeFixableRule(
         string id,
         FixPhase phase,
         DataRelaxation relaxation,
-        Func<SourceDocument, FixContext, IEnumerable<RuleFix>> analyze)
+        Func<SourceDocument, FixContext, IEnumerable<RuleFix>> analyze,
+        FixSafety safety = FixSafety.Safe)
     {
         Id = id;
         Phase = phase;
         Relaxation = relaxation;
+        Safety = safety;
         _analyze = analyze;
     }
 
@@ -62,6 +65,9 @@ internal sealed class FakeFixableRule : IFixableRule
 
     /// <inheritdoc/>
     public DataRelaxation Relaxation { get; }
+
+    /// <inheritdoc/>
+    public FixSafety Safety { get; }
 
     /// <inheritdoc/>
     public IEnumerable<RuleFinding> Check(SourceDocument document) =>
@@ -78,19 +84,22 @@ internal sealed class FakeFixableRule : IFixableRule
     /// <param name="replacement">The text to put in its place.</param>
     /// <param name="phase">The phase of the fixes.</param>
     /// <param name="relaxation">The data relaxation that the rule declares.</param>
+    /// <param name="safety">Whether the fixes are applied by default; the default is <see cref="FixSafety.Safe"/>.</param>
     /// <returns>The rule.</returns>
     public static FakeFixableRule Replacing(
         string id,
         string find,
         string replacement,
         FixPhase phase = FixPhase.Layout,
-        DataRelaxation relaxation = DataRelaxation.None) =>
+        DataRelaxation relaxation = DataRelaxation.None,
+        FixSafety safety = FixSafety.Safe) =>
         new(
             id,
             phase,
             relaxation,
             (document, _) => OccurrencesOf(document.Text, find).Select(offset =>
-                RuleFix.Of(FindingAt(document.Text, offset, id + " found"), TextEdit.Replace(offset, offset + find.Length, replacement))));
+                RuleFix.Of(FindingAt(document.Text, offset, id + " found"), TextEdit.Replace(offset, offset + find.Length, replacement))),
+            safety);
 
     /// <summary>
     ///     Creates a rule that reports a finding for every occurrence of a text and has no fix for it.

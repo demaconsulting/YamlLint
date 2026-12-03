@@ -114,10 +114,11 @@ marks the line in the pull request:
 {
   "tool": "yamllint",
   "version": "<tool version>",
-  "summary": { "filesChecked": 1, "errors": 1, "warnings": 0, "failures": 0, "exitCode": 1, "strict": false },
+  "summary": { "filesChecked": 1, "errors": 1, "warnings": 0, "unsafeFixable": 0, "failures": 0,
+               "exitCode": 1, "strict": false },
   "problems": [
     { "file": "bad.yaml", "line": 2, "column": 81, "level": "error", "rule": "line-length",
-      "message": "line too long (98 > 80 characters)", "fixable": true,
+      "message": "line too long (98 > 80 characters)", "fixable": true, "unsafeFixable": false,
       "helpCommand": "yamllint help line-length" }
   ],
   "failures": [],
@@ -130,7 +131,9 @@ marks the line in the pull request:
 | `problems[].file`, `line`, `column` | Where: path with `/`, 1-based line and column. |
 | `problems[].level` | `error` or `warning`. |
 | `problems[].rule` | The rule id, or `syntax`. Run `yamllint help <rule>`. |
-| `problems[].fixable` | `true` when `--fix` has a fix for the problem, `false` when you must fix it. |
+| `problems[].fixable` | `true` when a plain `--fix` has a fix for the problem, `false` otherwise. |
+| `problems[].unsafeFixable` | `true` when only `--fix --unsafe-fixes` has a fix; never with `fixable`. |
+| `summary.unsafeFixable` | The number of problems with `unsafeFixable: true`. |
 | `problems[].helpCommand` | The exact command that explains the rule. |
 | `failures[]` | Errors that are not problems: `kind` is `configuration` or `file`. |
 | `summary.exitCode` | The exit code of this run. |

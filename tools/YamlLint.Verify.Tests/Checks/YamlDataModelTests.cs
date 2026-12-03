@@ -80,6 +80,32 @@ public class YamlDataModelTests
     }
 
     /// <summary>
+    ///     Validates the YAML 1.2 reading: the words and numbers that only YAML 1.1 reads as another type are text or
+    ///     other numbers there, and the spellings that both schemas read alike have the same form.
+    /// </summary>
+    [Fact]
+    public void YamlDataModel_Load_Yaml12_ResolvesWithTheCoreSchema()
+    {
+        // Arrange: loads of the same text under both schemas
+        static string Yaml12(string text) => YamlDataModel.Load(text, yaml12: true).Canonical!;
+
+        // Act and assert: yes is text and 010 is ten for YAML 1.2, and the shared spellings agree
+        Assert.Multiple(
+            () => Assert.NotEqual(Yaml12("a: yes"), Yaml12("a: true")),
+            () => Assert.Equal(Yaml12("a: 'yes'"), Yaml12("a: yes")),
+            () => Assert.NotEqual(Yaml12("a: 010"), Yaml12("a: 8")),
+            () => Assert.Equal(Yaml12("a: 010"), Yaml12("a: 10")),
+            () => Assert.Equal(Yaml12("a: 0o10"), Yaml12("a: 8")),
+            () => Assert.Equal(Yaml12("a: 0x1F"), Yaml12("a: 31")),
+            () => Assert.Equal(Yaml12("a: 1e3"), Yaml12("a: 1000.0")),
+            () => Assert.Equal(Yaml12("a: .5"), Yaml12("a: 0.5")),
+            () => Assert.Equal(Yaml12("a: True"), Yaml12("a: !!bool true")),
+            () => Assert.Equal(Yaml12("a: ~"), Yaml12("a:")),
+            () => Assert.Equal(Yaml12("a: 2001-01-01"), Yaml12("a: '2001-01-01'")),
+            () => Assert.Equal(YamlDataModel.Load("a: true").Canonical, YamlDataModel.Load("a: True", yaml12: false).Canonical));
+    }
+
+    /// <summary>
     ///     Validates that texts that load to different data have different canonical forms.
     /// </summary>
     /// <param name="left">One text.</param>

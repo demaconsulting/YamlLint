@@ -1,9 +1,9 @@
 ---
 # Software Unit Requirements for the ScalarResolver Unit
 #
-# The ScalarResolver unit resolves a plain scalar the way a YAML 1.1 loader does, so that two spellings of one value
-# compare equal and two values that load differently do not. It is what keeps a fix from changing what a file loads to.
-# Each requirement states one observable behavior.
+# The ScalarResolver unit resolves a plain scalar the way a YAML 1.1 loader does, and the way a YAML 1.2 core schema
+# loader does, so that two spellings of one value compare equal and two values that load differently do not. It is what
+# keeps a fix from changing what a file loads to. Each requirement states one observable behavior.
 
 sections:
   - title: YamlLint Requirements
@@ -40,6 +40,20 @@ sections:
                 tests:
                   - ScalarResolver_Canonical_UntypedSpelling_ReturnsTextWithMarker
 
+              - id: YamlLint-ScalarResolver-Yaml12Reading
+                title: >-
+                  The ScalarResolver shall also give a plain scalar the canonical form of its reading under the core
+                  schema of YAML 1.2, in which only true and false are booleans, an integer is decimal, 0o octal, or 0x
+                  hexadecimal, and a number has no underscores, no sexagesimal form, and no timestamp.
+                justification: |
+                  Other loaders read `yes` as text and `010` as the number 10, and a fix keeps the data only when the
+                  value is the same under both readings.
+                tests:
+                  - ScalarResolver_CanonicalYaml12_Spelling_ReturnsTheCoreSchemaForm
+                  - ScalarResolver_CanonicalYaml12_AgainstYamlOneOne_AgreesOnSharedSpellingsAndDiffersOnTheOthers
+                  - DataSnapshot_IsEquivalentTo_SameValueUnderBothSchemas_ReturnsTrue
+                  - DataSnapshot_IsEquivalentTo_UnquotingChangesAValueUnderOneSchema_ReturnsFalse
+
               - id: YamlLint-ScalarResolver-NullArguments
                 title: >-
                   The ScalarResolver shall reject a null value with an argument null exception.
@@ -47,3 +61,4 @@ sections:
                   A missing value is a caller error that must be reported at the call.
                 tests:
                   - ScalarResolver_Canonical_NullValue_ThrowsArgumentNullException
+                  - ScalarResolver_CanonicalYaml12_NullValue_ThrowsArgumentNullException

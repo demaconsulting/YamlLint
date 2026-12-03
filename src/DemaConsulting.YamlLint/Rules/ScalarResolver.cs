@@ -87,6 +87,83 @@ internal static partial class ScalarResolver
     }
 
     /// <summary>
+    ///     Gets the canonical form of a plain scalar under the core schema of YAML 1.2.
+    /// </summary>
+    /// <param name="value">The text of the scalar. Must not be <see langword="null"/>.</param>
+    /// <returns>
+    ///     The canonical form, in the same notation as <see cref="Canonical"/>. In YAML 1.2 only <c>true</c> and
+    ///     <c>false</c> (in three spellings) are booleans, an integer is decimal, <c>0o</c> octal, or <c>0x</c>
+    ///     hexadecimal, a number has no underscores, no sexagesimal form, and no leading-zero octal, and there are no
+    ///     timestamps; so <c>yes</c>, <c>0755</c>, and <c>1_000</c> are text or decimal numbers here.
+    /// </returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="value"/> is <see langword="null"/>.</exception>
+    public static string CanonicalYaml12(string value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+
+        if (value is "" or "~" or "null" or "Null" or "NULL")
+        {
+            return "null";
+        }
+
+        if (value is "true" or "True" or "TRUE")
+        {
+            return "bool:true";
+        }
+
+        if (value is "false" or "False" or "FALSE")
+        {
+            return "bool:false";
+        }
+
+        if (Yaml12IntegerPattern().IsMatch(value))
+        {
+            return "int:" + ParseYaml12Integer(value).ToString(CultureInfo.InvariantCulture);
+        }
+
+        if (Yaml12FloatPattern().IsMatch(value))
+        {
+            return "float:" + ParseFloat(value);
+        }
+
+        return value == "<<" ? "merge" : "str:" + value;
+    }
+
+    /// <summary>
+    ///     Matches the integer spellings of the YAML 1.2 core schema.
+    /// </summary>
+    /// <returns>The pattern.</returns>
+    [GeneratedRegex("^(?:[-+]?[0-9]+|0o[0-7]+|0x[0-9a-fA-F]+)$", RegexOptions.CultureInvariant)]
+    private static partial Regex Yaml12IntegerPattern();
+
+    /// <summary>
+    ///     Matches the floating point spellings of the YAML 1.2 core schema.
+    /// </summary>
+    /// <returns>The pattern.</returns>
+    [GeneratedRegex(@"^(?:[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?|[-+]?\.(?:inf|Inf|INF)|\.(?:nan|NaN|NAN))$", RegexOptions.CultureInvariant)]
+    private static partial Regex Yaml12FloatPattern();
+
+    /// <summary>
+    ///     Parses a text that <see cref="Yaml12IntegerPattern"/> matched.
+    /// </summary>
+    /// <param name="value">The text.</param>
+    /// <returns>The integer value.</returns>
+    private static BigInteger ParseYaml12Integer(string value)
+    {
+        if (value.StartsWith("0x", StringComparison.Ordinal))
+        {
+            return BigInteger.Parse("0" + value[2..], NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture);
+        }
+
+        if (value.StartsWith("0o", StringComparison.Ordinal))
+        {
+            return value[2..].Aggregate(BigInteger.Zero, (sum, digit) => (sum * 8) + (digit - '0'));
+        }
+
+        return BigInteger.Parse(value, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>
     ///     Matches the boolean spellings of YAML 1.1.
     /// </summary>
     /// <returns>The pattern.</returns>

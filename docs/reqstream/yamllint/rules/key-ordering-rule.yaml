@@ -231,13 +231,15 @@ sections:
 
               - id: YamlLint-KeyOrderingRule-FixRelaxation
                 title: >-
-                  The KeyOrderingRule shall state its fixability as partial, in the layout phase, with the relaxation of
-                  the key order.
+                  The KeyOrderingRule shall state its fixability as partial, with unsafe fixes, in the layout phase,
+                  with the relaxation of the key order.
                 justification: |
-                  The order of the keys is the one difference in the data that the fix makes on purpose, and the engine
-                  has to know that to check the rest of the data.
+                  Sorting the keys changes the order of the entries of a mapping, which a person may have chosen on
+                  purpose, so the fix is applied only with the unsafe fixes. The order of the keys is the one
+                  difference in the data that the fix makes, and the engine has to know that to check the rest of the
+                  data.
                 tests:
-                  - KeyOrderingRule_Analyze_Contract_PartialFixabilityLayoutPhaseAndKeyOrderRelaxation
+                  - KeyOrderingRule_Analyze_Contract_PartialFixabilityUnsafeLayoutPhaseAndKeyOrderRelaxation
 
               - id: YamlLint-KeyOrderingRule-FixNullArguments
                 title: >-
@@ -246,4 +248,4 @@ sections:
                 justification: |
                   A missing value is a programming error of the caller, and it must show at the call.
                 tests:
-                  - KeyOrderingRule_Analyze_Contract_PartialFixabilityLayoutPhaseAndKeyOrderRelaxation
+                  - KeyOrderingRule_Analyze_Contract_PartialFixabilityUnsafeLayoutPhaseAndKeyOrderRelaxation

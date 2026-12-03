@@ -34,15 +34,16 @@ namespace DemaConsulting.YamlLint.Fixing;
 ///     <para>
 ///         The snapshot is read from the events of YamlDotNet's parser and keeps what a loader sees: the
 ///         documents, the kind of every node, its tag, the value of every scalar (a plain scalar as it resolves
-///         under YAML 1.1, any other scalar by its text), the entries of a mapping in order, and the structure of
+///         under YAML 1.1 and, separately, under the core schema of YAML 1.2; any other scalar by its text), the
+///         entries of a mapping in order, and the structure of
 ///         anchors and aliases (an alias is the content of the node that it refers to, so renaming an anchor
 ///         and its aliases, or moving or removing other entries, keeps the snapshot). A core tag that only states
 ///         what a scalar already is (<c>!!bool true</c>, <c>!!str text</c>) is the same as the plain spelling. It leaves out what a loader does not see: comments, the style of a
 ///         scalar or collection, the spacing, the document markers, and the names of anchors.
 ///     </para>
 ///     <para>
-///         <see cref="IsEquivalentTo"/> compares two snapshots; a <see cref="DataRelaxation"/> lets a rule that
-///         rewrites the data on purpose, in a way that a loader does not notice, declare that difference. The
+///         <see cref="IsEquivalentTo"/> compares two snapshots under both schemas; a <see cref="DataRelaxation"/>
+///         lets an unsafe rule that rewrites the data on purpose declare that difference. The
 ///         class is immutable once read and safe for concurrent use.
 ///     </para>
 /// </remarks>
@@ -93,27 +94,29 @@ internal sealed class DataSnapshot
     /// <param name="other">The other snapshot. Must not be <see langword="null"/>.</param>
     /// <param name="relaxation">
     ///     The differences that are allowed. With <see cref="DataRelaxation.KeyOrder"/> the entries of a mapping
-    ///     are compared without regard to their order, and with <see cref="DataRelaxation.DuplicateKeys"/> a key
-    ///     that occurs more than once counts once, with its last value, at the place of that last occurrence;
-    ///     the duplicate keys relaxation alone does not allow the order of the keys to change.
+    ///     are compared without regard to their order, and with <see cref="DataRelaxation.Yaml12Values"/> only the
+    ///     YAML 1.1 reading of the scalars is compared; without it both readings must be identical.
     /// </param>
     /// <returns><see langword="true"/> when both snapshots describe the same data.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="other"/> is <see langword="null"/>.</exception>
     public bool IsEquivalentTo(DataSnapshot other, DataRelaxation relaxation)
     {
         ArgumentNullException.ThrowIfNull(other);
-        return string.Equals(Describe(relaxation), other.Describe(relaxation), StringComparison.Ordinal);
+        return string.Equals(Describe(relaxation, false), other.Describe(relaxation, false), StringComparison.Ordinal)
+            && (relaxation.HasFlag(DataRelaxation.Yaml12Values)
+                || string.Equals(Describe(relaxation, true), other.Describe(relaxation, true), StringComparison.Ordinal));
     }
 
     /// <summary>
     ///     Writes the canonical description of the data, which is equal for equal data.
     /// </summary>
     /// <param name="relaxation">The allowed differences, which the description leaves out.</param>
+    /// <param name="yaml12">Whether the scalars are read under YAML 1.2 instead of YAML 1.1.</param>
     /// <returns>The description.</returns>
-    private string Describe(DataRelaxation relaxation)
+    private string Describe(DataRelaxation relaxation, bool yaml12)
     {
         var builder = new StringBuilder();
-        var context = new DescribeContext(relaxation);
+        var context = new DescribeContext(relaxation, yaml12);
         foreach (var document in _documents)
         {
             builder.Append('<').Append(document.Describe(context)).Append('>');
@@ -123,8 +126,8 @@ internal sealed class DataSnapshot
     }
 
     /// <summary>
-    ///     The state of one description of a snapshot: the allowed differences and the descriptions of the nodes
-    ///     that aliases refer to, which are written once and then shared.
+    ///     The state of one description of a snapshot: the allowed differences, the reading of the scalars, and the
+    ///     descriptions of the nodes that aliases refer to, which are written once and then shared.
     /// </summary>
     private sealed class DescribeContext
     {
@@ -142,12 +145,22 @@ internal sealed class DataSnapshot
         ///     Initializes a new instance of the <see cref="DescribeContext"/> class.
         /// </summary>
         /// <param name="relaxation">The allowed differences.</param>
-        public DescribeContext(DataRelaxation relaxation) => Relaxation = relaxation;
+        /// <param name="yaml12">Whether the scalars are read under YAML 1.2.</param>
+        public DescribeContext(DataRelaxation relaxation, bool yaml12)
+        {
+            Relaxation = relaxation;
+            Yaml12 = yaml12;
+        }
 
         /// <summary>
         ///     Gets the allowed differences.
         /// </summary>
         public DataRelaxation Relaxation { get; }
+
+        /// <summary>
+        ///     Gets a value that tells whether the scalars are read under YAML 1.2 instead of YAML 1.1.
+        /// </summary>
+        public bool Yaml12 { get; }
 
         /// <summary>
         ///     Gets the digest of the description of the node that an alias refers to.
@@ -189,13 +202,17 @@ internal sealed class DataSnapshot
         ///     Initializes a new instance of the <see cref="DataNode"/> class.
         /// </summary>
         /// <param name="kind">The kind of node.</param>
-        /// <param name="tag">The tag, empty when there is none.</param>
-        /// <param name="value">The canonical value of a scalar; empty for the other kinds.</param>
-        public DataNode(char kind, string tag, string value)
+        /// <param name="tag">The tag under YAML 1.1, empty when there is none.</param>
+        /// <param name="value">The canonical value of a scalar under YAML 1.1; empty for the other kinds.</param>
+        /// <param name="tag12">The tag under YAML 1.2; <see langword="null"/> when it is the one of YAML 1.1.</param>
+        /// <param name="value12">The canonical value of a scalar under YAML 1.2; <see langword="null"/> when it is the one of YAML 1.1.</param>
+        public DataNode(char kind, string tag, string value, string? tag12 = null, string? value12 = null)
         {
             Kind = kind;
             Tag = tag;
             Value = value;
+            Tag12 = tag12 ?? tag;
+            Value12 = value12 ?? value;
         }
 
         /// <summary>
@@ -204,14 +221,24 @@ internal sealed class DataSnapshot
         public char Kind { get; }
 
         /// <summary>
-        ///     Gets the tag; empty when the node has none.
+        ///     Gets the tag under YAML 1.1; empty when the node has none.
         /// </summary>
         public string Tag { get; }
 
         /// <summary>
-        ///     Gets the canonical value of a scalar.
+        ///     Gets the canonical value of a scalar under YAML 1.1.
         /// </summary>
         public string Value { get; }
+
+        /// <summary>
+        ///     Gets the tag under YAML 1.2; empty when the node has none.
+        /// </summary>
+        public string Tag12 { get; }
+
+        /// <summary>
+        ///     Gets the canonical value of a scalar under YAML 1.2.
+        /// </summary>
+        public string Value12 { get; }
 
         /// <summary>
         ///     Gets or sets the node that an alias refers to, or <see langword="null"/> when its anchor is not known.
@@ -243,15 +270,17 @@ internal sealed class DataSnapshot
         private void Write(StringBuilder builder, DescribeContext context)
         {
             // The tag and the length prefixes keep the description unambiguous
-            if (Tag.Length > 0)
+            var tag = context.Yaml12 ? Tag12 : Tag;
+            if (tag.Length > 0)
             {
-                builder.Append('!').Append(Tag.Length.ToString(CultureInfo.InvariantCulture)).Append(':').Append(Tag);
+                builder.Append('!').Append(tag.Length.ToString(CultureInfo.InvariantCulture)).Append(':').Append(tag);
             }
 
             switch (Kind)
             {
                 case 's':
-                    builder.Append(Kind).Append(Value.Length.ToString(CultureInfo.InvariantCulture)).Append(':').Append(Value);
+                    var value = context.Yaml12 ? Value12 : Value;
+                    builder.Append(Kind).Append(value.Length.ToString(CultureInfo.InvariantCulture)).Append(':').Append(value);
                     break;
                 case 'a':
                     // An alias is what it refers to, so that moving or removing other entries does not change it
@@ -286,20 +315,8 @@ internal sealed class DataSnapshot
                 entries.Add((_children[i].Describe(context), _children[i + 1].Describe(context)));
             }
 
-            // A loader keeps the last value of a repeated key; the entries that remain keep their order, so this
-            // relaxation alone never allows a change of the order of the keys
-            if (relaxation.HasFlag(DataRelaxation.DuplicateKeys))
-            {
-                var lastIndex = new Dictionary<string, int>(StringComparer.Ordinal);
-                for (var i = 0; i < entries.Count; i++)
-                {
-                    lastIndex[entries[i].Key] = i;
-                }
-
-                entries = [.. entries.Where((entry, index) => lastIndex[entry.Key] == index)];
-            }
-
-            // The order of the entries is data unless the key order relaxation allows another order
+            // A loader keeps the last value of a repeated key, but no fix may remove one: the entries are compared as
+            // they are. The order of the entries is data unless the key order relaxation allows another order
             if (relaxation.HasFlag(DataRelaxation.KeyOrder))
             {
                 entries = [.. entries.OrderBy(entry => entry.Key, StringComparer.Ordinal)];
@@ -353,8 +370,9 @@ internal sealed class DataSnapshot
                     _anchors.Clear();
                     break;
                 case Scalar scalar:
-                    var (scalarTag, scalarValue) = Resolve(scalar);
-                    Attach(new DataNode('s', scalarTag, scalarValue), scalar);
+                    var (scalarTag, scalarValue) = Resolve(scalar, ScalarResolver.Canonical);
+                    var (scalarTag12, scalarValue12) = Resolve(scalar, ScalarResolver.CanonicalYaml12);
+                    Attach(new DataNode('s', scalarTag, scalarValue, scalarTag12, scalarValue12), scalar);
                     break;
                 case SequenceStart sequence:
                     _open.Push(Attach(new DataNode('q', TagOf(sequence), string.Empty), sequence));
@@ -389,15 +407,16 @@ internal sealed class DataSnapshot
         ///     Gets the tag and the canonical value of a scalar event.
         /// </summary>
         /// <param name="scalar">The event.</param>
+        /// <param name="canonical">The resolution of a plain scalar: YAML 1.1 or the core schema of YAML 1.2.</param>
         /// <returns>
         ///     The resolved value for a plain scalar without a tag, and <c>str:</c> and the text for any other
         ///     scalar, which a loader always reads as text. A tag of the core schema that says what the scalar is
         ///     anyway (<c>!!str</c>, or <c>!!bool</c>, <c>!!int</c>, <c>!!float</c>, and <c>!!null</c> on a scalar that
         ///     resolves to that type) is dropped, so that the explicit and the implicit spelling are one value.
         /// </returns>
-        private static (string Tag, string Value) Resolve(Scalar scalar)
+        private static (string Tag, string Value) Resolve(Scalar scalar, Func<string, string> canonical)
         {
-            var implicitValue = scalar.Style == ScalarStyle.Plain ? ScalarResolver.Canonical(scalar.Value) : "str:" + scalar.Value;
+            var implicitValue = scalar.Style == ScalarStyle.Plain ? canonical(scalar.Value) : "str:" + scalar.Value;
             if (scalar.Tag.IsEmpty)
             {
                 return (string.Empty, implicitValue);

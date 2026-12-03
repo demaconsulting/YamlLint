@@ -2,7 +2,7 @@ package YamlLint_FixableRule {
     private import SoftwareItemMetadata::*;
 
     part def FixableRule {
-        doc /* The contract that lets a rule fix the problems it reports: the fix as a finding with its edits, the text edit, the document context, the phase and the data relaxation of the fixes, and the fixability of a rule. */
+        doc /* The contract that lets a rule fix the problems it reports: the fix as a finding with its edits, the text edit, the document context, the phase, the safety, and the data relaxation of the fixes, and the fixability of a rule. */
 
         metadata info : SoftwareInfo {
             sourceFiles = (
@@ -11,6 +11,7 @@ package YamlLint_FixableRule {
                 "src/DemaConsulting.YamlLint/Rules/TextEdit.cs",
                 "src/DemaConsulting.YamlLint/Rules/FixContext.cs",
                 "src/DemaConsulting.YamlLint/Rules/FixPhase.cs",
+                "src/DemaConsulting.YamlLint/Rules/FixSafety.cs",
                 "src/DemaConsulting.YamlLint/Rules/DataRelaxation.cs",
                 "src/DemaConsulting.YamlLint/Rules/RuleFixability.cs"
             );

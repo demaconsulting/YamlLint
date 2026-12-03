@@ -162,12 +162,12 @@ sections:
               - id: YamlLintTool-HelpCommand-RuleFixability
                 title: >-
                   The HelpCommand class shall state on the card of every rule that the library checks whether
-                  `--fix` fixes the problems of the rule (yes, partial, or no), with the value that the library
-                  reports for the rule.
+                  `--fix` fixes the problems of the rule (yes or partial), whether only `--fix --unsafe-fixes` does
+                  (unsafe), or whether no fix exists (no), with the value that the library reports for the rule.
                 justification: |
-                  A person or an AI agent that reads a rule card must know whether to run `yamllint --fix` or to
-                  repair the problem by hand. The library is the source of truth, so a rule that gains or loses
-                  fixes fails a test until its card says so.
+                  A person or an AI agent that reads a rule card must know whether to run `yamllint --fix`, to allow
+                  the unsafe fixes, or to repair the problem by hand. The library is the source of truth, so a rule
+                  that gains or loses fixes, or changes its safety, fails a test until its card says so.
                 tests:
                   - HelpCommand_CreateOptions_EveryImplementedRule_CardStatesFixabilityOfTheLibrary
 
@@ -184,7 +184,8 @@ sections:
               - id: YamlLintTool-HelpCommand-RulesFixable
                 title: >-
                   The HelpCommand class shall state in the card that lists all rules whether `--fix` fixes the
-                  problems of each rule, with the value that the library reports.
+                  problems of each rule, whether only `--unsafe-fixes` does, or whether no fix exists, with the value
+                  that the library reports.
                 justification: |
                   The list of rules is where a reader compares them; the fixability belongs next to the status of
                   each rule there.
@@ -193,13 +194,25 @@ sections:
 
               - id: YamlLintTool-HelpCommand-FixingTopic
                 title: >-
-                  The HelpCommand class shall provide a root card `fixing` that explains `--fix` and `--dry-run`,
-                  and that is found by the names `fix` and `autofix` and by a search for `fix`.
+                  The HelpCommand class shall provide a root card `fixing` that explains `--fix`, `--dry-run`, and
+                  `--unsafe-fixes`, and that is found by the names `fix` and `autofix` and by a search for `fix`.
                 justification: |
                   A user or an AI agent that wants the files repaired looks for `fix`; the topic must answer what
-                  the tool promises, how to preview, and what the exit codes are.
+                  the tool promises, how to preview, how to allow the unsafe fixes, and what the exit codes are.
                 tests:
                   - HelpCommand_TryRun_FixingCard_IsRootCardFoundByAliasesAndSearch
+
+              - id: YamlLintTool-HelpCommand-UnsafeFixes
+                title: >-
+                  The HelpCommand class shall list `--unsafe-fixes` with its purpose on the `command-line` card,
+                  explain on the `fixing` card that a fix never changes a value and that the unsafe fixes need the
+                  option, point from the cards of the four rules that have unsafe fixes to `yamllint --fix
+                  --unsafe-fixes`, and say on the `key-duplicates` card that a repeated key is never changed.
+                justification: |
+                  The option is the only way to the value and key-order rewrites, and a reader must find it, and what
+                  it changes, from the cards that they read first.
+                tests:
+                  - HelpCommand_CreateOptions_UnsafeFixes_AreExplainedByTheCards
 
               - id: YamlLintTool-HelpCommand-FixingChildTopics
                 title: >-

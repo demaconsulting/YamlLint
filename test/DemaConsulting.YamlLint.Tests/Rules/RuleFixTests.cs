@@ -184,13 +184,13 @@ public class RuleFixTests
     public void DataRelaxation_Flags_AreDistinctAndCombine()
     {
         // Arrange: both relaxations combined
-        var both = DataRelaxation.KeyOrder | DataRelaxation.DuplicateKeys;
+        var both = DataRelaxation.KeyOrder | DataRelaxation.Yaml12Values;
 
         // Act and assert: each flag is in the combination, none is in neither, and the two differ
         Assert.Multiple(
-            () => Assert.NotEqual(DataRelaxation.KeyOrder, DataRelaxation.DuplicateKeys),
+            () => Assert.NotEqual(DataRelaxation.KeyOrder, DataRelaxation.Yaml12Values),
             () => Assert.True(both.HasFlag(DataRelaxation.KeyOrder)),
-            () => Assert.True(both.HasFlag(DataRelaxation.DuplicateKeys)),
+            () => Assert.True(both.HasFlag(DataRelaxation.Yaml12Values)),
             () => Assert.Equal(DataRelaxation.None, default),
             () => Assert.False(DataRelaxation.None.HasFlag(DataRelaxation.KeyOrder)));
     }

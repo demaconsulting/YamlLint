@@ -10,8 +10,9 @@ It is the glue between file selection, settings, decoding, and the checking of o
 
 #### Data Model
 
-- `LintProblem` (public sealed record): `FilePath`, `Line`, `Column`, `Level` (`RuleLevel`), `RuleId`, `Message`, and
-  `Fixable` (default false), which tells whether a fix run has a fix for the problem.
+- `LintProblem` (public sealed record): `FilePath`, `Line`, `Column`, `Level` (`RuleLevel`), `RuleId`, `Message`,
+  `Fixable` (default false), which tells whether a plain fix run has a fix for the problem, and `UnsafeFixable`
+  (default false), which tells that only a fix run with the unsafe fixes has one; the two are never both true.
 - `LintResult` (public sealed class): `Problems` and `Failures` (read-only copies of the lists passed to the public
   constructor, so neither the caller nor a consumer that casts the property can change them), `FilesChecked` (the
   number of files that were read, decoded, and checked, whether or not they have problems; a selection failure, a
@@ -38,8 +39,11 @@ backslashes become `/`, a leading `./` is dropped, and an absolute path or one t
 path, so no rule ignores it; (5) lint the document with `DocumentLinter.Lint`.
 
 The problems of a rule that can fix its findings carry `Fixable`, which `DocumentLinter` sets from the fix of the
-finding: true when the fix has edits, false for a finding that the rule cannot fix, for a rule without a fix, and for
-every problem of a document that has a syntax error (the fixing engine does not change such a document).
+finding: true when the fix has edits and the rule applies its fixes by default, false for a finding that the rule cannot
+fix, for a rule without a fix (`key-duplicates`), and for every problem of a document that has a syntax error (the
+fixing engine does not change such a document). The problems of the rules with unsafe fixes (`truthy`, `octal-values`,
+`float-values`, and `key-ordering`) carry `UnsafeFixable` instead when the finding has a fix: plain `LintText` and
+`LintFilesAsync` do not fix, so they report them as not fixable but unsafe fixable.
 
 **Reading helpers (internal)**: The fixing unit `YamlFixer` selects and reads the files exactly as `LintFilesAsync`
 does, so the reading of a file with its bytes (`TryReadBytesAsync`, which returns the bytes together with the decoded

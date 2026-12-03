@@ -23,7 +23,7 @@ package YamlLint_RuleCatalog {
     dependency RuleCatalog to YamlLint_RuleOptions::RuleOptions;
     // The rule contract takes the document that the rules check
     dependency RuleCatalog to YamlLint_SourceDocument::SourceDocument;
-    // The descriptor states the fixability of a rule, and a rule can implement the fixable rule contract
+    // The descriptor states the fixability and the safety of a rule, and a rule can implement the fixable rule contract
     dependency RuleCatalog to YamlLint_FixableRule::FixableRule;
     // The catalog lists and creates each implemented rule
     dependency RuleCatalog to YamlLint_TrailingSpacesRule::TrailingSpacesRule;

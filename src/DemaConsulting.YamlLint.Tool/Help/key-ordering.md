@@ -116,11 +116,14 @@ valid regular expression, is an error that names the option. Option names are
 case-sensitive, and an unknown name is an error. A configuration with a bad
 option is rejected with its position, and nothing is linted.
 
-**Fixable:** partial. `yamllint --fix` sorts the entries of a mapping and keeps
-each comment with its entry; blank lines stay where they are. The order of the
-keys is the one change that it makes to the loaded data. A mapping that cannot
-be sorted without breaking an alias, which has to come after its anchor, is
-refused. See [[fixing]].
+**Fixable:** unsafe. `yamllint --fix` leaves it, because putting the keys in
+order changes the order of the entries of a mapping, which is data for a loader
+that keeps it; `--fix` never changes data. Only
+`yamllint --fix --unsafe-fixes` sorts the entries of a mapping and keeps each
+comment with its entry; blank lines stay where they are. The order of the keys
+is the one change that it makes to the loaded data. A mapping that cannot be
+sorted without breaking an alias, which has to come after its anchor, is
+refused. Review the result. See [[fixing]].
 
 A file with a syntax error is checked up to the error. The rule does not see
 text that the YAML scanner could not read; fix the syntax problem first (see
@@ -144,7 +147,7 @@ name: demo
 version: 1
 ```
 
-**How to fix.** Run `yamllint --fix` for what the Fixable line above covers. To fix it by hand:
+**How to fix.** Run `yamllint --fix --unsafe-fixes` for what the Fixable line covers (review it). By hand:
 
 1. Move the entries so that the keys are in alphabetical order, each with
    its comments.

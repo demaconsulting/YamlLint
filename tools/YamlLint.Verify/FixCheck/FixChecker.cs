@@ -19,6 +19,7 @@
 // SOFTWARE.
 
 using DemaConsulting.YamlLint.Linting;
+using DemaConsulting.YamlLint.Rules;
 using DemaConsulting.YamlLint.Verify.Checks;
 using DemaConsulting.YamlLint.Verify.Python;
 using DemaConsulting.YamlLint.Verify.Verification;
@@ -123,6 +124,13 @@ internal sealed class FixChecker
 
         var fixedText = attempt.Text;
         CheckModel(path, config.Name, original, fixedText, findings);
+        if (!_fixer.UnsafeFixes)
+        {
+            // A safe fix must keep the data under the core schema of YAML 1.2 as well; the unsafe fixes declare that
+            // they may change it, so only the YAML 1.1 checks apply to them
+            CheckModelYaml12(path, config.Name, text, fixedText, findings);
+        }
+
         await CheckPyYamlAsync(path, config.Name, text, fixedText, findings);
         CheckComments(path, config.Name, text, fixedText, findings);
         CheckStable(path, config, fixedText, findings);
@@ -174,6 +182,29 @@ internal sealed class FixChecker
         else if (!string.Equals(original.Canonical, fixedModel.Canonical, StringComparison.Ordinal))
         {
             findings.Add(new Finding(path, config, FindingKind.DataChanged, string.Empty, 0, 0, $"the data differs: {DescribeDifference(original.Canonical!, fixedModel.Canonical!)}"));
+        }
+    }
+
+    /// <summary>
+    ///     Checks that the data of the YamlDotNet model under the core schema of YAML 1.2 is unchanged.
+    /// </summary>
+    /// <param name="path">The file.</param>
+    /// <param name="config">The configuration name.</param>
+    /// <param name="text">The original text.</param>
+    /// <param name="fixedText">The fixed text.</param>
+    /// <param name="findings">Receives the findings.</param>
+    private static void CheckModelYaml12(string path, string config, string text, string fixedText, List<Finding> findings)
+    {
+        var before = YamlDataModel.Load(text, yaml12: true);
+        var after = YamlDataModel.Load(fixedText, yaml12: true);
+        if (!before.Loaded || !after.Loaded)
+        {
+            return;
+        }
+
+        if (!string.Equals(before.Canonical, after.Canonical, StringComparison.Ordinal))
+        {
+            findings.Add(new Finding(path, config, FindingKind.DataChanged, string.Empty, 0, 0, $"the data differs under YAML 1.2: {DescribeDifference(before.Canonical!, after.Canonical!)}"));
         }
     }
 
@@ -276,12 +307,22 @@ internal sealed class FixChecker
     /// <param name="config">The configuration.</param>
     /// <param name="fixedText">The fixed text.</param>
     /// <param name="findings">Receives the findings.</param>
-    private static void CheckLintClean(string path, ConfigChoice config, string fixedText, List<Finding> findings)
+    private void CheckLintClean(string path, ConfigChoice config, string fixedText, List<Finding> findings)
     {
         var problems = YamlLinter.LintText(fixedText, path, config.Settings).Problems;
         foreach (var problem in problems.Take(MaxLintFindings))
         {
-            findings.Add(new Finding(path, config.Name, FindingKind.NotLintClean, problem.RuleId, problem.Line, problem.Column, $"[{problem.Level.ToString().ToLowerInvariant()}] {problem.Message}"));
+            // The problem of a rule that is report-only, or unsafe while the unsafe fixes are off, is expected to remain
+            var byDesign = RuleCatalog.GetFixability(problem.RuleId) == RuleFixability.None
+                || (!_fixer.UnsafeFixes && RuleCatalog.GetFixSafety(problem.RuleId) == FixSafety.Unsafe);
+            findings.Add(new Finding(
+                path,
+                config.Name,
+                byDesign && problem.RuleId != LintDiffChecker.SyntaxRule ? FindingKind.NotFixedByDesign : FindingKind.NotLintClean,
+                problem.RuleId,
+                problem.Line,
+                problem.Column,
+                $"[{problem.Level.ToString().ToLowerInvariant()}] {problem.Message}"));
         }
     }
 

@@ -23,7 +23,11 @@ yamllint --strict -c ci/yamllint.yaml .
 ```bash
 yamllint --fix .
 yamllint --fix --dry-run --no-warnings .
+yamllint --fix --unsafe-fixes --dry-run .
 ```
+
+The first command fixes the formatting, the second fails the pipeline when a file still needs a fix, and the third
+previews the opt-in fixes that rewrite values and sort keys; run it without `--dry-run` to apply them.
 
 ## Example 5: Annotate a GitHub Pull Request
 

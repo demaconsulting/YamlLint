@@ -23,8 +23,8 @@ using System.Text;
 namespace DemaConsulting.YamlLint.Rules;
 
 /// <summary>
-///     The text that each entry of a mapping occupies, and the edits that remove or reorder entries: what the
-///     fixes of <c>key-duplicates</c> and <c>key-ordering</c> are built from.
+///     The text that each entry of a mapping occupies, and the edits that reorder entries: what the fix of
+///     <c>key-ordering</c> is built from.
 /// </summary>
 /// <remarks>
 ///     <para>
@@ -36,9 +36,7 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         structure of the groups of a mapping is kept. The first entry of a mapping can share its line with the
 ///         text before it (<c>- a: 1</c>); that text stays with the first position. An entry of a flow mapping
 ///         owns the characters from its key to the end of its value; the commas, the blanks, and the comments
-///         between entries stay where they are, except that removing an entry also removes the comma that
-///         follows it; the comments between the entries are kept, while a comment inside the value of the removed
-///         entry goes with the entry.
+///         between entries stay where they are.
 ///     </para>
 ///     <para>
 ///         The edits are built against the text that was read. The class is static, stateless, and safe for
@@ -137,90 +135,6 @@ internal static class MappingEntryLayout
         }
 
         return edits;
-    }
-
-    /// <summary>
-    ///     Builds the edit that removes an entry that is followed by another entry of the same mapping.
-    /// </summary>
-    /// <param name="layout">The layout of the mapping. Must not be <see langword="null"/>.</param>
-    /// <param name="index">The index of the entry to remove; not the last one.</param>
-    /// <returns>The edit that removes the entry with its comments, or <see langword="null"/> when the entry is the last one.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="layout"/> is <see langword="null"/>.</exception>
-    public static TextEdit? Remove(MappingLayout layout, int index)
-    {
-        ArgumentNullException.ThrowIfNull(layout);
-        if (index < 0 || index >= layout.Entries.Count - 1)
-        {
-            return null;
-        }
-
-        var entry = layout.Entries[index];
-        var next = layout.Entries[index + 1];
-
-        // A flow entry goes with the comma and the blanks up to the next entry; the comments in between stay
-        if (layout.IsFlow)
-        {
-            var kept = KeepComments(layout.Text[entry.BodyEnd..next.KeyStart]);
-            if (kept.Length == 0)
-            {
-                return TextEdit.Delete(entry.KeyStart, next.KeyStart);
-            }
-
-            // A comment needs a blank in front of its number sign
-            var needsBlank = entry.KeyStart > 0 && !char.IsWhiteSpace(layout.Text[entry.KeyStart - 1]);
-            return TextEdit.Replace(entry.KeyStart, next.KeyStart, needsBlank ? " " + kept : kept);
-        }
-
-        // The first entry of a mapping that shares its line leaves the text before it in place, and the next entry
-        // takes its position on that line
-        if (index == 0 && layout.FirstSharesLine)
-        {
-            return TextEdit.Delete(entry.KeyStart, next.LeadStart == next.LineStart ? next.KeyStart : next.LeadStart);
-        }
-
-        return TextEdit.Delete(entry.LeadStart, entry.SliceEnd);
-    }
-
-    /// <summary>
-    ///     Keeps what is left of the text between two entries of a flow mapping when the first entry is removed:
-    ///     the comments with their line ends, and the blanks, but not the separating comma.
-    /// </summary>
-    /// <param name="gap">The text from the end of the removed entry to the start of the next entry: blanks, one comma, and comments.</param>
-    /// <returns>The comments and blanks to keep; empty when the gap has no comment.</returns>
-    private static string KeepComments(string gap)
-    {
-        if (!gap.Contains('#', StringComparison.Ordinal))
-        {
-            return string.Empty;
-        }
-
-        // Everything after a number sign is a comment up to the end of its line, a line end included
-        var kept = new StringBuilder();
-        var afterComment = false;
-        var i = 0;
-        while (i < gap.Length)
-        {
-            if (gap[i] == '#')
-            {
-                var end = gap.IndexOf('\n', i);
-                end = end < 0 ? gap.Length : end + 1;
-                kept.Append(gap, i, end - i);
-                afterComment = true;
-                i = end;
-            }
-            else
-            {
-                // The blanks after a comment keep the indentation of the next entry; a comma is dropped
-                if (gap[i] != ',' && afterComment)
-                {
-                    kept.Append(gap[i]);
-                }
-
-                i++;
-            }
-        }
-
-        return kept.ToString();
     }
 
     /// <summary>

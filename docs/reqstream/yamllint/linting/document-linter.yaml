@@ -229,6 +229,17 @@ sections:
                   - DocumentLinter_Analyze_FindingWithoutFix_IsNotFixableAndHasNoPlannedFix
                   - DocumentLinter_Analyze_Fixes_AreInRuleOrder
 
+              - id: YamlLint-DocumentLinter-AnalyzeUnsafeFixable
+                title: >-
+                  The DocumentLinter shall mark a problem whose rule has only an unsafe fix as fixable only with the
+                  unsafe fixes, and not as fixable, and give no fix for it, unless the analysis is asked for the unsafe
+                  fixes, and shall never mark a problem as both.
+                justification: |
+                  A plain fix run does not apply a rewrite of a value or of the order of keys, so a problem must not
+                  promise that it does, but the user is told which problems the opt-in would repair.
+                tests:
+                  - DocumentLinter_Lint_EachImplementedRule_ReportsProblemWithAllFields
+
               - id: YamlLint-DocumentLinter-AnalyzeSyntaxErrors
                 title: >-
                   The DocumentLinter shall give no fix and mark no problem as fixable for a document that has a syntax

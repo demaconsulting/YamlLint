@@ -26,7 +26,7 @@ package YamlLint_DocumentLinter {
     dependency DocumentLinter to YamlLint_RuleCatalog::RuleCatalog;
     // The rules check the line view of the document
     dependency DocumentLinter to YamlLint_SourceDocument::SourceDocument;
-    // A rule that can fix its findings gives the edits together with each finding, and the problem is marked fixable
+    // A rule that can fix its findings gives the edits together with each finding, and the problem is marked fixable, or fixable only with the unsafe fixes
     dependency DocumentLinter to YamlLint_FixableRule::FixableRule;
     // The per-rule ignore patterns are matched with the pattern set
     dependency DocumentLinter to YamlLint_IgnorePatternSet::IgnorePatternSet;

@@ -665,18 +665,20 @@ public class OctalValuesRuleTests
     }
 
     /// <summary>
-    ///     Validates the contract of the rule as a fixable rule.
+    ///     Validates the contract of the rule as a fixable rule: partially fixable, only with the unsafe fixes.
     /// </summary>
     [Fact]
-    public void OctalValuesRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation()
+    public void OctalValuesRule_Analyze_Contract_PartialFixabilityUnsafeContentPhaseAndYaml12ValuesRelaxation()
     {
         // Arrange: the rule created with the defaults
         var rule = RuleFixing.Create(OctalValuesRule.Descriptor);
 
         // Act and assert: the catalog and the rule agree, and the arguments are validated
         Assert.Equal(RuleFixability.Partial, RuleCatalog.GetFixability("octal-values"));
+        Assert.Equal(FixSafety.Unsafe, RuleCatalog.GetFixSafety("octal-values"));
+        Assert.Equal(FixSafety.Unsafe, rule.Safety);
         Assert.Equal(FixPhase.Content, rule.Phase);
-        Assert.Equal(DataRelaxation.None, rule.Relaxation);
+        Assert.Equal(DataRelaxation.Yaml12Values, rule.Relaxation);
         Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!, FixContext.Default)).ParamName);
         Assert.Equal("context", Assert.Throws<ArgumentNullException>(() => rule.Analyze(SourceDocument.Create("a: 1\n"), null!)).ParamName);
     }

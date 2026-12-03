@@ -7,7 +7,8 @@
 tests build documents with the `Yaml` helper where line endings and a missing final line feed matter, create the rule
 through its descriptor, and assert on the findings. The expected findings are the output of yamllint 1.38 for the same
 texts, which was compared with the tool on those texts and on thousands of generated documents. Directive comments are
-applied by the linting engine and are verified in its tests.
+applied by the linting engine and are verified in its tests. The rule is report-only, so its fix tests run `YamlFixer`
+through the `FixSupport` helper and assert that the text and the problems are left as they are.
 
 #### Test Environment
 
@@ -16,16 +17,17 @@ N/A - standard test environment.
 #### Acceptance Criteria
 
 - All unit tests pass with zero failures.
-- The fix keeps the last entry of a repeated key and removes the entries before it with their comments, leaves keys that
-  load differently and repeated merge keys as problems that are not fixable, and the engine refuses a removal that would
-  break an alias.
+- The rule is report-only: it is not a fixable rule, the catalog states its fixability as none, and a fixing run, with
+  or
+  without the unsafe fixes, leaves a text with a repeated key (block and flow, nested, in sequences, with comments,
+  with anchors, and with a repeated merge key) as it is, applies the fixes of other rules, and keeps the problem
+  reported, not fixable and not fixable with the unsafe fixes either (issue 19).
 - A key that a block or flow mapping already has is reported at its first character with the message `duplication of key
   "NAME" in mapping`, and every repeat is reported.
 - Keys are compared by their decoded value; keys with an anchor or a tag, aliases, collections, the pairs of a flow
   sequence, keys of different mappings and documents, and text without a mapping are not reported.
 - A repeated merge key is allowed by default and reported with `forbid-duplicated-merge-keys: true`; other repeated keys
   are always reported.
-- The finder gives each repeat with the first entry of the key and the token indexes of both entries.
 - The option accepts a boolean only, an unknown option and an invalid one are reported together, and the defaults apply
   when no option is set.
 - Line feed and carriage return line feed endings, a missing final line break, astral characters, and several documents
@@ -81,12 +83,6 @@ checking the text before it. This scenario is tested by
 **KeyDuplicatesRule_Check_FailureBeforeContent_ReportsNothing**: A failure before any token was settled leaves nothing
 to check and does not throw. This scenario is tested by `KeyDuplicatesRule_Check_FailureBeforeContent_ReportsNothing`.
 
-**KeyDuplicatesRule_FindDuplicates_RepeatedKey_ReturnsEntriesWithSpans**: The entries that a fixer needs are found with
-their token spans. This scenario is tested by `KeyDuplicatesRule_FindDuplicates_RepeatedKey_ReturnsEntriesWithSpans`.
-
-**KeyDuplicatesRule_FindDuplicates_NullStream_ThrowsArgumentNullException**: The finder rejects a null token view. This
-scenario is tested by `KeyDuplicatesRule_FindDuplicates_NullStream_ThrowsArgumentNullException`.
-
 **KeyDuplicatesRule_Create_NoOptions_CreatesRuleWithId**: The rule has its identifier and is created from no options.
 This scenario is tested by `KeyDuplicatesRule_Create_NoOptions_CreatesRuleWithId`.
 
@@ -101,20 +97,19 @@ an invalid one. This scenario is tested by `KeyDuplicatesRule_Create_UnknownAndI
 called, not when the findings are read. This scenario is tested by
 `KeyDuplicatesRule_Check_NullDocument_ThrowsArgumentNullException`.
 
-**KeyDuplicatesRule_Fix_RepeatedKeys_KeepTheLastEntry**: In block and flow mappings, nested and in sequences, the
-entries before a repeat are removed with their comments and values, so that the last entry stays, and the data is the
-same up to the removed entries. This scenario is tested by `KeyDuplicatesRule_Fix_RepeatedKeys_KeepTheLastEntry`.
+**KeyDuplicatesRule_Fix_RepeatedKeys_LeavesTheTextAndTheProblem**: In block and flow mappings, nested and in sequences,
+with comments, anchors, and carriage return line feed endings, with and without the unsafe fixes, a fixing run leaves
+the text as it is, applies and refuses nothing, and the remaining problems are those of a lint, none fixable and none
+fixable with the unsafe fixes. This scenario is tested by
+`KeyDuplicatesRule_Fix_RepeatedKeys_LeavesTheTextAndTheProblem`.
 
-**KeyDuplicatesRule_Fix_KeysThatLoadDifferentlyOrMergeKeys_StayAsProblems**: Keys that a loader reads as different keys
-and repeated merge keys have no fix and stay reported. This scenario is tested by
-`KeyDuplicatesRule_Fix_KeysThatLoadDifferentlyOrMergeKeys_StayAsProblems`.
+**KeyDuplicatesRule_Fix_RepeatedMergeKeysForbidden_LeavesTheTextAndTheProblem**: A repeated merge key that the option
+forbids is reported and left as it is, not fixable. This scenario is tested by
+`KeyDuplicatesRule_Fix_RepeatedMergeKeysForbidden_LeavesTheTextAndTheProblem`.
 
-**KeyDuplicatesRule_Fix_RemovedEntryHasAnAnchorThatIsUsed_IsRefused**: The engine refuses the removal of an entry whose
-anchor an alias uses. This scenario is tested by `KeyDuplicatesRule_Fix_RemovedEntryHasAnAnchorThatIsUsed_IsRefused`.
+**KeyDuplicatesRule_Fix_Issue19Repro_KeepsBothEntriesAndReportsTheProblem**: For the text of issue 19, the fix of
+another rule (`document-start`) is applied, both entries of the repeated key stay, and the problem is still reported and
+not fixable. This scenario is tested by `KeyDuplicatesRule_Fix_Issue19Repro_KeepsBothEntriesAndReportsTheProblem`.
 
-**KeyDuplicatesRule_Analyze_Repeat_RemovesTheEntryBeforeIt**: A repeat has one edit that deletes the line before it.
-This scenario is tested by `KeyDuplicatesRule_Analyze_Repeat_RemovesTheEntryBeforeIt`.
-
-**KeyDuplicatesRule_Analyze_Contract_PartialFixabilityContentPhaseAndDuplicateKeysRelaxation**: The rule is partially
-fixable, in the content phase, with the relaxation of duplicate keys, and null arguments are rejected. This scenario is
-tested by `KeyDuplicatesRule_Analyze_Contract_PartialFixabilityContentPhaseAndDuplicateKeysRelaxation`.
+**KeyDuplicatesRule_Create_Contract_IsReportOnly**: The rule is not a fixable rule, and the catalog and the descriptor
+state the fixability none. This scenario is tested by `KeyDuplicatesRule_Create_Contract_IsReportOnly`.

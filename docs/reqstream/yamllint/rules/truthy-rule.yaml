@@ -256,12 +256,14 @@ sections:
 
               - id: YamlLint-TruthyRule-FixFixability
                 title: >-
-                  The TruthyRule shall state its fixability as full, in the content phase, without a relaxation of the
-                  data.
+                  The TruthyRule shall state its fixability as full, with unsafe fixes, in the content phase, with the
+                  relaxation that allows the YAML 1.2 reading of the data to differ.
                 justification: |
-                  Every problem that the rule reports has a fix, and the help of the rule says so.
+                  Every problem that the rule reports has a fix, which rewrites how a value is written and is therefore
+                  applied only with the unsafe fixes, and the help of the rule says so. The YAML 1.1 data stays the
+                  same, but a word such as yes is text under YAML 1.2.
                 tests:
-                  - TruthyRule_Analyze_Contract_FullFixabilityContentPhaseAndNoRelaxation
+                  - TruthyRule_Analyze_Contract_FullFixabilityUnsafeContentPhaseAndYaml12ValuesRelaxation
 
               - id: YamlLint-TruthyRule-FixNullArguments
                 title: >-
@@ -270,4 +272,4 @@ sections:
                 justification: |
                   A missing value is a programming error of the caller, and it must show at the call.
                 tests:
-                  - TruthyRule_Analyze_Contract_FullFixabilityContentPhaseAndNoRelaxation
+                  - TruthyRule_Analyze_Contract_FullFixabilityUnsafeContentPhaseAndYaml12ValuesRelaxation

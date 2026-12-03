@@ -81,13 +81,15 @@ sections:
 
               - id: YamlLint-DocumentFixer-Refusal
                 title: >-
-                  The DocumentFixer shall refuse a fix whose result does not load to the same data, shall leave the
-                  text of that fix unchanged, and shall report the fix with its problem and a reason.
+                  The DocumentFixer shall refuse a fix whose result does not load to the same data under YAML 1.1 and
+                  under YAML 1.2, shall leave the text of that fix unchanged, and shall report the fix with its problem
+                  and a reason.
                 justification: |
-                  A fix must never change what the YAML means.
+                  A fix must never change what the YAML means, however a loader reads it.
                 tests:
                   - DocumentFixer_Fix_FixChangesData_IsRefusedAndTextUnchanged
                   - DocumentFixer_Fix_SeveralRefusedFixes_AreAllListed
+                  - DocumentFixer_Fix_SafeRuleChangingTheYamlOneTwoReading_IsRefused
 
               - id: YamlLint-DocumentFixer-RefusalIsolated
                 title: >-
@@ -110,17 +112,16 @@ sections:
 
               - id: YamlLint-DocumentFixer-Relaxations
                 title: >-
-                  The DocumentFixer shall accept a change of the order of keys, or of the removal of an earlier
-                  duplicate key, only for fixes of a rule that declares that difference, and shall still refuse a
-                  fix that keeps the first value of a duplicate key, and a reordering of keys under the duplicate
-                  keys relaxation alone.
+                  The DocumentFixer shall accept a change of the order of keys, or a change of the YAML 1.2 reading of
+                  a value that keeps the YAML 1.1 value, only for fixes of a rule that declares that difference, and
+                  shall refuse the removal of an entry, whatever the rule declares.
                 justification: |
-                  Some fixes rewrite the data on purpose in a way that a loader does not notice, and the engine must
-                  allow exactly that and nothing more.
+                  Some unsafe fixes rewrite the data on purpose in a way that yamllint does not notice, and the engine
+                  must allow exactly that and nothing more; a repeated key is never fixed.
                 tests:
                   - DocumentFixer_Fix_KeyReordering_NeedsKeyOrderRelaxation
-                  - DocumentFixer_Fix_DuplicateKeyRemoval_NeedsDuplicateKeysRelaxation
-                  - DocumentFixer_Fix_DuplicateKeyRemovalKeepingFirstValue_IsRefusedEvenWithRelaxation
+                  - DocumentFixer_Fix_ValueRewriteKeepingYamlOneOne_NeedsYaml12ValuesRelaxation
+                  - DocumentFixer_Fix_DuplicateKeyRemoval_IsRefusedWithEveryRelaxation
 
               - id: YamlLint-DocumentFixer-RelaxationsPerRule
                 title: >-
@@ -134,6 +135,27 @@ sections:
                   - DocumentFixer_Fix_MixedRelaxedAndStrictFixes_OnlyRelaxedFixMayChangeTheData
                   - DocumentFixer_Fix_FixesOfRulesWithOtherRelaxations_EachNeedTheirOwnRelaxation
                   - DocumentFixer_Fix_FixesOfRulesWithTheirOwnRelaxations_AreAppliedTogether
+
+              - id: YamlLint-DocumentFixer-SafeNoRelaxation
+                title: >-
+                  The DocumentFixer shall allow no data relaxation for the fixes of a rule with safe fixes, whatever the
+                  rule declares.
+                justification: |
+                  A safe fix changes the formatting only, so a rule that declares a relaxation by mistake must not be
+                  able to change a value by default.
+                tests:
+                  - DocumentFixer_Fix_SafeRuleDeclaringARelaxation_GetsNone
+
+              - id: YamlLint-DocumentFixer-UnsafeFixes
+                title: >-
+                  The DocumentFixer shall apply the fixes of a rule with unsafe fixes only when the options enable the
+                  unsafe fixes, shall otherwise leave the text unchanged, and shall report the problems of such a rule
+                  as fixable only with the unsafe fixes.
+                justification: |
+                  A rewrite of a value or of the order of keys is the choice of the user, who is told which problems an
+                  opt-in would fix.
+                tests:
+                  - DocumentFixer_Fix_UnsafeRuleWithoutUnsafeFixes_LeavesTheTextAndReportsUnsafeFixable
 
               - id: YamlLint-DocumentFixer-CycleStop
                 title: >-

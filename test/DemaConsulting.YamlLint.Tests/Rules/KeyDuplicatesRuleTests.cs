@@ -18,6 +18,9 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using DemaConsulting.YamlLint.Configuration;
+using DemaConsulting.YamlLint.Fixing;
+using DemaConsulting.YamlLint.Linting;
 using DemaConsulting.YamlLint.Rules;
 using DemaConsulting.YamlLint.Tests.TestSupport;
 
@@ -333,45 +336,6 @@ public class KeyDuplicatesRuleTests
     }
 
     /// <summary>
-    ///     Validates that the entries that a fixer needs are found with their token spans.
-    /// </summary>
-    [Fact]
-    public void KeyDuplicatesRule_FindDuplicates_RepeatedKey_ReturnsEntriesWithSpans()
-    {
-        // Arrange: a key that repeats, with a nested value in between
-        var stream = SourceDocument.Create(Yaml.Lines("a: 1", "b:", "  c: 2", "a: 3")).Tokens;
-        var rule = (KeyDuplicatesRule)CreateRule();
-
-        // Act: find the duplicates
-        var duplicates = rule.FindDuplicates(stream);
-
-        // Assert: one duplicate whose original spans the first entry and whose repeat is the last entry
-        var duplicate = Assert.Single(duplicates);
-        var original = duplicate.Original;
-        var repeat = duplicate.Duplicate;
-        Assert.Multiple(
-            () => Assert.Equal("a", duplicate.Key),
-            () => Assert.Equal((1, 1), (stream.Tokens[original.KeyTokenIndex].Start.Line, stream.Tokens[original.KeyTokenIndex].Start.Column)),
-            () => Assert.Equal("a", stream.Tokens[original.ScalarTokenIndex].Value),
-            () => Assert.Equal(TokenKind.Key, stream.Tokens[original.EndTokenIndex].Kind),
-            () => Assert.Equal(2, stream.Tokens[original.EndTokenIndex].Start.Line),
-            () => Assert.Equal(4, stream.Tokens[repeat.ScalarTokenIndex].Start.Line));
-    }
-
-    /// <summary>
-    ///     Validates that the finder rejects a null token view.
-    /// </summary>
-    [Fact]
-    public void KeyDuplicatesRule_FindDuplicates_NullStream_ThrowsArgumentNullException()
-    {
-        // Arrange: the rule
-        var rule = (KeyDuplicatesRule)CreateRule();
-
-        // Act and assert: a null token view is rejected
-        Assert.Throws<ArgumentNullException>(() => rule.FindDuplicates(null!));
-    }
-
-    /// <summary>
     ///     Validates that the rule has its identifier and is created from no options.
     /// </summary>
     [Fact]
@@ -447,57 +411,52 @@ public class KeyDuplicatesRuleTests
     }
 
     /// <summary>
-    ///     Validates that the fix keeps the last of the entries that share a key, removing the entries before it
-    ///     with their comments and values, and that the data is the same as a loader reads it.
+    ///     Validates that a fixing run leaves every text with repeated keys as it is, and that the problem stays
+    ///     reported and is not marked fixable, with and without the unsafe fixes: no fix deletes data that the
+    ///     author may have meant to keep (issue 19).
     /// </summary>
     [Theory]
-    [InlineData("a: 1\na: 2\n", "a: 2\n")]
-    [InlineData("a: 1\nb: 2\na: 3\n", "b: 2\na: 3\n")]
-    [InlineData("a: 1\na: 2\na: 3\n", "a: 3\n")]
-    [InlineData("a: 1\nb: 2\na: 3\nb: 4\n", "a: 3\nb: 4\n")]
-    [InlineData("# one\na: 1  # t1\n# two\na: 2\n", "# two\na: 2\n")]
-    [InlineData("a:\n  x: 1\n  y: 2\nb: 0\na: 3\n", "b: 0\na: 3\n")]
-    [InlineData("a: |\n  text\n  more\nb: 0\na: 3\n", "b: 0\na: 3\n")]
-    [InlineData("a: 1\n\nb: 2\n\na: 3\n", "\nb: 2\n\na: 3\n")]
-    [InlineData("a: 1\na: 2", "a: 2")]
-    [InlineData("a: 1\r\na: 2\r\n", "a: 2\r\n")]
-    [InlineData("\"a\": 1\na: 2\n", "a: 2\n")]
-    [InlineData("a: 1\n---\na: 2\n", "a: 1\n---\na: 2\n")]
-    [InlineData("a: 1\nb:\n  a: 2\n", "a: 1\nb:\n  a: 2\n")]
-    [InlineData("b:\n  c: 1\n  c: 2\n", "b:\n  c: 2\n")]
-    [InlineData("{a: 1, b: 2, a: 3}\n", "{b: 2, a: 3}\n")]
-    [InlineData("{a: 1, a: 2}\n", "{a: 2}\n")]
-    [InlineData("{a: 1, a: 2, a: 3}\n", "{a: 3}\n")]
-    [InlineData("x: {a: 1, a: 2}\ny: {a: 3, a: 4}\n", "x: {a: 2}\ny: {a: 4}\n")]
-    [InlineData("- a: 1\n  a: 2\n", "- a: 2\n")]
-    [InlineData("- a: 1\n  b: 2\n  a: 3\n", "- b: 2\n  a: 3\n")]
-    [InlineData("- a: 1\n  # c\n  a: 2\n", "-   # c\n  a: 2\n")]
-    [InlineData("a: 1\n  # deeper\n# top\na: 2\n", "# top\na: 2\n")]
-    [InlineData("a: [1\na: 2\n", "a: [1\na: 2\n")]
-    [InlineData("", "")]
-    public void KeyDuplicatesRule_Fix_RepeatedKeys_KeepTheLastEntry(string text, string expected)
+    [InlineData("a: 1\na: 2\n", false)]
+    [InlineData("a: 1\na: 2\n", true)]
+    [InlineData("a: 1\nb: 2\na: 3\nb: 4\n", false)]
+    [InlineData("a:\n  x: 1\n  y: 2\nb: 0\na: 3\n", true)]
+    [InlineData("a: 1\r\na: 2\r\n", false)]
+    [InlineData("{a: 1, b: 2, a: 3}\n", true)]
+    [InlineData("- a: 1\n  # c\n  a: 2\n", false)]
+    [InlineData("a: &x 1\na: 2\nb: *x\n", true)]
+    [InlineData("1: x\n\"1\": y\n", false)]
+    public void KeyDuplicatesRule_Fix_RepeatedKeys_LeavesTheTextAndTheProblem(string text, bool unsafeFixes)
     {
-        // Arrange: mappings with repeated keys, block and flow, nested and in sequences
+        // Arrange: mappings with repeated keys, block and flow, nested and in sequences; only this rule is enabled
+        var settings = FixSupport.Only("key-duplicates");
 
-        // Act: fix with only this rule enabled, allowing the removal of earlier entries
-        var fixedFile = FixSupport.FixOnlyRelaxed(text, DataRelaxation.DuplicateKeys, "key-duplicates");
+        // Act: fix, with or without the unsafe fixes
+        var fixedFile = YamlFixer.FixText(text, "a.yaml", settings, new FixOptions { UnsafeFixes = unsafeFixes });
 
-        // Assert: the expected text
-        Assert.Equal(expected, fixedFile.FixedText);
+        // Assert: the text is unchanged, nothing was applied or refused, and the problems remain, not fixable
+        var before = FixSupport.Lint(text, settings);
+        Assert.Multiple(
+            () => Assert.Equal(text, fixedFile.FixedText),
+            () => Assert.Empty(fixedFile.AppliedFixes),
+            () => Assert.Empty(fixedFile.RefusedFixes),
+            () => Assert.NotEmpty(fixedFile.RemainingProblems),
+            () => Assert.Equal(before, fixedFile.RemainingProblems),
+            () => Assert.All(fixedFile.RemainingProblems, problem => Assert.False(problem.Fixable)),
+            () => Assert.All(fixedFile.RemainingProblems, problem => Assert.False(problem.UnsafeFixable)));
     }
 
     /// <summary>
-    ///     Validates that keys that a loader reads as different keys, and merge keys, are reported but not fixed.
+    ///     Validates the repeated merge keys, which the option forbids, are reported and left alone as well.
     /// </summary>
-    [Theory]
-    [InlineData("1: x\n\"1\": y\n")]
-    [InlineData("y: &a {p: 1}\nz: &b {q: 2}\nm:\n  <<: *a\n  <<: *b\n")]
-    public void KeyDuplicatesRule_Fix_KeysThatLoadDifferentlyOrMergeKeys_StayAsProblems(string text)
+    [Fact]
+    public void KeyDuplicatesRule_Fix_RepeatedMergeKeysForbidden_LeavesTheTextAndTheProblem()
     {
-        // Arrange: a repeated key that has no safe fix
+        // Arrange: a repeated merge key with the check of merge keys on
+        const string text = "y: &a {p: 1}\nz: &b {q: 2}\nm:\n  <<: *a\n  <<: *b\n";
+        var settings = FixSupport.Only("key-duplicates", RuleFixing.Bool("forbid-duplicated-merge-keys", true));
 
-        // Act: fix with the check of merge keys on
-        var fixedFile = FixSupport.FixOnlyRelaxed(text, DataRelaxation.DuplicateKeys, "key-duplicates", RuleFixing.Bool("forbid-duplicated-merge-keys", true));
+        // Act: fix with the unsafe fixes
+        var fixedFile = YamlFixer.FixText(text, "a.yaml", settings, new FixOptions { UnsafeFixes = true });
 
         // Assert: the text is unchanged and the problem is not fixable
         Assert.Equal(text, fixedFile.FixedText);
@@ -506,53 +465,46 @@ public class KeyDuplicatesRuleTests
     }
 
     /// <summary>
-    ///     Validates that an entry whose anchor is used later is not removed: the engine refuses the fix because
-    ///     the alias would lose its anchor.
+    ///     Validates the exact repeated key of issue 19: another rule's fix is applied, the file keeps both entries
+    ///     of the key, and the problem is still reported.
     /// </summary>
     [Fact]
-    public void KeyDuplicatesRule_Fix_RemovedEntryHasAnAnchorThatIsUsed_IsRefused()
+    public void KeyDuplicatesRule_Fix_Issue19Repro_KeepsBothEntriesAndReportsTheProblem()
     {
-        // Arrange: the first entry declares an anchor that an alias after the repeated key uses
-        const string text = "a: &x 1\na: 2\nb: *x\n";
+        // Arrange: the text of the issue, with the rule document-start also enabled
+        var text = Yaml.Lines("tools:", "  - name: one", "other: 1", "tools:", "  - name: two");
+        var settings = YamlLintSettings.Default
+            .WithRules((_, _) => RuleSettings.Disable())
+            .WithRule("key-duplicates", RuleSettings.Enable(RuleLevel.Error))
+            .WithRule("document-start", RuleSettings.Enable(RuleLevel.Error));
 
         // Act: fix
-        var fixedFile = FixSupport.FixOnlyRelaxed(text, DataRelaxation.DuplicateKeys, "key-duplicates");
+        var fixedFile = YamlFixer.FixText(text, "a.yaml", settings);
 
-        // Assert: the text is unchanged and the refusal is reported
-        Assert.Equal(text, fixedFile.FixedText);
-        Assert.Single(fixedFile.RefusedFixes);
+        // Assert: only the document start was added, and the repeated key remains as a problem that is not fixable
+        var problem = Assert.Single(fixedFile.RemainingProblems);
+        Assert.Multiple(
+            () => Assert.Equal("---\n" + text, fixedFile.FixedText),
+            () => Assert.Equal(["document-start"], fixedFile.AppliedFixes.Select(f => f.RuleId)),
+            () => Assert.Equal("key-duplicates", problem.RuleId),
+            () => Assert.False(problem.Fixable),
+            () => Assert.False(problem.UnsafeFixable));
     }
 
     /// <summary>
-    ///     Validates the contract of the rule as a fixable rule: partially fixable, in the content phase, with the
-    ///     relaxation of duplicate keys.
+    ///     Validates that the rule is report-only: it has no fixer, the catalog states no fixability, and the fix
+    ///     safety has no meaning for it.
     /// </summary>
     [Fact]
-    public void KeyDuplicatesRule_Analyze_Contract_PartialFixabilityContentPhaseAndDuplicateKeysRelaxation()
+    public void KeyDuplicatesRule_Create_Contract_IsReportOnly()
     {
         // Arrange: the rule created with the defaults
-        var rule = RuleFixing.Create(KeyDuplicatesRule.Descriptor);
+        var rule = CreateRule();
 
-        // Act and assert: the catalog and the rule agree, and the arguments are validated
-        Assert.Equal(RuleFixability.Partial, RuleCatalog.GetFixability("key-duplicates"));
-        Assert.Equal(FixPhase.Content, rule.Phase);
-        Assert.Equal(DataRelaxation.DuplicateKeys, rule.Relaxation);
-        Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!, FixContext.Default)).ParamName);
-        Assert.Equal("context", Assert.Throws<ArgumentNullException>(() => rule.Analyze(SourceDocument.Create("a: 1\n"), null!)).ParamName);
-    }
-
-    /// <summary>
-    ///     Validates that the fix of a finding is the removal of the entry before the repeat.
-    /// </summary>
-    [Fact]
-    public void KeyDuplicatesRule_Analyze_Repeat_RemovesTheEntryBeforeIt()
-    {
-        // Arrange: one repeated key
-
-        // Act: analyze with the defaults
-        var fix = Assert.Single(RuleFixing.Analyze(KeyDuplicatesRule.Descriptor, "a: 1\na: 2\n"));
-
-        // Assert: the first line is deleted
-        Assert.Equal([TextEdit.Delete(0, 5)], fix.Edits);
+        // Act and assert: the rule is not a fixable rule and the catalog agrees
+        Assert.Multiple(
+            () => Assert.IsNotAssignableFrom<IFixableRule>(rule),
+            () => Assert.Equal(RuleFixability.None, RuleCatalog.GetFixability("key-duplicates")),
+            () => Assert.Equal(RuleFixability.None, KeyDuplicatesRule.Descriptor.Fixability));
     }
 }

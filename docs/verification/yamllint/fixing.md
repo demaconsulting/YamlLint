@@ -6,9 +6,11 @@ The `Fixing` subsystem is verified by integration tests in `FixingSubsystemTests
 (`YamlFixer.FixText` and `YamlFixer.FixFilesAsync`) with real settings, the real rule catalog, the real rules, the real
 engine, and real files in a temporary folder, so the rules, the loop, the guard that keeps the loaded data, and the
 writing of files are proven to fit together. Every fix goes through the shared helper `FixSupport.FixChecked`, which
-also checks what every fix has to satisfy: the data that the text loads to is unchanged and fixing the fixed text again
+also checks what every fix has to satisfy: the data that the text loads to is unchanged under YAML 1.1 and YAML 1.2 (for
+the unsafe fixes only the YAML 1.1 data and the declared difference) and fixing the fixed text again
 changes nothing. The tests of the individual units are unit tests; the one test of the deliberate rewrites uses a rule
-of its own (`FakeFixableRule`) with the engine, because no implemented rule rewrites data on purpose yet. No mocking of
+of its own (`FakeFixableRule`) with the engine, to run each relaxation and the unsafe fixes without a rule that rewrites
+data. No mocking of
 the file system is used.
 
 ### Test Environment
@@ -35,8 +37,10 @@ file apply to the systems that have the permission model they exercise and are s
 - A problem that a lint run reports as fixable is fixed or refused by a fix run, and every other problem is still
   reported; the remaining problems equal what a lint of the fixed file reports.
 - The lists of a result cannot be changed by the caller.
-- A rule that declares a data relaxation may reorder keys or remove an earlier duplicate key, but only in its own fixes;
-  any other change of the data is refused.
+- A rule with unsafe fixes that declares a data relaxation may reorder keys or rewrite a value while keeping its YAML
+  1.1
+  value, but only in its own fixes and only when the unsafe fixes are enabled; the removal of an entry and any other
+  change of the data are refused.
 
 ### Test Scenarios
 
@@ -58,9 +62,10 @@ stays, and the refusal is listed with its rule, position, and reason and remains
 `FixingSubsystem_FixThatChangesData_IsRefusedAndOthersAreApplied`.
 
 **FixingSubsystem_RuleRelaxations_AllowOnlyWhatTheRuleDeclares**: A rule that rewrites a whole text is run with the
-engine with different relaxations. The reordering of keys is applied with the key order relaxation and refused without
-it, the removal of an earlier duplicate key is applied with the duplicate keys relaxation, the removal of the last
-duplicate and a change of a value are refused. This scenario is tested by
+engine, with the unsafe fixes enabled, and with different relaxations. The reordering of keys is applied with the key
+order relaxation and refused without it, the rewrite of a value that keeps its YAML 1.1 value is applied with the YAML
+1.2 values relaxation, the removal of an entry (the first or the last of a repeated key) and a change of a value are
+refused. This scenario is tested by
 `FixingSubsystem_RuleRelaxations_AllowOnlyWhatTheRuleDeclares`.
 
 **FixingSubsystem_SyntaxErrorText_IsNotModified**: A text with an unclosed flow sequence and many problems comes back

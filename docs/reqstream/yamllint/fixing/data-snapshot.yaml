@@ -45,23 +45,26 @@ sections:
 
               - id: YamlLint-DataSnapshot-ScalarTypes
                 title: >-
-                  The DataSnapshot shall compare a plain scalar by the value that a YAML 1.1 loader gives it, so
-                  that spellings of one value are the same and a plain scalar differs from a quoted one of another
-                  type.
+                  The DataSnapshot shall compare a plain scalar by the value that a YAML 1.1 loader gives it and by the
+                  value that a YAML 1.2 core schema loader gives it, and treat two texts as the same data only when
+                  both values are the same, so that spellings of one value are the same and a plain scalar differs from
+                  a quoted one of another type under either schema.
                 justification: |
-                  yamllint loads files with YAML 1.1 rules, so `yes` is `true` and `010` is 8, and a fix must keep
-                  what the file loads to today.
+                  yamllint loads files with YAML 1.1 rules, so `yes` is `true` and `010` is 8, other loaders read them
+                  as text and as 10, and a fix must keep what the file loads to under both.
                 tests:
                   - DataSnapshot_IsEquivalentTo_SpellingsOfOneValue_ReturnsTrue
                   - DataSnapshot_IsEquivalentTo_EmptyValueAndNullSpellings_ReturnsTrue
                   - DataSnapshot_IsEquivalentTo_PlainScalarOfOtherTypeVersusQuoted_ReturnsFalse
                   - DataSnapshot_IsEquivalentTo_Timestamps_AreComparedByText
+                  - DataSnapshot_IsEquivalentTo_SameValueUnderBothSchemas_ReturnsTrue
+                  - DataSnapshot_IsEquivalentTo_UnquotingChangesAValueUnderOneSchema_ReturnsFalse
 
               - id: YamlLint-DataSnapshot-Tags
                 title: >-
                   The DataSnapshot shall treat a node whose tag changed as different data, except that a tag of the
                   core schema that states what the scalar already is (a string, or a boolean, integer, float, or null
-                  that its spelling resolves to) is the same data as the plain spelling.
+                  that its spelling resolves to under both schemas) is the same data as the plain spelling.
                 justification: |
                   A tag decides how a loader builds the value, and a fix that writes a boolean with its tag keeps the
                   value.
@@ -70,12 +73,13 @@ sections:
                   - DataSnapshot_IsEquivalentTo_SameTag_ReturnsTrue
                   - DataSnapshot_IsEquivalentTo_CoreTagThatStatesTheType_ReturnsTrue
                   - DataSnapshot_IsEquivalentTo_CoreTagThatChangesTheType_ReturnsFalse
+                  - DataSnapshot_IsEquivalentTo_CoreTagUnderBothSchemas_FollowsTheSpelling
 
               - id: YamlLint-DataSnapshot-Anchors
                 title: >-
                   The DataSnapshot shall treat anchors and aliases as the same data when the anchors are renamed
                   together with their aliases or when other entries move, and as different data when an alias refers to
-                  another node, to nothing, or is replaced by a copy.
+                  another node, to nothing, or is replaced by a copy, comparing the content that an alias refers to.
                 justification: |
                   The name of an anchor is not data, but what an alias refers to is.
                 tests:
@@ -86,6 +90,7 @@ sections:
                   - DataSnapshot_IsEquivalentTo_AliasRetargeted_ReturnsFalse
                   - DataSnapshot_IsEquivalentTo_EntriesMovedAroundAnAlias_ReturnsTrueWithKeyOrderRelaxation
                   - DataSnapshot_IsEquivalentTo_AliasMovedBeforeItsAnchor_ReturnsFalse
+                  - DataSnapshot_IsEquivalentTo_AnchorRenamedOrAliasContentChanged_FollowsTheContent
 
               - id: YamlLint-DataSnapshot-KeyOrder
                 title: >-
@@ -93,36 +98,34 @@ sections:
                   except when the key order relaxation is given, and shall still compare the values and the
                   sequences then.
                 justification: |
-                  The order of keys is data to a loader that keeps it, so only a fix that reorders keys on purpose
-                  may change it.
+                  The order of keys is data to a loader that keeps it, so only an unsafe fix that reorders keys on
+                  purpose may change it.
                 tests:
                   - DataSnapshot_IsEquivalentTo_KeyOrderChangedWithoutRelaxation_ReturnsFalse
                   - DataSnapshot_IsEquivalentTo_KeyOrderChangedWithKeyOrderRelaxation_ReturnsTrue
                   - DataSnapshot_IsEquivalentTo_KeyOrderRelaxation_StillComparesValuesAndSequences
 
+              - id: YamlLint-DataSnapshot-Yaml12Values
+                title: >-
+                  The DataSnapshot shall, when the YAML 1.2 values relaxation is given, treat two texts as the same
+                  data when the data under YAML 1.1 is the same, although the data under YAML 1.2 differs, and shall
+                  still compare the YAML 1.1 data, the keys, and the structure.
+                justification: |
+                  An unsafe fix that rewrites how a value is written, such as yes to true, keeps what yamllint loads
+                  and may change how a YAML 1.2 loader reads it; the relaxation lets exactly that through.
+                tests:
+                  - DataSnapshot_IsEquivalentTo_YamlOneOneValueKeptYamlOneTwoChanged_OnlyWithYaml12ValuesRelaxation
+                  - DataSnapshot_IsEquivalentTo_Yaml12ValuesRelaxation_StillComparesTheYamlOneOneData
+
               - id: YamlLint-DataSnapshot-DuplicateKeys
                 title: >-
-                  The DataSnapshot shall treat the removal of an earlier duplicate key as the same data only when the
-                  duplicate keys relaxation is given and the last value is kept, also in nested mappings.
+                  The DataSnapshot shall keep every occurrence of a duplicate key and shall treat the removal of any
+                  occurrence as different data, with every relaxation.
                 justification: |
-                  Loaders keep the last value of a duplicate key, so removing the earlier ones keeps the data that
-                  the file loads to.
+                  A repeated key is reported for a person and never fixed, so no relaxation may make the removal of an
+                  entry look like the same data, and a value that a fix deleted must be noticed.
                 tests:
-                  - DataSnapshot_IsEquivalentTo_DuplicateKeyRemoved_EquivalentOnlyWithDuplicateKeysRelaxation
-                  - DataSnapshot_IsEquivalentTo_DuplicateKeyKeepingFirstValue_ReturnsFalse
-                  - DataSnapshot_IsEquivalentTo_NestedDuplicateKey_IsCollapsedWithDuplicateKeysRelaxation
-
-              - id: YamlLint-DataSnapshot-DuplicateKeysKeepOrder
-                title: >-
-                  The DataSnapshot shall treat a change of the order of the keys of a mapping as different data when
-                  only the duplicate keys relaxation is given, also when an earlier duplicate key is removed at the
-                  same time.
-                justification: |
-                  The duplicate keys relaxation lets a loader-invisible removal through; it must not also allow the
-                  keys to change their order, which only the key order relaxation permits.
-                tests:
-                  - DataSnapshot_IsEquivalentTo_UniqueKeysReorderedWithDuplicateKeysRelaxation_ReturnsFalse
-                  - DataSnapshot_IsEquivalentTo_DuplicateKeyRemovedAndKeysReordered_ReturnsFalseWithDuplicateKeysRelaxation
+                  - DataSnapshot_IsEquivalentTo_DuplicateKeyRemoved_ReturnsFalseWithEveryRelaxation
 
               - id: YamlLint-DataSnapshot-MergeKey
                 title: >-

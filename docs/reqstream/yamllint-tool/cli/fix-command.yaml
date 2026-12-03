@@ -190,6 +190,28 @@ sections:
                   - FixCommand_RunAsync_RefusedFix_WritesNoteToStderrAndKeepsExitCodeOfRemainingProblems
                   - FixCommand_RunAsync_RefusedFixStrict_ExitsTwo
 
+              - id: YamlLintTool-FixCommand-UnsafeFixes
+                title: >-
+                  The FixCommand class shall ask the library for the unsafe fixes only when `--unsafe-fixes` is set,
+                  in a fix run and in a dry run, and shall otherwise leave a file whose problems only an unsafe fix
+                  repairs unchanged.
+                justification: |
+                  The fixes that rewrite a value or sort keys are an explicit choice of the user, and a dry run must
+                  preview exactly what the same run would write.
+                tests:
+                  - FixCommand_RunAsync_UnsafeFixes_AreAppliedOnlyWithTheOption
+                  - FixCommand_RunAsync_UnsafeProblemsWithoutUnsafeFixes_LeavesFileAndReportsHowToFixThem
+
+              - id: YamlLintTool-FixCommand-RepeatedKeys
+                title: >-
+                  The FixCommand class shall leave a repeated key unchanged, with or without `--unsafe-fixes`, report
+                  it as a remaining problem, and exit with the code of the remaining problems.
+                justification: |
+                  A repeated key is reported for a person and never fixed, so the other fixes of the file are made and
+                  the exit code still tells the pipeline that the file has an error.
+                tests:
+                  - FixCommand_RunAsync_RepeatedKey_IsNeverFixedAndExitsOne
+
               - id: YamlLintTool-FixCommand-SyntaxErrors
                 title: >-
                   The FixCommand class shall leave a file with a syntax error unchanged and report the syntax
@@ -267,6 +289,18 @@ sections:
                 tests:
                   - FixCommand_RunAsync_JsonFormatForbiddenBraces_ProblemIsNotFixable
                   - FixCommand_RunAsync_JsonFormatRefusedFix_ListsRefusedFix
+
+              - id: YamlLintTool-FixCommand-JsonRemainingUnsafeFixable
+                title: >-
+                  The FixCommand class shall mark a remaining problem that only an unsafe fix could repair as not
+                  fixable and as fixable with the unsafe fixes, and a remaining repeated key as neither, in the JSON
+                  report, and count the former in the summary.
+                justification: |
+                  A program decides from these fields whether to ask the user for `--unsafe-fixes`, and a repeated key
+                  must not invite it.
+                tests:
+                  - FixCommand_RunAsync_JsonFormatUnsafeProblem_ReportsUnsafeFixable
+                  - FixCommand_RunAsync_RepeatedKey_IsNeverFixedAndExitsOne
 
               - id: YamlLintTool-FixCommand-NoFiles
                 title: >-

@@ -109,11 +109,11 @@ unquoted; a quoted word, a number, or a list is an error (`option
 case-sensitive, and an unknown name is an error. A configuration with a bad
 option is rejected with its position, and nothing is linted.
 
-**Fixable:** partial. `yamllint --fix` keeps the last entry of a repeated key,
-which is the value that loaders keep, and removes the entries before it with
-their comments, so the loaded data does not change. Keys that a loader reads as
-different keys (`1` and `"1"`) and repeated merge keys (`<<`) are not fixed.
-See [[fixing]].
+**Fixable:** no. `yamllint --fix` never changes a repeated key, with or without
+`--unsafe-fixes`: every way to resolve it (delete one entry, merge the values,
+rename a key) changes the data, and only the author knows which value is meant.
+A fix that deleted the earlier entry would lose its value without a word. The
+problem stays reported until you resolve it by hand. See [[fixing]].
 
 A file with a syntax error is checked up to the error. The rule does not see
 text that the YAML scanner could not read; fix the syntax problem first (see
@@ -138,7 +138,7 @@ port: 80
 title: other
 ```
 
-**How to fix.** Run `yamllint --fix` for what the Fixable line above covers. To fix it by hand:
+**How to fix.** `yamllint --fix` does not fix this rule; resolve it by hand:
 
 1. Decide which value is meant, and delete the other entry, or rename it.
 2. For repeated merge keys, merge a list of anchors in one entry

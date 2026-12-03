@@ -51,6 +51,77 @@ public class FixCheckerTests
         new FixChecker(fixer, py ?? new FakePyYamlLoader(), TimeSpan.FromSeconds(30)).CheckAsync("f.yaml", text, Default);
 
     /// <summary>
+    ///     Validates that a problem of a rule that has no fix is expected to remain: it is informational, not a failure.
+    /// </summary>
+    [Fact]
+    public async Task FixChecker_CheckAsync_ReportOnlyRuleProblem_IsNotFixedByDesign()
+    {
+        // Arrange: a repeated key, which no fixer resolves
+        const string text = "---\na: 1\nb: 2\na: 3\n";
+        var fixer = new FakeFixer();
+
+        // Act: check
+        var result = await CheckAsync(text, fixer);
+
+        // Assert: the problem is informational, with its rule, and the run has no failure
+        var finding = Assert.Single(result.Findings);
+        Assert.Multiple(
+            () => Assert.Equal(FindingKind.NotFixedByDesign, finding.Kind),
+            () => Assert.Equal("key-duplicates", finding.Rule),
+            () => Assert.False(finding.Kind.IsFailure()),
+            () => Assert.False(result.Failed));
+    }
+
+    /// <summary>
+    ///     Validates that a problem of an unsafe rule is expected while the unsafe fixes are off, and is a failure
+    ///     when they are on.
+    /// </summary>
+    /// <param name="unsafeFixes">Whether the fixer runs the unsafe fixes.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FixChecker_CheckAsync_UnsafeRuleProblem_IsExpectedOnlyWithoutUnsafeFixes(bool unsafeFixes)
+    {
+        // Arrange: a truthy word that the fake fixer leaves
+        const string text = "---\na: yes\n";
+        var fixer = new FakeFixer { UnsafeFixes = unsafeFixes };
+
+        // Act: check
+        var result = await CheckAsync(text, fixer);
+
+        // Assert: informational without the unsafe fixes, a failure with them
+        var finding = Assert.Single(result.Findings, static f => f.Rule == "truthy");
+        Assert.Equal(unsafeFixes ? FindingKind.NotLintClean : FindingKind.NotFixedByDesign, finding.Kind);
+    }
+
+    /// <summary>
+    ///     Validates that a safe fix is held to the data of YAML 1.2, and an unsafe run is not.
+    /// </summary>
+    /// <param name="unsafeFixes">Whether the fixer runs the unsafe fixes.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task FixChecker_CheckAsync_ValueRewriteKeepingYamlOneOne_IsDataChangedOnlyForSafeFixes(bool unsafeFixes)
+    {
+        // Arrange: a fixer that writes yes as true, which is the same value for PyYAML but not under YAML 1.2
+        var fixer = new FakeFixer
+        {
+            UnsafeFixes = unsafeFixes,
+            Behavior = static text => new FixAttempt(text.Replace("yes", "true", StringComparison.Ordinal))
+        };
+
+        // Act: check
+        var result = await CheckAsync("---\na: yes\n", fixer);
+
+        // Assert: the safe run reports the YAML 1.2 change; the PyYAML check and the YAML 1.1 model never do
+        var changes = result.Findings.Where(static f => f.Kind == FindingKind.DataChanged).ToList();
+        Assert.Multiple(
+            () => Assert.Equal(unsafeFixes ? 0 : 1, changes.Count),
+            () => Assert.All(changes, static f => Assert.Contains("YAML 1.2", f.Detail, StringComparison.Ordinal)),
+            () => Assert.DoesNotContain(result.Findings, static f => f.Kind == FindingKind.PyYamlDataChanged));
+    }
+
+    /// <summary>
     ///     Validates that a correct fix has no findings.
     /// </summary>
     [Fact]

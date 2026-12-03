@@ -153,6 +153,20 @@ public static class RuleCatalog
               ?? RuleFixability.None;
 
     /// <summary>
+    ///     Gets whether the fixes of a rule are applied by default or only when unsafe fixes are enabled.
+    /// </summary>
+    /// <param name="ruleId">The rule name; compared case-sensitively.</param>
+    /// <returns>
+    ///     <see cref="FixSafety.Unsafe"/> for a rule whose fixes change how a value is written or the order of keys;
+    ///     <see cref="FixSafety.Safe"/> for every other name, including a rule without a fix and <see langword="null"/>.
+    /// </returns>
+    public static FixSafety GetFixSafety(string ruleId) =>
+        ruleId is null
+            ? FixSafety.Safe
+            : ImplementedDescriptors.FirstOrDefault(d => string.Equals(d.Id, ruleId, StringComparison.Ordinal))?.Safety
+              ?? FixSafety.Safe;
+
+    /// <summary>
     ///     Creates a rule from its name and explicitly set options.
     /// </summary>
     /// <param name="id">The rule name. Must be a name in <see cref="RuleIds"/>.</param>

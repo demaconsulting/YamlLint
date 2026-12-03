@@ -91,7 +91,7 @@ internal sealed class OctalValuesRule : IFixableRule
         var forbidImplicit = reader.ReadBoolean("forbid-implicit-octal", true);
         var forbidExplicit = reader.ReadBoolean("forbid-explicit-octal", true);
         return RuleCreation.FromReader(reader, () => new OctalValuesRule(forbidImplicit, forbidExplicit));
-    }, RuleFixability.Partial);
+    }, RuleFixability.Partial, FixSafety.Unsafe);
 
     /// <inheritdoc/>
     public string Id => "octal-values";
@@ -100,7 +100,10 @@ internal sealed class OctalValuesRule : IFixableRule
     public FixPhase Phase => FixPhase.Content;
 
     /// <inheritdoc/>
-    public DataRelaxation Relaxation => DataRelaxation.None;
+    public DataRelaxation Relaxation => DataRelaxation.Yaml12Values;
+
+    /// <inheritdoc/>
+    public FixSafety Safety => FixSafety.Unsafe;
 
     /// <inheritdoc/>
     public IEnumerable<RuleFix> Analyze(SourceDocument document, FixContext context)

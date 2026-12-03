@@ -46,6 +46,13 @@ internal interface IYamlFixAdapter
     string Name { get; }
 
     /// <summary>
+    ///     Gets a value indicating whether the fixer also runs the unsafe fixes, which may change how a value is
+    ///     written (the YAML 1.2 reading) or the order of keys: fix-check then skips the YAML 1.2 data check and
+    ///     expects no problem of a rule that has no fix to be gone.
+    /// </summary>
+    bool UnsafeFixes => false;
+
+    /// <summary>
     ///     Determines whether the fixer can be called.
     /// </summary>
     /// <param name="reason">Receives why it cannot be called, or the empty string.</param>
@@ -68,7 +75,7 @@ internal interface IYamlFixAdapter
 /// <remarks>
 ///     <para>
 ///         This is the single place that calls the fix engine: <see cref="Fix"/> calls
-///         <c>YamlFixer.FixText(text, displayPath, settings)</c> and maps the <c>FixedFile</c> into a
+///         <c>YamlFixer.FixText(text, displayPath, settings, options)</c> and maps the <c>FixedFile</c> into a
 ///         <see cref="FixAttempt"/>. If the API of the fixer changes, only the body of <see cref="Fix"/> changes;
 ///         nothing else in the verifier depends on the fixer.
 ///     </para>
@@ -82,8 +89,17 @@ internal interface IYamlFixAdapter
 /// </remarks>
 internal sealed class YamlFixerAdapter : IYamlFixAdapter
 {
+    /// <summary>
+    ///     Initializes a new instance of the <see cref="YamlFixerAdapter"/> class.
+    /// </summary>
+    /// <param name="unsafeFixes">Whether the unsafe fixes of the library are enabled.</param>
+    public YamlFixerAdapter(bool unsafeFixes = false) => UnsafeFixes = unsafeFixes;
+
     /// <inheritdoc />
-    public string Name => "YamlFixer (library)";
+    public string Name => UnsafeFixes ? "YamlFixer (library, with unsafe fixes)" : "YamlFixer (library)";
+
+    /// <inheritdoc />
+    public bool UnsafeFixes { get; }
 
     /// <inheritdoc />
     public bool IsAvailable(out string reason)
@@ -98,7 +114,7 @@ internal sealed class YamlFixerAdapter : IYamlFixAdapter
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(displayPath);
         ArgumentNullException.ThrowIfNull(settings);
-        var fixedFile = YamlFixer.FixText(text, displayPath, settings);
+        var fixedFile = YamlFixer.FixText(text, displayPath, settings, new FixOptions { UnsafeFixes = UnsafeFixes });
         return new FixAttempt(fixedFile.FixedText);
     }
 }

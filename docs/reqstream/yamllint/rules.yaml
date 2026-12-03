@@ -716,8 +716,8 @@ sections:
               The Rules subsystem shall give the rules that compare keys the mappings of a document, in block and flow
               style, with the keys of their entries and the extent of each entry.
             justification: |
-              The rules for repeated and unordered keys compare the keys of one mapping, and a later fix moves or
-              removes exactly one entry with its value, so the extent of each entry must be exact.
+              The rules for repeated and unordered keys compare the keys of one mapping, and a later fix moves
+              exactly one entry with its value, so the extent of each entry must be exact.
             children:
               - YamlLint-MappingKeyReader-Mappings
               - YamlLint-MappingKeyReader-EntrySpan
@@ -767,8 +767,6 @@ sections:
               - YamlLint-KeyDuplicatesRule-NotCompared
               - YamlLint-KeyDuplicatesRule-MergeKeys
               - YamlLint-KeyDuplicatesRule-MergeKeysForbidden
-              - YamlLint-KeyDuplicatesRule-Duplicates
-              - YamlLint-KeyDuplicatesRule-DuplicatesArguments
               - YamlLint-KeyDuplicatesRule-LineEndings
               - YamlLint-KeyDuplicatesRule-Documents
               - YamlLint-KeyDuplicatesRule-NullDocument
@@ -1171,7 +1169,6 @@ sections:
               - YamlLint-FixableRule-EditValues
               - YamlLint-FixableRule-EditConflicts
               - YamlLint-FixableRule-PhaseOrder
-              - YamlLint-FixableRule-RelaxationFlags
               - YamlLint-FixableRule-ContextDefault
               - YamlLint-FixableRule-ContextTerminator
               - YamlLint-FixableRule-ContextLineLength
@@ -1187,6 +1184,7 @@ sections:
               - YamlLint-ScalarResolver-TypedSpellings
               - YamlLint-ScalarResolver-SameValue
               - YamlLint-ScalarResolver-Text
+              - YamlLint-ScalarResolver-Yaml12Reading
               - YamlLint-ScalarResolver-NullArguments
               - YamlLint-TokenSpacing-EvaluateNoFinding
               - YamlLint-TokenSpacing-EvaluateEdit
@@ -1212,7 +1210,6 @@ sections:
               - YamlLint-OctalValuesRule-FixNullArguments
               - YamlLint-FloatValuesRule-FixNullArguments
               - YamlLint-EmptyValuesRule-FixNullArguments
-              - YamlLint-KeyDuplicatesRule-FixNullArguments
               - YamlLint-KeyOrderingRule-FixNullArguments
               - YamlLint-QuotedStringsRule-FixNullArguments
               - YamlLint-AnchorsRule-FixNullArguments
@@ -1251,12 +1248,30 @@ sections:
               - YamlLint-OctalValuesRule-FixFixability
               - YamlLint-FloatValuesRule-FixFixability
               - YamlLint-EmptyValuesRule-FixFixability
-              - YamlLint-KeyDuplicatesRule-FixRelaxation
+              - YamlLint-KeyDuplicatesRule-FixabilityNone
+              - YamlLint-RuleCatalog-FixabilityReportOnly
               - YamlLint-KeyOrderingRule-FixRelaxation
               - YamlLint-QuotedStringsRule-FixFixability
               - YamlLint-AnchorsRule-FixFixability
             tests:
               - RulesSubsystem_ImplementedRules_FixabilityMatchesTheContract
+
+          - id: YamlLint-Rules-FixSafetyStated
+            title: >-
+              The Rules subsystem shall state for each rule that can fix whether its fixes are safe, which change only
+              the formatting, or unsafe, which rewrite how a value is written or the order of keys, with unsafe for
+              exactly the rules truthy, octal-values, float-values, and key-ordering, and shall let a rule with unsafe
+              fixes declare the differences in the data that its fixes make, and no other rule.
+            justification: |
+              A fix run changes only the formatting by default, and the rewrite of values and of the order of keys is
+              an opt-in of the user, so the fixing engine and the help of a rule need to know which fixes are which.
+            children:
+              - YamlLint-FixableRule-SafetyValues
+              - YamlLint-FixableRule-RelaxationFlags
+              - YamlLint-RuleCatalog-FixSafety
+              - YamlLint-RuleCatalog-FixSafetyContract
+            tests:
+              - RulesSubsystem_UnsafeRules_AreFixedOnlyWithUnsafeFixes
 
           - id: YamlLint-Rules-FixLineRules
             title: >-
@@ -1447,12 +1462,13 @@ sections:
 
           - id: YamlLint-Rules-FixValues
             title: >-
-              The Rules subsystem shall fix the truthy words, the octal and floating-point numbers, and the empty values
-              that its rules report by writing their canonical spelling, with the value that the file loads to under
+              The Rules subsystem shall fix the truthy words and the octal and floating-point numbers that its rules
+              report, as unsafe fixes, by writing their canonical spelling, with the value that the file loads to under
               YAML 1.1 unchanged, and shall leave the findings that have no such spelling as problems.
             justification: |
-              These are the value problems that yamllint reports on real files, and a spelling that changes the loaded
-              value would be worse than the problem.
+              These are the value problems that yamllint reports on real files. The spelling that a fix writes may be
+              read differently by a YAML 1.2 loader, for example yes is text there, so a person has to ask for the fix,
+              and a spelling that changes the YAML 1.1 value would be worse than the problem.
             children:
               - YamlLint-TruthyRule-FixWords
               - YamlLint-TruthyRule-FixOptions
@@ -1461,6 +1477,19 @@ sections:
               - YamlLint-OctalValuesRule-FixYaml12
               - YamlLint-FloatValuesRule-FixNumbers
               - YamlLint-FloatValuesRule-FixNoSafeSpelling
+            tests:
+              - RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData
+              - RulesSubsystem_UnsafeRules_AreFixedOnlyWithUnsafeFixes
+
+          - id: YamlLint-Rules-FixEmptyValues
+            title: >-
+              The Rules subsystem shall fix the empty values that its rule reports by writing null, which is the value
+              that the file loads to under YAML 1.1 and YAML 1.2 already, and shall leave the findings that have no
+              such spelling as problems.
+            justification: |
+              Empty values are a formatting problem that yamllint reports on real files, and writing null keeps the
+              data, so the fix is applied by default.
+            children:
               - YamlLint-EmptyValuesRule-FixNull
               - YamlLint-EmptyValuesRule-FixOptions
               - YamlLint-EmptyValuesRule-FixFlowKeyColon
@@ -1470,16 +1499,13 @@ sections:
 
           - id: YamlLint-Rules-FixKeys
             title: >-
-              The Rules subsystem shall fix a repeated key by keeping the last entry, as a loader does, and shall fix
-              keys that are out of order by sorting the entries of their mapping with their comments, each as the one
-              difference in the data that its rule declares.
+              The Rules subsystem shall fix keys that are out of order, as an unsafe fix, by sorting the entries of
+              their mapping with their comments, as the one difference in the data that its rule declares.
             justification: |
-              Repeated and unordered keys are the structural problems that a person otherwise fixes by hand, and moving
-              or removing an entry must not lose a comment or break the layout.
+              Unordered keys are a structural problem that a person otherwise fixes by hand, and moving an entry must
+              not lose a comment or break the layout. A person may have chosen the order on purpose, so the fix is
+              applied only when asked for.
             children:
-              - YamlLint-KeyDuplicatesRule-FixRemoveEarlier
-              - YamlLint-KeyDuplicatesRule-FixNoSafeFix
-              - YamlLint-KeyDuplicatesRule-FixAnchorUsed
               - YamlLint-KeyOrderingRule-FixSort
               - YamlLint-KeyOrderingRule-FixIgnoredKeys
               - YamlLint-KeyOrderingRule-FixAliasOrder
@@ -1492,17 +1518,27 @@ sections:
               - YamlLint-MappingEntryLayout-ReorderBlock
               - YamlLint-MappingEntryLayout-ReorderMinimal
               - YamlLint-MappingEntryLayout-ReorderFlow
-              - YamlLint-MappingEntryLayout-RemoveBlock
-              - YamlLint-MappingEntryLayout-RemoveFlow
-              - YamlLint-MappingEntryLayout-RemoveLast
             tests:
               - RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData
+              - RulesSubsystem_UnsafeRules_AreFixedOnlyWithUnsafeFixes
+
+          - id: YamlLint-Rules-FixRepeatedKeys
+            title: >-
+              The Rules subsystem shall report a repeated key for a person and give no fix for it, with or without the
+              unsafe fixes.
+            justification: |
+              Every way to resolve a repeated key changes the data in a way that only the author can choose, and a fix
+              that deleted an entry would silently lose its value.
+            children:
+              - YamlLint-KeyDuplicatesRule-FixNever
+            tests:
+              - RulesSubsystem_ImplementedRules_FixabilityMatchesTheContract
 
           - id: YamlLint-Rules-FixQuotesAndAnchors
             title: >-
               The Rules subsystem shall fix the quoting of strings by adding, changing, or removing quotes with the
-              value unchanged, and shall fix duplicated and unused anchors by renaming and removing them, leaving the
-              problems that have no safe spelling.
+              value unchanged under YAML 1.1 and YAML 1.2, and shall fix duplicated and unused anchors by renaming and
+              removing them, leaving the problems that have no safe spelling.
             justification: |
               Quotes and anchors are written by hand and checked by yamllint, and the fix must keep every string and
               every alias as it was.

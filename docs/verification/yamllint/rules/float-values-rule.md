@@ -19,7 +19,7 @@ N/A - standard test environment.
 - All unit tests pass with zero failures.
 - The fix writes a decimal with a leading zero and a number without an exponent only where YAML 1.1 loads the same
   value, and leaves the other numbers, the not-a-number values, and the infinite values as problems that are not
-  fixable.
+  fixable. The fix is unsafe: it is applied only with the unsafe fixes.
 - Each of the four options reports its own form, with its message, at the first character of the number, and only when
   it is on; with every option at its default nothing is reported.
 - The spellings that each option accepts and rejects follow yamllint: the three spellings of the not-a-number value
@@ -158,6 +158,7 @@ YAML 1.1 reads as text, have no fix and stay reported as problems that are not f
 finding without a safe spelling has none. This scenario is tested by
 `FloatValuesRule_Analyze_Findings_ShareOneEditOrHaveNone`.
 
-**FloatValuesRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation**: The rule is partially fixable, in the
-content phase, without a relaxation, and null arguments are rejected. This scenario is tested by
-`FloatValuesRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation`.
+**FloatValuesRule_Analyze_Contract_PartialFixabilityUnsafeContentPhaseAndYaml12ValuesRelaxation**: The rule is partially
+fixable, with unsafe fixes, in the content phase, with the YAML 1.2 values relaxation, and null arguments are rejected.
+This scenario is tested by
+`FloatValuesRule_Analyze_Contract_PartialFixabilityUnsafeContentPhaseAndYaml12ValuesRelaxation`.

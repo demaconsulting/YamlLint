@@ -628,8 +628,9 @@ public class FixingSubsystemTests
     }
 
     /// <summary>
-    ///     Validates that a rule that declares a relaxation may put the keys in order or remove an earlier duplicate key, that
-    ///     a rule that does not is refused, and that a change of a value is refused whatever the rule declares.
+    ///     Validates that an unsafe rule that declares a relaxation may put the keys in order or rewrite a value
+    ///     while keeping the YAML 1.1 value, that a rule that does not is refused, that no rule may remove an
+    ///     entry, and that a change of a value is refused whatever the rule declares.
     /// </summary>
     [Fact]
     public void FixingSubsystem_RuleRelaxations_AllowOnlyWhatTheRuleDeclares()
@@ -646,24 +647,27 @@ public class FixingSubsystemTests
                     relaxation,
                     (document, _) => document.Text == text
                         ? [RuleFix.Of(new RuleFinding(1, 1, "rewrite"), TextEdit.Replace(0, text.Length, replacement))]
-                        : []))],
-                FixOptions.Default,
+                        : [],
+                    relaxation == DataRelaxation.None ? FixSafety.Safe : FixSafety.Unsafe))],
+                new FixOptions { UnsafeFixes = true },
                 CancellationToken.None);
 
-        // Act: reorder keys, remove an earlier duplicate key, remove a later duplicate key, and change a value
+        // Act: reorder keys, rewrite a value, remove duplicate keys, and change a value
         var reordered = Fix("b: 2\na: 1\n", "a: 1\nb: 2\n", DataRelaxation.KeyOrder);
         var notDeclared = Fix("b: 2\na: 1\n", "a: 1\nb: 2\n", DataRelaxation.None);
-        var deduplicated = Fix("a: 1\na: 2\n", "a: 2\n", DataRelaxation.DuplicateKeys);
-        var firstKept = Fix("a: 1\na: 2\n", "a: 1\n", DataRelaxation.DuplicateKeys | DataRelaxation.KeyOrder);
-        var changed = Fix("a: 1\n", "a: 2\n", DataRelaxation.DuplicateKeys | DataRelaxation.KeyOrder);
+        var rewritten = Fix("a: yes\n", "a: true\n", DataRelaxation.Yaml12Values);
+        var firstRemoved = Fix("a: 1\na: 2\n", "a: 2\n", DataRelaxation.Yaml12Values | DataRelaxation.KeyOrder);
+        var lastRemoved = Fix("a: 1\na: 2\n", "a: 1\n", DataRelaxation.Yaml12Values | DataRelaxation.KeyOrder);
+        var changed = Fix("a: 1\n", "a: 2\n", DataRelaxation.Yaml12Values | DataRelaxation.KeyOrder);
 
         // Assert: only the declared differences are accepted
         Assert.Multiple(
             () => Assert.Equal("a: 1\nb: 2\n", reordered.Text),
             () => Assert.Equal("b: 2\na: 1\n", notDeclared.Text),
             () => Assert.Single(notDeclared.Refused),
-            () => Assert.Equal("a: 2\n", deduplicated.Text),
-            () => Assert.Equal("a: 1\na: 2\n", firstKept.Text),
+            () => Assert.Equal("a: true\n", rewritten.Text),
+            () => Assert.Equal("a: 1\na: 2\n", firstRemoved.Text),
+            () => Assert.Equal("a: 1\na: 2\n", lastRemoved.Text),
             () => Assert.Equal("a: 1\n", changed.Text),
             () => Assert.Single(changed.Refused));
     }

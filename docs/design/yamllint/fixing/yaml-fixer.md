@@ -17,6 +17,8 @@ holds the public types of the result, the request, and the options.
   directory), the `Options` (default `FixOptions.Default`), and `WriteChanges` (default true; false is a dry run).
 - `FixOptions` (public sealed record): `MaxPasses`, from 1 to 1000, default 10 (`DefaultMaxPasses` and
   `LargestMaxPasses` are public constants); the setter throws `ArgumentOutOfRangeException` outside the range.
+  `UnsafeFixes` (default `false`) enables the fixes of the rules `truthy`, `octal-values`, `float-values`, and
+  `key-ordering`, which rewrite how a value is written or the order of keys; a plain run changes formatting only.
 - `FixedFile` (public sealed class): `DisplayPath`, `OriginalText`, `FixedText`, `IsChanged` (computed from the texts),
   `WasWritten`, `PassCount`, `ReachedPassLimit`, and the read-only copies `AppliedFixes`, `RefusedFixes`, and
   `RemainingProblems`. Its constructor rejects null values, null list elements, and a negative pass count.
@@ -34,7 +36,9 @@ The invariants are those of the constructors; the types have no mutable state.
 
 - *Returns*: a `FixedFile` that is never written (`WasWritten` is false).
 - *Preconditions*: `text`, `displayPath`, and `settings` are not `null`; `options` null means the defaults.
-- *Postconditions*: the data that the text loads to is unchanged; a text that does not parse, and a text whose first
+- *Postconditions*: the data that the text loads to is unchanged under YAML 1.1 and YAML 1.2 (with the unsafe fixes
+  enabled, except for the difference that the rule of an unsafe fix declares); a text that does not parse, and a text
+  whose first
   line is `# yamllint disable-file`, comes back unchanged.
 
 Algorithm: configure the rules from the settings (`DocumentLinter.Configure`, which rejects invalid options with one

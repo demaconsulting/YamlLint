@@ -23,7 +23,9 @@ N/A - standard test environment.
   for every combination of insertions and replacements, including touching ranges.
 - The context has a line feed for a document without a line break, and otherwise the terminator of the first line that
   has one; a lone carriage return is not a terminator.
-- The phases order as content, layout, wrapping; the relaxations combine as flags; none is the default fixability.
+- The phases order as content, layout, wrapping; the relaxations (key order and YAML 1.2 values) combine as flags; none
+  is the default fixability. The safety of the fixes of a rule is stated by the descriptor and verified in
+  *RuleCatalog*.
 
 #### Test Scenarios
 
@@ -48,7 +50,8 @@ any text, and an edit with itself. Tested by `TextEdit_ConflictsWith_TruthTable_
 `TextEdit_ConflictsWith_TwoInsertionsAtOneOffset_ConflictsWhateverTheTexts`, and
 `TextEdit_ConflictsWith_SameEdit_Conflicts`.
 
-**Enumerations**: The phases sort as content, layout, wrapping; the relaxations are distinct flags that combine; none is
+**Enumerations**: The phases sort as content, layout, wrapping; the relaxations (key order and YAML 1.2 values) are
+distinct flags that combine; none is
 the default fixability and partial lies between none and full. Tested by
 `FixPhase_Order_ContentBeforeLayoutBeforeWrapping`, `DataRelaxation_Flags_AreDistinctAndCombine`, and
 `RuleFixability_Values_DefaultIsNoneAndCoverageGrows`.

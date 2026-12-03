@@ -73,7 +73,7 @@ internal sealed class KeyOrderingRule : IFixableRule
         var reader = new OptionReader(options, "ignored-keys");
         var ignored = reader.ReadPatterns("ignored-keys");
         return RuleCreation.FromReader(reader, () => new KeyOrderingRule(ignored));
-    }, RuleFixability.Partial);
+    }, RuleFixability.Partial, FixSafety.Unsafe);
 
     /// <inheritdoc/>
     public string Id => "key-ordering";
@@ -83,6 +83,9 @@ internal sealed class KeyOrderingRule : IFixableRule
 
     /// <inheritdoc/>
     public DataRelaxation Relaxation => DataRelaxation.KeyOrder;
+
+    /// <inheritdoc/>
+    public FixSafety Safety => FixSafety.Unsafe;
 
     /// <summary>
     ///     Compares two keys by Unicode code point.

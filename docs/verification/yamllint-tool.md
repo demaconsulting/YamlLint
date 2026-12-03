@@ -42,10 +42,12 @@ results on all supported platforms. Temporary files and directories are created 
 - A fix run rewrites the files that have fixable problems and only those, reports the changed files and the total,
   reports the problems that remain with the exit code of a lint run, never changes a file with a syntax error,
   reports a refused fix without changing the exit code, and, with `--dry-run`, writes nothing, shows the diff,
-  and exits with at least 1 when a file would change. The JSON report states `fixable` for each problem and has
+  and exits with at least 1 when a file would change. A plain `--fix` changes formatting only: the fixes that rewrite a
+  value or sort keys need `--unsafe-fixes`, and a repeated key is never fixed. The JSON report states `fixable` and
+  `unsafeFixable` for each problem and has
   the `fix` object for a fix run. A canceled fix run exits with code 1.
-- The usage text lists the fix options, the `fixing` help topic explains them, and the card of each rule states
-  whether `--fix` fixes it.
+- The usage text lists the fix options, the `fixing` help topic explains them and `--unsafe-fixes`, and the card of each
+  rule states whether `--fix` fixes it, only `--fix --unsafe-fixes` does, or no fix exists.
 - On each supported platform and runtime, the six self-validation tests (version display, help
   display, lint detects problems, lint accepts a clean file, lint honors a configuration, fix repairs problems)
   pass; this is
@@ -293,6 +295,21 @@ the fixed text, the exit code is 0, and a lint of the file afterwards prints not
 has `would fix`, the diff, and `Would fix 1 problem in 1 file.`, the file is unchanged, and the exit code is 1. This
 scenario is tested by `YamlLintTool_FixDryRun_FileWithProblems_ShowsDiffAndLeavesFile`.
 
+**YamlLintTool_FixUnsafeFixes_UnsafeProblems_AreFixedOnlyWithTheOption**: In a temporary directory, `--fix` is run as a
+process on a file with a truthy word and keys out of order, with `key-ordering` enabled; the file is unchanged, the
+exit code is 1, and the output says `2 problems can also be fixed with --unsafe-fixes`. With `--fix --unsafe-fixes`
+the file holds `true` and the sorted keys and the exit code is 0. This scenario is tested by
+`YamlLintTool_FixUnsafeFixes_UnsafeProblems_AreFixedOnlyWithTheOption`.
+
+**YamlLintTool_UnsafeFixes_WithoutFix_ReportsErrorAndExitsOne**: `--unsafe-fixes` without `--fix` is run as a process;
+it prints an error that names both options and exits with code 1. This scenario is tested by
+`YamlLintTool_UnsafeFixes_WithoutFix_ReportsErrorAndExitsOne`.
+
+**YamlLintTool_Fix_RepeatedKey_IsLeftAndReportedAndExitsOne**: `--fix`, with and without `--unsafe-fixes`, is run as a
+process on the file of issue 19, which repeats the key `tools`; the file is unchanged, the output reports
+`key-duplicates`, and the exit code is 1. This scenario is tested by
+`YamlLintTool_Fix_RepeatedKey_IsLeftAndReportedAndExitsOne`.
+
 **YamlLintTool_Fix_RemainingError_ReportsItAndExitsOne**: `--fix` is run as a process on a file whose only problem is
 a key too long to wrap; the problem is reported, nothing is fixed, and the exit code is 1. This scenario is tested by
 `YamlLintTool_Fix_RemainingError_ReportsItAndExitsOne`.
@@ -332,6 +349,11 @@ cancellation is reported, the exit code is 1, and the file is unchanged. This sc
 `--fix` and `--dry-run` and the commands of its three child topics, and `help fixing/json` prints the child card with
 exit code 0. This scenario is tested by `YamlLintTool_HelpTopics_FixingTopic_ExplainsFixAndLeadsToChildTopics`.
 
-**YamlLintTool_RuleHelp_RuleCard_StatesFixability**: `help new-lines`, `help line-length`, and `help syntax` print the
-line `Fixable:` with `yes`, `partial`, and `no`. This scenario is tested by
+**YamlLintTool_RuleHelp_RuleCard_StatesFixability**: `help new-lines`, `help line-length`, `help truthy`,
+`help octal-values`, `help float-values`, `help key-ordering`, `help key-duplicates`, and `help syntax` print the line
+`Fixable:` with `yes`, `partial`, `unsafe` (four times), and `no` (twice). This scenario is tested by
 `YamlLintTool_RuleHelp_RuleCard_StatesFixability`.
+
+The options `--unsafe-fixes` and the rules with unsafe fixes and without a fix are verified at the subsystem and unit
+level in *Cli*, *Context*, *FixCommand*, and *HelpCommand*; the system tests above do not run `--unsafe-fixes` as a
+process.

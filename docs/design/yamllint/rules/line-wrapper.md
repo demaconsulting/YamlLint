@@ -43,8 +43,9 @@ strategies is fixed:
    not fit behind its key may move to the next line, indented, with its tag and anchor. A space after a backslash in a
    double-quoted scalar is part of the value and is not a place to break.
 6. When the breaks do not make every piece fit, or no break is possible, and the rule does not accept the long word, the
-   value is rewritten by `QuotedScalarWriter`; a plain scalar that does not load as a string is never rewritten, because
-   quoting it would change its type (`ScalarResolver` decides).
+   value is rewritten by `QuotedScalarWriter`; a plain scalar that does not load as a string under YAML 1.1 and under
+   YAML 1.2 is never rewritten, because quoting it would change its type under one schema (`ScalarResolver` decides,
+   with `Canonical` and `CanonicalYaml12`).
 
 7. A key that is too long, a single-line scalar that starts its line in a block mapping and is followed by its colon,
    is rewritten as an explicit key: a question mark, the key as a double-quoted scalar written by
@@ -116,7 +117,7 @@ the loaded data. The units perform no I/O.
 - **SourceDocument**, **TokenStream**, **SourceToken**, **SourceComment**, **SourceLine** (rules subsystem) — the views
   of the document.
 - **FixableRule** — `TextEdit`.
-- **ScalarResolver** — whether a plain scalar is text.
+- **ScalarResolver** — whether a plain scalar is text under YAML 1.1 and under YAML 1.2.
 - **YamlDotNet** (OTS) — the parser events that give the value of a scalar for the rewrite.
 
 #### Callers

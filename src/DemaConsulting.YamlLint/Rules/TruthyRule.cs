@@ -112,7 +112,7 @@ internal sealed class TruthyRule : IFixableRule
         var allowed = reader.ReadChoiceList("allowed-values", ["true", "false"], Words11);
         var checkKeys = reader.ReadBoolean("check-keys", true);
         return RuleCreation.FromReader(reader, () => new TruthyRule(allowed, checkKeys));
-    }, RuleFixability.Full);
+    }, RuleFixability.Full, FixSafety.Unsafe);
 
     /// <inheritdoc/>
     public string Id => "truthy";
@@ -121,7 +121,10 @@ internal sealed class TruthyRule : IFixableRule
     public FixPhase Phase => FixPhase.Content;
 
     /// <inheritdoc/>
-    public DataRelaxation Relaxation => DataRelaxation.None;
+    public DataRelaxation Relaxation => DataRelaxation.Yaml12Values;
+
+    /// <inheritdoc/>
+    public FixSafety Safety => FixSafety.Unsafe;
 
     /// <inheritdoc/>
     public IEnumerable<RuleFix> Analyze(SourceDocument document, FixContext context)

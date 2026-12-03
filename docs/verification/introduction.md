@@ -63,7 +63,7 @@ This document covers the verification design for the following software items:
     - **FloatValuesRule** — the float-values rule
     - **EmptyValuesRule** — the empty-values rule
     - **MappingKeyReader** — the shared reading of the mappings and keys of a document
-    - **MappingEntryLayout** — the text that each entry of a mapping occupies, and the edits that remove or reorder
+    - **MappingEntryLayout** — the text that each entry of a mapping occupies, and the edits that reorder
       entries
     - **KeyDuplicatesRule** — the key-duplicates rule
     - **KeyOrderingRule** — the key-ordering rule
@@ -128,9 +128,13 @@ not part of the system, the package, or the review structure. It has two modes:
   parsers recover differently; a file that only one side calls invalid is a failure. Crashes and timeouts are
   failures. Known intended differences are listed with their reasons in `tools/YamlLint.Verify/suppressions.json`.
 - **fix-check** fixes every file in memory (nothing is ever written to an input) and checks that the loaded data is
-  unchanged, once in the YamlDotNet event model with YAML 1.1 scalar resolution and once by loading both texts with
-  Python PyYAML; that the words of the comments are unchanged; that a second fix changes nothing; and that the fixed
-  text lints clean. Invalid YAML is only checked for crashes. The fixer is reached through one adapter,
+  unchanged, in the YamlDotNet event model with YAML 1.1 scalar resolution, in the same model with the YAML 1.2 core
+  schema, and by loading both texts with Python PyYAML; that the words of the comments are unchanged; that a second fix
+  changes nothing; and that the fixed text lints clean. With `--unsafe-fixes` the unsafe fixes also run, and the data is
+  compared under YAML 1.1 (and PyYAML) only, because those fixes change the YAML 1.2 reading on purpose. The problems
+  that remain by design, those of the report-only rule `key-duplicates` and those of the unsafe rules while the unsafe
+  fixes are off, are reported as the informational finding `not-fixed-by-design` and are not a failure. Invalid YAML is
+  only checked for crashes. The fixer is reached through one adapter,
   `YamlFixerAdapter`, which is the single place to update when the fix engine changes.
 
 The corpus is fetched by `tools/YamlLint.Verify/fetch-corpus.ps1` from the manifest `corpus-sources.json` into the

@@ -19,8 +19,9 @@ rule.
 - the descriptors of the implemented rules, as a fixed array (one entry per rule unit), and the
   ordinal-ordered list of their identifiers, exposed the same way;
 - `RuleDescriptor` (internal record): the rule identifier, a factory
-  `Func<IReadOnlyDictionary<string, OptionValue>, RuleCreation>`, and the `RuleFixability` of the rule (none by
-  default); a rule that implements `IFixableRule` states partial or full;
+  `Func<IReadOnlyDictionary<string, OptionValue>, RuleCreation>`, the `RuleFixability` of the rule (none by
+  default; a rule that implements `IFixableRule` states partial or full), and the `FixSafety` of its fixes (safe by
+  default; the rules `truthy`, `octal-values`, `float-values`, and `key-ordering` state unsafe);
 - `RuleCreation` (internal immutable class): the created `ILintRule` (or `null`) and the list of option problems;
   it has three outcomes, built through `Success`, `Failure`, and `NotImplemented`, plus `FromReader`, which
   turns an `OptionReader` and a rule factory into the right outcome;
@@ -43,7 +44,14 @@ comparison, so names are case-sensitive; `null` is not found.
 partial, or full. It is public, so that the help of a rule and the report of a lint run use the same answer. The value
 is none for a name that is not an exact rule identifier, for `null`, for a rule that is known but not implemented, and
 for the pseudo rule `syntax`. A test checks that the descriptors state a fixability other than none exactly for the
-rules that implement `IFixableRule`.
+rules that implement `IFixableRule`, and that exactly one implemented rule, `key-duplicates`, has none: 9 rules are
+fixable fully, 13 partially, and 1 is report-only.
+
+**GetFixSafety(ruleId)**: Returns the `FixSafety` that the descriptor of an implemented rule states. It is public, so
+that the help of a rule and the report of a lint run use the same answer. The value is `Unsafe` for `truthy`,
+`octal-values`, `float-values`, and `key-ordering`, and `Safe` for every other name, including `null`, a name that is
+not an exact rule identifier, and a rule without a fix. A test checks that the safety of a descriptor is the safety
+of its rule and that a rule with safe fixes declares no data relaxation.
 
 **Create(id, options)**: Creates a rule from its name and the explicitly set options.
 

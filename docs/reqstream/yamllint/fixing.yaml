@@ -52,11 +52,12 @@ sections:
 
           - id: YamlLint-Fixing-KeepsData
             title: >-
-              The Fixing subsystem shall leave the data that the YAML of a file loads to unchanged, under the rules
-              of YAML 1.1 that yamllint loads with.
+              The Fixing subsystem shall leave the data that the YAML of a file loads to unchanged, under the rules of
+              YAML 1.1 that yamllint loads with and under the core schema of YAML 1.2, except for what the rule of an
+              unsafe fix declares.
             justification: |
-              A fix repairs how YAML is written, never what it says; a configuration that means something else
-              after the fix is worse than one with a long line.
+              A fix repairs how YAML is written, never what it says, whichever loader reads the file; a configuration
+              that means something else after the fix is worse than one with a long line.
             children:
               - YamlLint-DataSnapshot-Read
               - YamlLint-DataSnapshot-IgnoresPresentation
@@ -97,20 +98,35 @@ sections:
 
           - id: YamlLint-Fixing-DeliberateRewrites
             title: >-
-              The Fixing subsystem shall accept a fix that changes the order of the keys of a mapping or removes an
-              earlier duplicate key only when its rule declares that difference, and shall still refuse any other
-              change of the data.
+              The Fixing subsystem shall accept a fix that changes the order of the keys of a mapping, or the YAML 1.2
+              reading of a value while keeping its YAML 1.1 value, only when its rule declares that difference, shall
+              never accept the removal of an entry, and shall still refuse any other change of the data.
             justification: |
-              Rules that sort keys or remove duplicate keys rewrite the data in a way that a loader does not notice;
-              the engine must allow exactly that difference for exactly those rules.
+              Rules that sort keys or rewrite the spelling of a value change the data in a way that yamllint does not
+              notice; the engine must allow exactly that difference for exactly those rules, and a repeated key is
+              never fixed.
             children:
               - YamlLint-DocumentFixer-Relaxations
               - YamlLint-DocumentFixer-RelaxationsPerRule
               - YamlLint-DataSnapshot-KeyOrder
+              - YamlLint-DataSnapshot-Yaml12Values
               - YamlLint-DataSnapshot-DuplicateKeys
-              - YamlLint-DataSnapshot-DuplicateKeysKeepOrder
             tests:
               - FixingSubsystem_RuleRelaxations_AllowOnlyWhatTheRuleDeclares
+
+          - id: YamlLint-Fixing-UnsafeFixes
+            title: >-
+              The Fixing subsystem shall apply the fixes of a rule with unsafe fixes only when the options enable the
+              unsafe fixes, which are off by default, and shall allow a data relaxation only to those fixes.
+            justification: |
+              A plain fix run changes formatting only; the rewrite of values and of the order of keys is an explicit
+              opt-in, so that a run that a build repeats never changes what a file means by default.
+            children:
+              - YamlLint-DocumentFixer-UnsafeFixes
+              - YamlLint-DocumentFixer-SafeNoRelaxation
+            tests:
+              - FixingSubsystem_RuleRelaxations_AllowOnlyWhatTheRuleDeclares
+              - RulesSubsystem_UnsafeRules_AreFixedOnlyWithUnsafeFixes
 
           - id: YamlLint-Fixing-AppliedFixes
             title: >-

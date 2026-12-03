@@ -434,19 +434,22 @@ sections:
 
           - id: YamlLint-Linting-FixableFlag
             title: >-
-              The Linting subsystem shall mark each problem as fixable when its rule has a fix for it, and not when
-              it has none, and never for the problem of a syntax error, and shall give the fixing engine the fixes of
-              the reported problems only.
+              The Linting subsystem shall mark each problem as fixable when its rule has a fix for it that a plain fix
+              run applies, as fixable only with the unsafe fixes when only an unsafe fix has it, and as neither when it
+              has none, and never for the problem of a syntax error, and shall give the fixing engine the fixes of the
+              reported problems only.
             justification: |
-              The flag tells the user which problems a fix run repairs, and a fix exists only for a problem that is
-              reported, with the directives, levels, and ignore patterns applied.
+              The flags tell the user which problems a fix run repairs and which only an opt-in repairs, and a fix
+              exists only for a problem that is reported, with the directives, levels, and ignore patterns applied.
             children:
               - YamlLint-DocumentLinter-AnalyzeProblems
               - YamlLint-DocumentLinter-AnalyzeFixable
+              - YamlLint-DocumentLinter-AnalyzeUnsafeFixable
               - YamlLint-DocumentLinter-AnalyzeSyntaxErrors
               - YamlLint-DocumentLinter-AnalyzeSuppression
               - YamlLint-DocumentLinter-AnalyzeNullArguments
               - YamlLint-YamlLinter-ProblemFixable
+              - YamlLint-YamlLinter-ProblemUnsafeFixable
               - YamlLint-YamlLinter-ProblemNotFixable
               - YamlLint-YamlLinter-SyntaxNotFixable
             tests:

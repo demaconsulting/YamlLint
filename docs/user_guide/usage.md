@@ -76,7 +76,8 @@ There are 33 topics: `getting-started`, `command-line`, `configuration`, `direct
 `syntax`, `fixing`, `migration` (for projects that move from Python yamllint and yamlfix), `self-validation`, and one
 for each of the 23 rules, named like the rule. Every rule that appears in a report has a topic with the rule's name: it
 says what the rule checks, lists its options with their defaults, shows a failing and a corrected example, and explains
-how to fix the problem. The `rules` topic lists all 23 yamllint rules and whether `--fix` fixes them, and `syntax`
+how to fix the problem. The `rules` topic lists all 23 yamllint rules and whether `--fix` fixes them (yes, partial,
+unsafe with `--unsafe-fixes`, or no), and `syntax`
 explains the problem that is reported for YAML that cannot be parsed. `--tag rule` lists the rule topics.
 
 Add `--search <words>` to find a topic, `--example <name>` to print one example of a topic, and
@@ -97,8 +98,9 @@ The following command-line options are supported:
 | `-s`, `--strict` | Exit with code 2 when only warnings are found |
 | `--no-warnings` | Do not report warnings |
 | `--list-files` | List the files that would be linted, and exit |
-| `--fix` | Fix the problems that have a fix, and report the others; the exit code follows the remaining problems |
+| `--fix` | Fix formatting problems with a safe fix, never changing a value; the exit code follows what remains |
 | `--dry-run` | With `--fix`: show the changes as a unified diff and write nothing; exit 1 when any file would change |
+| `--unsafe-fixes` | With `--fix`: also run the unsafe fixes (value and key-order rewrites); review the result |
 | `-v`, `--version` | Display version information |
 | `-?`, `-h`, `--help` | Display help message |
 | `--silent` | Suppress console output |
@@ -108,7 +110,8 @@ The following command-line options are supported:
 | `--log <file>` | Write output to log file |
 | `--` | End of options; the arguments that follow are paths |
 
-`--dry-run` needs `--fix`, `--fix` cannot be combined with `--list-files`, and `-c` cannot be combined with `-d`; these
+`--dry-run` and `--unsafe-fixes` need `--fix`, `--fix` cannot be combined with `--list-files`, and `-c` cannot be
+combined with `-d`; these
 are usage errors. `--log` and `--results` create the folder of their file when it does not exist.
 
 ## Silent Mode and Logging
@@ -147,9 +150,13 @@ Select the report format with `-f` (`--format`):
 | `github` | One workflow annotation per problem: `::error file=...,line=...,col=...,title=<rule>::message` |
 | `json` | One JSON document, see below |
 
-The `json` document has a `summary` (`filesChecked`, `errors`, `warnings`, `failures`, `exitCode`, `strict`), the
-`problems` (`file`, `line`, `column`, `level`, `rule`, `message`, `fixable`, and `helpCommand`, the command that
-explains the rule), the `failures` (configuration and file errors), and `help` pointers (`index` and `rules`).
+The `json` document has a `summary` (`filesChecked`, `errors`, `warnings`, `unsafeFixable`, `failures`, `exitCode`,
+`strict`), the
+`problems` (`file`, `line`, `column`, `level`, `rule`, `message`, `fixable`, `unsafeFixable`, and `helpCommand`, the
+command that explains the rule), the `failures` (configuration and file errors), and `help` pointers (`index` and
+`rules`). `fixable` says that a plain `--fix` has a fix for the problem, and `unsafeFixable` that only
+`--fix --unsafe-fixes` has one; the summary counts the latter. The standard format says the same after its summary,
+for example `2 problems can be fixed with --fix --unsafe-fixes (...)`.
 
 The Python yamllint also chooses a colored format on a terminal for `auto`; YamlLint has no colored format, so `auto`
 only chooses between `github` and `standard`. Under GitHub Actions this tool needs only `GITHUB_ACTIONS=true`, which

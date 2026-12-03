@@ -653,17 +653,19 @@ public class KeyOrderingRuleTests
     }
 
     /// <summary>
-    ///     Validates the contract of the rule as a fixable rule: partially fixable, in the layout phase, with the
-    ///     relaxation of the key order.
+    ///     Validates the contract of the rule as a fixable rule: partially fixable, only with the unsafe fixes, in the
+    ///     layout phase, with the relaxation of the key order.
     /// </summary>
     [Fact]
-    public void KeyOrderingRule_Analyze_Contract_PartialFixabilityLayoutPhaseAndKeyOrderRelaxation()
+    public void KeyOrderingRule_Analyze_Contract_PartialFixabilityUnsafeLayoutPhaseAndKeyOrderRelaxation()
     {
         // Arrange: the rule created with the defaults
         var rule = RuleFixing.Create(KeyOrderingRule.Descriptor);
 
         // Act and assert: the catalog and the rule agree, and the arguments are validated
         Assert.Equal(RuleFixability.Partial, RuleCatalog.GetFixability("key-ordering"));
+        Assert.Equal(FixSafety.Unsafe, RuleCatalog.GetFixSafety("key-ordering"));
+        Assert.Equal(FixSafety.Unsafe, rule.Safety);
         Assert.Equal(FixPhase.Layout, rule.Phase);
         Assert.Equal(DataRelaxation.KeyOrder, rule.Relaxation);
         Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!, FixContext.Default)).ParamName);

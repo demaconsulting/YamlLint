@@ -235,12 +235,14 @@ sections:
 
               - id: YamlLint-FloatValuesRule-FixFixability
                 title: >-
-                  The FloatValuesRule shall state its fixability as partial, in the content phase, without a relaxation
-                  of the data.
+                  The FloatValuesRule shall state its fixability as partial, with unsafe fixes, in the content phase,
+                  with the relaxation that allows the YAML 1.2 reading of the data to differ.
                 justification: |
-                  Some of the problems that the rule reports have no fix, and the help of the rule says so.
+                  Some of the problems that the rule reports have no fix, and the help of the rule says so. The fix
+                  rewrites how a number is written, so it is applied only with the unsafe fixes; the YAML 1.1 data stays
+                  the same, but the YAML 1.2 reading may differ.
                 tests:
-                  - FloatValuesRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation
+                  - FloatValuesRule_Analyze_Contract_PartialFixabilityUnsafeContentPhaseAndYaml12ValuesRelaxation
 
               - id: YamlLint-FloatValuesRule-FixNullArguments
                 title: >-
@@ -249,4 +251,4 @@ sections:
                 justification: |
                   A missing value is a programming error of the caller, and it must show at the call.
                 tests:
-                  - FloatValuesRule_Analyze_Contract_PartialFixabilityContentPhaseAndNoRelaxation
+                  - FloatValuesRule_Analyze_Contract_PartialFixabilityUnsafeContentPhaseAndYaml12ValuesRelaxation

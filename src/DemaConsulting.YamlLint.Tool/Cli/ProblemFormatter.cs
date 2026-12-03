@@ -62,7 +62,8 @@ internal static class ProblemFormatter
     /// <remarks>
     ///     A run without problems writes nothing in the text formats and a complete object in the JSON format.
     ///     With <c>--no-warnings</c> the warnings are left out of the report, the summary, and the hints.
-    ///     The JSON report lists, for every problem, whether <c>--fix</c> has a fix for it (<c>fixable</c>).
+    ///     The JSON report lists, for every problem, whether a plain <c>--fix</c> has a fix for it (<c>fixable</c>)
+    ///     and whether only <c>--unsafe-fixes</c> has one (<c>unsafeFixable</c>).
     /// </remarks>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="context"/>, <paramref name="result"/>, or <paramref name="failures"/> is <see langword="null"/>.</exception>
     public static void Write(
@@ -213,6 +214,16 @@ internal static class ProblemFormatter
             $"{Count(problems.Count, "problem")}: {Count(errors, "error")}, {Count(warnings, "warning")} " +
             $"in {Count(groups.Count, "file")}");
 
+        // Tell the reader about the problems that only an unsafe fix could remove
+        var unsafeFixable = problems.Count(problem => problem.UnsafeFixable);
+        if (unsafeFixable > 0)
+        {
+            var command = context.Fix ? "--unsafe-fixes" : "--fix --unsafe-fixes";
+            context.WriteLine(
+                $"{Count(unsafeFixable, "problem")} can {(context.Fix ? "also " : string.Empty)}be fixed with {command} " +
+                "(changes how a value is written or the order of keys; review the result)");
+        }
+
         // Point the reader, who may be an AI agent, at the help of every rule that was reported
         var rules = problems.Select(problem => problem.RuleId).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal);
         context.WriteLine($"Rule help: {string.Join(", ", rules.Select(RuleHelpCommand))}");
@@ -280,6 +291,7 @@ internal static class ProblemFormatter
             writer.WriteNumber("filesChecked", filesChecked);
             writer.WriteNumber("errors", errors);
             writer.WriteNumber("warnings", problems.Count - errors);
+            writer.WriteNumber("unsafeFixable", problems.Count(problem => problem.UnsafeFixable));
             writer.WriteNumber("failures", failures.Count);
             writer.WriteNumber("exitCode", exitCode);
             writer.WriteBoolean("strict", context.Strict);
@@ -322,6 +334,7 @@ internal static class ProblemFormatter
             writer.WriteString("rule", problem.RuleId);
             writer.WriteString("message", problem.Message);
             writer.WriteBoolean("fixable", problem.Fixable);
+            writer.WriteBoolean("unsafeFixable", problem.UnsafeFixable);
             writer.WriteString("helpCommand", RuleHelpCommand(problem.RuleId));
             writer.WriteEndObject();
         }

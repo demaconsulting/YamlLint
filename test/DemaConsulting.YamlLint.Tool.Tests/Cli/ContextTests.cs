@@ -862,6 +862,52 @@ public class ContextTests
     }
 
     /// <summary>
+    ///     Test that the unsafe-fixes flag is parsed together with the fix flag, whatever the order, and is off by default.
+    /// </summary>
+    /// <param name="first">The first argument.</param>
+    /// <param name="second">The second argument.</param>
+    [Theory]
+    [InlineData("--fix", "--unsafe-fixes")]
+    [InlineData("--unsafe-fixes", "--fix")]
+    public void Context_Create_FixAndUnsafeFixesFlags_SetsBoth(string first, string second)
+    {
+        // Act: execute the operation being tested
+        using var context = Context.Create([first, second]);
+        using var plain = Context.Create(["--fix"]);
+
+        // Assert: both are set, and a plain fix does not enable the unsafe fixes
+        Assert.True(context.Fix);
+        Assert.True(context.UnsafeFixes);
+        Assert.False(plain.UnsafeFixes);
+    }
+
+    /// <summary>
+    ///     Test that the unsafe-fixes flag is also valid with a dry run.
+    /// </summary>
+    [Fact]
+    public void Context_Create_FixDryRunAndUnsafeFixes_ParsesAllOfThem()
+    {
+        // Act: execute the operation being tested
+        using var context = Context.Create(["--fix", "--dry-run", "--unsafe-fixes"]);
+
+        // Assert: all three are set
+        Assert.True(context.Fix);
+        Assert.True(context.DryRun);
+        Assert.True(context.UnsafeFixes);
+    }
+
+    /// <summary>
+    ///     Test that the unsafe-fixes flag without fix is a usage error.
+    /// </summary>
+    [Fact]
+    public void Context_Create_UnsafeFixesWithoutFix_ThrowsArgumentException()
+    {
+        // Act & Assert: the message names both options
+        var exception = Assert.Throws<ArgumentException>(() => Context.Create(["--unsafe-fixes", "a.yaml"]));
+        Assert.Contains("--unsafe-fixes can only be used together with --fix", exception.Message);
+    }
+
+    /// <summary>
     ///     Test that a dry run without fix is a usage error.
     /// </summary>
     [Fact]

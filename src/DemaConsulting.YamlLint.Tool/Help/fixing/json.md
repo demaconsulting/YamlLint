@@ -23,8 +23,11 @@ examples:
     exit: 1
     expect: '"dryRun": true'
 ---
-With `-f json` every problem has a boolean `fixable`: whether `--fix` has a fix
-for it. In a lint run it tells an agent which problems the tool can repair.
+With `-f json` every problem has two booleans: `fixable` says whether a plain
+`--fix` has a fix for it, and `unsafeFixable` says whether only `--fix
+--unsafe-fixes` has one (never both `true`). In a lint run they tell an agent
+which problems the tool can repair, and how. The `summary` has the number of
+problems that are `unsafeFixable`.
 
 A fix run (`--fix`, with or without `--dry-run`) adds an object `fix` after
 `summary`, as the command from

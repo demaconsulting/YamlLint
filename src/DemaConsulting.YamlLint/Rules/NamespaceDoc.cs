@@ -22,8 +22,10 @@ namespace DemaConsulting.YamlLint.Rules;
 
 /// <summary>
 ///     The rules that yamllint defines and the values of their options: <c>RuleCatalog</c>, which names every rule
-///     and says which ones this version checks, and <c>OptionValue</c> with <c>OptionKind</c>, the typed value of a
-///     rule option. You use this namespace to enable a rule in code with an option, or to find out which rules
+///     and says which ones this version checks, <c>OptionValue</c> with <c>OptionKind</c>, the typed value of a
+///     rule option, and <c>RuleFixability</c> and <c>FixSafety</c>, which say how much of a rule the fixer fixes and
+///     whether a plain fix run applies those fixes. You use this namespace to enable a rule in code with an option, or
+///     to find out which rules
 ///     exist. The rules themselves are internal: you configure them through <c>RuleSettings</c> (in
 ///     <c>DemaConsulting.YamlLint.Configuration</c>) and never create one. Start at <c>RuleCatalog</c>.
 /// </summary>
@@ -51,7 +53,7 @@ namespace DemaConsulting.YamlLint.Rules;
 ///     <list type="table">
 ///         <listheader><term>Rule id</term><description>Options (default) and what is reported</description></listheader>
 ///         <item><term><c>anchors</c></term><description>Options <c>forbid-undeclared-aliases</c> (boolean, default true), <c>forbid-duplicated-anchors</c> (boolean, default false), and <c>forbid-unused-anchors</c> (boolean, default false). An alias whose anchor is not declared before it in its document, an anchor whose name an earlier anchor of the document has, and an anchor that no alias uses.</description></item>
-///         <item><term><c>key-duplicates</c></term><description>Option <c>forbid-duplicated-merge-keys</c> (boolean, default false). A key, compared by its decoded value, that a block or flow mapping has more than once; with the option, also a merge key <c>&lt;&lt;</c> that it has more than once.</description></item>
+///         <item><term><c>key-duplicates</c></term><description>Option <c>forbid-duplicated-merge-keys</c> (boolean, default false). A key, compared by its decoded value, that a block or flow mapping has more than once; with the option, also a merge key <c>&lt;&lt;</c> that it has more than once. The rule is report-only and has no fix.</description></item>
 ///         <item><term><c>key-ordering</c></term><description>Option <c>ignored-keys</c> (list of text, each a regular expression, default empty; a key that a pattern matches anywhere is left out). A key of a mapping that sorts, by Unicode code point, before the last key that was in order.</description></item>
 ///         <item><term><c>quoted-strings</c></term><description>Options <c>quote-type</c> (text, one of <c>any</c>, <c>single</c>, <c>double</c>, or <c>consistent</c>; default <c>any</c>), <c>required</c> (boolean or the text <c>only-when-needed</c>; default true), <c>extra-required</c> and <c>extra-allowed</c> (lists of text, each a regular expression, default empty; <c>extra-required</c> is not allowed with <c>required: true</c>, and <c>extra-allowed</c> only with <c>only-when-needed</c>), <c>allow-quoted-quotes</c> (boolean, default false), and <c>check-keys</c> (boolean, default false). A string that is not quoted, that is quoted with other quotes than the option allows, or, with <c>only-when-needed</c>, whose quotes are not needed to keep its value.</description></item>
 ///         <item><term><c>braces</c></term><description>Options <c>forbid</c> (<c>true</c>, <c>false</c>, or <c>non-empty</c>, default false), <c>min-spaces-inside</c> and <c>max-spaces-inside</c> (whole numbers from -1 to 2147483647, default 0), and <c>min-spaces-inside-empty</c> and <c>max-spaces-inside-empty</c> (whole numbers from -1 to 2147483647, default -1, which means that the option for a mapping that is not empty applies); -1 switches a check off. A flow mapping <c>{...}</c> that is forbidden, or has too few or too many spaces inside its braces.</description></item>
@@ -75,18 +77,25 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         <item><term><c>empty-values</c></term><description>Options <c>forbid-in-block-mappings</c>, <c>forbid-in-flow-mappings</c>, and <c>forbid-in-block-sequences</c> (booleans, all default true). A mapping value or sequence entry that has no content.</description></item>
 ///     </list>
 ///     <para>
-///         <b>Fixability.</b> <c>RuleCatalog.GetFixability</c> tells how much of what a rule reports the fixer (see
-///         <c>DemaConsulting.YamlLint.Fixing</c>) can fix, as a <c>RuleFixability</c>: <c>Full</c> for
+///         <b>Fixability and safety.</b> <c>RuleCatalog.GetFixability</c> tells how much of what a rule reports the fixer
+///         (see <c>DemaConsulting.YamlLint.Fixing</c>) can fix, as a <c>RuleFixability</c>: <c>Full</c> for
 ///         <c>new-line-at-end-of-file</c>, <c>new-lines</c>, <c>empty-lines</c>,
 ///         <c>colons</c>, <c>commas</c>, <c>hyphens</c>, <c>comments</c>, <c>comments-indentation</c>, and
-///         <c>truthy</c>; and <c>Partial</c> for the other 14 rules: <c>trailing-spaces</c> (not the spaces of a text
+///         <c>truthy</c> (9 rules); <c>Partial</c> for 13 rules: <c>trailing-spaces</c> (not the spaces of a text
 ///         line of a block scalar, which are data), <c>document-start</c> and <c>document-end</c> (not a
 ///         marker that separates documents), <c>braces</c> and <c>brackets</c> (not a forbidden collection),
 ///         <c>indentation</c> (not the lines of a block scalar that differ in indentation), <c>line-length</c> (not an
 ///         alias, an anchor, a tag, or a directive), <c>octal-values</c>, <c>float-values</c>, <c>empty-values</c>,
-///         <c>key-duplicates</c>, <c>key-ordering</c>, <c>quoted-strings</c>, and <c>anchors</c> (not the cases in which
-///         loaders disagree or the value would change). No rule is <c>None</c>: only YAML that does not parse is
-///         never fixed. The help card of each rule says the same as <c>Fixable: yes</c> or <c>partial</c>.
+///         <c>key-ordering</c>, <c>quoted-strings</c>, and <c>anchors</c> (not the cases in which
+///         loaders disagree or the value would change); and <c>None</c> for <c>key-duplicates</c>, which is
+///         report-only: no fix of a repeated key keeps the data, so it is never fixed, not even on request. Only YAML
+///         that does not parse is never fixed either. <c>RuleCatalog.GetFixSafety</c> tells, as a <c>FixSafety</c>,
+///         whether the fixes of a rule are applied by default: the fixes of 18 rules are <c>Safe</c>, because they
+///         change formatting only and keep the loaded data identical under YAML 1.1 and YAML 1.2, and the fixes of
+///         <c>truthy</c>, <c>octal-values</c>, <c>float-values</c>, and <c>key-ordering</c> are <c>Unsafe</c>, because
+///         they change how a value is written or the order of keys; they are applied only when the caller sets
+///         <c>FixOptions.UnsafeFixes</c>. Until then <c>LintProblem.UnsafeFixable</c> is set for their problems.
+///         The help card of each rule says the same as <c>Fixable: yes</c>, <c>partial</c>, <c>unsafe</c>, or <c>no</c>.
 ///     </para>
 ///     <para>
 ///         <b>Valid option values.</b> Every option of an implemented rule is checked when settings are loaded or when

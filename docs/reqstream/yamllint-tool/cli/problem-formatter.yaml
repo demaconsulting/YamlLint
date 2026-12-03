@@ -157,6 +157,29 @@ sections:
                 tests:
                   - ProblemFormatter_Write_JsonFormat_StatesFixablePerProblem
 
+              - id: YamlLintTool-ProblemFormatter-JsonUnsafeFixable
+                title: >-
+                  The ProblemFormatter class shall state for every problem of the JSON format whether only
+                  `--fix --unsafe-fixes` has a fix for it, in the boolean field `unsafeFixable`, and the number of such
+                  problems in the field `unsafeFixable` of the summary.
+                justification: |
+                  A program or an AI agent decides from these fields whether to ask the user to allow the unsafe fixes,
+                  so they must be present for every problem and in every summary.
+                tests:
+                  - FixCommand_RunAsync_JsonFormatUnsafeProblem_ReportsUnsafeFixable
+
+              - id: YamlLintTool-ProblemFormatter-UnsafeFixHint
+                title: >-
+                  The ProblemFormatter class shall write after the summary of the standard format, when problems only
+                  an unsafe fix could repair were reported, the number of them and the option that fixes them:
+                  `--unsafe-fixes` in a fix run and `--fix --unsafe-fixes` in a lint run.
+                justification: |
+                  A user who reads the report must learn that the opt-in exists and what it would change, without
+                  reading the help.
+                tests:
+                  - FixCommand_RunAsync_UnsafeProblemsWithoutUnsafeFixes_LeavesFileAndReportsHowToFixThem
+                  - FixCommand_RunAsync_UnsafeFixes_AreAppliedOnlyWithTheOption
+
               - id: YamlLintTool-ProblemFormatter-JsonFix
                 title: >-
                   The ProblemFormatter class shall write the result of a fix run in the `fix` object of the JSON

@@ -122,6 +122,11 @@ internal sealed class Context : IDisposable
     public bool DryRun { get; private init; }
 
     /// <summary>
+    ///     Gets a value indicating whether a fix run also applies the unsafe fixes, which change how a value is
+    ///     written or the order of keys.
+    /// </summary>
+    public bool UnsafeFixes { get; private init; }
+    /// <summary>
     ///     Gets the proposed exit code for the application: 0 for success, 1 when an error was written or an
     ///     exit code of 1 was requested, and the highest code that was requested otherwise (2 for warnings
     ///     with <c>--strict</c>).
@@ -181,7 +186,8 @@ internal sealed class Context : IDisposable
             NoWarnings = parser.NoWarnings,
             ListFiles = parser.ListFiles,
             Fix = parser.Fix,
-            DryRun = parser.DryRun
+            DryRun = parser.DryRun,
+            UnsafeFixes = parser.UnsafeFixes
         };
 
         // Open log file if specified
@@ -391,6 +397,10 @@ internal sealed class Context : IDisposable
         public bool DryRun { get; private set; }
 
         /// <summary>
+        ///     Gets a value indicating whether the unsafe-fixes flag was specified.
+        /// </summary>
+        public bool UnsafeFixes { get; private set; }
+        /// <summary>
         ///     The recognized option tokens, none of which may be used as the value of an option that takes a
         ///     value. Must list every option handled by <see cref="ParseArgument"/>.
         /// </summary>
@@ -398,7 +408,7 @@ internal sealed class Context : IDisposable
         {
             "-v", "--version", "-?", "-h", "--help", "--silent", "--validate", "--log", "--results", "--result",
             "--depth", "--", "-c", "--config", "-d", "--config-data", "-f", "--format", "-s", "--strict",
-            "--no-warnings", "--list-files", "--fix", "--dry-run"
+            "--no-warnings", "--list-files", "--fix", "--dry-run", "--unsafe-fixes"
         };
 
         /// <summary>
@@ -433,6 +443,11 @@ internal sealed class Context : IDisposable
             if (DryRun && !Fix)
             {
                 throw new ArgumentException("--dry-run can only be used together with --fix");
+            }
+
+            if (UnsafeFixes && !Fix)
+            {
+                throw new ArgumentException("--unsafe-fixes can only be used together with --fix");
             }
 
             if (Fix && ListFiles)
@@ -529,6 +544,10 @@ internal sealed class Context : IDisposable
 
                 case "--dry-run":
                     DryRun = true;
+                    return index;
+
+                case "--unsafe-fixes":
+                    UnsafeFixes = true;
                     return index;
 
                 default:

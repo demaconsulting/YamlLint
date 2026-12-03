@@ -57,7 +57,7 @@ examples:
     description: Lint the fixed file. It prints nothing and exits 0.
     content: '{{tool}} messy.yaml'
 ---
-`yamllint --fix` repairs the problems that a lint run reports, in the files
+`yamllint --fix` repairs the formatting problems that a lint run reports, in the files
 themselves; without it no file changes. The file from
 [[#messy]]
 has five problems, which
@@ -72,28 +72,29 @@ prints nothing and exits 0.
 
 **What the tool promises.**
 
-- It never changes what the YAML loads to. It loads YAML as yamllint does
-  (YAML 1.1: `yes` and `true` are the same value) and compares the data after
-  every pass. A fix that would change it is refused (`not fixed`).
+- It fixes formatting and never changes a value: the loaded data must be
+  identical after every pass under YAML 1.1 (`yes` is a boolean) and YAML 1.2
+  (`yes` is text), or the fix is refused (`not fixed`).
+- `truthy`, `octal-values`, `float-values`, and `key-ordering` change how a
+  value is written or the key order, so they run only with `--unsafe-fixes`.
+  `key-duplicates` is never fixed: every fix deletes data.
 - A file with a syntax error is never changed.
-- Encoding, byte order mark, and line endings (LF or Windows CRLF) are kept,
-  except that the fix of `new-lines` converts them to its type, `unix` by
-  default (see [[new-lines]]). A file is written atomically, if it changed.
-- A disabled rule, a directive ([[directives]]), an `ignore` pattern, and the
-  options of each rule are honored.
+- Encoding, byte order mark, and line endings are kept, except that the fix
+  of `new-lines` converts them to its type (see [[new-lines]]). A file is
+  written atomically.
+- Disabled rules, directives ([[directives]]), `ignore` patterns, and options
+  are honored.
 
 **How it works.** The tool lints, applies the fixes that do not overlap,
 checks the data, and lints again, until no fix is left or 10 passes are done.
-Each changed file prints `file: fixed N problems (rule count, ...)`, then
-`Fixed N problems in M files.` Remaining problems are reported as in lint.
+Exit codes follow the problems that remain.
 
-**Dry run.** `--fix --dry-run` prints `would fix` and a unified diff for each
-file that would change, then `Would fix N problems in M files.` It exits 1 when
-a file would change, so CI can check for it. `--dry-run` needs
-`--fix`, which excludes `--list-files`.
+**Unsafe fixes.** `--fix --unsafe-fixes` also runs those four rules, each
+within what it declares; review the result. Without it the report says
+`N problems can also be fixed with --unsafe-fixes`.
 
-**Exit codes** follow the problems that remain, as in a lint run.
+**Dry run.** `--fix --dry-run` prints `would fix` and a unified diff, and
+exits 1 when a file would change. `--dry-run` and `--unsafe-fixes` need `--fix`.
 
-**More.** [[fixing/rules]]: which rules are fixed, and what is left;
-[[fixing/long-lines]]: how `line-length` is fixed; [[fixing/json]]: the JSON
-fields.
+**More.** [[fixing/rules]]: which rules; [[fixing/long-lines]]:
+`line-length`; [[fixing/json]]: JSON fields.

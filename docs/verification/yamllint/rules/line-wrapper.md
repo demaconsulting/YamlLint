@@ -118,11 +118,13 @@ with the value kept, and the break is at the last space that keeps the line with
 `LineLengthRule_Analyze_PlainScalar_BreaksAtTheSpaceThatKeepsTheLineWithinTheLimit`.
 
 **Value behind its key, flow collections, and inline comments through the rule**: A value moves to the next line with
-its tag and anchor, a number is moved and never quoted, a flow collection is broken after commas and a long entry is
+its tag and anchor, a number is moved and never quoted, also a word that is a number only under YAML 1.2, a flow
+collection is broken after commas and a long entry is
 quoted, a comment moves above its content only when the content fits, and a directive does not move. Tested by
 `LineLengthRule_Fix_ValueThatDoesNotFitBehindItsKey_MovesToTheNextLine`,
 `LineLengthRule_Fix_TagAndAnchor_TravelWithTheValue`,
 `LineLengthRule_Fix_NumberThatDoesNotFitAndNoWordsAllowed_IsMovedButNeverQuoted`,
+`LineLengthRule_Fix_LongWordThatIsANumberUnderYaml12_IsNotQuoted`,
 `LineLengthRule_Fix_FlowCollection_IsBrokenAfterCommas`,
 `LineLengthRule_Fix_FlowCollectionWithOneLongEntry_QuotesTheEntry`,
 `LineLengthRule_Fix_InlineComment_MovesAboveTheContentOnlyWhenTheContentFits`,

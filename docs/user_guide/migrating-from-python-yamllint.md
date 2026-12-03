@@ -32,7 +32,8 @@ migration`.
 - **Configuration search.** The search for a configuration file does not stop at the home directory, and the
   `YAMLLINT_CONFIG_FILE` environment variable and the user-level configuration file are not consulted. The `locale`
   key is accepted and not used.
-- **More options.** `--fix`, `--dry-run`, `--silent`, `--log`, `--validate`, `--results`, `--depth`, and the `help`
+- **More options.** `--fix`, `--dry-run`, `--unsafe-fixes`, `--silent`, `--log`, `--validate`, `--results`, `--depth`,
+  and the `help`
   command are added.
 - **Messages.** `standard` prints a summary and pointers to `yamllint help <rule>` after the problems.
 
@@ -47,12 +48,21 @@ as yamllint rules, for example `quoted-strings`, `line-length`, `indentation`, a
 `--fix` refuses any fix that would change what the YAML loads to, and never changes a file that does not parse. Use
 `yamllint --fix --dry-run .` to review the changes first, and see *Fixing Files* for what is fixed.
 
+**Differences from yamlfix.** yamlfix rewrites how some values are written by default, for example the truthy words. A
+plain `yamllint --fix` changes formatting only, and never a value: the data must be
+identical under YAML 1.1 and under YAML 1.2, where `yes` is text and `010` is the number 10. The fixes that rewrite a
+value or sort keys (`truthy`, `octal-values`, `float-values`, and `key-ordering`) are an opt-in: add `--unsafe-fixes`,
+preferably after `--dry-run`. A repeated key (`key-duplicates`) is never fixed, with or without the option, because
+every
+fix deletes or merges data; resolve it by hand.
+
 ## Moving a Project
 
 1. Install the tool in a local tool manifest (see *Installation*).
 2. Run `yamllint .` with the existing configuration, and compare the problems with those of the Python tool. Differences
    are the cases listed under *Known Differences*.
-3. Run `yamllint --fix --dry-run .` to review the fixes, then `yamllint --fix .` to apply them.
+3. Run `yamllint --fix --dry-run .` to review the fixes, then `yamllint --fix .` to apply them. Add `--unsafe-fixes`
+   only when you also want values rewritten and keys sorted.
 4. Replace the CI step with `yamllint --strict .`, or with `yamllint -f github --strict .` for annotations.
 
 ## Known Differences

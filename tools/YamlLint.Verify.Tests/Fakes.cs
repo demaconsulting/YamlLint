@@ -125,6 +125,11 @@ internal sealed class FakeFixer : IYamlFixAdapter
     /// </summary>
     public int Calls { get; private set; }
 
+    /// <summary>
+    ///     Gets or sets whether the fixer reports that it runs the unsafe fixes.
+    /// </summary>
+    public bool UnsafeFixes { get; set; }
+
     /// <inheritdoc />
     public string Name => "fake fixer";
 

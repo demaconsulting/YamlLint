@@ -98,11 +98,14 @@ or false`). Option names are case-sensitive, and an unknown name is an error.
 A configuration with a bad option is rejected with its position, and nothing
 is linted.
 
-**Fixable:** partial. `yamllint --fix` writes the value that the file has now
-under YAML 1.1: `010` becomes the decimal number `8`, and `0o10`, which YAML
-1.1 reads as text, becomes the quoted text `'0o10'`. A number in a document
-with the directive `%YAML 1.2` is not fixed, because it has another value
-there; write it by hand. See [[fixing]].
+**Fixable:** unsafe. `yamllint --fix` leaves it, because rewriting `010` as `8`
+changes how the number is written and the value for a YAML 1.2 loader, which
+reads `010` as 10; `--fix` never changes a value. Only
+`yamllint --fix --unsafe-fixes` writes the value that the file has now under
+YAML 1.1: `010` becomes the decimal number `8`, and `0o10`, which YAML 1.1
+reads as text, becomes the quoted text `'0o10'`. A number in a document with
+the directive `%YAML 1.2` is not fixed, because it has another value there;
+write it by hand. Review the result. See [[fixing]].
 
 A file with a syntax error is checked up to the error. The rule does not see
 text that the YAML scanner could not read; fix the syntax problem first (see
@@ -125,7 +128,7 @@ city-code: '010'
 mode: '0o10'
 ```
 
-**How to fix.** Run `yamllint --fix` for what the Fixable line above covers. To fix it by hand:
+**How to fix.** Run `yamllint --fix --unsafe-fixes` for what the Fixable line covers (review it). By hand:
 
 1. If the value is a code that only looks like a number, quote it (`'010'`).
 2. If it is a number, write it in decimal: `8` instead of `010`.

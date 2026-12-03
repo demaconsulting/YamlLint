@@ -57,22 +57,26 @@ The line-based rules run whether or not the document parsed, because they look a
 The token-based rules run too, on the tokens that the scanner read before the syntax error; they check the text before
 the error.
 
-**Analyze(document, displayPath, ignorePath, rules)**: Checks a document for the fixing engine.
+**Analyze(document, displayPath, ignorePath, rules, unsafeFixes)**: Checks a document for the fixing engine.
 
 - *Returns*: a `DocumentAnalysis`: the problems that `Lint` returns, the planned fixes, and the syntax-error flag.
-- *Preconditions*: as for `Lint`.
-- *Postconditions*: `Lint` is `Analyze(...).Problems`, so a fix run acts on exactly the problems that a lint run
-  reports.
+- *Preconditions*: as for `Lint`; `unsafeFixes` is false by default.
+- *Postconditions*: `Lint` is `Analyze(...).Problems` with `unsafeFixes` false, so a fix run acts on exactly the
+  problems that a lint run reports, and a lint run marks the problems that only unsafe fixes repair as `UnsafeFixable`.
 
 Algorithm: as for `Lint`, with these differences. A rule that implements `IFixableRule` is run through
 `Analyze(document, context)` with the `FixContext` of the document (the terminator that it uses) instead of `Check`; a
 fix is dropped together with its problem when a directive disables the rule at the line of the finding, and a rule that
-the ignore patterns skip is not run at all, so a fix exists only for a reported problem. The problem of a finding whose
-fix has edits has `Fixable` set to true, and the fix is added to the planned fixes in the order of the rules and then of
-the document. The problems of the other rules are as before, with `Fixable` false. A document with a `disable-file`
+the ignore patterns skip is not run at all, so a fix exists only for a reported problem. A rule applies its fixes when
+it is safe or when `unsafeFixes` is true. The problem of a finding whose fix has edits has `Fixable` set to true
+when the
+rule applies its fixes, and the fix is added to the planned fixes in the order of the rules and then of the document;
+when the rule is unsafe and `unsafeFixes` is false, the problem has `UnsafeFixable` set to true instead, `Fixable`
+false, and no fix is planned, so that the two flags are never both true. The problems of the other rules are as before,
+with both flags false. A document with a `disable-file`
 directive gives an empty analysis. When the document has a syntax error, the planned fixes are dropped and every problem
-has `Fixable` false: the fixing engine does not change a document that does not parse, because the data comparison needs
-the data. `Lint` is the same code, returning only the problems.
+has both flags false: the fixing engine does not change a document that does not parse, because the data comparison
+needs the data. `Lint` is the same code, returning only the problems.
 
 #### Error Handling
 

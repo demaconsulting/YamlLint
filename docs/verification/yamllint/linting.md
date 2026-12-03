@@ -16,7 +16,8 @@ working directory explicitly, so the tests do not depend on the current director
 ### Acceptance Criteria
 
 - All subsystem tests pass with zero failures.
-- A problem is marked fixable exactly when its rule has a fix for it, never for a text with a syntax error, and a text
+- A problem is marked fixable exactly when its rule has a fix for it that a plain fixing run applies, never for a text
+  with a syntax error, and a text
   that was decoded from a file is encoded back to the bytes of the file.
 - Every implemented rule has a sample text that makes it report through the engine, and the sample reports exactly
   that rule; a rule that is added to the catalog fails the test until its sample is added.

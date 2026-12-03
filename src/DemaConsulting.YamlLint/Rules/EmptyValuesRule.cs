@@ -116,6 +116,9 @@ internal sealed class EmptyValuesRule : IFixableRule
     public DataRelaxation Relaxation => DataRelaxation.None;
 
     /// <inheritdoc/>
+    public FixSafety Safety => FixSafety.Safe;
+
+    /// <inheritdoc/>
     public IEnumerable<RuleFix> Analyze(SourceDocument document, FixContext context)
     {
         ArgumentNullException.ThrowIfNull(document);

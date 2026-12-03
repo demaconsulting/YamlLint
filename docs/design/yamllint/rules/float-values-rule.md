@@ -45,12 +45,14 @@ infinite values, because no other spelling keeps the value. A YAML 1.1 loader re
 text (those without a point, or without a sign in the exponent), and a signed decimal that starts with the point as
 text too.
 
-**Analyze(document, context)**: The fix. `FloatValuesRule` implements `IFixableRule` in the content phase without a
-relaxation, and its descriptor states `RuleFixability.Partial`. Every finding of `FindValues` becomes one `RuleFix`
+**Analyze(document, context)**: The fix. `FloatValuesRule` implements `IFixableRule` in the content phase, its fixes are
+unsafe, and its relaxation is `Yaml12Values`; its descriptor states `RuleFixability.Partial` and `FixSafety.Unsafe`.
+Every finding of `FindValues` becomes one `RuleFix`
 with one edit that replaces the scalar, except that the edit is made only when `ScalarResolver` gives the replacement
 the same value as the scalar under YAML 1.1: a number that YAML 1.1 reads as text would become a number, so its
 finding has no fix, and neither have the not-a-number and infinite values. A `null` document or context throws
-`ArgumentNullException` when the method is called.
+`ArgumentNullException` when the method is called. The fix keeps the YAML 1.1 data only, so it is applied only with the
+unsafe fixes.
 
 #### Error Handling
 

@@ -18,7 +18,8 @@ N/A - standard test environment.
 
 - All unit tests pass with zero failures.
 - The fix replaces each reported word with the canonical boolean that keeps its meaning, the first allowed word or the
-  tagged boolean as the options say, and keeps the data, the comments, and the line endings.
+  tagged boolean as the options say, and keeps the data under YAML 1.1, the comments, and the line endings. The fix is
+  unsafe: it is applied only with the unsafe fixes, because the YAML 1.2 reading of the data changes.
 - Each of the 18 words is reported at its first character unless it is allowed; `true` and `false` are allowed by
   default; other text is not reported.
 - The message lists the allowed words in ordinal order.
@@ -160,6 +161,6 @@ when `check-keys` is false, and the tagged boolean is written when no word is al
 **TruthyRule_Analyze_Finding_HasTheReplacementOfTheScalarAsItsEdit**: A finding has one edit that replaces the scalar.
 This scenario is tested by `TruthyRule_Analyze_Finding_HasTheReplacementOfTheScalarAsItsEdit`.
 
-**TruthyRule_Analyze_Contract_FullFixabilityContentPhaseAndNoRelaxation**: The rule is fully fixable, in the content
-phase, without a relaxation, and null arguments are rejected. This scenario is tested by
-`TruthyRule_Analyze_Contract_FullFixabilityContentPhaseAndNoRelaxation`.
+**TruthyRule_Analyze_Contract_FullFixabilityUnsafeContentPhaseAndYaml12ValuesRelaxation**: The rule is fully fixable,
+with unsafe fixes, in the content phase, with the YAML 1.2 values relaxation, and null arguments are rejected. This
+scenario is tested by `TruthyRule_Analyze_Contract_FullFixabilityUnsafeContentPhaseAndYaml12ValuesRelaxation`.

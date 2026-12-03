@@ -2,7 +2,7 @@
 # Software Unit Requirements for the MappingKeyReader Unit
 #
 # The MappingKeyReader unit reads the mappings of the token view and the keys of each, for the rules that compare the
-# keys of a mapping and for a fixer that moves or removes an entry.
+# keys of a mapping and for a fixer that moves an entry.
 
 sections:
   - title: YamlLint Requirements
@@ -30,7 +30,7 @@ sections:
                   flow mapping, or the end of the mapping.
                 justification: |
                   The tokens from the key token up to the end index are the key, the value indicator, and the whole
-                  value of the entry, so a fixer can move or remove exactly one entry.
+                  value of the entry, so a fixer can move exactly one entry.
                 tests:
                   - MappingKeyReader_Read_FlowMapping_EntriesEndBeforeTheComma
                   - MappingKeyReader_Read_EntryWithNestedValue_EndsAtTheNextKey

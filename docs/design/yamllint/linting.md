@@ -50,8 +50,10 @@ and the reading helpers of `YamlLinter`.
 - *Type*: Public immutable sealed types (a record for the problem and the request, a class for the result).
 - *Role*: Provider.
 - *Contract*: A problem has the file, the 1-based line and column, the level, the rule identifier (one of the
-  implemented rule names, or `syntax`), the message, and `Fixable`: whether the fixing engine has a fix for the problem,
-  which is false for a rule without a fix, for a kind of finding that its rule cannot fix, and for the problem `syntax`.
+  implemented rule names, or `syntax`), the message, `Fixable`: whether a plain fixing run has a fix for the problem,
+  which is false for a rule without a fix (`key-duplicates`), for a kind of finding that its rule cannot fix, for the
+  problem `syntax`, and for a problem that only an unsafe fix can remove, and `UnsafeFixable`: whether only a fixing run
+  with the unsafe fixes has a fix for the problem (never together with `Fixable`).
   A result holds the problems, the failures, the number of
   files checked, and the counts of errors and warnings; its constructor is public so that consumers can create
   results in tests.
