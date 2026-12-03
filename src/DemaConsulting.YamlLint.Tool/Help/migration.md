@@ -51,6 +51,22 @@ Actions and `standard` elsewhere, so `-f github` is no longer needed in a
 workflow. There is no colored format, and `-f json` is added; see
 [[output-formats]].
 
+**Stricter than PyYAML.** A multi-line double-quoted string whose continuation
+lines are indented no more than the key that owns it is a `syntax` error here,
+although PyYAML accepts it:
+
+```yaml
+key:
+  child: "first line
+  continued"
+```
+
+YAML 1.2 requires the continuation lines to be indented more than the key
+(yaml-test-suite case QB6E), and `--fix` never changes a file with a syntax
+error. Indent the continuation lines further (3 spaces or more here), or use
+a block scalar (`|` or `>`). The error reads `continuation line of a quoted
+scalar must be indented more than its key`. See [[syntax]].
+
 **Not supported.** Reading YAML from standard input (`-`), the
 `YAMLLINT_CONFIG_FILE` variable, the user-level configuration file, and the
 `locale` option. See [[command-line]] for every option.

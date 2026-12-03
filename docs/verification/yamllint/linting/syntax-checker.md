@@ -25,6 +25,10 @@ N/A - standard test environment.
   whose message starts with `syntax error: ` and has no position prefix and no line break; the first and the third
   are at the pinned positions, and the first two have the exact reason of the parser in lower case without a final
   period.
+- A double-quoted scalar whose continuation line is indented no more than its key (the text of issue 16, a top-level
+  case like QB6E, and a sequence entry with a mapping) is reported at the first such continuation line with the message
+  `syntax error: continuation line of a quoted scalar must be indented more than its key`; the same scalar with the
+  continuation lines indented more is accepted, and the fixer leaves the text unchanged.
 - A failure without a position or reason gives a finding on line 1 whose message names the flow collection that was
   left open, with its line and column.
 - A `null` text and a `null` document are rejected.
@@ -72,6 +76,20 @@ collection starting at line 1, column 4 is not closed. This scenario is tested b
 **SyntaxChecker_Check_TagRejectedByScanner_ReportsSyntaxProblem**: A tag with a handle that is not a valid URI, which
 the YAML library rejects with an argument exception, is reported as a syntax problem on line 1 and does not stop the
 checker. This scenario is tested by `SyntaxChecker_Check_TagRejectedByScanner_ReportsSyntaxProblem`.
+
+**SyntaxChecker_Check_QuotedScalarNotIndentedBehindKey_ReportsActionableMessage**: Four texts with a double-quoted
+scalar whose continuation line is not indented more than the block collection (issue 16, a top-level key as in QB6E,
+a later line after a correctly indented one, and a sequence entry with a mapping) are reported at the offending
+continuation line with the message `syntax error: continuation line of a quoted scalar must be indented more than its
+key`. This scenario is tested by `SyntaxChecker_Check_QuotedScalarNotIndentedBehindKey_ReportsActionableMessage`.
+
+**SyntaxChecker_Check_QuotedScalarIndentedBehindKey_ReturnsNull**: The text of issue 16 with the continuation line
+indented one level deeper than the key gives no finding. This scenario is tested by
+`SyntaxChecker_Check_QuotedScalarIndentedBehindKey_ReturnsNull`.
+
+**FixingSubsystem_QuotedScalarNotIndentedBehindKey_IsNotModified**: The fixer returns the text of issue 16 unchanged,
+with a trailing space that would otherwise be fixed, and reports the syntax problem as not fixable. This scenario is
+tested by `FixingSubsystem_QuotedScalarNotIndentedBehindKey_IsNotModified`.
 
 **SyntaxChecker_Check_NullText_ThrowsArgumentNullException**: A `null` text and a `null` document are rejected. This
 scenario is tested by `SyntaxChecker_Check_NullText_ThrowsArgumentNullException`.

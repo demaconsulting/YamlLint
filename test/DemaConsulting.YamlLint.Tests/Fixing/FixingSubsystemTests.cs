@@ -180,6 +180,26 @@ public class FixingSubsystemTests
     }
 
     /// <summary>
+    ///     Validates that a text with a quoted scalar that is not indented behind its key (issue 16) is not modified
+    ///     and that its syntax problem is reported.
+    /// </summary>
+    [Fact]
+    public void FixingSubsystem_QuotedScalarNotIndentedBehindKey_IsNotModified()
+    {
+        // Arrange: the text of issue 16, with a trailing space that would be fixed in a valid text
+        const string text = "key:\n  child: \"first line   \n  continued at the parent's indentation\"\n";
+
+        // Act: fix
+        var fixedFile = YamlFixer.FixText(text, "a.yaml", YamlLintSettings.Default);
+
+        // Assert: unchanged, nothing applied, and the syntax problem is reported and cannot be fixed
+        Assert.Multiple(
+            () => Assert.Equal(text, fixedFile.FixedText),
+            () => Assert.Empty(fixedFile.AppliedFixes),
+            () => Assert.Contains(fixedFile.RemainingProblems, problem => problem.RuleId == "syntax" && !problem.Fixable));
+    }
+
+    /// <summary>
     ///     Validates that no text, however malformed, makes the fixer throw, that a text that does not parse is not
     ///     modified, and that a text that parses still parses after the fix.
     /// </summary>

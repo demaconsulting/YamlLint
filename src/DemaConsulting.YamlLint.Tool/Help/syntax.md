@@ -141,6 +141,11 @@ a:
 - *Directives.* A `%YAML` directive is `%YAML 1.1` and nothing else but a
   comment, and a directive name is followed by a space, not a tab.
 - *Unclosed `[`, `{`, or quote.* Add the closing character, or quote the value.
+- *A quoted string that continues on a line indented too little.* The
+  continuation lines of a multi-line double-quoted string must be indented
+  more than the key that owns it (`continuation line of a quoted scalar must
+  be indented more than its key`). Python yamllint accepts this, YAML 1.2 does
+  not; indent the lines further or use a block scalar. See [[migration]].
 - *Missing space after `:` or `-`.* Write `key: value` and `- item`.
 - *A value with `: ` or ` #` in it.* Quote it, as in `title: "Note: this"`.
 

@@ -43,7 +43,10 @@ namespace DemaConsulting.YamlLint.Linting;
 ///         position nor a reason; they are reported at the end of the last event that was read, or at line 1,
 ///         column 1 when nothing was read, with a reason that is derived from what the parser had read: when a
 ///         flow collection (<c>[</c> or <c>{</c>) was still open, the reason names where it started. The position
-///         of an error caused by tab indentation is coarse. When the YAML reader accepts the text, one more check
+///         of an error caused by tab indentation is coarse. A continuation line of a multi-line double-quoted scalar
+///         that is not indented more than its parent collection (YAML 1.2 rejects it, the reader reports only the
+///         start of the scalar, and PyYAML accepts it) is reported at that continuation line with an actionable
+///         reason. When the YAML reader accepts the text, one more check
 ///         reads the token view for text that PyYAML, and so yamllint, rejects (see <see cref="PyYamlStrictness"/>);
 ///         such a text is reported with the position and the reason of PyYAML. The unit is
 ///         stateless and safe for concurrent use; it is synchronous and cannot be canceled.
@@ -55,6 +58,12 @@ internal static partial class SyntaxChecker
     ///     The message of a syntax problem whose reason is unknown.
     /// </summary>
     private const string UnknownReason = "syntax error: the text is not valid YAML";
+
+    /// <summary>
+    ///     The message of a continuation line of a quoted scalar that is not indented more than its key.
+    /// </summary>
+    private const string QuotedScalarIndentationMessage =
+        "syntax error: continuation line of a quoted scalar must be indented more than its key";
 
     /// <summary>
     ///     The prefix of a <see cref="YamlException"/> message that holds the start and end marks, which the
@@ -115,7 +124,9 @@ internal static partial class SyntaxChecker
         }
         catch (YamlException exception)
         {
-            return At(exception.Start, Describe(exception.Message));
+            return IsQuotedScalarIndentation(exception.Message)
+                ? DescribeQuotedScalarIndentation(document, exception.Start, open)
+                : At(exception.Start, Describe(exception.Message));
         }
         catch (Exception exception) when (TokenFailure.IsParserFailure(exception))
         {
@@ -168,6 +179,66 @@ internal static partial class SyntaxChecker
                 open.RemoveAt(open.Count - 1);
                 break;
         }
+    }
+
+    /// <summary>
+    ///     Tells whether the message of a parser exception is the one for a continuation line of a double-quoted
+    ///     scalar that is not indented more than its parent block collection.
+    /// </summary>
+    /// <param name="exceptionMessage">The message of the exception.</param>
+    /// <returns><see langword="true"/> for the wrong-indentation failure of a multi-line double-quoted scalar.</returns>
+    private static bool IsQuotedScalarIndentation(string exceptionMessage) =>
+        exceptionMessage.Contains("multi-line double-quoted scalar, found wrong indentation", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    ///     Builds the finding for a double-quoted scalar whose continuation line is not indented more than the
+    ///     block collection that holds it.
+    /// </summary>
+    /// <remarks>
+    ///     The reader reports the start of the scalar and the reason of YAML 1.2, which says nothing about what to
+    ///     change. The finding is placed on the first continuation line that is not indented more than the
+    ///     collection (or the first continuation line with content when none can be told), at its first character.
+    /// </remarks>
+    /// <param name="document">The document that is checked.</param>
+    /// <param name="start">The position where the reader reports the scalar.</param>
+    /// <param name="open">The collections that are open, innermost last.</param>
+    /// <returns>The finding with the actionable message.</returns>
+    private static RuleFinding DescribeQuotedScalarIndentation(
+        SourceDocument document,
+        Mark start,
+        List<(bool IsFlow, Mark Start)> open)
+    {
+        // The scalar has to be indented more than the innermost block collection; a column is 1-based
+        var parentIndent = -1;
+        for (var i = open.Count - 1; i >= 0; i--)
+        {
+            if (!open[i].IsFlow)
+            {
+                parentIndent = (int)open[i].Start.Column - 1;
+                break;
+            }
+        }
+
+        RuleFinding? first = null;
+        for (var number = (int)start.Line + 1; number <= document.Lines.Count; number++)
+        {
+            var text = document.Lines[number - 1].Text;
+            var indent = text.Length - text.TrimStart(' ').Length;
+            if (indent == text.Length)
+            {
+                continue;
+            }
+
+            var finding = new RuleFinding(number, indent + 1, QuotedScalarIndentationMessage);
+            if (indent <= parentIndent)
+            {
+                return finding;
+            }
+
+            first ??= finding;
+        }
+
+        return first ?? At(start, QuotedScalarIndentationMessage);
     }
 
     /// <summary>

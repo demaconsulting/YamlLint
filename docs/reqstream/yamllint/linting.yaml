@@ -55,6 +55,7 @@ sections:
               - YamlLint-SyntaxChecker-ReportsSyntaxError
               - YamlLint-SyntaxChecker-PyYamlFailures
               - YamlLint-SyntaxChecker-PyYamlFailureOrder
+              - YamlLint-SyntaxChecker-QuotedScalarIndentation
               - YamlLint-SyntaxChecker-AcceptsValidYaml
               - YamlLint-DocumentLinter-SyntaxAlwaysOn
               - YamlLint-DocumentLinter-SyntaxNotSuppressed
