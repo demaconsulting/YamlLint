@@ -77,6 +77,7 @@ reviews:
       - "docs/verification/yamllint.md"
       - "test/**/YamlLintTests.cs"
       - "test/**/TestSupport/EdgeInputs.cs"
+      - "test/**/TestSupport/SequentialCollection.cs"
 
   - id: YamlLint-Design
     title: Review that YamlLint Design is Consistent and Complete
