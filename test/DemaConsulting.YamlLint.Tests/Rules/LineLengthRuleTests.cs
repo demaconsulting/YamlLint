@@ -18,6 +18,8 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using DemaConsulting.YamlLint.Configuration;
+using DemaConsulting.YamlLint.Fixing;
 using DemaConsulting.YamlLint.Rules;
 using DemaConsulting.YamlLint.Tests.TestSupport;
 
@@ -598,23 +600,45 @@ public class LineLengthRuleTests
     }
 
     /// <summary>
+    ///     Fixes a text with only this rule enabled, checks that the text is unchanged, and returns the reasons of the
+    ///     problems that remain, which are all problems of this rule that are not fixable.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="max">The limit of the line length.</param>
+    /// <param name="options">More options as pairs of name and value.</param>
+    /// <returns>The reasons that the run gives for the lines that it leaves, in line order.</returns>
+    private static List<string> ReportedReasons(string text, int max, params (string Name, OptionValue Value)[] options)
+    {
+        var fixedFile = FixSupport.FixOnly(text, "line-length", [Max(max), .. options]);
+        Assert.Equal(text, fixedFile.FixedText);
+        Assert.NotEmpty(fixedFile.RemainingProblems);
+        Assert.All(fixedFile.RemainingProblems, problem => Assert.Equal(("line-length", false), (problem.RuleId, problem.Fixable)));
+        Assert.Equal(
+            fixedFile.RemainingProblems.Select(problem => (problem.Line, problem.Column)),
+            fixedFile.RefusedFixes.Select(refused => (refused.Line, refused.Column)));
+        return [.. fixedFile.RefusedFixes.Select(refused => refused.Reason)];
+    }
+
+    /// <summary>
     ///     Validates which long lines have a fix and which have only a finding.
     /// </summary>
     [Theory]
     [InlineData("key: aaa bbb ccc ddd eee fff ggg hhh iii jjj\n", 20, true)]
     [InlineData("# aaa bbb ccc ddd eee fff ggg hhh\n", 20, true)]
     [InlineData("a: >\n  aaa bbb ccc ddd eee fff ggg hhh\n", 20, true)]
-    [InlineData("a: |\n  aaa bbb ccc ddd eee fff ggg hhh iii\n", 20, true)]
+    [InlineData("a: |\n  aaa bbb ccc ddd eee fff ggg hhh iii\n", 20, false)]
     [InlineData("key: [aaa, bbb, ccc, ddd, eee, fff, ggg]\n", 20, true)]
-    [InlineData("key: aaa # a long comment text here to exceed\n", 30, true)]
+    [InlineData("key: aaa # a long comment text here to exceed\n", 30, false)]
     [InlineData("key: 'aaa bbb ccc ddd eee fff ggg hhh iii jjj'\n", 20, true)]
     [InlineData("key: \"aaa bbb ccc ddd eee fff ggg hhh iii jjj\"\n", 20, true)]
     [InlineData("key: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\n", 20, true)]
-    [InlineData("averyveryverylongkeynamethatiswaytoolongforline: 1\n", 20, true)]
-    [InlineData("averyveryverylongkeyname: aaa bbb ccc\n", 20, true)]
+    [InlineData("averyveryverylongkeynamethatiswaytoolongforline: 1\n", 20, false)]
+    [InlineData("averyveryverylongkeyname: aaa bbb ccc\n", 20, false)]
     [InlineData("key: *averyveryverylongaliasnamethatiswaytoolong\n", 20, false)]
     [InlineData("key: !averyveryverylongtagnamethatiswaytoolong aaa\n", 20, false)]
-    [InlineData("a: | # c\n  aaa bbb ccc ddd eee fff ggg hhh iii\n", 20, true)]
+    [InlineData("a: | # c\n  aaa bbb ccc ddd eee fff ggg hhh iii\n", 20, false)]
+    [InlineData("a: >\n  aaa bbb ccc\n  ddd eee fff ggg hhh\n", 20, true)]
+    [InlineData("a: >\n  x\n    aaa bbb ccc ddd eee fff ggg hhh\n", 20, false)]
     [InlineData("# see https://example.com/aaaaaaaaaaaaaaaaaaaaaaaa for more\n", 20, true)]
     [InlineData("# - aaa bbb ccc ddd eee fff ggg hhh\n", 20, true)]
     [InlineData("# some_key: singleword_and_more_text_here\n", 20, true)]
@@ -689,11 +713,11 @@ public class LineLengthRuleTests
     }
 
     /// <summary>
-    ///     Validates the exact edits of an inline comment that moves above its content: an insertion of the comment
-    ///     line and a deletion of the comment from the content line.
+    ///     Validates that a line that is too long because of the comment behind its content has no edits, and a reason
+    ///     that says that the comment stays on its line.
     /// </summary>
     [Fact]
-    public void LineLengthRule_Analyze_InlineComment_IsInsertedAboveAndDeletedFromTheLine()
+    public void LineLengthRule_Analyze_InlineComment_HasNoEditsAndAReason()
     {
         // Arrange: content of eight characters followed by a comment, on a line of 45 characters
         var text = Yaml.Lines("key: aaa # a long comment text here to exceed");
@@ -701,8 +725,28 @@ public class LineLengthRuleTests
         // Act: analyze with a limit of 30
         var fix = Assert.Single(Analyze(text, FixContext.Default, Max(30)));
 
-        // Assert: the comment is written in front of the line and removed with the blanks before it
-        Assert.Equal([TextEdit.Insert(0, "# a long comment text here to exceed\n"), TextEdit.Delete(8, 45)], fix.Edits);
+        // Assert: no edit, a safe fix, and the reason for a comment that alone makes the line too long
+        Assert.Empty(fix.Edits);
+        Assert.Equal(FixSafety.Safe, fix.Safety);
+        Assert.Equal(LineWrapPlanner.ReasonCommentOnly, fix.Reason);
+    }
+
+    /// <summary>
+    ///     Validates that a long line in the content of a literal block scalar has no edits, and the reason that the
+    ///     style of the value would have to change.
+    /// </summary>
+    [Fact]
+    public void LineLengthRule_Analyze_LiteralScalarLine_HasNoEditsAndAReason()
+    {
+        // Arrange: a literal scalar with a line that is too long for a limit of 20
+        var text = Yaml.Lines("a: |", "  aaa bbb ccc ddd eee fff ggg hhh iii");
+
+        // Act: analyze
+        var fix = Assert.Single(Analyze(text, FixContext.Default, Max(20)));
+
+        // Assert: the literal reason, on line 2
+        Assert.Empty(fix.Edits);
+        Assert.Equal((2, LineWrapPlanner.ReasonLiteral), (fix.Finding.Line, fix.Reason));
     }
 
     /// <summary>
@@ -726,20 +770,22 @@ public class LineLengthRuleTests
 
     /// <summary>
     ///     Validates that the options of the rule select the way of fixing: with long words not allowed, a word
-    ///     that does not fit makes the value a quoted scalar.
+    ///     that does not fit leaves the line with the reason that no break makes every line fit; by default the word
+    ///     moves to the next line, where the rule accepts it.
     /// </summary>
     [Fact]
-    public void LineLengthRule_Analyze_NonBreakableWordsNotAllowed_RewritesTheValueAsQuoted()
+    public void LineLengthRule_Analyze_NonBreakableWordsNotAllowed_IsReportedWithTheBreakReason()
     {
         // Arrange: a value of one long word
         var text = Yaml.Lines("key: https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaa");
 
         // Act: analyze with the words not allowed, and with the default
-        var rewritten = RuleFixing.Apply(text, Analyze(text, FixContext.Default, Max(20), Flag("allow-non-breakable-words", false)));
+        var notAllowed = Assert.Single(Analyze(text, FixContext.Default, Max(20), Flag("allow-non-breakable-words", false)));
         var moved = RuleFixing.Apply(text, Analyze(text, FixContext.Default, Max(20)));
 
-        // Assert: quoted with continuation lines, against moved to the next line
-        Assert.Equal("key: \"https://examp\\\n  le.com/aaaaaaaaaa\\\n  aaaaaaaaaaaaaaaa\"\n", rewritten);
+        // Assert: no edit and the break reason, against moved to the next line
+        Assert.Empty(notAllowed.Edits);
+        Assert.Equal(LineWrapPlanner.ReasonCannotBreak, notAllowed.Reason);
         Assert.Equal("key:\n  https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaa\n", moved);
     }
 
@@ -829,21 +875,100 @@ public class LineLengthRuleTests
     }
 
     /// <summary>
-    ///     Validates that a line of a folded scalar that is indented further than the content is not broken in a way
-    ///     that changes the value: the value of such a line keeps its line breaks.
+    ///     Validates that a line of a folded scalar that is indented further than the content, or starts with a tab,
+    ///     is left as it is with the reason that it keeps its line breaks.
     /// </summary>
-    [Fact]
-    public void LineLengthRule_Fix_MoreIndentedFoldedLine_IsFixedWithoutChangingTheValue()
+    [Theory]
+    [InlineData("a: >\n  first\n    aaa bbb ccc ddd eee fff ggg hhh iii\n  last\n")]
+    [InlineData("a: >\n  first\n  \taaa bbb ccc ddd eee fff ggg hhh iii\n  last\n")]
+    public void LineLengthRule_Fix_MoreIndentedFoldedLine_IsReportedWithTheMoreIndentedReason(string text)
     {
-        // Arrange: a folded scalar with a line that is indented further than the others
-        const string text = "a: >\n  first\n    aaa bbb ccc ddd eee fff ggg hhh iii\n  last\n";
+        // Arrange: a folded scalar with a long line that is indented further than the others, or starts with a tab
 
         // Act: fix with only this rule enabled
-        var fixedFile = FixSupport.FixOnly(text, "line-length", Max(20));
+        var reasons = ReportedReasons(text, 20);
 
-        // Assert: no fix was refused and no problem remains
-        Assert.Empty(fixedFile.RefusedFixes);
-        Assert.Empty(fixedFile.RemainingProblems);
+        // Assert: unchanged, with the more-indented reason
+        Assert.Equal([LineWrapPlanner.ReasonMoreIndented], reasons);
+    }
+
+    /// <summary>
+    ///     Validates that the paragraph of a folded scalar that holds a long line is re-flowed as a whole, so that no
+    ///     short line is left behind, and that the blank line, the next paragraph, and the header stay.
+    /// </summary>
+    [Fact]
+    public void LineLengthRule_Fix_FoldedScalar_ReflowsTheRunOfTheLongLine()
+    {
+        // Arrange: the folded value of the experiment, whose first line is too long for 120 columns
+        var text = Yaml.Lines(
+            "---",
+            "note: >",
+            "  This folded value is already in the folded style but its first line is much longer than the limit of one "
+                + "hundred and twenty columns.",
+            "  The second line is short.",
+            string.Empty,
+            "  A paragraph after a blank line.");
+
+        // Act: fix with a limit of 120
+        var reflowed = FixedLines(text, 120);
+
+        // Assert: the first paragraph is re-flowed, the second is as it was
+        Assert.Equal(
+            Yaml.Lines(
+                "---",
+                "note: >",
+                "  This folded value is already in the folded style but its first line is much longer than the limit of one "
+                    + "hundred and",
+                "  twenty columns. The second line is short.",
+                string.Empty,
+                "  A paragraph after a blank line."),
+            reflowed);
+    }
+
+    /// <summary>
+    ///     Validates the re-flow of a folded paragraph next to the forms that are not part of it: a more-indented
+    ///     line, a line that starts with a tab, a run of spaces, keep chomping with its blank lines, and two long lines
+    ///     in one paragraph.
+    /// </summary>
+    [Theory]
+    [InlineData(
+        "a: >\n  aaa bbb ccc ddd eee fff ggg hhh\n  iii\n    indented one two\n  mmm nnn\n",
+        "a: >\n  aaa bbb ccc ddd\n  eee fff ggg hhh\n  iii\n    indented one two\n  mmm nnn\n")]
+    [InlineData("a: >\n  aaa bbb ccc ddd eee fff\n  \tx\n", "a: >\n  aaa bbb ccc ddd\n  eee fff\n  \tx\n")]
+    [InlineData("a: >\n  aaa  bbb ccc ddd eee fff ggg hhh\n", "a: >\n  aaa  bbb ccc ddd\n  eee fff ggg hhh\n")]
+    [InlineData("a: >+\n  aaa bbb ccc ddd eee fff ggg\n\n\nb: 1\n", "a: >+\n  aaa bbb ccc ddd\n  eee fff ggg\n\n\nb: 1\n")]
+    [InlineData(
+        "a: >\n  aaa bbb ccc ddd eee fff ggg\n  hhh iii jjj kkk lll mmm nnn\n",
+        "a: >\n  aaa bbb ccc ddd\n  eee fff ggg hhh\n  iii jjj kkk lll\n  mmm nnn\n")]
+    [InlineData("- >-\n  aaa bbb\n  ccc ddd eee fff ggg hhh\n", "- >-\n  aaa bbb ccc ddd\n  eee fff ggg hhh\n")]
+    public void LineLengthRule_Fix_FoldedRun_IsReflowedAndTheRestStays(string text, string expected)
+    {
+        // Arrange: a folded scalar with a long line, with a limit of 20
+
+        // Act: fix with only this rule enabled (the shared checks verify the value and the stability)
+        var reflowed = FixedLines(text, 20);
+
+        // Assert: only the paragraph of the long line changed
+        Assert.Equal(expected, reflowed);
+    }
+
+    /// <summary>
+    ///     Validates that a folded paragraph with white space at the end of a line, or under an explicit indentation
+    ///     indicator, is left as it is with its reason, because loaders read such text differently.
+    /// </summary>
+    [Theory]
+    [InlineData("a: >\n  aaa bbb ccc ddd eee fff ggg hhh \n")]
+    [InlineData("a: >\n  aaa bbb ccc ddd eee fff ggg hhh\n  iii\t\n")]
+    [InlineData("a: >2\n    lead\n  aaa bbb ccc ddd eee fff ggg\n")]
+    public void LineLengthRule_Fix_FoldedParagraphThatIsNotExact_IsReported(string text)
+    {
+        // Arrange: a folded scalar with trailing white space or an indentation indicator, with a limit of 20
+
+        // Act: fix with only this rule enabled
+        var reasons = ReportedReasons(text, 20);
+
+        // Assert: unchanged, with the reason of the paragraph
+        Assert.Equal([LineWrapPlanner.ReasonFoldedParagraph], reasons);
     }
 
     /// <summary>
@@ -865,46 +990,122 @@ public class LineLengthRuleTests
     }
 
     /// <summary>
-    ///     Validates the last resort for literal scalars: the value is rewritten as a double-quoted scalar with
-    ///     escaped line continuations, so that the value is the same.
+    ///     Validates the long line of issue 21: a line in the content of a literal block scalar is never rewritten,
+    ///     and is reported at its position with the reason that tells the user what to do.
     /// </summary>
-    [Theory]
-    [InlineData("a: |\n  aaa bbb ccc ddd eee fff ggg hhh iii\n", "a: \"aaa bbb ccc \\\n  ddd eee fff ggg \\\n  hhh iii\\n\"\n")]
-    [InlineData("a: |-\n  aaa bbb ccc ddd eee fff ggg hhh iii\nb: 1\n", "a: \"aaa bbb ccc \\\n  ddd eee fff ggg \\\n  hhh iii\"\nb: 1\n")]
-    [InlineData("a: |2\n   aaa bbb ccc ddd eee fff ggg hhh iii\n", "a: \" aaa bbb ccc \\\n  ddd eee fff ggg \\\n  hhh iii\\n\"\n")]
-    [InlineData("- |\n  aaa bbb ccc ddd eee fff ggg hhh iii\n- b\n", "- \"aaa bbb ccc \\\n  ddd eee fff ggg \\\n  hhh iii\\n\"\n- b\n")]
-    [InlineData("- key: |\n    aaa bbb ccc ddd eee fff ggg hhh iii\n  other: 1\n", "- key: \"aaa bbb \\\n    ccc ddd eee \\\n    fff ggg hhh \\\n    iii\\n\"\n  other: 1\n")]
-    [InlineData("a: |\r\n  aaa bbb ccc ddd eee fff ggg hhh iii\r\nb: 1\r\n", "a: \"aaa bbb ccc \\\r\n  ddd eee fff ggg \\\r\n  hhh iii\\n\"\r\nb: 1\r\n")]
-    [InlineData("a: |\n  aaa bbb ccc ddd eee fff ggg hhh iii\n  jjj kkk lll mmm nnn ooo ppp qqq rrr\n", "a: \"aaa bbb ccc \\\n  ddd eee fff ggg \\\n  hhh iii\\n\\\n  jjj kkk lll mmm \\\n  nnn ooo ppp qqq \\\n  rrr\\n\"\n")]
-    [InlineData("a long key name: |\n  aaa bbb ccc ddd eee fff\n", "a long key name:\n  \"aaa bbb ccc \\\n  ddd eee fff\\n\"\n")]
-    public void LineLengthRule_Fix_LiteralScalar_IsRewrittenAsDoubleQuotedScalar(string text, string expected)
+    [Fact]
+    public void LineLengthRule_Fix_LiteralScalar_IsReportedWithTheLiteralReason()
     {
-        // Arrange: a literal scalar whose content is longer than the limit of 20
+        // Arrange: the justification of a requirement whose second content line is longer than 120 columns
+        var text = Yaml.Lines(
+            "---",
+            "justification: |",
+            "  YAML, Markdown, and spelling quality enforcement depends on the linting and",
+            "  fixing capabilities of YamlLint, LintMark, and TextLint. This grouping requirement links those OTS "
+                + "requirements to the root",
+            "  so they participate in orphan detection.");
 
-        // Act: fix with only this rule enabled (the shared checks verify that the value is the same)
-        var rewrittenLiteral = FixedLines(text, 20);
+        // Act: fix with a limit of 120
+        var fixedFile = FixSupport.FixOnly(text, "line-length", Max(120));
 
-        // Assert: the quoted scalar with line continuations
-        Assert.Equal(expected, rewrittenLiteral);
+        // Assert: unchanged, one problem at 4:121, with the literal reason
+        var refused = Assert.Single(fixedFile.RefusedFixes);
+        Assert.Equal(text, fixedFile.FixedText);
+        Assert.Equal(("line-length", 4, 121), (refused.RuleId, refused.Line, refused.Column));
+        Assert.Equal(
+            "cannot shorten without changing how the value is written; reflow by hand, or use `>` if the line breaks don't matter",
+            refused.Reason);
     }
 
     /// <summary>
-    ///     Validates that a key that is too long becomes an explicit key with a double-quoted scalar with escaped line
-    ///     breaks, so that the key is the same.
+    ///     Validates that the content of a literal block scalar stays as it is in every form: chomping, an indentation
+    ///     indicator, a sequence entry, a nested mapping, carriage return line feeds, several long lines, trailing blank
+    ///     lines, and a comment in the header.
     /// </summary>
     [Theory]
-    [InlineData("the key of this mapping is rather long: 1\n", "? \"the key of \\\n  this mapping is \\\n  rather long\"\n: 1\n")]
-    [InlineData("a:\n  the key of this mapping: |\n    text\n", "a:\n  ? \"the key of \\\n    this mapping\"\n  : |\n    text\n")]
-    [InlineData("the key of this mapping: aaa bbb ccc\r\n", "? \"the key of \\\r\n  this mapping\"\r\n: aaa bbb ccc\r\n")]
-    public void LineLengthRule_Fix_LongKey_BecomesExplicitQuotedKey(string text, string expected)
+    [InlineData("a: |\n  aaa bbb ccc ddd eee fff ggg hhh iii\n", 1)]
+    [InlineData("a: |-\n  aaa bbb ccc ddd eee fff ggg hhh iii\nb: 1\n", 1)]
+    [InlineData("a: |2\n   aaa bbb ccc ddd eee fff ggg hhh iii\n", 1)]
+    [InlineData("- |\n  aaa bbb ccc ddd eee fff ggg hhh iii\n- b\n", 1)]
+    [InlineData("- key: |\n    aaa bbb ccc ddd eee fff ggg hhh iii\n  other: 1\n", 1)]
+    [InlineData("a: |\r\n  aaa bbb ccc ddd eee fff ggg hhh iii\r\nb: 1\r\n", 1)]
+    [InlineData("a: |\n  aaa bbb ccc ddd eee fff ggg hhh iii\n  jjj kkk lll mmm nnn ooo ppp qqq rrr\n", 2)]
+    [InlineData("a long key name: |\n  aaa bbb ccc ddd eee fff\n", 1)]
+    [InlineData("a: |+\n  aaa bbb ccc ddd eee fff ggg hhh iii\n\n\nb: 1\n", 1)]
+    [InlineData("a: | # note\n  aaa bbb ccc ddd eee fff ggg hhh iii\n", 1)]
+    public void LineLengthRule_Fix_LiteralScalarForms_AreLeftUnchanged(string text, int count)
+    {
+        // Arrange: a literal scalar whose content is longer than the limit of 20
+
+        // Act: fix with only this rule enabled
+        var reasons = ReportedReasons(text, 20);
+
+        // Assert: unchanged, each long line with the literal reason
+        Assert.Equal(Enumerable.Repeat(LineWrapPlanner.ReasonLiteral, count), reasons);
+    }
+
+    /// <summary>
+    ///     Validates that a script in a literal block scalar, as in a workflow, is never broken, and that each long
+    ///     line of it is reported.
+    /// </summary>
+    [Fact]
+    public void LineLengthRule_Fix_LiteralScript_IsReportedAndUnchanged()
+    {
+        // Arrange: a workflow step whose script has three lines that are longer than 120 columns
+        var text = Yaml.Lines(
+            "---",
+            "jobs:",
+            "  build:",
+            "    steps:",
+            "      - name: Download and check",
+            "        run: |",
+            "          set -e",
+            "          for file in alpha beta gamma; do",
+            "            curl --fail --silent --show-error --location --retry 3 --output \"$file.tar.gz\" "
+                + "\"https://example.com/downloads/releases/v1.2.3/packages/$file/$file-linux-x64.tar.gz\"",
+            "          done",
+            "          if [ -n \"${GITHUB_TOKEN:-}\" ]; then",
+            "            echo \"Authenticated download with a token for the repository ${GITHUB_REPOSITORY} at commit "
+                + "${GITHUB_SHA} in run ${GITHUB_RUN_ID}\"",
+            "          fi",
+            "          dotnet test --configuration Release --no-build --logger \"trx;LogFileName=results.trx\" "
+                + "--results-directory artifacts/test-results --collect \"XPlat Code Coverage\"");
+
+        // Act: fix with a limit of 120
+        var reasons = ReportedReasons(text, 120);
+
+        // Assert: unchanged, three lines with the literal reason
+        Assert.Equal(Enumerable.Repeat(LineWrapPlanner.ReasonLiteral, 3), reasons);
+    }
+
+    /// <summary>
+    ///     Validates that a key that is too long is never rewritten, in a block mapping, before a block scalar, with
+    ///     carriage return line feeds, behind a sequence entry, as an explicit key (also with an anchor and a tag, and
+    ///     as a folded or literal block scalar), and in a flow mapping, and is reported with the key reason.
+    /// </summary>
+    [Theory]
+    [InlineData("the key of this mapping is rather long: 1\n")]
+    [InlineData("a:\n  the key of this mapping: |\n    text\n")]
+    [InlineData("the key of this mapping: aaa bbb ccc\r\n")]
+    [InlineData("- averyveryverylongkeyname: 1\n")]
+    [InlineData("{averyveryverylongkeyname: 1}\n")]
+    [InlineData("averyveryverylongkeynamethatiswaytoolongforline: 1\n")]
+    [InlineData("? aaa bbb ccc ddd eee fff ggg\n: 1\n")]
+    [InlineData("- ? aaa bbb ccc ddd eee fff ggg\n  : x\n")]
+    [InlineData("? &a !!str aaa bbb ccc ddd eee\n: 1\n")]
+    [InlineData("{? aaa bbb ccc ddd eee}\n")]
+    [InlineData("{? aaa bbb ccc ddd e}\n")]
+    [InlineData("? >\n  aaa bbb ccc ddd eee fff ggg\n: 1\n")]
+    [InlineData("? |\n  aaa bbb ccc ddd eee fff ggg\n: 1\n")]
+    public void LineLengthRule_Fix_LongKey_IsReportedWithTheKeyReason(string text)
     {
         // Arrange: a key that is longer than the limit of 20
 
-        // Act: fix with only this rule enabled (the shared checks verify that the key and value are the same)
-        var explicitKey = FixedLines(text, 20);
+        // Act: fix with only this rule enabled
+        var reasons = ReportedReasons(text, 20);
 
-        // Assert: the explicit key with the colon on the next line
-        Assert.Equal(expected, explicitKey);
+        // Assert: unchanged, with the key reason
+        Assert.Equal([LineWrapPlanner.ReasonKey], reasons);
     }
 
     /// <summary>
@@ -943,24 +1144,6 @@ public class LineLengthRuleTests
         Assert.Equal("- ['aaa bbb ccc\n    ddd']\n", wrappedScalar);
     }
 
-    /// <summary>
-    ///     Validates that a key that is longer than the limit but is not a simple block key stays and remains a
-    ///     problem that is not fixable: a key in a flow mapping and a key behind a sequence entry.
-    /// </summary>
-    [Theory]
-    [InlineData("- averyveryverylongkeyname: 1\n")]
-    [InlineData("{averyveryverylongkeyname: 1}\n")]
-    public void LineLengthRule_Fix_LongKeyThatIsNotSimple_StaysAndRemainsAsUnfixableProblem(string text)
-    {
-        // Arrange: a long key that is not at the start of its line in a block mapping
-
-        // Act: fix with only this rule enabled
-        var unbreakable = FixSupport.FixOnly(text, "line-length", Max(20));
-
-        // Assert: unchanged, and the problem is reported as not fixable
-        Assert.Equal(text, unbreakable.FixedText);
-        Assert.False(Assert.Single(unbreakable.RemainingProblems).Fixable);
-    }
 
     /// <summary>
     ///     Validates that a list item in a comment that is one long word, such as a URL, keeps its marker on its line
@@ -982,74 +1165,38 @@ public class LineLengthRuleTests
     }
 
     /// <summary>
-    ///     Validates that the blank lines after a literal scalar are kept: the ones that are part of a keep-chomped
-    ///     value become escapes in the quoted scalar, and all of them stay in the text.
+    ///     Validates that a comment behind the header of a block scalar that makes the header too long stays on its
+    ///     line, and the line is reported with the comment reason.
     /// </summary>
     [Theory]
-    [InlineData("a: |\n  aaa bbb ccc ddd eee fff ggg hhh iii\n\n\nb: 1\n", "a: \"aaa bbb ccc \\\n  ddd eee fff ggg \\\n  hhh iii\\n\"\n\n\nb: 1\n")]
-    [InlineData("a: |+\n  aaa bbb ccc ddd eee fff ggg hhh iii\n\n\nb: 1\n", "a: \"aaa bbb ccc \\\n  ddd eee fff ggg \\\n  hhh iii\\n\\\n  \\n\\\n  \\n\"\n\n\nb: 1\n")]
-    public void LineLengthRule_Fix_LiteralScalarWithTrailingBlankLines_KeepsThem(string text, string expected)
+    [InlineData("key: |   # a note that makes the line long\n  aaa\n", 20)]
+    [InlineData("a: > # a comment that makes this header too long\n  x\n", 30)]
+    public void LineLengthRule_Fix_HeaderComment_StaysAndIsReported(string text, int max)
     {
-        // Arrange: a literal scalar followed by two blank lines, clipped and kept
-
-        // Act: fix
-        var withBlankLines = FixedLines(text, 20);
-
-        // Assert: the blank lines are in the text after the quoted scalar
-        Assert.Equal(expected, withBlankLines);
-    }
-
-    /// <summary>
-    ///     Validates that the comment in the header of a block scalar stays behind the quoted scalar that replaces
-    ///     the block, and moves above the entry when it makes the last line too long.
-    /// </summary>
-    [Fact]
-    public void LineLengthRule_Fix_LiteralScalarWithHeaderComment_KeepsTheComment()
-    {
-        // Arrange: a literal scalar with a comment on its header line
-        const string text = "a: | # note\n  aaa bbb ccc ddd eee fff ggg hhh iii\n";
+        // Arrange: a block scalar whose header is too long because of its comment
 
         // Act: fix with only this rule enabled
-        var fixedFile = FixSupport.FixOnly(text, "line-length", Max(20));
+        var reasons = ReportedReasons(text, max);
 
-        // Assert: nothing is left to report, the comment was kept, and the value is the same text
-        Assert.Empty(fixedFile.RemainingProblems);
-        Assert.Contains("# note", fixedFile.FixedText, StringComparison.Ordinal);
-        Assert.StartsWith("a: \"aaa bbb ccc", fixedFile.FixedText, StringComparison.Ordinal);
+        // Assert: unchanged, with the reason for a comment that alone makes the line too long
+        Assert.Equal([LineWrapPlanner.ReasonCommentOnly], reasons);
     }
 
     /// <summary>
-    ///     Validates that a comment behind the header of a block scalar moves above the entry when the header is
-    ///     too long with it.
+    ///     Validates that a comment behind the last line of a scalar that spans lines stays on its line, and the line
+    ///     is reported.
     /// </summary>
     [Fact]
-    public void LineLengthRule_Fix_HeaderCommentOnLongHeader_MovesAboveTheEntry()
-    {
-        // Arrange: a literal scalar whose header is too long because of its comment
-        const string text = "key: |   # a note that makes the line long\n  aaa\n";
-
-        // Act: fix with only this rule enabled
-        var fixedFile = FixSupport.FixOnly(text, "line-length", Max(20));
-
-        // Assert: the comment is above the entry
-        Assert.Equal("# a note that makes\n# the line long\nkey: |\n  aaa\n", fixedFile.FixedText);
-    }
-
-    /// <summary>
-    ///     Validates that a comment behind the last line of a scalar that spans lines moves above the first line of
-    ///     the scalar, not into the scalar.
-    /// </summary>
-    [Fact]
-    public void LineLengthRule_Fix_CommentBehindMultiLineScalar_MovesAboveTheScalar()
+    public void LineLengthRule_Fix_CommentBehindMultiLineScalar_StaysAndIsReported()
     {
         // Arrange: a quoted scalar over two lines whose last line is too long because of a comment
         const string text = "key: \"aaa bbb\n  ccc\"  # a note\n";
 
-        // Act: fix with only this rule enabled
-        var fixedFile = FixSupport.FixOnly(text, "line-length", Max(14));
+        // Act: fix with a limit of 14
+        var reasons = ReportedReasons(text, 14);
 
-        // Assert: the comment is above the key
-        Assert.Equal("# a note\nkey: \"aaa bbb\n  ccc\"\n", fixedFile.FixedText);
+        // Assert: unchanged, with the reason for a comment that alone makes the line too long
+        Assert.Equal([LineWrapPlanner.ReasonCommentOnly], reasons);
     }
     /// <summary>
     ///     Validates that plain scalars are broken at single spaces, and that the continuation lines are indented
@@ -1063,7 +1210,7 @@ public class LineLengthRuleTests
     [InlineData("aaa bbb ccc ddd eee fff ggg hhh iii jjj\n", "aaa bbb ccc ddd eee\nfff ggg hhh iii jjj\n")]
     [InlineData("a:\n  b:\n    key: aaa bbb ccc ddd eee fff ggg hhh iii jjj\n", "a:\n  b:\n    key: aaa bbb ccc\n      ddd eee fff\n      ggg hhh iii\n      jjj\n")]
     [InlineData("- key: aaa\n  other: bbb ccc ddd eee fff ggg hhh iii jjj kkk\n", "- key: aaa\n  other: bbb ccc ddd\n    eee fff ggg hhh\n    iii jjj kkk\n")]
-    [InlineData("- ? aaa bbb ccc ddd eee fff ggg hhh iii jjj kkk\n  : x\n", "- ? aaa bbb ccc ddd\n    eee fff ggg hhh\n    iii jjj kkk\n  : x\n")]
+    [InlineData("- ? x\n  : aaa bbb ccc ddd eee fff ggg hhh iii jjj kkk\n", "- ? x\n  : aaa bbb ccc ddd\n    eee fff ggg hhh\n    iii jjj kkk\n")]
     [InlineData("key: aaa bbb ccc ddd eee fff\r\nb: 2\r\n", "key: aaa bbb ccc ddd\r\n  eee fff\r\nb: 2\r\n")]
     public void LineLengthRule_Fix_PlainScalar_IsBrokenWithTheIndentOfItsContext(string text, string expected)
     {
@@ -1124,9 +1271,8 @@ public class LineLengthRuleTests
     [Theory]
     [InlineData("key: !!str aaa bbb ccc ddd eee fff ggg hhh\n", "key: !!str aaa bbb\n  ccc ddd eee fff\n  ggg hhh\n")]
     [InlineData("key: &anc aaa bbb ccc ddd eee fff ggg hhh\n", "key: &anc aaa bbb\n  ccc ddd eee fff\n  ggg hhh\n")]
-    [InlineData("key: !!str aaaaaaaaaaaaaaaaaaaaaaaaa\n", "key: !!str \"aaaaaaa\\\n  aaaaaaaaaaaaaaaaa\\\n  a\"\n")]
-    [InlineData("key: &anc aaaaaaaaaaaaaaaaaaaaaaaaa\n", "key: &anc \"aaaaaaaa\\\n  aaaaaaaaaaaaaaaaa\"\n")]
-    [InlineData("key: &anc !!str aaaaaaaaaaaaaaaaaaaaaaaaa bbb\n", "key:\n  &anc !!str \"aaaaa\\\n    aaaaaaaaaaaaaaa\\\n    aaaaa bbb\"\n")]
+
+
     public void LineLengthRule_Fix_TagAndAnchor_TravelWithTheValue(string text, string expected)
     {
         // Arrange: a value with a tag, an anchor, or both
@@ -1139,21 +1285,121 @@ public class LineLengthRuleTests
     }
 
     /// <summary>
-    ///     Validates that a plain scalar with double spaces is not broken at them, and so is rewritten as a quoted
-    ///     scalar that keeps the value, and that escaped spaces of a quoted scalar are no places to break.
+    ///     Validates that a value without a single space at which every line fits is never rewritten, and is reported
+    ///     with the break reason: every space doubled, every space escaped, a word with a tag or an anchor that does not
+    ///     fit behind its key, and a tagged word followed by another word.
     /// </summary>
     [Theory]
-    [InlineData("key: aaa  bbb  ccc  ddd  eee  fff  ggg  hhh\n", "key: \"aaa  bbb  \\\n  ccc  ddd  eee  \\\n  fff  ggg  hhh\"\n")]
-    [InlineData("key: \"aaa\\ bbb\\ ccc\\ ddd\\ eee\\ fff\\ ggg\\ hhh\"\n", "key: \"aaa bbb ccc \\\n  ddd eee fff ggg \\\n  hhh\"\n")]
-    public void LineLengthRule_Fix_NoSingleSpaceToBreakAt_RewritesAsQuotedScalar(string text, string expected)
+    [InlineData("key: aaa  bbb  ccc  ddd  eee  fff  ggg  hhh\n")]
+    [InlineData("key: \"aaa\\ bbb\\ ccc\\ ddd\\ eee\\ fff\\ ggg\\ hhh\"\n")]
+    [InlineData("key: !!str aaaaaaaaaaaaaaaaaaaaaaaaa\n")]
+    [InlineData("key: &anc aaaaaaaaaaaaaaaaaaaaaaaaa\n")]
+    [InlineData("key: &anc !!str aaaaaaaaaaaaaaaaaaaaaaaaa bbb\n")]
+    public void LineLengthRule_Fix_NoSingleSpaceToBreakAt_IsReportedWithTheBreakReason(string text)
     {
-        // Arrange: a value in which every space is doubled, or is escaped
+        // Arrange: a value that has no single space where a break makes every line fit within 20
 
         // Act: fix with only this rule enabled
-        var requoted = FixedLines(text, 20);
+        var reasons = ReportedReasons(text, 20);
 
-        // Assert: the quoted scalar with the same value
-        Assert.Equal(expected, requoted);
+        // Assert: unchanged, with the break reason
+        Assert.Equal([LineWrapPlanner.ReasonCannotBreak], reasons);
+    }
+
+    /// <summary>
+    ///     Validates the experiment case of forty words joined by two spaces each, plain and double-quoted: no break
+    ///     keeps the value, so the line is reported.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void LineLengthRule_Fix_OnlyDoubleSpaces_IsReportedWithTheBreakReason(bool quoted)
+    {
+        // Arrange: forty words joined by two spaces, as a plain or a double-quoted value
+        var words = string.Join("  ", Enumerable.Repeat("word", 40));
+        var text = Yaml.Lines("---", "root:", "  value: " + (quoted ? "\"" + words + "\"" : words), "  next: 1");
+
+        // Act: fix with a limit of 120
+        var reasons = ReportedReasons(text, 120);
+
+        // Assert: unchanged, with the break reason
+        Assert.Equal([LineWrapPlanner.ReasonCannotBreak], reasons);
+    }
+
+    /// <summary>
+    ///     Validates that runs of spaces and a tab in a value are never places to break, and that the value is broken
+    ///     at a single space instead, in its style.
+    /// </summary>
+    [Fact]
+    public void LineLengthRule_Fix_RunsOfSpacesAndTab_AreNeverBreakPoints()
+    {
+        // Arrange: the double-quoted and plain values of the experiment, with double spaces and a tab
+        var text = Yaml.Lines(
+            "---",
+            "aligned: \"Column one  has two spaces  between some words, and a\ttab here, so the line cannot be broken at "
+                + "those places in the value.\"",
+            "plain: Column one  has two spaces  between some words and the rest is long enough to go past the limit of one "
+                + "hundred twenty.");
+
+        // Act: fix with a limit of 120
+        var fixedText = FixedLines(text, 120);
+
+        // Assert: broken at a single space near the limit, with the double spaces and the tab kept
+        Assert.Equal(
+            Yaml.Lines(
+                "---",
+                "aligned: \"Column one  has two spaces  between some words, and a\ttab here, so the line cannot be broken at "
+                    + "those places",
+                "  in the value.\"",
+                "plain: Column one  has two spaces  between some words and the rest is long enough to go past the limit of one "
+                    + "hundred",
+                "  twenty."),
+            fixedText);
+    }
+
+    /// <summary>
+    ///     Validates that a double-quoted value with escaped line feeds on one line is wrapped in place by default, with
+    ///     its style and its escapes kept.
+    /// </summary>
+    [Fact]
+    public void LineLengthRule_Fix_DoubleQuotedWithEscapedLineFeeds_IsWrappedInPlaceByDefault()
+    {
+        // Arrange: the message of the experiment, a double-quoted value with escaped line feeds
+        var text = Yaml.Lines(
+            "---",
+            "message: \"First line of a message that is long enough to need a fix when it is written out on one line.\\n"
+                + "Second line of the message, which is also quite long.\\n\\nThird paragraph.\\n\"");
+
+        // Act: fix with a limit of 120 and without unsafe fixes
+        var fixedText = FixedLines(text, 120);
+
+        // Assert: the value is broken at a single space and stays double-quoted
+        Assert.Equal(
+            Yaml.Lines(
+                "---",
+                "message: \"First line of a message that is long enough to need a fix when it is written out on one line.\\n"
+                    + "Second line of",
+                "  the message, which is also quite long.\\n\\nThird paragraph.\\n\""),
+            fixedText);
+    }
+
+    /// <summary>
+    ///     Validates that the continuation lines of a sequence entry and of a mapping entry in a sequence are indented
+    ///     two spaces deeper than the entry and the key.
+    /// </summary>
+    [Fact]
+    public void LineLengthRule_Fix_SequenceAndNestedEntries_ContinueTwoSpacesDeeper()
+    {
+        // Arrange: a sequence entry and a mapping entry in a sequence, both too long for 30
+        var text = Yaml.Lines("list:", "  - aaa bbb ccc ddd eee fff ggg hhh iii", "  - key: aaa bbb ccc ddd eee fff ggg hhh");
+
+        // Act: fix with a limit of 30
+        var fixedText = FixedLines(text, 30);
+
+        // Assert: the entry continues at column 4 and the value of the key at column 6
+        Assert.Equal(
+            Yaml.Lines("list:", "  - aaa bbb ccc ddd eee fff", "    ggg hhh iii", "  - key: aaa bbb ccc ddd eee", "      fff ggg hhh"),
+            fixedText);
     }
 
     /// <summary>
@@ -1199,21 +1445,20 @@ public class LineLengthRuleTests
     }
 
     /// <summary>
-    ///     Validates that a plain scalar that is a number and does not fit is not rewritten as a string, and so is
-    ///     only moved to its own line when long words are not allowed, leaving the problem.
+    ///     Validates that a plain scalar that is a number and does not fit, when long words are not allowed, is left
+    ///     as it is: no break makes every line fit, and the number is never rewritten as a string.
     /// </summary>
     [Fact]
-    public void LineLengthRule_Fix_NumberThatDoesNotFitAndNoWordsAllowed_IsMovedButNeverQuoted()
+    public void LineLengthRule_Fix_NumberThatDoesNotFitAndNoWordsAllowed_IsLeftUnchanged()
     {
         // Arrange: a number that is longer than the limit
         const string text = "key: 123456789012345678901234567890\n";
 
         // Act: fix with long words not allowed
-        var fixedFile = FixSupport.FixOnly(text, "line-length", Max(20), Flag("allow-non-breakable-words", false));
+        var reasons = ReportedReasons(text, 20, Flag("allow-non-breakable-words", false));
 
-        // Assert: the number moved to a line of its own and is still a number; the line remains too long
-        Assert.Equal("key:\n  123456789012345678901234567890\n", fixedFile.FixedText);
-        Assert.Equal(2, Assert.Single(fixedFile.RemainingProblems).Line);
+        // Assert: unchanged, with the break reason
+        Assert.Equal([LineWrapPlanner.ReasonCannotBreak], reasons);
     }
 
     /// <summary>
@@ -1230,7 +1475,6 @@ public class LineLengthRuleTests
     [InlineData("- {aaa: 1, bbb: 2, ccc: 3, ddd: 4}\n", "- {aaa: 1, bbb: 2,\n    ccc: 3, ddd: 4}\n")]
     [InlineData("key: [aaa, bbb, ccc, ddd, eee, fff, ggg]\r\n", "key: [aaa, bbb, ccc,\r\n  ddd, eee, fff,\r\n  ggg]\r\n")]
     [InlineData("key: ['a,b', 'c,d', 'e,f', 'g,h', 'i,j']\n", "key: ['a,b', 'c,d',\n  'e,f', 'g,h',\n  'i,j']\n")]
-    [InlineData("key: [aaa, bbb, ccc, ddd] # c\n", "key: [aaa, bbb, ccc,\n  ddd] # c\n")]
     [InlineData("key: {a: 1, b: 2, c: [ddd, eee, fff], g: 4}\n", "key: {a: 1, b: 2,\n  c: [ddd, eee,\n  fff], g: 4}\n")]
     public void LineLengthRule_Fix_FlowCollection_IsBrokenAfterCommas(string text, string expected)
     {
@@ -1244,41 +1488,101 @@ public class LineLengthRuleTests
     }
 
     /// <summary>
-    ///     Validates that a flow collection that has a single long entry and no comma is rewritten by quoting that
-    ///     entry.
+    ///     Validates that a flow collection that has a single long entry and no comma is never rewritten, and is
+    ///     reported with the flow reason.
     /// </summary>
     [Fact]
-    public void LineLengthRule_Fix_FlowCollectionWithOneLongEntry_QuotesTheEntry()
+    public void LineLengthRule_Fix_FlowCollectionWithOneLongEntry_IsReportedWithTheFlowReason()
     {
         // Arrange: a flow sequence of one word that is longer than the limit
         const string text = "key: [aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]\n";
 
         // Act: fix with only this rule enabled
-        var fixedText = FixedLines(text, 20);
+        var reasons = ReportedReasons(text, 20);
 
-        // Assert: the entry became a quoted scalar with continuation lines
-        Assert.Equal("key: [\"aaaaaaaaaaaa\\\n  aaaaaaaaaaaaaaaaa\\\n  aa\"]\n", fixedText);
+        // Assert: unchanged, with the flow reason
+        Assert.Equal([LineWrapPlanner.ReasonFlow], reasons);
     }
 
     /// <summary>
-    ///     Validates that an inline comment moves above its content when the content alone fits, with the
-    ///     indentation of the line, and that a comment that is still too long is wrapped.
+    ///     Validates that a comment behind content is never moved off its line, whether the comment alone makes the
+    ///     line too long or the content is too long as well: behind a plain value, behind a value in an indented
+    ///     mapping, with carriage return line feeds, behind a long prose value, and behind a flow collection.
     /// </summary>
     [Theory]
-    [InlineData("key: aaa # a long comment text here to exceed\n", 30, "# a long comment text here to\n# exceed\nkey: aaa\n")]
-    [InlineData("  key: aaa # a long comment text here to exceed\n", 30, "  # a long comment text here\n  # to exceed\n  key: aaa\n")]
-    [InlineData("key: aaa bbb # a\n", 12, "# a\nkey: aaa bbb\n")]
-    [InlineData("key: aaa # a long comment text here to exceed\r\n", 30, "# a long comment text here to\r\n# exceed\r\nkey: aaa\r\n")]
-    [InlineData("key: aaa bbb ccc ddd eee fff # c\n", 20, "key: aaa bbb ccc ddd\n  eee fff # c\n")]
-    public void LineLengthRule_Fix_InlineComment_MovesAboveTheContentOnlyWhenTheContentFits(string text, int max, string expected)
+    [InlineData("key: aaa # a long comment text here to exceed\n", 30, true)]
+    [InlineData("  key: aaa # a long comment text here to exceed\n", 30, true)]
+    [InlineData("key: aaa bbb # a\n", 12, true)]
+    [InlineData("key: aaa # a long comment text here to exceed\r\n", 30, true)]
+    [InlineData("key: aaa bbb ccc ddd eee fff # c\n", 20, false)]
+    [InlineData("key: [aaa, bbb, ccc, ddd] # c\n", 20, false)]
+    public void LineLengthRule_Fix_InlineComment_IsNeverMovedOffItsLine(string text, int max, bool commentOnly)
     {
         // Arrange: a line that is too long because of its inline comment, or because of its content
 
         // Act: fix with only this rule enabled
-        var fixedText = FixedLines(text, max);
+        var reasons = ReportedReasons(text, max);
 
-        // Assert: the comment is above the content, or the content is wrapped and the comment stays
-        Assert.Equal(expected, fixedText);
+        // Assert: unchanged, with the reason for the comment alone or for a line with a comment
+        Assert.Equal([commentOnly ? LineWrapPlanner.ReasonCommentOnly : LineWrapPlanner.ReasonComment], reasons);
+    }
+
+    /// <summary>
+    ///     Validates the line of issue 22: a SHA-pinned action whose version comment is behind it stays as it is, with
+    ///     the comment on its line, and is reported, with the default limit and with a limit of 120.
+    /// </summary>
+    [Fact]
+    public void LineLengthRule_Fix_ShaPinnedUses_KeepsTheCommentAndIsReported()
+    {
+        // Arrange: the workflow step of the issue, and the steps of the experiment
+        var issue = Yaml.Lines(
+            "---",
+            "jobs:",
+            "  build:",
+            "    steps:",
+            "      - uses: actions/some-long-owner-name/some-long-action-name@0123456789abcdef0123456789abcdef01234567 # v4.1.1");
+        var experiment = Yaml.Lines(
+            "---",
+            "steps:",
+            "  - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9  # v4.3.1 pinned by SHA so that it "
+                + "cannot change silently",
+            "  - name: Upload",
+            "    uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2 with a long comment after it");
+
+        // Act: fix the issue with the default limit of 80, and the experiment with a limit of 120
+        var issueFile = FixSupport.FixOnly(issue, "line-length");
+        var experimentReasons = ReportedReasons(experiment, 120);
+
+        // Assert: both are unchanged; the action of the issue is too long itself, the step of the experiment only
+        // because of its comment
+        Assert.Equal(issue, issueFile.FixedText);
+        Assert.Equal([LineWrapPlanner.ReasonComment], issueFile.RefusedFixes.Select(refused => refused.Reason));
+        Assert.Equal([LineWrapPlanner.ReasonCommentOnly], experimentReasons);
+    }
+
+    /// <summary>
+    ///     Validates that a long prose value with a comment behind it is not broken, and that a value that would fit
+    ///     without its comment stays as well: the comment never moves and is never left behind another part of the
+    ///     value.
+    /// </summary>
+    [Theory]
+    [InlineData(
+        "description: This plain scalar is a single long sentence of prose that does not fit within the limit of "
+            + "one hundred and twenty characters # see the guide\n",
+        false)]
+    [InlineData(
+        "description: This plain scalar is a sentence of prose that fits within the limit of one hundred and twenty "
+            + "characters # but not with its comment\n",
+        true)]
+    public void LineLengthRule_Fix_ProseValueWithComment_IsLeftAndReported(string text, bool commentOnly)
+    {
+        // Arrange: a prose value with a comment behind it
+
+        // Act: fix with a limit of 120
+        var reasons = ReportedReasons(text, 120);
+
+        // Assert: unchanged, with the reason for the comment alone or for a line with a comment
+        Assert.Equal([commentOnly ? LineWrapPlanner.ReasonCommentOnly : LineWrapPlanner.ReasonComment], reasons);
     }
 
     /// <summary>
@@ -1293,9 +1597,31 @@ public class LineLengthRuleTests
         // Act: fix with only this rule enabled
         var fixedFile = FixSupport.FixOnly(text, "line-length", Max(20));
 
-        // Assert: unchanged, nothing remains because the directive applies
+        // Assert: unchanged, nothing remains because the directive applies, and no note is given
         Assert.Equal(text, fixedFile.FixedText);
         Assert.Empty(fixedFile.RemainingProblems);
+        Assert.Empty(fixedFile.RefusedFixes);
+    }
+
+    /// <summary>
+    ///     Validates that a directive comment for another rule behind content is treated like any comment behind
+    ///     content: the line is not broken, the directive stays on its line, and the line is reported with the
+    ///     reason of a comment, also for a range directive and for a directive behind the header of a block scalar.
+    /// </summary>
+    [Theory]
+    [InlineData("key: aaa bbb ccc ddd eee  # yamllint disable-line rule:truthy\n", false)]
+    [InlineData("key: aaa  # yamllint disable-line rule:truthy\n", true)]
+    [InlineData("key: aaa bbb ccc ddd eee  # yamllint disable rule:truthy\n", false)]
+    [InlineData("a-key-of-19-chars-x: |  # yamllint disable-line rule:truthy\n  text\n", false)]
+    public void LineLengthRule_Fix_DirectiveForAnotherRuleBehindContent_IsLeftWithTheCommentReason(string text, bool commentOnly)
+    {
+        // Arrange: a long line with a directive for the truthy rule behind its content
+
+        // Act: fix with a limit of 20
+        var reasons = ReportedReasons(text, 20);
+
+        // Assert: unchanged, with the reason for the comment alone or for a line with a comment
+        Assert.Equal([commentOnly ? LineWrapPlanner.ReasonCommentOnly : LineWrapPlanner.ReasonComment], reasons);
     }
 
     /// <summary>
@@ -1359,22 +1685,22 @@ public class LineLengthRuleTests
     }
 
     /// <summary>
-    ///     Validates that, with long words not allowed, a word that does not fit makes the value a quoted scalar
-    ///     instead of moving it to the next line.
+    ///     Validates that, with long words not allowed, a word that does not fit is never broken or quoted, and the
+    ///     line is reported with the break reason.
     /// </summary>
     [Theory]
-    [InlineData("key: https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaa\n", "key: \"https://examp\\\n  le.com/aaaaaaaaaa\\\n  aaaaaaaaaaaaaaaa\"\n")]
-    [InlineData("key: \"aaaaaaaaaaaaaaaaaaaaaaaaa\"\n", "key: \"aaaaaaaaaaaaa\\\n  aaaaaaaaaaaa\"\n")]
-    [InlineData("key: 'aaaaaaaaaaaaaaaaaaaaaaaaa bbb'\n", "key: \"aaaaaaaaaaaaa\\\n  aaaaaaaaaaaa bbb\"\n")]
-    public void LineLengthRule_Fix_NonBreakableWordsNotAllowed_RewritesAsQuotedScalar(string text, string expected)
+    [InlineData("key: https://example.com/aaaaaaaaaaaaaaaaaaaaaaaaaa\n")]
+    [InlineData("key: \"aaaaaaaaaaaaaaaaaaaaaaaaa\"\n")]
+    [InlineData("key: 'aaaaaaaaaaaaaaaaaaaaaaaaa bbb'\n")]
+    public void LineLengthRule_Fix_NonBreakableWordsNotAllowed_IsReportedWithTheBreakReason(string text)
     {
         // Arrange: a value with a word that is longer than the limit
 
         // Act: fix with the words not allowed
-        var fixedText = FixedLines(text, 20, Flag("allow-non-breakable-words", false));
+        var reasons = ReportedReasons(text, 20, Flag("allow-non-breakable-words", false));
 
-        // Assert: the quoted scalar with continuation lines
-        Assert.Equal(expected, fixedText);
+        // Assert: unchanged, with the break reason
+        Assert.Equal([LineWrapPlanner.ReasonCannotBreak], reasons);
     }
 
     /// <summary>
@@ -1465,11 +1791,11 @@ public class LineLengthRuleTests
     }
 
     /// <summary>
-    ///     Validates that the fixed text is accepted by the rule, and that fixing it again changes nothing, for
-    ///     one document that uses many of the forms at once.
+    ///     Validates that fixing again changes nothing, and that only the literal line is left, for one document that
+    ///     uses many of the forms at once.
     /// </summary>
     [Fact]
-    public void LineLengthRule_Fix_MixedDocument_IsCleanAndStable()
+    public void LineLengthRule_Fix_MixedDocument_IsStableAndLeavesOnlyTheLiteralLine()
     {
         // Arrange: a document with a comment, a plain value, a quoted value, a flow collection, a folded scalar,
         // and a literal scalar, all too long for a limit of 24
@@ -1486,8 +1812,225 @@ public class LineLengthRuleTests
         // Act: fix with only this rule enabled (the shared checks verify the data and the stability)
         var fixedFile = FixSupport.FixOnly(text, "line-length", Max(24));
 
-        // Assert: nothing remains and no line is longer than the limit
+        // Assert: only the literal line remains, with its reason, and every other line is within the limit
+        var refused = Assert.Single(fixedFile.RefusedFixes);
+        Assert.Equal(LineWrapPlanner.ReasonLiteral, refused.Reason);
+        Assert.Equal(refused.Line, Assert.Single(fixedFile.RemainingProblems).Line);
+        Assert.All(
+            fixedFile.FixedText.Split('\n').Where(line => line != "  aaa bbb ccc ddd eee fff ggg hhh iii"),
+            line => Assert.True(line.Length <= 24, line));
+    }
+
+    /// <summary>
+    ///     Fixes a text with only this rule enabled and the unsafe fixes, checks that the data is unchanged and that a
+    ///     second run changes nothing, and returns the fixed file.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="max">The limit of the line length.</param>
+    /// <param name="options">More options as pairs of name and value.</param>
+    /// <returns>The fixed file.</returns>
+    private static FixedFile FixUnsafe(string text, int max, params (string Name, OptionValue Value)[] options) =>
+        FixSupport.FixChecked(text, FixSupport.Only("line-length", [Max(max), .. options]), unsafeFixes: true);
+
+    /// <summary>
+    ///     Validates that, with the unsafe fixes, a double-quoted value with escaped line feeds becomes a folded block
+    ///     in which each line feed is a blank line, and that the default run leaves it double-quoted.
+    /// </summary>
+    [Fact]
+    public void LineLengthRule_Fix_UnsafeQuotedValueWithLineFeeds_BecomesFoldedBlock()
+    {
+        // Arrange: the message of the experiment
+        var text = Yaml.Lines(
+            "---",
+            "message: \"First line of a message that is long enough to need a fix when it is written out on one line.\\n"
+                + "Second line of the message, which is also quite long.\\n\\nThird paragraph.\\n\"");
+
+        // Act: fix with a limit of 120 and the unsafe fixes, and without them
+        var folded = FixUnsafe(text, 120);
+        var safe = FixSupport.FixOnly(text, "line-length", Max(120));
+
+        // Assert: the folded block with the same value; the safe run keeps the double quotes
+        Assert.Equal(
+            Yaml.Lines(
+                "---",
+                "message: >",
+                "  First line of a message that is long enough to need a fix when it is written out on one line.",
+                string.Empty,
+                "  Second line of the message, which is also quite long.",
+                string.Empty,
+                string.Empty,
+                "  Third paragraph."),
+            folded.FixedText);
+        Assert.Empty(folded.RemainingProblems);
+        Assert.StartsWith("---\nmessage: \"First line", safe.FixedText, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Validates that a fold keeps the anchor and the tag in front of the header, in a sequence entry and behind a
+    ///     key, and adds the indentation indicator for a value that starts with spaces.
+    /// </summary>
+    [Theory]
+    [InlineData("a: &x !!str \"aaa bbb ccc ddd eee fff\\nggg\"\n", "a: &x !!str >-\n  aaa bbb ccc ddd eee fff\n\n  ggg\n")]
+    [InlineData("- 'aaa bbb ccc ddd eee fff ggg hhh\n\n  iii'\n", "- >-\n  aaa bbb ccc ddd eee fff ggg\n  hhh\n\n  iii\n")]
+    [InlineData("k:\n  - key: \"  aaa bbb ccc ddd\\nx\"\n", "k:\n  - key: >2-\n        aaa bbb ccc ddd\n      x\n")]
+    public void LineLengthRule_Fix_UnsafeFold_KeepsAnchorTagAndIndentation(string text, string expected)
+    {
+        // Arrange: a quoted value with a line feed whose line is too long for 30
+
+        // Act: fix with the unsafe fixes
+        var folded = FixUnsafe(text, 30);
+
+        // Assert: the folded block, with the anchor, the tag, and the indicator where they belong
+        Assert.Equal(expected, folded.FixedText);
+    }
+
+    /// <summary>
+    ///     Validates that, with the unsafe fixes, a quoted value is not folded when a folded block cannot hold it
+    ///     exactly or within the limits, and is wrapped in place instead: inside a flow collection, with a carriage
+    ///     return, a line separator, or a bell, with a line that ends in a space, with more blank lines than the
+    ///     empty-lines rule allows, when a comment is behind the line where the scalar ends, when a block that keeps
+    ///     its final line breaks is followed by a blank line or ends the file, and when a comment line below is
+    ///     indented as deep as the content of the block would be.
+    /// </summary>
+    [Theory]
+    [InlineData("k: [\"aaa bbb ccc ddd eee fff\\nggg\"]\n")]
+    [InlineData("k: \"aaa bbb ccc ddd eee fff\\rggg\"\n")]
+    [InlineData("k: \"aaa bbb ccc ddd eee fff\\Lggg\"\n")]
+    [InlineData("k: \"aaa bbb ccc ddd eee fff\\aggg\"\n")]
+    [InlineData("k: \"aaa bbb ccc ddd eee fff \\nggg\"\n")]
+    [InlineData("k: \"aaa bbb ccc ddd eee fff\\n\\n\\nggg\"\n")]
+    [InlineData("k: \"aaa bbb ccc ddd eee fff\n\n  ggg\"  # c\n")]
+    [InlineData("k: \"aaa bbb ccc ddd eee fff\\n\\n\"\n\nb: 1\n")]
+    [InlineData("k: \"aaa bbb ccc ddd eee fff\\n\\n\"\n")]
+    [InlineData("k: \"aaa bbb ccc ddd eee fff\\nggg\"\n    # c\nb: 1\n")]
+    public void LineLengthRule_Fix_UnsafeFoldRefusals_AreWrappedInPlace(string text)
+    {
+        // Arrange: settings with the line-length rule at 20 and the empty-lines rule at 2
+        var settings = FixSupport.Only("line-length", Max(20))
+            .WithRule("empty-lines", RuleSettings.Enable(RuleLevel.Error, ("max", OptionValue.Integer(2))));
+
+        // Act: fix with the unsafe fixes
+        var fixedFile = FixSupport.FixChecked(text, settings, unsafeFixes: true);
+
+        // Assert: no folded block was written, and the long line was broken in place
+        Assert.DoesNotContain(">", fixedFile.FixedText, StringComparison.Ordinal);
+        Assert.NotEqual(text, fixedFile.FixedText);
         Assert.Empty(fixedFile.RemainingProblems);
-        Assert.All(fixedFile.FixedText.Split('\n'), line => Assert.True(line.Length <= 24, line));
+    }
+
+    /// <summary>
+    ///     Validates that without unsafe fixes the in-place wrap of a quoted value with line feeds is the safe fix,
+    ///     and that with them the fold is the unsafe fix.
+    /// </summary>
+    [Fact]
+    public void LineLengthRule_Analyze_QuotedWithLineFeeds_PrefersInPlaceWrapUnlessUnsafe()
+    {
+        // Arrange: a double-quoted value with an escaped line feed, too long for 20
+        var text = Yaml.Lines("k: \"aaa bbb ccc ddd eee fff\\nggg\"");
+
+        // Act: analyze without and with the unsafe fixes
+        var safe = Assert.Single(Analyze(text, FixContext.Default, Max(20)));
+        var withUnsafe = Assert.Single(Analyze(text, new FixContext("\n") { UnsafeFixes = true }, Max(20)));
+
+        // Assert: the safe fix keeps the double quotes; the unsafe fix writes the folded block
+        Assert.Equal(FixSafety.Safe, safe.Safety);
+        Assert.Equal("k: \"aaa bbb ccc ddd\n  eee fff\\nggg\"\n", RuleFixing.Apply(text, [safe]));
+        Assert.Equal(FixSafety.Unsafe, withUnsafe.Safety);
+        Assert.Equal("k: >-\n  aaa bbb ccc ddd\n  eee fff\n\n  ggg\n", RuleFixing.Apply(text, [withUnsafe]));
+    }
+
+    /// <summary>
+    ///     Validates that, with the unsafe fixes, the fold of a quoted value carries the breaks in place as its
+    ///     fallback, and that without them the fix has no fallback.
+    /// </summary>
+    [Fact]
+    public void LineLengthRule_Analyze_UnsafeFold_HasTheInPlaceWrapAsFallback()
+    {
+        // Arrange: a double-quoted value with an escaped line feed, too long for 20
+        var text = Yaml.Lines("k: \"aaa bbb ccc ddd eee fff\\nggg\"");
+
+        // Act: analyze with and without the unsafe fixes
+        var withUnsafe = Assert.Single(Analyze(text, new FixContext("\n") { UnsafeFixes = true }, Max(20)));
+        var safe = Assert.Single(Analyze(text, FixContext.Default, Max(20)));
+
+        // Assert: the unsafe fold has the in-place wrap as its fallback; the safe fix has none
+        Assert.Equal(FixSafety.Unsafe, withUnsafe.Safety);
+        Assert.Equal("k: \"aaa bbb ccc ddd\n  eee fff\\nggg\"\n", RuleFixing.Apply(text, [new RuleFix(withUnsafe.Finding, withUnsafe.Fallback)]));
+        Assert.Empty(safe.Fallback);
+    }
+
+    /// <summary>
+    ///     Validates that a run with the unsafe fixes leaves no more long lines than a run without them, also when the
+    ///     fold of a quoted value is refused, and keeps the data.
+    /// </summary>
+    [Theory]
+    [InlineData("k: \"aaa bbb ccc ddd eee fff\\n\\n\"\n\nb: 1\n")]
+    [InlineData("k: \"aaa bbb ccc ddd eee fff\\n\\n\"\n")]
+    [InlineData("k: \"aaa bbb ccc ddd eee fff\\nggg\"\n    # c\nb: 1\n")]
+    [InlineData("k: \"aaa bbb ccc ddd eee fff\\nggg\"\n")]
+    [InlineData("k: 'aaa bbb ccc ddd eee fff'\n")]
+    [InlineData("---\nmessage: \"First line of the message, long enough to wrap.\\nSecond line.\\n\\nThird line.\\n\"\n")]
+    public void LineLengthRule_Fix_UnsafeFixes_FixEveryLineThatTheDefaultRunFixes(string text)
+    {
+        // Arrange: settings with the line-length rule at 20 and the empty-lines rule at 2
+        var settings = FixSupport.Only("line-length", Max(20))
+            .WithRule("empty-lines", RuleSettings.Enable(RuleLevel.Error, ("max", OptionValue.Integer(2))));
+
+        // Act: fix with and without the unsafe fixes (the shared checks verify that the data is the same)
+        var withUnsafe = FixSupport.FixChecked(text, settings, unsafeFixes: true);
+        var safe = FixSupport.FixChecked(text, settings, unsafeFixes: false);
+
+        // Assert: the unsafe run leaves no more long lines than the default run
+        Assert.True(
+            withUnsafe.RemainingProblems.Count(problem => problem.RuleId == "line-length")
+                <= safe.RemainingProblems.Count(problem => problem.RuleId == "line-length"),
+            withUnsafe.FixedText);
+        Assert.DoesNotContain(withUnsafe.RefusedFixes, refused => refused.RuleId == "line-length" && refused.Reason.Contains("data", StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Validates that a quoted value that only a fold can shorten has an unsafe fix, so that a default run reports
+    ///     its problem as fixable with the unsafe fixes, and a run with them folds it.
+    /// </summary>
+    [Fact]
+    public void LineLengthRule_Fix_OnlyTheFoldFits_IsUnsafeFixable()
+    {
+        // Arrange: two long words joined by an escaped line feed, with long words not allowed
+        var text = Yaml.Lines("k: \"" + new string('a', 24) + "\\n" + new string('b', 24) + "\"");
+        var settings = FixSupport.Only("line-length", Max(30), Flag("allow-non-breakable-words", false));
+
+        // Act: analyze, lint, and fix with the unsafe fixes
+        var fix = Assert.Single(Analyze(text, FixContext.Default, Max(30), Flag("allow-non-breakable-words", false)));
+        var problem = Assert.Single(FixSupport.Lint(text, settings));
+        var folded = FixUnsafe(text, 30, Flag("allow-non-breakable-words", false));
+
+        // Assert: an unsafe fix, a problem that only the unsafe fixes repair, and the folded block
+        Assert.Equal(FixSafety.Unsafe, fix.Safety);
+        Assert.Equal((false, true), (problem.Fixable, problem.UnsafeFixable));
+        Assert.Equal(Yaml.Lines("k: >-", "  " + new string('a', 24), string.Empty, "  " + new string('b', 24)), folded.FixedText);
+    }
+
+    /// <summary>
+    ///     Validates that, with the unsafe fixes, a value that neither a break nor a fold can shorten is reported with
+    ///     the reason why the fold was not possible.
+    /// </summary>
+    [Theory]
+    [InlineData("\\r\\n", "the value has a character that a folded block cannot hold")]
+    [InlineData("\\a\\n", "the value has a character that a folded block cannot hold")]
+    [InlineData("\\L\\n", "the value has a character that a folded block cannot hold")]
+    [InlineData("\\t\\n", "a line of the value ends in a space or tab")]
+    public void LineLengthRule_Fix_UnsafeFoldNotPossible_ReportsWhy(string separator, string foldReason)
+    {
+        // Arrange: two long words joined by the separator and a line feed, with long words not allowed
+        var text = Yaml.Lines("k: \"" + new string('a', 24) + separator + new string('b', 24) + "\"");
+        var settings = FixSupport.Only("line-length", Max(30), Flag("allow-non-breakable-words", false));
+
+        // Act: fix with the unsafe fixes
+        var fixedFile = FixSupport.FixChecked(text, settings, unsafeFixes: true);
+
+        // Assert: unchanged, with the reason that names why the fold was not possible
+        var refused = Assert.Single(fixedFile.RefusedFixes);
+        Assert.Equal(text, fixedFile.FixedText);
+        Assert.Equal($"no break at a single space makes every line fit, and {foldReason}; shorten the text by hand", refused.Reason);
     }
 }

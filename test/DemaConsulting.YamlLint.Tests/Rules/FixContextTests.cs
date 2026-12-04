@@ -219,4 +219,37 @@ public class FixContextTests
         Assert.Equal(FixContext.Unlimited, FixContext.For(SourceDocument.Create("a: 1\n")).MaxLineLength);
         Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => FixContext.For(null!, 80)).ParamName);
     }
+
+    /// <summary>
+    ///     Validates that the default context and a context created without the new limits are safe and unlimited.
+    /// </summary>
+    [Fact]
+    public void FixContext_Default_IsSafeAndUnlimited()
+    {
+        // Arrange: the default context and the context of a document without limits
+        var forDocument = FixContext.For(SourceDocument.Create("a: 1\n"), 80);
+
+        // Act and assert: no unsafe fixes and no limit for blank lines
+        Assert.False(FixContext.Default.UnsafeFixes);
+        Assert.Equal(FixContext.Unlimited, FixContext.Default.MaxEmptyLines);
+        Assert.False(forDocument.UnsafeFixes);
+        Assert.Equal(FixContext.Unlimited, forDocument.MaxEmptyLines);
+    }
+
+    /// <summary>
+    ///     Validates that the context of a document carries the limit for blank lines and the unsafe fixes flag.
+    /// </summary>
+    [Fact]
+    public void FixContext_For_UnsafeFixesAndMaxEmptyLines_AreCarried()
+    {
+        // Arrange: a document with carriage return line feeds
+        var document = SourceDocument.Create("a: 1\r\n");
+
+        // Act: create the context with every value given
+        var context = FixContext.For(document, 100, 2, true);
+
+        // Assert: every value is kept, and the terminator comes from the document
+        Assert.Equal(("\r\n", 100, 2, true), (context.NewLine, context.MaxLineLength, context.MaxEmptyLines, context.UnsafeFixes));
+        Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => FixContext.For(null!, 80, 2, false)).ParamName);
+    }
 }

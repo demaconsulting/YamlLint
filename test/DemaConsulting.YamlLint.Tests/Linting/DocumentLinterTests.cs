@@ -816,4 +816,85 @@ public class DocumentLinterTests
             () => Assert.Throws<ArgumentNullException>(() => DocumentLinter.Analyze(document, null!, null, rules)),
             () => Assert.Throws<ArgumentNullException>(() => DocumentLinter.Analyze(document, "a.yaml", null, null!)));
     }
+
+    /// <summary>
+    ///     Validates that an unsafe fix of a safe rule is planned only with unsafe fixes, and otherwise marks its
+    ///     problem as one that unsafe fixes can remove.
+    /// </summary>
+    /// <param name="unsafeFixes">Whether the unsafe fixes are enabled.</param>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void DocumentLinter_Analyze_UnsafeFixOfSafeRule_IsPlannedOnlyWithUnsafeFixes(bool unsafeFixes)
+    {
+        // Arrange: a safe rule whose one fix is unsafe
+        var rule = new FakeFixableRule(
+            "restyle",
+            FixPhase.Wrapping,
+            DataRelaxation.None,
+            (document, _) => [RuleFix.Of(new RuleFinding(1, 1, "restyle"), TextEdit.Insert(0, "# x\n")) with { Safety = FixSafety.Unsafe }]);
+
+        // Act: analyze with and without unsafe fixes
+        var analysis = DocumentLinter.Analyze(SourceDocument.Create("a: 1\n"), "a.yaml", "a.yaml", [FakeFixableRule.Configure(rule)], unsafeFixes);
+
+        // Assert: the fix is planned with unsafe fixes; without them the problem says that unsafe fixes would fix it
+        var problem = Assert.Single(analysis.Problems);
+        Assert.Multiple(
+            () => Assert.Equal(unsafeFixes, problem.Fixable),
+            () => Assert.Equal(!unsafeFixes, problem.UnsafeFixable),
+            () => Assert.Equal(unsafeFixes ? 1 : 0, analysis.Fixes.Count));
+    }
+
+    /// <summary>
+    ///     Validates that a finding that its rule cannot fix and explains is listed with the reason, and that a
+    ///     finding without a reason is not.
+    /// </summary>
+    [Fact]
+    public void DocumentLinter_Analyze_FindingWithReason_IsListedAsUnfixed()
+    {
+        // Arrange: a rule that explains its findings and one that does not
+        var rules = new[]
+        {
+            FakeFixableRule.Configure(FakeFixableRule.Reporting("explained", "x", "too hard")),
+            FakeFixableRule.Configure(FakeFixableRule.Reporting("silent", "y"))
+        };
+
+        // Act: analyze a document with one finding of each
+        var analysis = DocumentLinter.Analyze(SourceDocument.Create("a: x\nb: y\n"), "a.yaml", "a.yaml", rules);
+
+        // Assert: both are problems; only the explained one is listed, with its reason and its problem
+        var unfixed = Assert.Single(analysis.Unfixed);
+        Assert.Multiple(
+            () => Assert.Equal(2, analysis.Problems.Count),
+            () => Assert.Equal("too hard", unfixed.Reason),
+            () => Assert.Equal(("explained", 1, 4), (unfixed.Problem.RuleId, unfixed.Problem.Line, unfixed.Problem.Column)),
+            () => Assert.False(unfixed.Problem.Fixable));
+    }
+
+    /// <summary>
+    ///     Validates that the context that a fixable rule gets carries the limits of the line-length and empty-lines
+    ///     rules and whether unsafe fixes are enabled.
+    /// </summary>
+    [Fact]
+    public void DocumentLinter_Analyze_Context_CarriesTheLimitsAndUnsafeFixes()
+    {
+        // Arrange: line-length at 50, empty-lines at 3, and a rule that records its context
+        FixContext? seen = null;
+        var probe = new FakeFixableRule("probe", FixPhase.Layout, DataRelaxation.None, (_, context) =>
+        {
+            seen = context;
+            return [];
+        });
+        var settings = new YamlLintSettings()
+            .WithRule("line-length", RuleSettings.Enable(RuleLevel.Error, ("max", OptionValue.Integer(50))))
+            .WithRule("empty-lines", RuleSettings.Enable(RuleLevel.Error, ("max", OptionValue.Integer(3))));
+        var rules = DocumentLinter.Configure(settings).Append(FakeFixableRule.Configure(probe)).ToList();
+
+        // Act: analyze with unsafe fixes
+        DocumentLinter.Analyze(SourceDocument.Create("a: 1\n"), "a.yaml", "a.yaml", rules, true);
+
+        // Assert: the context has the limits and the flag
+        Assert.NotNull(seen);
+        Assert.Equal((50, 3, true), (seen.MaxLineLength, seen.MaxEmptyLines, seen.UnsafeFixes));
+    }
 }

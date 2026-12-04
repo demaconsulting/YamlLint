@@ -38,7 +38,7 @@ The `yes` rules are `new-line-at-end-of-file`, `new-lines`, `empty-lines`,
 the others:
 
 - trailing-spaces (partial): The spaces that end a text line of a block scalar; they are data.
-- line-length (partial): Aliases, anchors, tags, comments that are directives.
+- line-length (partial): Literal blocks, keys, long words, lines with a comment behind them, aliases, anchors, tags.
 - document-start (partial): A marker that separates documents.
 - document-end (partial): A marker that cannot go without changing the data.
 - braces (partial): A mapping that `forbid` rejects.
@@ -70,7 +70,9 @@ and refuses the second (full file: [[#two-documents]]):
 
 The fixes of `truthy`, `octal-values`, `float-values`, and `key-ordering`
 change how a value is written or the order of the keys of a mapping, so --fix
-does not run them. --fix --unsafe-fixes runs them, and still guards each one:
+does not run them, and it does not let `line-length` fold a quoted value with
+line breaks into a folded block. --fix --unsafe-fixes runs them, and still
+guards each one:
 it may change only what its rule declares (the YAML 1.2 reading of a
 rewritten value, or the order of keys) and nothing else. Review the diff, or
 use --dry-run, first. The rule `key-duplicates` has no fix at all, with or

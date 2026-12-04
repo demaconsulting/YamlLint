@@ -99,7 +99,7 @@ what is selected, without linting; preview the fixes; and write them (more in [[
 - --no-warnings: Do not report warnings.
 - --list-files: List the files that would be linted, and exit.
 - --fix: Fix the formatting problems that have a safe fix, in the files.
-- --unsafe-fixes: With --fix, also run the unsafe fixes (values, key order).
+- --unsafe-fixes: With --fix, also run the unsafe fixes (values, key order, quoted text with line breaks folded).
 - --dry-run: With --fix, print the diff of each change and write nothing.
 - -v, --version: Print only the version.
 - -?, -h, --help: Print the short usage text.

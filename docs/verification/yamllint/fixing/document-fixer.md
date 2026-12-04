@@ -23,6 +23,8 @@ N/A - standard test environment.
 - A fix that changes the data or the syntax is refused and listed, the other fixes are applied, and the refused fix is
   named exactly; a data relaxation allows only the difference that it names, only to a rule with unsafe fixes, and never
   the removal of an entry; a rule with safe fixes gets no relaxation, whatever it declares.
+- A refused fix with a fallback gets the fallback in its place, checked in the same way, unless the fallback overlaps
+  another fix of the pass.
 - The fixes of a rule with unsafe fixes are applied only when the unsafe fixes are enabled; otherwise the text is left
   and the problems are reported as fixable only with the unsafe fixes.
 - The loop ends at the cycle, at the pass limit, and on a syntax error, and a canceled token stops it with an exception.
@@ -76,6 +78,24 @@ a fix that changes the data is refused. Tested by `DocumentFixer_Fix_SafeRuleDec
 **Unsafe fixes**: A rule with unsafe fixes leaves the text unchanged without the unsafe fixes, and its problem is
 reported as fixable only with them. Tested by
 `DocumentFixer_Fix_UnsafeRuleWithoutUnsafeFixes_LeavesTheTextAndReportsUnsafeFixable`.
+
+**The last phase adds no problem**: A fix of the wrapping phase that would add a problem of another enabled rule is
+refused with that rule named, a fix of the wrapping phase that would leave its own problem is refused, and a fix of the
+layout phase that adds a problem that a later pass removes is still applied. Tested by
+`DocumentFixer_Fix_WrappingFixThatAddsAProblem_IsRefusedWithTheRule`,
+`DocumentFixer_Fix_WrappingFixThatLeavesItsProblem_IsRefused`, and
+`DocumentFixer_Fix_LayoutFixThatAddsAProblem_IsStillApplied`.
+
+**Problems that their rule explains**: A problem that its rule cannot fix and for which it gives a reason is listed
+next to the refused fixes, with that reason, at its position in the fixed text. Tested by
+`DocumentFixer_Fix_UnfixedReason_IsListedWithTheRefusedFixesAtTheFinalPosition`.
+
+**Fallback of a refused fix**: A refused fix with a fallback that keeps the data gets the fallback applied in its place
+and nothing is refused; a fallback that changes the data too is refused with the reason of the data check and the text
+stays; a fallback that overlaps another fix of the pass is not tried, and the other fix is applied. Tested by
+`DocumentFixer_Fix_RefusedFixWithFallback_AppliesTheFallback`,
+`DocumentFixer_Fix_FallbackThatIsRefusedToo_IsRefusedWithItsReason`, and
+`DocumentFixer_Fix_FallbackOverlappingAnotherFix_IsNotTried`.
 
 **End of the loop**: Rules that undo each other, and a rule that toggles the text, stop at the cycle; a rule that needs
 four passes honors the limit; a document with a syntax error is never changed; a canceled token, also between passes,

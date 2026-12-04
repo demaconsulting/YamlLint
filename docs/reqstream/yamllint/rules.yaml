@@ -1172,7 +1172,11 @@ sections:
               - YamlLint-FixableRule-ContextDefault
               - YamlLint-FixableRule-ContextTerminator
               - YamlLint-FixableRule-ContextLineLength
+              - YamlLint-FixableRule-ContextUnsafeAndEmptyLines
               - YamlLint-FixableRule-ContextNullArguments
+              - YamlLint-FixableRule-FixReason
+              - YamlLint-FixableRule-FixSafetyPerFix
+              - YamlLint-FixableRule-FixFallback
               - YamlLint-FixEdits-RemoveMarkerLine
               - YamlLint-FixEdits-RemoveMarkerInline
               - YamlLint-FixEdits-Reindent
@@ -1416,10 +1420,12 @@ sections:
           - id: YamlLint-Rules-FixLineLength
             title: >-
               The Rules subsystem shall shorten the lines that the line-length rule reports, wherever that is possible
-              without changing the data, and change no other line.
+              without changing the data or how a value is written, change no other line than the paragraph of a folded
+              scalar that holds one, and give the reason for each line that it leaves.
             justification: |
-              Long lines are the problem that most often needs a human, so the fix wraps comments, scalars, and flow
-              collections, moves comments, and as the last resort rewrites a value as a quoted scalar.
+              Long lines are the problem that most often needs a human, so the fix wraps comments, scalars, folded
+              paragraphs, and flow collections where every value keeps how it is written, never moves a comment off
+              its line, and tells the user why it leaves a line.
             children:
               - YamlLint-LineLengthRule-FixLongLines
               - YamlLint-LineLengthRule-FixLimit
@@ -1440,25 +1446,33 @@ sections:
               - YamlLint-LineWrapper-LongWords
               - YamlLint-LineWrapper-CodePoints
               - YamlLint-LineWrapper-FoldedScalar
+              - YamlLint-LineWrapper-FoldedReported
               - YamlLint-LineWrapper-PlainScalar
               - YamlLint-LineWrapper-QuotedScalar
               - YamlLint-LineWrapper-ValueBehindKey
               - YamlLint-LineWrapper-FlowCollection
-              - YamlLint-LineWrapper-InlineComment
-              - YamlLint-LineWrapper-InlineCommentAbove
-              - YamlLint-LineWrapper-LastResort
+              - YamlLint-LineWrapper-CommentStays
+              - YamlLint-LineWrapper-DirectiveComment
+              - YamlLint-LineWrapper-LiteralReported
+              - YamlLint-LineWrapper-CannotBreakReported
+              - YamlLint-LineWrapper-FoldQuoted
+              - YamlLint-LineWrapper-FoldPreference
+              - YamlLint-LineWrapper-FoldEncoding
+              - YamlLint-LineWrapper-FoldPrintable
+              - YamlLint-LineWrapper-FoldLimits
               - YamlLint-LineWrapper-QuotedWriter
               - YamlLint-LineWrapper-QuotedWriterLines
               - YamlLint-LineWrapper-QuotedWriterWidth
               - YamlLint-LineWrapper-OnlyLongLines
               - YamlLint-LineWrapper-Unbreakable
-              - YamlLint-LineWrapper-LongKey
+              - YamlLint-LineWrapper-KeyReported
               - YamlLint-LineWrapper-BlockHeaderAndBracket
               - YamlLint-LineWrapper-ScalarAt
               - YamlLint-LineWrapper-ScalarFixKeepsValue
               - YamlLint-LineWrapper-ScalarFixRewrites
             tests:
               - RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData
+              - RulesSubsystem_LineLengthFix_KeepsHowValuesAreWrittenAndExplainsTheRest
 
           - id: YamlLint-Rules-FixValues
             title: >-

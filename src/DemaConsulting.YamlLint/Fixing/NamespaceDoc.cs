@@ -36,7 +36,9 @@ namespace DemaConsulting.YamlLint.Fixing;
 ///         no progress. After every pass it compares the data that the text loads to before and after, under the
 ///         rules of YAML 1.1 like yamllint's loader and under the core schema of YAML 1.2, and refuses a pass that
 ///         would change it; the refused fixes are
-///         listed in <c>FixedFile.RefusedFixes</c> and their problems stay. A text that does not parse is never
+///         listed in <c>FixedFile.RefusedFixes</c> and their problems stay. The fixes of long lines are also refused
+///         when they would add a problem of an enabled rule, and the problems that a rule cannot fix and explains are
+///         listed there too, with the reason. A text that does not parse is never
 ///         changed; its syntax problem is reported. The settings decide which rules fix: a rule that is disabled,
 ///         ignored for the file, or switched off by a <c># yamllint</c> directive at a line does not change that line.
 ///     </para>

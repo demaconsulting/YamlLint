@@ -152,3 +152,47 @@ sections:
                   A missing value is a caller error that must be reported at the call.
                 tests:
                   - FixContext_For_NullDocument_ThrowsArgumentNullException
+
+              - id: YamlLint-FixableRule-FixReason
+                title: >-
+                  The FixableRule shall let a rule give, for a finding that it cannot fix, the reason in words for a
+                  user, and shall give no reason by default.
+                justification: |
+                  A user who runs the fixer and still sees a problem needs to know why it was left, so that the problem
+                  can be fixed by hand instead of by running the fixer again.
+                tests:
+                  - RuleFix_Unfixable_WithReason_KeepsReasonAndHasNoEdits
+                  - RuleFix_Safety_DefaultsToSafeAndCanBeSetPerFix
+
+              - id: YamlLint-FixableRule-FixSafetyPerFix
+                title: >-
+                  The FixableRule shall let a rule with safe fixes mark a single fix as unsafe, with safe as the
+                  default.
+                justification: |
+                  A rule whose fixes keep how a value is written can still offer a fix that changes it, such as a quoted
+                  value that becomes a folded block, and the user has to ask for that fix.
+                tests:
+                  - RuleFix_Safety_DefaultsToSafeAndCanBeSetPerFix
+
+              - id: YamlLint-FixableRule-FixFallback
+                title: >-
+                  The FixableRule shall let a fix carry an optional fallback, the edits of a safe fix of the same
+                  finding that the engine applies when it refuses the fix; the fallback is an immutable snapshot and
+                  is empty by default.
+                justification: |
+                  A rule that prefers an unsafe fix the user asked for must not fix less than without it when the
+                  engine refuses that fix, so it gives the safe fix of the same finding along with it.
+                tests:
+                  - RuleFix_Fallback_IsASnapshotAndEmptyByDefault
+
+              - id: YamlLint-FixableRule-ContextUnsafeAndEmptyLines
+                title: >-
+                  The FixableRule shall give the context of a document the most blank lines in a row that the
+                  empty-lines rule allows, or no limit when the rule is off, and whether the run applies unsafe fixes,
+                  which it does not by default.
+                justification: |
+                  A fix that writes blank lines must not write a run that the empty-lines rule would report, and a rule
+                  that has a safe and an unsafe way to fix a finding must know which one the user asked for.
+                tests:
+                  - FixContext_Default_IsSafeAndUnlimited
+                  - FixContext_For_UnsafeFixesAndMaxEmptyLines_AreCarried

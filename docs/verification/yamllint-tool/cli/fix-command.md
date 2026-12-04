@@ -94,6 +94,15 @@ scenario is tested by `FixCommand_RunAsync_RefusedFix_WritesNoteToStderrAndKeeps
 is 2, the note is on stderr, and the file is unchanged. This scenario is tested by
 `FixCommand_RunAsync_RefusedFixStrict_ExitsTwo`.
 
+**FixCommand_RunAsync_LiteralBlockLongLine_PrintsTheReasonAndExitsOne**: The literal block of issue 21 with a limit of
+120 is not changed; stderr has the note `a.yaml:4:121: not fixed (line-length):` with the literal reason, the problem is
+reported, and the exit code is 1.
+This scenario is tested by `FixCommand_RunAsync_LiteralBlockLongLine_PrintsTheReasonAndExitsOne`.
+
+**FixCommand_RunAsync_ShaPinnedUsesWithComment_KeepsTheCommentAndPrintsTheReason**: A SHA-pinned action with its
+version comment that is too long for 80 columns is not changed, and stderr says that the comment is never moved off its
+line. This scenario is tested by `FixCommand_RunAsync_ShaPinnedUsesWithComment_KeepsTheCommentAndPrintsTheReason`.
+
 **FixCommand_RunAsync_SyntaxError_LeavesFileUnchangedAndExitsOne**: A file with a syntax error and a trailing space
 is not changed; the `syntax` problem is reported and the exit code is 1. This scenario is tested by
 `FixCommand_RunAsync_SyntaxError_LeavesFileUnchangedAndExitsOne`.
@@ -144,6 +153,12 @@ the line `3 problems can also be fixed with --unsafe-fixes` follows the summary.
 `a: 8` and `b: true` in order, exit code 0; with `--unsafe-fixes --dry-run` the file is unchanged, `would fix` is
 written, and the exit code is 1; neither prints the hint. This scenario is tested by
 `FixCommand_RunAsync_UnsafeFixes_AreAppliedOnlyWithTheOption`.
+
+**FixCommand_RunAsync_UnsafeFixes_FoldsQuotedValueWithLineFeeds**: A double-quoted value of two long words joined by an
+escaped line feed, with long words not allowed, is not changed by a plain `--fix`, which prints
+`1 problem can also be fixed with --unsafe-fixes` and exits 1; with `--unsafe-fixes` it becomes a folded block with a
+blank line between the words, and the exit code is 0. This scenario is tested by
+`FixCommand_RunAsync_UnsafeFixes_FoldsQuotedValueWithLineFeeds`.
 
 **FixCommand_RunAsync_RepeatedKey_IsNeverFixedAndExitsOne**: For the file of issue 19, with and without
 `--unsafe-fixes`, only the document start is added, the repeated key is the only problem, `fixable` and `unsafeFixable`

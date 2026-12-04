@@ -91,10 +91,14 @@ accepted one waits for a later pass, and the fixes that waited get their turn wh
 collected fixes are applied together and the result is parsed by `DataSnapshot` and compared with the data before.
 When the data changed, the fixes of the pass are split in two halves recursively until the largest part that keeps the
 data is found; a single fix that changes the data, or breaks the syntax, is refused and reported with its problem and a
-reason, and stays among the remaining problems. After a pass the text is checked again. The loop ends when no fix is
+reason, and stays among the remaining problems. The fixes of the wrapping phase, after which nothing cleans up, are also
+refused when the text they produce has more problems of another enabled rule, or not fewer problems of their own rule,
+than the text before. After a pass the text is checked again. The loop ends when no fix is
 left, when a pass applies nothing, when a pass would produce a text that an earlier pass produced (rules that undo each
 other would never end), and when `FixOptions.MaxPasses` passes were made, which is reported. The remaining problems are
-those of the last check, so they are exactly what a lint of the fixed text reports.
+those of the last check, so they are exactly what a lint of the fixed text reports. The problems of the last check that
+their rule cannot fix and explains are added to the refused fixes with the reason of the rule, so that a user learns why
+each of them stays.
 
 `DataSnapshot` reads the events of the YamlDotNet parser and keeps what a loader sees: the documents, the kind and tag
 of each node, the value of each scalar under both YAML 1.1 (`ScalarResolver.Canonical`, which is what yamllint loads

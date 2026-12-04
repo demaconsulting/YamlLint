@@ -17,15 +17,22 @@ about what is wrong.
   order. `Check` of a fixable rule returns the findings of `Analyze`.
 - `RuleFix` (internal readonly record struct): the `RuleFinding` and the read-only list of `TextEdit`, which is a copy
   that the fix takes when it is created, so that a later change of the collection that was passed does not change the
-  fix (missing edits throw `ArgumentNullException`); `IsFixable` is true when the list is not empty.
-  `Unfixable(finding)` and `Of(finding, edits)` create fixes.
+  fix (missing edits throw `ArgumentNullException`); `IsFixable` is true when the list is not empty. `Safety` (safe by
+  default) lets a safe rule mark one fix as unsafe, which the engine then applies only with the unsafe fixes; `Reason`
+  (none by default) tells the user why a finding without edits cannot be fixed. `Fallback` (empty by default; a
+  read-only copy like the edits, and `null` throws `ArgumentNullException`) holds the edits of a safe fix of the same
+  finding that the engine applies when it refuses the fix, such as the in-place wrap behind the unsafe fold of
+  `line-length`. `Unfixable(finding)`, `Unfixable(finding, reason)`, and `Of(finding, edits)` create fixes.
 - `TextEdit` (internal readonly record struct): `Start` (a UTF-16 offset into `SourceDocument.Text`), `Length`, and
   `Replacement`; `End` is `Start + Length`; `Insert`, `Delete`, and `Replace` create edits; `ConflictsWith` tells
   whether two edits cannot be applied together. An edit always refers to the text that the rule checked.
 - `FixContext` (internal sealed record): the line terminator `NewLine` that a fix writes when it adds a line, and the
   longest line `MaxLineLength` that the `line-length` rule allows (`Unlimited` when the rule is off), so that a fix that
-  writes new lines does not write lines that the rule reports. `Default` has a line feed; `For(document)` takes the
-  terminator of the first line that has one, and `For(document, maxLineLength)` also the limit.
+  writes new lines does not write lines that the rule reports. `MaxEmptyLines` is the most blank lines in a row that
+  the `empty-lines` rule allows (`Unlimited` when the rule is off), and `UnsafeFixes` tells whether the run applies
+  unsafe fixes (false by default), so that a rule with a safe and an unsafe way to fix a finding can choose. `Default`
+  has a line feed; `For(document)` takes the terminator of the first line that has one, `For(document, maxLineLength)`
+  also the limit, and `For(document, maxLineLength, maxEmptyLines, unsafeFixes)` every value.
 - `FixPhase` (internal enumeration): `Content`, `Layout`, `Wrapping`, in the order in which a pass applies them.
 - `DataRelaxation` (internal flags enumeration): `None`, `KeyOrder` (the order of the keys of a mapping may change),
   and `Yaml12Values` (the data must stay identical under YAML 1.1, but the YAML 1.2 reading of a rewritten value may
@@ -35,7 +42,8 @@ about what is wrong.
   data identical under YAML 1.1 and YAML 1.2; it is applied by default. An unsafe fix rewrites how a value is written
   or the order of the keys and is applied only when `FixOptions.UnsafeFixes` is set; the rules `truthy`,
   `octal-values`, `float-values`, and `key-ordering` are unsafe. A rule without a fix is safe, which has no meaning for
-  it.
+  it. A safe rule may still mark a single fix as unsafe: the fold of a quoted value with line breaks into a folded block
+  by `line-length`.
 - `RuleFixability` (public enumeration): `None`, `Partial`, and `Full`, which the help card of a rule states as
   `Fixable: no`, `partial`, or `yes` (`unsafe` for a rule whose fixes are unsafe).
 - The `Fixability` and the `Safety` of the `RuleDescriptor` (see *RuleCatalog*): none and safe by default; a rule that

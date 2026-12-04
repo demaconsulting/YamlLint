@@ -1003,4 +1003,83 @@ public class FixCommandTests
         Assert.Equal(JsonValueKind.True, problem.GetProperty("unsafeFixable").ValueKind);
         Assert.Equal(1, document.RootElement.GetProperty("summary").GetProperty("unsafeFixable").GetInt32());
     }
+
+    /// <summary>
+    ///     Test that a long line in a literal block scalar is left as it is, with a note on stderr that gives the
+    ///     reason, and that the remaining problem makes the run exit 1.
+    /// </summary>
+    [Fact]
+    public void FixCommand_RunAsync_LiteralBlockLongLine_PrintsTheReasonAndExitsOne()
+    {
+        // Arrange: the literal block of issue 21, with a line of 129 characters
+        var yaml = "---\njustification: |\n  YAML, Markdown, and spelling quality enforcement depends on the linting and\n"
+            + "  fixing capabilities of YamlLint, LintMark, and TextLint. This grouping requirement links those OTS "
+            + "requirements to the root\n  so they participate in orphan detection.\n";
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", DefaultConfiguration);
+        sandbox.Write("a.yaml", yaml);
+
+        // Act: fix with a limit of 120
+        var exitCode = Fix("-d", "{extends: default, rules: {line-length: {max: 120}}}", "a.yaml");
+
+        // Assert: unchanged, the note gives the reason, and the problem remains
+        Assert.Equal(1, exitCode);
+        Assert.Equal(yaml, Read(sandbox, "a.yaml"));
+        Assert.Equal(
+            "a.yaml:4:121: not fixed (line-length): cannot shorten without changing how the value is written; "
+                + "reflow by hand, or use `>` if the line breaks don't matter\n",
+            sandbox.Error.ReplaceLineEndings("\n"));
+        Assert.Contains("(line-length)", Out(sandbox));
+    }
+
+    /// <summary>
+    ///     Test that the line of issue 22, a SHA-pinned action with its version comment, is left as it is with the
+    ///     comment on its line, and is reported with the reason.
+    /// </summary>
+    [Fact]
+    public void FixCommand_RunAsync_ShaPinnedUsesWithComment_KeepsTheCommentAndPrintsTheReason()
+    {
+        // Arrange: a workflow step that is too long for 80 columns, with a version comment behind the action
+        const string yaml = "---\nsteps:\n  - uses: actions/some-long-owner-name/some-long-action-name@"
+            + "0123456789abcdef0123456789abcdef01234567  # v4.1.1\n";
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", DefaultConfiguration);
+        sandbox.Write("a.yaml", yaml);
+
+        // Act: fix with the default settings
+        var exitCode = Fix("a.yaml");
+
+        // Assert: unchanged, and the note says that the comment stays on its line
+        Assert.Equal(1, exitCode);
+        Assert.Equal(yaml, Read(sandbox, "a.yaml"));
+        Assert.Contains("a.yaml:3:81: not fixed (line-length): the line has a comment behind it, and a comment is never moved off its line",
+            sandbox.Error.ReplaceLineEndings("\n"));
+    }
+
+    /// <summary>
+    ///     Test that a quoted value with line breaks that only a fold can shorten is left by a plain fix, which says
+    ///     that the unsafe fixes can fix it, and becomes a folded block with them.
+    /// </summary>
+    [Fact]
+    public void FixCommand_RunAsync_UnsafeFixes_FoldsQuotedValueWithLineFeeds()
+    {
+        // Arrange: two long words joined by an escaped line feed, with long words not allowed and a limit of 40
+        var yaml = "---\nk: \"" + new string('a', 30) + "\\n" + new string('b', 30) + "\"\n";
+        const string configuration =
+            "extends: default\nrules:\n  line-length:\n    max: 40\n    allow-non-breakable-words: false\n";
+        using var sandbox = new LintSandbox();
+        sandbox.Write(".yamllint.yaml", configuration);
+        sandbox.Write("a.yaml", yaml);
+
+        // Act: fix without and then with the unsafe fixes
+        var plainExitCode = Fix("a.yaml");
+        var plainOutput = Out(sandbox);
+        var unsafeExitCode = Fix("--unsafe-fixes", "a.yaml");
+
+        // Assert: the plain run leaves the file and names the option; the unsafe run writes the folded block
+        Assert.Equal(1, plainExitCode);
+        Assert.Contains("1 problem can also be fixed with --unsafe-fixes", plainOutput);
+        Assert.Equal(0, unsafeExitCode);
+        Assert.Equal("---\nk: >-\n  " + new string('a', 30) + "\n\n  " + new string('b', 30) + "\n", Read(sandbox, "a.yaml"));
+    }
 }

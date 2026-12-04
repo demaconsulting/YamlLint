@@ -697,4 +697,34 @@ public class FixingSubsystemTests
             () => Assert.Equal("a: 1\n", changed.Text),
             () => Assert.Single(changed.Refused));
     }
+
+    /// <summary>
+    ///     Validates that the fix of a long line that would add a problem of another enabled rule is refused, with the
+    ///     rule named in the reason, and the line stays as it was.
+    /// </summary>
+    [Fact]
+    public void FixingSubsystem_LongLineFixThatWouldAddAProblem_IsRefusedWithTheRule()
+    {
+        // Arrange: a flow sequence whose break after a comma would be indented less than the indentation rule expects
+        var text = Yaml.Lines(
+            "---",
+            "item:",
+            "  children: [ReviewMark-PathHelpers-SafeCombine, ReviewMark-PathHelpers-NullRejection, "
+                + "ReviewMark-PathHelpers-TraversalRejection]");
+        var settings = YamlLintSettings.Default
+            .WithRule("line-length", RuleSettings.Enable(RuleLevel.Error, ("max", OptionValue.Integer(120))))
+            .WithRule("indentation", RuleSettings.Enable(
+                RuleLevel.Error, ("spaces", OptionValue.Integer(2)), ("indent-sequences", OptionValue.Boolean(true))));
+
+        // Act: fix
+        var fixedFile = FixSupport.FixChecked(text, settings);
+
+        // Assert: the line is unchanged, and the refusal names the indentation rule
+        var refused = Assert.Single(fixedFile.RefusedFixes);
+        Assert.Multiple(
+            () => Assert.Equal(text, fixedFile.FixedText),
+            () => Assert.Equal(("line-length", 3), (refused.RuleId, refused.Line)),
+            () => Assert.Equal("the fix would add a problem (indentation)", refused.Reason),
+            () => Assert.Equal(["line-length"], fixedFile.RemainingProblems.Select(problem => problem.RuleId)));
+    }
 }

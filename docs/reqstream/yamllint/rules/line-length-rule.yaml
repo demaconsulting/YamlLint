@@ -88,15 +88,19 @@ sections:
 
               - id: YamlLint-LineLengthRule-FixLongLines
                 title: >-
-                  The LineLengthRule shall give for each line that it reports and that can be shortened one fix, in the
-                  wrapping phase, and no fix for a text in which no line is too long.
+                  The LineLengthRule shall give for each line that it reports one fix, in the wrapping phase, with edits
+                  when the line can be shortened where every value keeps how it is written and otherwise with the
+                  reason why it cannot, and no fix for a text in which no line is too long.
                 justification: |
                   Long lines are shortened last, on text that the other fixes have cleaned up, and only where the rule
-                  reports a problem.
+                  reports a problem; a line that the fix leaves is reported with the reason, so the user knows what to
+                  do.
                 tests:
                   - LineLengthRule_Analyze_NothingTooLong_ReturnsNoFixes
                   - LineLengthRule_Analyze_LongLine_IsFixableOrReportedOnly
                   - LineLengthRule_Fix_NothingToDo_LeavesTheTextUnchanged
+                  - LineLengthRule_Analyze_InlineComment_HasNoEditsAndAReason
+                  - LineLengthRule_Analyze_LiteralScalarLine_HasNoEditsAndAReason
 
               - id: YamlLint-LineLengthRule-FixLimit
                 title: >-

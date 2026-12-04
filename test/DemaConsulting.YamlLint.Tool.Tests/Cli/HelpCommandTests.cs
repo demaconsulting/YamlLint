@@ -307,6 +307,29 @@ public class HelpCommandTests
     }
 
     /// <summary>
+    ///     Test that the line-length card and the long-lines card say which long lines the fix never rewrites, that the
+    ///     fix leaves them with a note, that a comment never moves off its line, and that the unsafe fixes fold quoted
+    ///     text with line breaks.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_CreateOptions_LongLineCards_ExplainWhatTheFixLeaves()
+    {
+        // Arrange: the catalog the tool ships, each card as one line of text
+        var catalog = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration());
+        string Text(string id) => string.Join(' ', catalog.Find(id)!.Body.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+
+        // Act and assert: the rule card and the child card of fixing state the behavior
+        Assert.Multiple(
+            () => Assert.Contains("It never rewrites a literal block (`|`), a key, or a long word", Text("line-length"), StringComparison.Ordinal),
+            () => Assert.Contains("`not fixed` note", Text("line-length"), StringComparison.Ordinal),
+            () => Assert.Contains("never moves a comment that stands behind a value", Text("line-length"), StringComparison.Ordinal),
+            () => Assert.Contains("never moves a comment off its line", Text("fixing/long-lines"), StringComparison.Ordinal),
+            () => Assert.Contains("not fixed (line-length): REASON", Text("fixing/long-lines"), StringComparison.Ordinal),
+            () => Assert.Contains("With --unsafe-fixes, a quoted value with line breaks", Text("fixing/long-lines"), StringComparison.Ordinal),
+            () => Assert.Contains("folds quoted text with line breaks", Text("fixing"), StringComparison.Ordinal));
+    }
+
+    /// <summary>
     ///     Test that the card of the <c>syntax</c> problem says that a syntax error is never fixed.
     /// </summary>
     [Fact]

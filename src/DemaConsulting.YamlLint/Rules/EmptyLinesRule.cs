@@ -90,6 +90,12 @@ internal sealed class EmptyLinesRule : IFixableRule
     /// <inheritdoc/>
     public string Id => "empty-lines";
 
+    /// <summary>
+    ///     Gets the most blank lines allowed in a row inside the document, so that a fix of another rule that writes
+    ///     blank lines can stay within it.
+    /// </summary>
+    public int MaxBlankLines => _max;
+
     /// <inheritdoc/>
     public FixPhase Phase => FixPhase.Layout;
 

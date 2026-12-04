@@ -28,13 +28,15 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         A fixable rule has one analysis, <see cref="Analyze"/>, that yields every finding together with
 ///         the edits that remove it; <see cref="ILintRule.Check"/> of the rule returns just the findings of
 ///         that analysis, so the report and the fix can never disagree about what is wrong. A finding that
-///         the rule cannot fix is yielded without edits. To make a rule fixable: implement this interface,
+///         the rule cannot fix is yielded without edits, optionally with a reason for the user. A single fix may be
+///         marked as unsafe by a safe rule. To make a rule fixable: implement this interface,
 ///         build the edits where the finding is built, and give the rule's descriptor a fixability.
 ///     </para>
 ///     <para>
 ///         A fix must keep the loaded data of the document; the fixing engine checks that after every pass and
 ///         refuses a pass that changes data, under YAML 1.1 and under YAML 1.2, except for the differences that
-///         <see cref="Relaxation"/> allows an unsafe rule.
+///         <see cref="Relaxation"/> allows an unsafe rule. A fix of the <see cref="FixPhase.Wrapping"/> phase must
+///         also add no problem of any enabled rule and remove its own problem, because nothing runs after that phase.
 ///         Implementations are immutable and safe for concurrent use, perform no I/O, and cannot be canceled.
 ///     </para>
 /// </remarks>

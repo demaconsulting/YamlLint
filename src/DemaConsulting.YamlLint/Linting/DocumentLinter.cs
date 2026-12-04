@@ -134,12 +134,15 @@ internal static class DocumentLinter
     /// </param>
     /// <param name="rules">The rules to run. Must not be <see langword="null"/>.</param>
     /// <param name="unsafeFixes">
-    ///     Whether the fixes of unsafe rules are collected. When <see langword="false"/> (the default), the
-    ///     problems that only an unsafe fix could remove have <see cref="LintProblem.UnsafeFixable"/> set and no fix.
+    ///     Whether the fixes of unsafe rules, and the unsafe fixes of safe rules, are collected. When
+    ///     <see langword="false"/> (the default), the problems that only an unsafe fix could remove have
+    ///     <see cref="LintProblem.UnsafeFixable"/> set and no fix.
     /// </param>
     /// <returns>
     ///     The problems, exactly as <see cref="Lint"/> returns them, with <see cref="LintProblem.Fixable"/> set
-    ///     for the problems that have a fix that this run applies, and the fixes in the order of the rules. A document with a syntax
+    ///     for the problems that have a fix that this run applies, and the fixes in the order of the rules. The
+    ///     problems that their rule cannot fix and explains are listed in <see cref="DocumentAnalysis.Unfixed"/>
+    ///     with the reason of the rule. A document with a syntax
     ///     problem has no fixes and no fixable problems, because the fixing engine does not change a document
     ///     that does not parse.
     /// </returns>
@@ -178,7 +181,10 @@ internal static class DocumentLinter
         // the text is well-formed YAML
         var context = FixContext.For(
             document,
-            rules.Select(configured => configured.Rule).OfType<LineLengthRule>().FirstOrDefault()?.MaxLength ?? FixContext.Unlimited);
+            rules.Select(configured => configured.Rule).OfType<LineLengthRule>().FirstOrDefault()?.MaxLength ?? FixContext.Unlimited,
+            rules.Select(configured => configured.Rule).OfType<EmptyLinesRule>().FirstOrDefault()?.MaxBlankLines ?? FixContext.Unlimited,
+            unsafeFixes);
+        var unfixed = new List<UnfixedProblem>();
         foreach (var configured in rules)
         {
             if (ignorePath is not null && configured.Ignore is { } ignore && ignore.IsIgnored(ignorePath))
@@ -190,10 +196,11 @@ internal static class DocumentLinter
             if (configured.Rule is IFixableRule fixable)
             {
                 // A fixable rule reports its findings together with their fixes, so that a problem knows
-                // whether it can be fixed; the fixes of an unsafe rule are used only when unsafe fixes are enabled
-                var applies = unsafeFixes || fixable.Safety == FixSafety.Safe;
+                // whether it can be fixed; the fixes of an unsafe rule, and the unsafe fixes of a safe rule, are
+                // used only when unsafe fixes are enabled
                 foreach (var fix in fixable.Analyze(document, context).Where(f => !directives.IsDisabled(id, f.Finding.Line)))
                 {
+                    var applies = unsafeFixes || (fixable.Safety == FixSafety.Safe && fix.Safety == FixSafety.Safe);
                     var problem = new LintProblem(
                         displayPath,
                         fix.Finding.Line,
@@ -207,6 +214,11 @@ internal static class DocumentLinter
                     if (problem.Fixable)
                     {
                         fixes.Add(new PlannedFix(fixable, fix, problem));
+                    }
+                    else if (!fix.IsFixable && fix.Reason is { } reason)
+                    {
+                        // The rule says why it leaves the problem, so that the run can tell the user
+                        unfixed.Add(new UnfixedProblem(problem, reason));
                     }
                 }
 
@@ -235,7 +247,7 @@ internal static class DocumentLinter
             return new DocumentAnalysis([.. problems.Select(p => p with { Fixable = false, UnsafeFixable = false })], [], true);
         }
 
-        return new DocumentAnalysis(problems, fixes, false);
+        return new DocumentAnalysis(problems, fixes, false) { Unfixed = unfixed };
     }
 
     /// <summary>

@@ -209,4 +209,67 @@ public class RuleFixTests
             () => Assert.True(RuleFixability.None < RuleFixability.Partial),
             () => Assert.True(RuleFixability.Partial < RuleFixability.Full));
     }
+
+    /// <summary>
+    ///     Validates that the factory for a finding that cannot be fixed with a reason keeps the reason and has no edits.
+    /// </summary>
+    [Fact]
+    public void RuleFix_Unfixable_WithReason_KeepsReasonAndHasNoEdits()
+    {
+        // Arrange: a finding and a reason
+
+        // Act: create the unfixable fix with the reason
+        var fix = RuleFix.Unfixable(Finding, "why it stays");
+
+        // Assert: the finding and the reason are kept, there are no edits, and a null reason is rejected
+        Assert.Equal(Finding, fix.Finding);
+        Assert.Equal("why it stays", fix.Reason);
+        Assert.False(fix.IsFixable);
+        Assert.Equal("reason", Assert.Throws<ArgumentNullException>(() => RuleFix.Unfixable(Finding, null!)).ParamName);
+    }
+
+    /// <summary>
+    ///     Validates that a fix is safe and has no reason by default, and that a single fix can be marked as unsafe.
+    /// </summary>
+    [Fact]
+    public void RuleFix_Safety_DefaultsToSafeAndCanBeSetPerFix()
+    {
+        // Arrange: a fix with an edit
+        var fix = RuleFix.Of(Finding, TextEdit.Insert(0, "x"));
+
+        // Act: mark a copy of it as unsafe
+        var unsafeFix = fix with { Safety = FixSafety.Unsafe };
+
+        // Assert: the default is safe without a reason; the copy is unsafe and keeps its edits
+        Assert.Equal(FixSafety.Safe, fix.Safety);
+        Assert.Null(fix.Reason);
+        Assert.Null(RuleFix.Unfixable(Finding).Reason);
+        Assert.Equal(FixSafety.Unsafe, unsafeFix.Safety);
+        Assert.Equal(fix.Edits, unsafeFix.Edits);
+    }
+
+    /// <summary>
+    ///     Validates that a fix has no fallback by default, that the fallback it is given is a snapshot that a later
+    ///     change of the collection does not change, and that a missing collection is rejected.
+    /// </summary>
+    [Fact]
+    public void RuleFix_Fallback_IsASnapshotAndEmptyByDefault()
+    {
+        // Arrange: a mutable list of fallback edits
+        var edit = TextEdit.Insert(1, "a");
+        var edits = new List<TextEdit> { edit };
+        var fix = RuleFix.Of(Finding, TextEdit.Insert(0, "x")) with { Fallback = edits };
+
+        // Act: change the list after the fix was created
+        edits.Add(TextEdit.Insert(5, "b"));
+        edits[0] = TextEdit.Delete(0, 1);
+
+        // Assert: no fallback by default, the original fallback edits are kept, and null is rejected
+        Assert.Multiple(
+            () => Assert.Empty(RuleFix.Of(Finding, TextEdit.Insert(0, "x")).Fallback),
+            () => Assert.Empty(default(RuleFix).Fallback),
+            () => Assert.Equal([edit], fix.Fallback),
+            () => Assert.False(fix.Fallback is List<TextEdit>),
+            () => Assert.Throws<ArgumentNullException>(() => RuleFix.Of(Finding) with { Fallback = null! }));
+    }
 }

@@ -327,6 +327,16 @@ included, so no problem remains. This scenario is tested by
 the trailing space is fixed, the marker stays, and the refusal is reported with its reason. This scenario is tested by
 `YamlLint_Fix_ChangeOfData_IsRefusedAndReported`.
 
+**YamlLint_Fix_LongLineFixThatWouldAddAProblem_IsRefusedAndReported**: A flow sequence that is too long, whose break
+after a comma would be indented less than the indentation rule of the default settings expects, is left as it was and
+reported with a reason that names the indentation rule. This scenario is tested by
+`YamlLint_Fix_LongLineFixThatWouldAddAProblem_IsRefusedAndReported`.
+
+**YamlLint_Fix_LongLines_KeepHowValuesAreWrittenAndAreReportedWithAReason**: With a limit of 60, a long plain value is
+broken at a single space, while a literal script line and a SHA-pinned action with its version comment are left as they
+were and reported with reasons. This scenario is tested by
+`YamlLint_Fix_LongLines_KeepHowValuesAreWrittenAndAreReportedWithAReason`.
+
 **YamlLint_Fix_FileThatDoesNotParse_IsNotModifiedAndReported**: A file with an unclosed flow sequence is as it was after
 the run and reports its syntax problem. This scenario is tested by
 `YamlLint_Fix_FileThatDoesNotParse_IsNotModifiedAndReported`.

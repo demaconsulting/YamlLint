@@ -157,6 +157,31 @@ sections:
                 tests:
                   - DocumentFixer_Fix_UnsafeRuleWithoutUnsafeFixes_LeavesTheTextAndReportsUnsafeFixable
 
+              - id: YamlLint-DocumentFixer-WrappingGuard
+                title: >-
+                  The DocumentFixer shall refuse a fix of the wrapping phase that would add a problem of an enabled
+                  rule, with a reason that names the rule, or that would not remove the problem that it fixes, and
+                  shall still apply a fix of an earlier phase that adds a problem that a later pass removes.
+                justification: |
+                  Nothing runs after the wrapping phase to clean up, so a long line that is broken in a way that
+                  another rule reports, or that is still too long, is worse than the line that the user can fix by
+                  hand.
+                tests:
+                  - DocumentFixer_Fix_WrappingFixThatAddsAProblem_IsRefusedWithTheRule
+                  - DocumentFixer_Fix_WrappingFixThatLeavesItsProblem_IsRefused
+                  - DocumentFixer_Fix_LayoutFixThatAddsAProblem_IsStillApplied
+
+              - id: YamlLint-DocumentFixer-UnfixedReasons
+                title: >-
+                  The DocumentFixer shall list, next to the refused fixes, each problem that its rule cannot fix and for
+                  which it gives a reason, with the reason of the rule and the position of the problem in the fixed
+                  text.
+                justification: |
+                  The user has to learn why a problem stays after a fix run, at the place where it is in the file that
+                  the run wrote.
+                tests:
+                  - DocumentFixer_Fix_UnfixedReason_IsListedWithTheRefusedFixesAtTheFinalPosition
+
               - id: YamlLint-DocumentFixer-CycleStop
                 title: >-
                   The DocumentFixer shall stop when a pass would produce a text that an earlier pass produced.
@@ -215,6 +240,19 @@ sections:
                 tests:
                   - DocumentFixer_Fix_CanceledToken_ThrowsOperationCanceledException
                   - DocumentFixer_Fix_CanceledBetweenPasses_ThrowsOperationCanceledException
+
+              - id: YamlLint-DocumentFixer-Fallback
+                title: >-
+                  The DocumentFixer shall, when it refuses a fix that has a fallback, check the fallback in its place
+                  in the same way, apply it when it passes, and refuse it with its own reason otherwise; a fallback
+                  that overlaps another fix of the pass is not tried.
+                justification: |
+                  An unsafe fix that the engine refuses must not leave a problem that its safe fallback would fix, and
+                  a fallback that overlaps another fix cannot be applied together with it.
+                tests:
+                  - DocumentFixer_Fix_RefusedFixWithFallback_AppliesTheFallback
+                  - DocumentFixer_Fix_FallbackThatIsRefusedToo_IsRefusedWithItsReason
+                  - DocumentFixer_Fix_FallbackOverlappingAnotherFix_IsNotTried
 
               - id: YamlLint-DocumentFixer-NullArguments
                 title: >-

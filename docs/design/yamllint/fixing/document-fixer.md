@@ -6,7 +6,8 @@
 
 `DocumentFixer` is the fixing loop for one document: check, collect the fixes, apply them, verify that the data did not
 change, and repeat until nothing more can be fixed. It is where the rules of the engine live: the order of the phases,
-the waiting of overlapping fixes, the refusal of a fix that changes the data, and the end of the loop.
+the waiting of overlapping fixes, the refusal of a fix that changes the data or, in the last phase, adds a problem, the
+report of the problems that their rule explains, and the end of the loop.
 
 #### Data Model
 
@@ -16,9 +17,12 @@ the waiting of overlapping fixes, the refusal of a fix that changes the data, an
   lists without copying them; `YamlFixer` turns it into the public `FixedFile`.
 - A private record of one pass: the text after the pass (null when no fix was applied), the applied fixes, and the
   refused fixes.
+- A private record of how the loop lints a text (the display path, the ignore path, the rules, and the unsafe fixes
+  option), and a private record of what the fixes of one phase must keep (the text before the pass, its data, the lint
+  settings for the last phase, and the number of problems of each rule before the pass).
 - The unit uses `PlannedFix` (the rule, the finding with its edits, and the problem that the fix removes) and
-  `DocumentAnalysis` (the problems, the planned fixes, and whether the text has a syntax error) of the linting
-  subsystem.
+  `DocumentAnalysis` (the problems, the planned fixes, the problems that their rule explains, and whether the text has a
+  syntax error) of the linting subsystem.
 
 #### Key Methods
 
@@ -35,26 +39,42 @@ unsafe rule are collected only when the unsafe fixes are enabled and its problem
 cancellation token; keep the fixes that have at least one edit that changes the text (`TextEditor.IsNoOp`); when none is
 left, stop with no refused fixes. When `MaxPasses` passes were made, stop and report the limit. Otherwise run a pass.
 When the pass applied nothing, or its text is one that the loop has produced before, stop. Otherwise count the pass,
-take its text and its applied fixes, and analyze the new text.
+take its text and its applied fixes, and analyze the new text. At the end, add a `RefusedFix` for each entry of
+`DocumentAnalysis.Unfixed` of the last analysis, with the reason of the rule, so the positions are those of the final
+text.
 
-**RunPass(current, candidates, passNumber)**: One pass.
+**RunPass(current, candidates, problems, lint, passNumber)**: One pass.
 
-Algorithm: read the data of the text (`DataSnapshot.TryRead`) as the baseline. For each phase that has candidates, in
-the order of `FixPhase`: take the candidates of that phase in the order of the rules; offer each one to a new
+Algorithm: read the data of the text (`DataSnapshot.TryRead`) as the baseline, and count the problems of the text by
+rule. For each phase that has candidates, in the order of `FixPhase`: the check of the phase is the data, and for
+`FixPhase.Wrapping`, the last phase, also the problems (nothing runs after it to clean up). Take the candidates of that
+phase in the order of the rules; offer each one to a new
 `TextEditor` with `TryAdd`, which accepts all the edits of a fix or none; the accepted fixes are selected, the others
 wait. `Resolve` decides which of the selected fixes keep the data. If at least one fix is accepted, apply the accepted
 edits with `TextEditor.Apply`, build the applied fixes with the pass number, and return; the next pass checks the
 document again, so a later phase decides on the new text. If none is accepted, the fixes that waited get their turn in
 the same phase (the refused fixes are out of the way now); when nobody is left, the next phase is tried.
 
-**Resolve(current, baseline, accepted, pending, refused)**: The refusal by bisecting.
+**Resolve(check, accepted, pending, refused, pass)**: The refusal by bisecting.
 
-Algorithm: try all accepted and pending fixes together (`KeepsData`), which is what happens for almost every file. When
-the data is kept, they are all accepted. When a single fix is pending and it does not keep the data, it is refused: a
-`RefusedFix` with the rule, position, and message of its problem and the reason that the fix would change the data that
-the file loads to. Otherwise split the pending fixes in two halves and resolve the first and then the second, so the
-accepted fixes of the first half are part of the check of the second. The number of checks is at most twice the number
-of fixes, and one in the usual case.
+Algorithm: try all accepted and pending fixes together (`Failure`), which is what happens for almost every file. When
+they pass the check, they are all accepted. When a single fix is pending and it fails the check, it is refused: a
+`RefusedFix` with the rule, position, and message of its problem and the reason of the failure. A single fix that has a
+fallback (`RuleFix.Fallback`, the edits of a safe fix of the same problem) is not refused at once: when the fallback
+overlaps no edit of the other fixes of the pass (`pass`, the fixes selected for the pass; checked with a new
+`TextEditor`), the fix is replaced by a fix with the fallback edits and no fallback, which is resolved in the same way,
+so it is accepted when it passes the check and refused with its own reason otherwise. Otherwise split the pending fixes
+in two halves and resolve the first and then the second, so the accepted fixes of the first half are part of the check
+of the second. The number of checks is at most twice the number of fixes (plus one for each fallback), and one in the
+usual case.
+
+**Failure(check, fixes)**: The check of a set of fixes. When the fixes do not keep the data (`KeepsData`), the reason is
+"the fix would change the data that the file loads to". In the last phase, the text that the fixes produce is linted
+with the rules of the run (`DocumentLinter.Analyze`) and the problems are counted by rule: when a rule that has no fix
+in the set reports more problems than before, the reason is "the fix would add a problem (RULE, ...)" with the rules in
+ordinal order; when a rule with `n` fixes in the set does not report at least `n` problems fewer than before, the reason
+is "the fix would not remove the problem". The counts, not the positions, are compared, so a fix of the last phase must
+remove its own problem without adding another of the same rule. Otherwise the set passes.
 
 **KeepsData(current, baseline, fixes)**: Groups the fixes by the `DataRelaxation` that applies to them: the declared
 relaxation of their rule when the rule is unsafe, and none for a rule with safe fixes, whatever it declares. When there
@@ -66,7 +86,8 @@ does not keep the data.
 
 #### Error Handling
 
-A fix that changes the data or the syntax is refused and reported, not thrown. A document that does not parse ends the
+A fix that changes the data or the syntax, and a fix of the last phase that adds a problem or keeps its own, is refused
+and reported, not thrown. A document that does not parse ends the
 loop without a change. Null arguments throw `ArgumentNullException`, and a canceled token throws
 `OperationCanceledException` before the first pass and between passes, never inside a pass. The unit performs no I/O.
 

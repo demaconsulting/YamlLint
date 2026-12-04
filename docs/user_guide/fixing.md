@@ -51,6 +51,9 @@ change how a value is written or the order of keys:
 - `float-values` writes `.5` as `0.5`.
 - `key-ordering` sorts the keys of a mapping, which may have been ordered on purpose.
 
+The option also lets `line-length` write a single-quoted or double-quoted value with line breaks, whose line is too
+long, as a folded block scalar (`>-`, `>`, or `>+`) with the same value; see *Fixing Long Lines*.
+
 Each of these still keeps the value that YAML 1.1 loads (the check of the guard), and a rule may change only what it
 declares. Review the result, or run with `--dry-run` first. Without the option the problems stay, and the report says
 how many the option would fix, for example `3 problems can also be fixed with --unsafe-fixes (...)`. A lint run says
@@ -101,21 +104,48 @@ only reported:
 
 ## Fixing Long Lines
 
-For `line-length` only the lines over the limit change. A comment on a line of its own is re-wrapped (its indentation
-and number signs stay, a bare `#` ends a paragraph, a URL is never broken, and directives are left alone). A plain,
-single-quoted, or double-quoted scalar and a folded block scalar are wrapped at single spaces, which keeps the value,
-and a value that does not fit behind its key moves to the next line. A flow collection is split after its commas. A
-comment behind content moves to a line of its own above it. When none of these makes the lines fit (a word longer than
-the limit, when the rule does not accept long words, or a literal block scalar), the value is rewritten as a
-double-quoted scalar with escaped line continuations. A key that is too long becomes an explicit key with a
-double-quoted scalar, the header of a block scalar that does not fit behind its key moves to the line below it, and a
-list item in a comment that is one long URL puts the URL on a line of its own. An alias, an anchor, a tag, and a number
-that is too long stay.
+For `line-length` only the lines over the limit change, and the paragraph of a folded scalar that holds one. The fix
+keeps how every value is written, and applies a change only when every line that it writes fits and no other enabled
+rule reports a new problem:
+
+- A comment on a line of its own is re-wrapped (its indentation and number signs stay, a bare `#` ends a paragraph, a
+  URL is never broken, and directives are left alone).
+- A plain, single-quoted, or double-quoted scalar is wrapped in its style at single spaces, which keeps the value, with
+  its next lines two spaces deeper than its key or entry; a value that does not fit behind its key moves to the next
+  line. A double space or a tab is never a place to break.
+- In a folded block scalar (`>`), the paragraph that holds the long line is re-flowed as a whole; more-indented lines,
+  blank lines, the header, and the chomping stay.
+- A flow collection is split after its commas, and the header of a block scalar that does not fit behind its key moves
+  to the line below it.
+- With `--unsafe-fixes`, a quoted value with line breaks becomes a folded block in which each line break is a blank
+  line. A value with a control character, a carriage return or another line break than a line feed, a line that ends
+  in white space, more blank lines than `empty-lines` allows, or a comment behind it is not folded, and neither is a
+  value whose folded block would take in the blank or comment lines below it, or end the file with a blank line. When
+  the fold is not possible or is refused, the value is wrapped in place, as without the option.
+
+The fix never rewrites a value in another style, and never moves a comment off its line. These lines stay, and
+`--fix` prints a note on stderr for each, such as:
+
+```text
+a.yaml:4:121: not fixed (line-length): cannot shorten without changing how the value is written; reflow by hand, or use `>` if the line breaks don't matter
+```
+
+The lines that stay are:
+
+- A line in a literal block scalar (`|`), whose line breaks are part of the value.
+- A line with a comment behind a value, a key, a flow collection, or a block header, for example the version comment of
+  a pinned action (`uses: owner/repo@SHA  # v1.2.3`), which tools update together with the SHA. A `# yamllint`
+  directive behind content is such a comment too: it stays on its line, so that it still applies to that line.
+- A key that is too long (also an explicit `? key`), a word that is longer than the limit (when the rule does not
+  accept it), text with only double spaces, a flow collection that cannot be wrapped exactly, a more-indented line of a
+  folded scalar, and a break that another rule would report.
+- An alias, an anchor, and a tag, without a note.
 
 ## What Stays Reported
 
 What stays after `--fix` is limited to YAML that does not parse, to a repeated key (`key-duplicates`), to the problems
-of the four unsafe rules while you do not use `--unsafe-fixes`, and to a few rare forms where the only fix would change
+of the four unsafe rules while you do not use `--unsafe-fixes`, to the long lines that *Fixing Long Lines* lists, which
+`--fix` reports with a `not fixed (line-length): REASON` note, and to a few rare forms where the only fix would change
 what a loader reads: a document marker `---` that would add a document to a file of only `...` markers, a space before a
 colon after a tag with no key (`!!null : a`), the empty key of `{ : }`, the odd indentation of tabs or of the explicit
 key forms `? a` and `: b` that follow each other, `.nan` and `.inf` that `float-values` forbids, a double-quoted string

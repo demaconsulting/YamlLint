@@ -1446,4 +1446,69 @@ public class YamlLintTests
             () => Assert.Equal([("anchors", RuleLevel.Error), ("key-duplicates", RuleLevel.Error)], byDefault.Select(p => (p.RuleId, p.Level))),
             () => Assert.Equal([("anchors", RuleLevel.Error), ("key-duplicates", RuleLevel.Error)], relaxed.Select(p => (p.RuleId, p.Level))));
     }
+
+    /// <summary>
+    ///     Test that the fix of a long line that would add a problem of another enabled rule is refused and reported, and
+    ///     the line stays as it was.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Fix_LongLineFixThatWouldAddAProblem_IsRefusedAndReported()
+    {
+        // Arrange: a flow sequence whose break after a comma would be indented less than the indentation rule expects
+        var text = Yaml.Lines(
+            "---",
+            "item:",
+            "  children: [ReviewMark-PathHelpers-SafeCombine, ReviewMark-PathHelpers-NullRejection, "
+                + "ReviewMark-PathHelpers-TraversalRejection]");
+        var settings = YamlLintSettings.Default
+            .WithRule("line-length", RuleSettings.Enable(RuleLevel.Error, ("max", OptionValue.Integer(120))));
+
+        // Act: fix
+        var fixedFile = YamlFixer.FixText(text, "a.yaml", settings);
+
+        // Assert: the text is unchanged and the long line is reported with the reason
+        var refused = Assert.Single(fixedFile.RefusedFixes);
+        Assert.Multiple(
+            () => Assert.Equal(text, fixedFile.FixedText),
+            () => Assert.Equal("line-length", refused.RuleId),
+            () => Assert.Contains("indentation", refused.Reason, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    ///     Test that the long lines of a file are shortened only where every value keeps how it is written, that no
+    ///     comment moves off its line, and that each long line that is left is reported with a reason.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Fix_LongLines_KeepHowValuesAreWrittenAndAreReportedWithAReason()
+    {
+        // Arrange: a plain value, a literal block, and a SHA-pinned action with its version comment, all too long for 60
+        var text = Yaml.Lines(
+            "---",
+            "summary: a plain value that is long enough to be broken at one of its spaces",
+            "script: |",
+            "  curl --fail --silent --show-error --location https://example.com/a",
+            "steps:",
+            "  - uses: actions/checkout@0123456789abcdef0123456789abcdef01234567  # v4.1.1");
+        var settings = YamlLintSettings.Default
+            .WithRule("line-length", RuleSettings.Enable(RuleLevel.Error, ("max", OptionValue.Integer(60))));
+
+        // Act: fix
+        var fixedFile = YamlFixer.FixText(text, "a.yaml", settings);
+
+        // Assert: only the plain value is broken; the script and the action stay as they were and are reported
+        Assert.Multiple(
+            () => Assert.Equal(
+                Yaml.Lines(
+                    "---",
+                    "summary: a plain value that is long enough to be broken at",
+                    "  one of its spaces",
+                    "script: |",
+                    "  curl --fail --silent --show-error --location https://example.com/a",
+                    "steps:",
+                    "  - uses: actions/checkout@0123456789abcdef0123456789abcdef01234567  # v4.1.1"),
+                fixedFile.FixedText),
+            () => Assert.Equal([5, 7], fixedFile.RefusedFixes.Select(refused => refused.Line)),
+            () => Assert.All(fixedFile.RefusedFixes, refused => Assert.False(string.IsNullOrWhiteSpace(refused.Reason))),
+            () => Assert.Equal([5, 7], fixedFile.RemainingProblems.Select(problem => problem.Line)));
+    }
 }

@@ -77,6 +77,14 @@ Blank lines inside a block scalar are not refused, because the fix writes the sc
 `YamlFixer_FixText_BlankLinesInsideBlockScalar_AreWrittenAsEscapes`, and
 `YamlFixer_FixText_RefusedFixAmongOtherFixes_OtherFixesAreApplied`.
 
+**Problems that their rule explains**: A long line in a literal block scalar is left, listed with the refused fixes
+with the reason of the rule at the position of its problem, and stays a remaining problem. Tested by
+`YamlFixer_FixText_ProblemThatItsRuleExplains_IsListedWithTheReason`.
+
+**Repeated key next to a long line**: With the unsafe fixes, a long value of a repeated key is broken, both entries of
+the key stay, and the repeat is the only problem left, neither fixable nor fixable with the unsafe fixes. Tested by
+`YamlFixer_FixText_RepeatedKeyWithLongLineAndUnsafeFixes_FixesTheLineAndKeepsBothKeys`.
+
 **Remaining problems**: The remaining problems equal the problems of a lint of the fixed text, and an unfixable problem
 keeps the level of its rule. Tested by `YamlFixer_FixText_RemainingProblems_AreWhatLintTextReportsForFixedText` and
 `YamlFixer_FixText_UnfixableProblem_KeepsLevelOfRule`.

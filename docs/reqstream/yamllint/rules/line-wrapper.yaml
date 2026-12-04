@@ -2,10 +2,12 @@
 # Software Unit Requirements for the LineWrapper Unit
 #
 # The LineWrapper unit is the wrapping policy of the line-length fix: it decides how a line that is longer than the
-# limit is shortened without changing the data that the YAML loads to. It consists of the planner that looks at what the
-# line is, the greedy breaker that chooses the break points, the comment wrapper that re-wraps a comment, and the quoted
-# scalar writer that is the last resort. Only lines over the limit change. Each requirement states one observable
-# behavior; the planner is tested through the rule that uses it.
+# limit is shortened without changing the data that the YAML loads to or how its values are written, and why a line
+# that it cannot shorten that way is left. It consists of the planner that looks at what the line is, the greedy breaker
+# that chooses the break points, the comment wrapper that re-wraps a comment, the folded scalar writer of the unsafe
+# fold, and the quoted scalar writer that the scalar text fixer and the quoted-strings rule use. Only lines over the
+# limit and the paragraphs of folded scalars that hold them change. Each requirement states one observable behavior;
+# the planner is tested through the rule that uses it.
 
 sections:
   - title: YamlLint Requirements
@@ -207,99 +209,214 @@ sections:
 
               - id: YamlLint-LineWrapper-FoldedScalar
                 title: >-
-                  The LineWrapper shall wrap the text of a folded block scalar at single spaces, and leave a more
-                  indented line of it as it is when wrapping it would change the value.
+                  The LineWrapper shall shorten a long line of a folded block scalar by re-flowing the paragraph that
+                  holds it, its run of lines of text, at single spaces, and shall keep the more-indented lines, the
+                  blank lines, the header, the chomping, and the trailing blank lines as they are.
                 justification: |
-                  A loader folds one line break into one space, so a fold at a single space keeps the value.
+                  A loader joins the lines of a paragraph of a folded scalar with single spaces, so a paragraph that is
+                  broken again at single spaces keeps the value; re-flowing the whole paragraph leaves no short line
+                  behind, where breaking only the long line would.
                 tests:
                   - LineLengthRule_Fix_FoldedScalar_IsWrappedAtSpaces
-                  - LineLengthRule_Fix_MoreIndentedFoldedLine_IsFixedWithoutChangingTheValue
+                  - LineLengthRule_Fix_FoldedScalar_ReflowsTheRunOfTheLongLine
+                  - LineLengthRule_Fix_FoldedRun_IsReflowedAndTheRestStays
+
+              - id: YamlLint-LineWrapper-FoldedReported
+                title: >-
+                  The LineWrapper shall leave a long line of a folded block scalar that is more indented than its
+                  paragraph or starts with a tab, and a paragraph with white space at the end of a line or under an
+                  explicit indentation indicator, as it is, with a reason.
+                justification: |
+                  A more-indented line keeps its line breaks, and loaders read white space at a line end and an
+                  indentation indicator differently, so no re-flow of such text is exact.
+                tests:
+                  - LineLengthRule_Fix_MoreIndentedFoldedLine_IsReportedWithTheMoreIndentedReason
+                  - LineLengthRule_Fix_FoldedParagraphThatIsNotExact_IsReported
 
               - id: YamlLint-LineWrapper-PlainScalar
                 title: >-
-                  The LineWrapper shall wrap a plain scalar at single spaces, with the indentation of its context for
-                  the lines it adds, and keep the indentation of the lines that a multi-line scalar already has.
+                  The LineWrapper shall wrap a plain scalar at single spaces, only when every line that it writes fits
+                  or is accepted, with the lines that it adds indented two spaces deeper than the key or the entry, and
+                  keep the indentation of the lines that a multi-line scalar already has.
                 justification: |
-                  A plain scalar that is broken at a single space loads to the same value, and its continuation lines
-                  must stay deeper than their key.
+                  A plain scalar that is broken at a single space loads to the same value, its continuation lines must
+                  stay deeper than their key, and a break that leaves a line too long is no fix.
                 tests:
                   - LineLengthRule_Fix_PlainScalar_IsBrokenWithTheIndentOfItsContext
                   - LineLengthRule_Fix_MultiLinePlainScalar_KeepsTheIndentOfItsContinuationLines
                   - LineLengthRule_Analyze_PlainScalar_BreaksAtTheSpaceThatKeepsTheLineWithinTheLimit
                   - LineLengthRule_Fix_MultiWordScalarThatLooksLikeAnotherType_IsBrokenAtSpaces
+                  - LineLengthRule_Fix_SequenceAndNestedEntries_ContinueTwoSpacesDeeper
+                  - LineLengthRule_Fix_RunsOfSpacesAndTab_AreNeverBreakPoints
 
               - id: YamlLint-LineWrapper-QuotedScalar
                 title: >-
-                  The LineWrapper shall wrap a single-quoted or double-quoted scalar at single spaces.
+                  The LineWrapper shall wrap a single-quoted or double-quoted scalar in its style at single spaces, only
+                  when every line that it writes fits or is accepted, and keep the escapes of a double-quoted scalar,
+                  escaped line feeds included.
                 justification: |
-                  A quoted scalar that is broken at a single space loads to the same value.
+                  A quoted scalar that is broken at a single space loads to the same value and keeps how it is written.
                 tests:
                   - LineLengthRule_Fix_QuotedScalar_IsBrokenAtSingleSpaces
+                  - LineLengthRule_Fix_DoubleQuotedWithEscapedLineFeeds_IsWrappedInPlaceByDefault
+                  - LineLengthRule_Fix_RunsOfSpacesAndTab_AreNeverBreakPoints
 
               - id: YamlLint-LineWrapper-ValueBehindKey
                 title: >-
                   The LineWrapper shall move a value that does not fit behind its key to the next line, indented, with
-                  its tag and anchor, and shall not quote a plain scalar that is not text under both YAML 1.1 and
-                  YAML 1.2 to do so.
+                  its tag and anchor, and shall not quote a plain scalar to do so.
                 justification: |
                   A short key with a long value is shortened by putting the value on a line of its own, which does not
-                  change the data, while quoting a number, under either schema, would turn it into a string.
+                  change the data or the style of the value.
                 tests:
                   - LineLengthRule_Fix_ValueThatDoesNotFitBehindItsKey_MovesToTheNextLine
                   - LineLengthRule_Fix_TagAndAnchor_TravelWithTheValue
-                  - LineLengthRule_Fix_NumberThatDoesNotFitAndNoWordsAllowed_IsMovedButNeverQuoted
                   - LineLengthRule_Fix_LongWordThatIsANumberUnderYaml12_IsNotQuoted
 
               - id: YamlLint-LineWrapper-FlowCollection
                 title: >-
-                  The LineWrapper shall break a flow collection after commas, and quote an entry that is too long for a
-                  line on its own.
+                  The LineWrapper shall break a flow collection after commas only when every line that it writes fits,
+                  and otherwise break the scalar that crosses the limit in place, or leave the line with a reason.
                 justification: |
-                  The commas of a flow collection are the places where a line may break without changing its data.
+                  The commas of a flow collection are the places where a line may break without changing its data; a
+                  break that leaves a line too long is no fix, and an entry is never rewritten in another style.
                 tests:
                   - LineLengthRule_Fix_FlowCollection_IsBrokenAfterCommas
-                  - LineLengthRule_Fix_FlowCollectionWithOneLongEntry_QuotesTheEntry
+                  - LineLengthRule_Fix_ScalarBeforeTheClosingBracketBeyondTheLimit_IsWrapped
+                  - LineLengthRule_Fix_FlowCollectionWithOneLongEntry_IsReportedWithTheFlowReason
 
-              - id: YamlLint-LineWrapper-InlineComment
+              - id: YamlLint-LineWrapper-CommentStays
                 title: >-
-                  The LineWrapper shall move a comment that follows content to a line of its own above the content
-                  when the content alone fits, and shall not move a directive comment.
+                  The LineWrapper shall never move a comment that stands behind content, behind a value, a key, a flow
+                  collection, or the header of a block scalar, off its line, and shall not break such a line at all, but
+                  leave it as it is with a reason, which tells whether the comment alone makes it too long.
                 justification: |
-                  A comment behind content is the usual reason for a long line, and moving it keeps the comment and the
-                  content; a directive applies to its own line and must stay there.
+                  A comment behind content belongs to that line; tools such as Dependabot update the version comment
+                  behind a SHA-pinned action together with the SHA, so a comment that moves, or that is left behind
+                  another part of the value, goes stale. The user can shorten the line by hand.
                 tests:
-                  - LineLengthRule_Fix_InlineComment_MovesAboveTheContentOnlyWhenTheContentFits
-                  - LineLengthRule_Analyze_InlineComment_IsInsertedAboveAndDeletedFromTheLine
-                  - LineLengthRule_Fix_DirectiveCommentBehindContent_IsNotMoved
-
-              - id: YamlLint-LineWrapper-InlineCommentAbove
-                title: >-
-                  The LineWrapper shall move a comment that follows the header of a block scalar, or the last line of a
-                  scalar that spans lines, to a line of its own above the line on which the content starts.
-                justification: |
-                  A comment must not move into the text of a scalar, where it would become part of the value.
-                tests:
-                  - LineLengthRule_Fix_HeaderCommentOnLongHeader_MovesAboveTheEntry
-                  - LineLengthRule_Fix_CommentBehindMultiLineScalar_MovesAboveTheScalar
+                  - LineLengthRule_Fix_InlineComment_IsNeverMovedOffItsLine
+                  - LineLengthRule_Analyze_InlineComment_HasNoEditsAndAReason
+                  - LineLengthRule_Fix_ShaPinnedUses_KeepsTheCommentAndIsReported
+                  - LineLengthRule_Fix_ProseValueWithComment_IsLeftAndReported
+                  - LineLengthRule_Fix_HeaderComment_StaysAndIsReported
+                  - LineLengthRule_Fix_CommentBehindMultiLineScalar_StaysAndIsReported
                   - FixStability_LongValueWithCommentBehindIt_KeepsTheCommentAndIsStable
 
-              - id: YamlLint-LineWrapper-LastResort
+              - id: YamlLint-LineWrapper-DirectiveComment
                 title: >-
-                  The LineWrapper shall, when no break at a space can make the lines fit and for the content of a
-                  literal block scalar, rewrite the value as a double-quoted scalar whose lines continue with an
-                  escaped line break, keeping the value, the trailing blank lines of a block scalar, and a comment in
-                  its header, which follows the quoted scalar.
+                  The LineWrapper shall treat a directive comment behind content like any other comment behind
+                  content: it shall not move it off its line and shall not break the line, and a line that stays a
+                  problem gets the reason of a comment.
                 justification: |
-                  A value that cannot be wrapped otherwise can always be written as a quoted scalar with the same
-                  value, so no line stays too long when the rule does not accept it.
+                  A `disable-line` directive applies to the line it is on; a directive that moves, or content that
+                  moves away from it, changes what it disables.
                 tests:
-                  - LineLengthRule_Fix_NoSingleSpaceToBreakAt_RewritesAsQuotedScalar
-                  - LineLengthRule_Fix_LiteralScalar_IsRewrittenAsDoubleQuotedScalar
-                  - LineLengthRule_Fix_LiteralScalarWithTrailingBlankLines_KeepsThem
-                  - LineLengthRule_Fix_LiteralScalarWithHeaderComment_KeepsTheComment
-                  - LineLengthRule_Fix_NonBreakableWordsNotAllowed_RewritesAsQuotedScalar
-                  - LineLengthRule_Analyze_NonBreakableWordsNotAllowed_RewritesTheValueAsQuoted
+                  - LineLengthRule_Fix_DirectiveCommentBehindContent_IsNotMoved
+                  - LineLengthRule_Fix_DirectiveForAnotherRuleBehindContent_IsLeftWithTheCommentReason
 
+              - id: YamlLint-LineWrapper-LiteralReported
+                title: >-
+                  The LineWrapper shall never change the content of a literal block scalar, and shall leave each long
+                  line of it with the reason "cannot shorten without changing how the value is written; reflow by hand,
+                  or use `>` if the line breaks don't matter".
+                justification: |
+                  The line breaks of a literal block scalar are part of the value, so the only exact ways to shorten
+                  its lines change how the value is written, which makes scripts and prose unreadable.
+                tests:
+                  - LineLengthRule_Fix_LiteralScalar_IsReportedWithTheLiteralReason
+                  - LineLengthRule_Fix_LiteralScalarForms_AreLeftUnchanged
+                  - LineLengthRule_Fix_LiteralScript_IsReportedAndUnchanged
+                  - LineLengthRule_Analyze_LiteralScalarLine_HasNoEditsAndAReason
+
+              - id: YamlLint-LineWrapper-CannotBreakReported
+                title: >-
+                  The LineWrapper shall never rewrite a plain or quoted scalar in another style to make it fit, and
+                  shall leave a line for which no break at a single space makes every line fit with a reason.
+                justification: |
+                  A value that is rewritten as an escaped double-quoted scalar is unreadable; a word that is longer than
+                  the limit, or text with runs of spaces, is for the user to shorten.
+                tests:
+                  - LineLengthRule_Fix_NoSingleSpaceToBreakAt_IsReportedWithTheBreakReason
+                  - LineLengthRule_Fix_OnlyDoubleSpaces_IsReportedWithTheBreakReason
+                  - LineLengthRule_Fix_NonBreakableWordsNotAllowed_IsReportedWithTheBreakReason
+                  - LineLengthRule_Analyze_NonBreakableWordsNotAllowed_IsReportedWithTheBreakReason
+                  - LineLengthRule_Fix_NumberThatDoesNotFitAndNoWordsAllowed_IsLeftUnchanged
+
+              - id: YamlLint-LineWrapper-FoldQuoted
+                title: >-
+                  The LineWrapper shall, with the unsafe fixes, write a long single-quoted or double-quoted scalar whose
+                  value has a line feed as a folded block scalar with the same value, when the scalar is not a key, not
+                  in a flow collection, has nothing but blanks behind it on its last line, and is not followed by lines
+                  that the folded block would take in or by the end of the file when the block keeps its final blank
+                  lines.
+                justification: |
+                  A value with line breaks that is written on one line in quotes is hard to read, and a folded block
+                  shows its paragraphs; the change of style is the choice of the user.
+                tests:
+                  - LineLengthRule_Fix_UnsafeQuotedValueWithLineFeeds_BecomesFoldedBlock
+                  - LineLengthRule_Fix_UnsafeFold_KeepsAnchorTagAndIndentation
+                  - LineLengthRule_Fix_UnsafeFoldRefusals_AreWrappedInPlace
+
+              - id: YamlLint-LineWrapper-FoldPreference
+                title: >-
+                  The LineWrapper shall, without the unsafe fixes, prefer the in-place wrap of a quoted scalar with
+                  line feeds, offer the fold as an unsafe fix when only the fold makes the lines fit, and, with the
+                  unsafe fixes, prefer the fold, give the in-place wrap as the fallback of the fold, so that a run
+                  with the unsafe fixes fixes every line that a run without them fixes, and give the reason why the
+                  fold was not possible when nothing fits.
+                justification: |
+                  A plain fix run never changes the style of a value, but the user is told which problems the opt-in
+                  would repair, and why a line stays; the opt-in never leaves a line that the plain run fixes.
+                tests:
+                  - LineLengthRule_Analyze_QuotedWithLineFeeds_PrefersInPlaceWrapUnlessUnsafe
+                  - LineLengthRule_Fix_OnlyTheFoldFits_IsUnsafeFixable
+                  - LineLengthRule_Fix_UnsafeFoldNotPossible_ReportsWhy
+                  - LineLengthRule_Analyze_UnsafeFold_HasTheInPlaceWrapAsFallback
+                  - LineLengthRule_Fix_UnsafeFixes_FixEveryLineThatTheDefaultRunFixes
+
+              - id: YamlLint-LineWrapper-FoldEncoding
+                title: >-
+                  The LineWrapper shall write each line feed between two lines of text of a folded value as a blank
+                  line, one fewer next to a more-indented line, leading line feeds as blank lines, the chomping from
+                  the trailing line feeds, and an indentation indicator when the first line of text starts with a space
+                  or a tab, and break a long line of text at single spaces.
+                justification: |
+                  A folded block folds one line break between lines of text into a space, so each line feed of the
+                  value needs a blank line for the block to load to the same value.
+                tests:
+                  - FoldedScalarWriter_Write_Paragraphs_WriteOneBlankLinePerLineFeed
+                  - FoldedScalarWriter_Write_MoreIndentedLines_UseOneBlankLineFewer
+                  - FoldedScalarWriter_Write_FirstLineStartsWithWhiteSpace_AddsIndentationIndicator
+                  - FoldedScalarWriter_Write_TrailingLineFeeds_ChooseChomping
+                  - FoldedScalarWriter_Write_LeadingLineFeeds_AreBlankLines
+                  - FoldedScalarWriter_Write_Values_RoundTripThroughYamlDotNet
+
+              - id: YamlLint-LineWrapper-FoldPrintable
+                title: >-
+                  The LineWrapper shall not fold a value that has a character outside c-printable, an unpaired
+                  surrogate, a carriage return, a next line, a line separator, a paragraph separator, or a byte order
+                  mark.
+                justification: |
+                  A parser may accept such a character in a block scalar although YAML does not, and YAML 1.1 reads
+                  some of them as line breaks, so the data check alone cannot catch them.
+                tests:
+                  - FoldedScalarWriter_Write_CharacterThatAFoldedBlockCannotHold_ReturnsReason
+
+              - id: YamlLint-LineWrapper-FoldLimits
+                title: >-
+                  The LineWrapper shall not fold a value with a line that ends in a space or tab, a value of line feeds
+                  only, a value whose block would have more blank lines in a row than the empty-lines rule allows, a
+                  value whose block would still have a line that is too long and not accepted, or a value that needs
+                  an indentation indicator above 9.
+                justification: |
+                  A folded block cannot hold such a value exactly, or would add a problem that the user then has to fix.
+                tests:
+                  - FoldedScalarWriter_Write_LineEndingInWhiteSpace_ReturnsReason
+                  - FoldedScalarWriter_Write_OnlyLineFeeds_ReturnsReason
+                  - FoldedScalarWriter_Write_TooManyBlankLines_ReturnsReason
+                  - FoldedScalarWriter_Write_WordLongerThanLimit_ReturnsReasonUnlessAccepted
+                  - FoldedScalarWriter_Write_IndicatorOutOfRangeAndNullArguments_AreRefused
               - id: YamlLint-LineWrapper-QuotedWriter
                 title: >-
                   The LineWrapper shall write a value as a double-quoted scalar that loads to the same value: escape
@@ -307,7 +424,8 @@ sections:
                   anywhere otherwise, escape a space that would start a continuation line, and not split an escape
                   or a surrogate pair across lines.
                 justification: |
-                  The last resort must never change the data, whatever characters the value holds.
+                  A rewrite of a value as a quoted scalar must never change the data, whatever characters the value
+                  holds.
                 tests:
                   - QuotedScalarWriter_Write_ShortValue_IsOneQuotedLine
                   - QuotedScalarWriter_Write_SpecialCharacter_IsEscaped
@@ -370,30 +488,29 @@ sections:
                 tests:
                   - LineLengthRule_Analyze_TwoLongLines_HaveOneFixEach
                   - LineLengthRule_Fix_NothingToDo_LeavesTheTextUnchanged
-                  - LineLengthRule_Fix_MixedDocument_IsCleanAndStable
+                  - LineLengthRule_Fix_MixedDocument_IsStableAndLeavesOnlyTheLiteralLine
                   - LineLengthRule_Fix_AstralCharacters_AreCountedOnce
                   - LineLengthRule_Fix_SeveralDocuments_AreFixedIndependently
 
               - id: YamlLint-LineWrapper-Unbreakable
                 title: >-
                   The LineWrapper shall give no fix for a line whose content cannot be shortened, such as an alias, an
-                  anchor, a tag, or a key that is not simple.
+                  anchor, or a tag.
                 justification: |
-                  An alias, an anchor, and a tag must stay in one piece, and a key in a flow collection or behind a
-                  sequence entry cannot be rewritten as an explicit key, so the problem stays for the user.
+                  An alias, an anchor, and a tag must stay in one piece, so the problem stays for the user.
                 tests:
                   - LineLengthRule_Fix_UnbreakableItem_StaysAndRemainsAsUnfixableProblem
-                  - LineLengthRule_Fix_LongKeyThatIsNotSimple_StaysAndRemainsAsUnfixableProblem
 
-              - id: YamlLint-LineWrapper-LongKey
+              - id: YamlLint-LineWrapper-KeyReported
                 title: >-
-                  The LineWrapper shall rewrite a key that is too long as an explicit key with a double-quoted scalar
-                  with escaped line breaks and the colon on the next line, so that the key stays the same.
+                  The LineWrapper shall never rewrite a key that is too long, in a block mapping, behind a sequence
+                  entry, as an explicit key (`? key`, also a block scalar), or in a flow mapping, and shall leave its
+                  line with a reason.
                 justification: |
-                  A key cannot be broken over lines in its implicit form, but the explicit form can, and the loaded
-                  data does not change.
+                  A key cannot be broken over lines in its implicit form, and its explicit form with an escaped
+                  double-quoted scalar is unreadable; the user can choose a shorter key.
                 tests:
-                  - LineLengthRule_Fix_LongKey_BecomesExplicitQuotedKey
+                  - LineLengthRule_Fix_LongKey_IsReportedWithTheKeyReason
 
               - id: YamlLint-LineWrapper-BlockHeaderAndBracket
                 title: >-

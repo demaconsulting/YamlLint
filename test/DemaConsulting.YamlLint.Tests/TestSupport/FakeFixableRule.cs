@@ -106,14 +106,17 @@ internal sealed class FakeFixableRule : IFixableRule
     /// </summary>
     /// <param name="id">The rule identifier.</param>
     /// <param name="find">The text to find.</param>
+    /// <param name="reason">The reason that the rule gives for leaving the finding, or <see langword="null"/> for none.</param>
     /// <returns>The rule.</returns>
-    public static FakeFixableRule Reporting(string id, string find) =>
+    public static FakeFixableRule Reporting(string id, string find, string? reason = null) =>
         new(
             id,
             FixPhase.Layout,
             DataRelaxation.None,
             (document, _) => OccurrencesOf(document.Text, find).Select(offset =>
-                RuleFix.Unfixable(FindingAt(document.Text, offset, id + " found"))));
+                reason is null
+                    ? RuleFix.Unfixable(FindingAt(document.Text, offset, id + " found"))
+                    : RuleFix.Unfixable(FindingAt(document.Text, offset, id + " found"), reason)));
 
     /// <summary>
     ///     Creates the configuration of a rule at error level without ignore patterns.

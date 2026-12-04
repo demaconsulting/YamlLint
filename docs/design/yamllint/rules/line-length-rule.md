@@ -50,11 +50,16 @@ constructs that the tokenizer of yamllint accepts, such as a key that is a flow 
 line is reported.
 
 **Analyze(document, context)**: Yields one fix for each finding that `Check` reports, in line order, which returns the
-findings of `Analyze`; the edits of a fix belong to the one line. The unit creates one `LineWrapPlanner` for the
-document (see *LineWrapper*), with the limit `max`, the test of acceptance of the rule, and the terminator of the
-context, and asks it for the edits that shorten each long line that the rule does not accept. A line that the planner
-cannot shorten without changing the data, such as an alias, an anchor, or a tag,
-is reported without edits. The fixes are in the wrapping phase, the last of a pass, so that lines that the other fixes
+findings of `Analyze`; the edits of a fix belong to the one line (or the paragraph of a folded scalar that holds it).
+The unit creates one `LineWrapPlanner` for the document (see *LineWrapper*), with the limit `max`, the test of
+acceptance of the rule, and the `FixContext`, and asks it for the `LinePlan` of each long line that the rule does not
+accept. The plan becomes the `RuleFix`: its edits, its `Safety` (unsafe for the fold of a quoted value), its
+`Reason`, and its `Fallback` (with unsafe fixes, the fold carries the in-place wrap of the line as its fallback, which
+the engine applies when it refuses the fold). A line that the planner cannot shorten while every value keeps how it is
+written, such as the content of a
+literal block scalar, a key, or a line with a comment behind its content, is reported without edits and with the reason;
+an alias, an anchor, or a tag is reported without edits and without a reason. The fixes are in the wrapping phase, the
+last of a pass, so that lines that the other fixes
 make short enough are not wrapped; they need no data relaxation, and the descriptor states the fixability partial. A
 `null` document or context throws `ArgumentNullException` when the method is called.
 

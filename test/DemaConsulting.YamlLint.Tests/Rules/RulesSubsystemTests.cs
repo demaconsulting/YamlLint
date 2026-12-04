@@ -1543,6 +1543,46 @@ public class RulesSubsystemTests
     }
 
     /// <summary>
+    ///     Validates that the fix of the line-length rule, created through the catalog, shortens the plain value and the
+    ///     folded paragraph in their style, and leaves the literal line, the key, and the line with a comment behind it
+    ///     without edits and with a reason.
+    /// </summary>
+    [Fact]
+    public void RulesSubsystem_LineLengthFix_KeepsHowValuesAreWrittenAndExplainsTheRest()
+    {
+        // Arrange: the rule with a limit of 20 and a document with one long line of each kind
+        var rule = Assert.IsType<IFixableRule>(
+            RuleCatalog.Create("line-length", new Dictionary<string, OptionValue> { ["max"] = OptionValue.Integer(20) }).Rule,
+            exactMatch: false);
+        var text = Yaml.Lines(
+            "plain: aaa bbb ccc ddd eee fff",
+            "folded: >",
+            "  aaa bbb ccc ddd eee fff",
+            "literal: |",
+            "  aaa bbb ccc ddd eee fff",
+            "the key of this mapping: 1",
+            "commented: aaa # bbb ccc ddd");
+        var document = SourceDocument.Create(text);
+
+        // Act: analyze the document and apply the edits of all fixes
+        var fixes = rule.Analyze(document, FixContext.For(document)).ToList();
+        var fixedText = TextEditor.Apply(text, fixes.SelectMany(fix => fix.Edits));
+
+        // Assert: the plain value and the folded paragraph are fixed, the rest has a reason, and the data is the same
+        var before = DataSnapshot.TryRead(text);
+        var after = DataSnapshot.TryRead(fixedText);
+        Assert.Multiple(
+            () => Assert.Equal([1, 3, 5, 6, 7], fixes.Select(fix => fix.Finding.Line)),
+            () => Assert.Equal([true, true, false, false, false], fixes.Select(fix => fix.IsFixable)),
+            () => Assert.Equal(
+                [null, null, LineWrapPlanner.ReasonLiteral, LineWrapPlanner.ReasonKey, LineWrapPlanner.ReasonCommentOnly],
+                fixes.Select(fix => fix.Reason)),
+            () => Assert.Contains("folded: >\n  aaa bbb ccc ddd\n  eee fff\n", fixedText, StringComparison.Ordinal),
+            () => Assert.Contains("literal: |\n  aaa bbb ccc ddd eee fff\n", fixedText, StringComparison.Ordinal),
+            () => Assert.True(before is not null && after is not null && before.IsEquivalentTo(after, DataRelaxation.None)));
+    }
+
+    /// <summary>
     ///     Validates that a finding that a fixable rule leaves to the user, such as a forbidden flow collection, is reported
     ///     without edits.
     /// </summary>
