@@ -18,6 +18,8 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using DemaConsulting.YamlLint.Configuration;
+using DemaConsulting.YamlLint.Fixing;
 using DemaConsulting.YamlLint.Rules;
 using DemaConsulting.YamlLint.Tests.TestSupport;
 
@@ -1788,5 +1790,164 @@ public class LineLengthRuleTests
         Assert.All(
             fixedFile.FixedText.Split('\n').Where(line => line != "  aaa bbb ccc ddd eee fff ggg hhh iii"),
             line => Assert.True(line.Length <= 24, line));
+    }
+
+    /// <summary>
+    ///     Fixes a text with only this rule enabled and the unsafe fixes, checks that the data is unchanged and that a
+    ///     second run changes nothing, and returns the fixed file.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="max">The limit of the line length.</param>
+    /// <param name="options">More options as pairs of name and value.</param>
+    /// <returns>The fixed file.</returns>
+    private static FixedFile FixUnsafe(string text, int max, params (string Name, OptionValue Value)[] options) =>
+        FixSupport.FixChecked(text, FixSupport.Only("line-length", [Max(max), .. options]), unsafeFixes: true);
+
+    /// <summary>
+    ///     Validates that, with the unsafe fixes, a double-quoted value with escaped line feeds becomes a folded block
+    ///     in which each line feed is a blank line, and that the default run leaves it double-quoted.
+    /// </summary>
+    [Fact]
+    public void LineLengthRule_Fix_UnsafeQuotedValueWithLineFeeds_BecomesFoldedBlock()
+    {
+        // Arrange: the message of the experiment
+        var text = Yaml.Lines(
+            "---",
+            "message: \"First line of a message that is long enough to need a fix when it is written out on one line.\\n"
+                + "Second line of the message, which is also quite long.\\n\\nThird paragraph.\\n\"");
+
+        // Act: fix with a limit of 120 and the unsafe fixes, and without them
+        var folded = FixUnsafe(text, 120);
+        var safe = FixSupport.FixOnly(text, "line-length", Max(120));
+
+        // Assert: the folded block with the same value; the safe run keeps the double quotes
+        Assert.Equal(
+            Yaml.Lines(
+                "---",
+                "message: >",
+                "  First line of a message that is long enough to need a fix when it is written out on one line.",
+                string.Empty,
+                "  Second line of the message, which is also quite long.",
+                string.Empty,
+                string.Empty,
+                "  Third paragraph."),
+            folded.FixedText);
+        Assert.Empty(folded.RemainingProblems);
+        Assert.StartsWith("---\nmessage: \"First line", safe.FixedText, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Validates that a fold keeps the anchor and the tag in front of the header, in a sequence entry and behind a
+    ///     key, and adds the indentation indicator for a value that starts with spaces.
+    /// </summary>
+    [Theory]
+    [InlineData("a: &x !!str \"aaa bbb ccc ddd eee fff\\nggg\"\n", "a: &x !!str >-\n  aaa bbb ccc ddd eee fff\n\n  ggg\n")]
+    [InlineData("- 'aaa bbb ccc ddd eee fff ggg hhh\n\n  iii'\n", "- >-\n  aaa bbb ccc ddd eee fff ggg\n  hhh\n\n  iii\n")]
+    [InlineData("k:\n  - key: \"  aaa bbb ccc ddd\\nx\"\n", "k:\n  - key: >2-\n        aaa bbb ccc ddd\n      x\n")]
+    public void LineLengthRule_Fix_UnsafeFold_KeepsAnchorTagAndIndentation(string text, string expected)
+    {
+        // Arrange: a quoted value with a line feed whose line is too long for 30
+
+        // Act: fix with the unsafe fixes
+        var folded = FixUnsafe(text, 30);
+
+        // Assert: the folded block, with the anchor, the tag, and the indicator where they belong
+        Assert.Equal(expected, folded.FixedText);
+    }
+
+    /// <summary>
+    ///     Validates that, with the unsafe fixes, a quoted value is not folded when a folded block cannot hold it
+    ///     exactly or within the limits, and is wrapped in place instead: inside a flow collection, with a carriage
+    ///     return, a line separator, or a bell, with a line that ends in a space, with more blank lines than the
+    ///     empty-lines rule allows, and when a comment is behind the line where the scalar ends.
+    /// </summary>
+    [Theory]
+    [InlineData("k: [\"aaa bbb ccc ddd eee fff\\nggg\"]\n")]
+    [InlineData("k: \"aaa bbb ccc ddd eee fff\\rggg\"\n")]
+    [InlineData("k: \"aaa bbb ccc ddd eee fff\\Lggg\"\n")]
+    [InlineData("k: \"aaa bbb ccc ddd eee fff\\aggg\"\n")]
+    [InlineData("k: \"aaa bbb ccc ddd eee fff \\nggg\"\n")]
+    [InlineData("k: \"aaa bbb ccc ddd eee fff\\n\\n\\nggg\"\n")]
+    [InlineData("k: \"aaa bbb ccc ddd eee fff\n\n  ggg\"  # c\n")]
+    public void LineLengthRule_Fix_UnsafeFoldRefusals_AreWrappedInPlace(string text)
+    {
+        // Arrange: settings with the line-length rule at 20 and the empty-lines rule at 2
+        var settings = FixSupport.Only("line-length", Max(20))
+            .WithRule("empty-lines", RuleSettings.Enable(RuleLevel.Error, ("max", OptionValue.Integer(2))));
+
+        // Act: fix with the unsafe fixes
+        var fixedFile = FixSupport.FixChecked(text, settings, unsafeFixes: true);
+
+        // Assert: no folded block was written, and the long line was broken in place
+        Assert.DoesNotContain(">", fixedFile.FixedText, StringComparison.Ordinal);
+        Assert.NotEqual(text, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RemainingProblems);
+    }
+
+    /// <summary>
+    ///     Validates that without unsafe fixes the in-place wrap of a quoted value with line feeds is the safe fix,
+    ///     and that with them the fold is the unsafe fix.
+    /// </summary>
+    [Fact]
+    public void LineLengthRule_Analyze_QuotedWithLineFeeds_PrefersInPlaceWrapUnlessUnsafe()
+    {
+        // Arrange: a double-quoted value with an escaped line feed, too long for 20
+        var text = Yaml.Lines("k: \"aaa bbb ccc ddd eee fff\\nggg\"");
+
+        // Act: analyze without and with the unsafe fixes
+        var safe = Assert.Single(Analyze(text, FixContext.Default, Max(20)));
+        var withUnsafe = Assert.Single(Analyze(text, new FixContext("\n") { UnsafeFixes = true }, Max(20)));
+
+        // Assert: the safe fix keeps the double quotes; the unsafe fix writes the folded block
+        Assert.Equal(FixSafety.Safe, safe.Safety);
+        Assert.Equal("k: \"aaa bbb ccc ddd\n  eee fff\\nggg\"\n", RuleFixing.Apply(text, [safe]));
+        Assert.Equal(FixSafety.Unsafe, withUnsafe.Safety);
+        Assert.Equal("k: >-\n  aaa bbb ccc ddd\n  eee fff\n\n  ggg\n", RuleFixing.Apply(text, [withUnsafe]));
+    }
+
+    /// <summary>
+    ///     Validates that a quoted value that only a fold can shorten has an unsafe fix, so that a default run reports
+    ///     its problem as fixable with the unsafe fixes, and a run with them folds it.
+    /// </summary>
+    [Fact]
+    public void LineLengthRule_Fix_OnlyTheFoldFits_IsUnsafeFixable()
+    {
+        // Arrange: two long words joined by an escaped line feed, with long words not allowed
+        var text = Yaml.Lines("k: \"" + new string('a', 24) + "\\n" + new string('b', 24) + "\"");
+        var settings = FixSupport.Only("line-length", Max(30), Flag("allow-non-breakable-words", false));
+
+        // Act: analyze, lint, and fix with the unsafe fixes
+        var fix = Assert.Single(Analyze(text, FixContext.Default, Max(30), Flag("allow-non-breakable-words", false)));
+        var problem = Assert.Single(FixSupport.Lint(text, settings));
+        var folded = FixUnsafe(text, 30, Flag("allow-non-breakable-words", false));
+
+        // Assert: an unsafe fix, a problem that only the unsafe fixes repair, and the folded block
+        Assert.Equal(FixSafety.Unsafe, fix.Safety);
+        Assert.Equal((false, true), (problem.Fixable, problem.UnsafeFixable));
+        Assert.Equal(Yaml.Lines("k: >-", "  " + new string('a', 24), string.Empty, "  " + new string('b', 24)), folded.FixedText);
+    }
+
+    /// <summary>
+    ///     Validates that, with the unsafe fixes, a value that neither a break nor a fold can shorten is reported with
+    ///     the reason why the fold was not possible.
+    /// </summary>
+    [Theory]
+    [InlineData("\\r\\n", "the value has a character that a folded block cannot hold")]
+    [InlineData("\\a\\n", "the value has a character that a folded block cannot hold")]
+    [InlineData("\\L\\n", "the value has a character that a folded block cannot hold")]
+    [InlineData("\\t\\n", "a line of the value ends in a space or tab")]
+    public void LineLengthRule_Fix_UnsafeFoldNotPossible_ReportsWhy(string separator, string foldReason)
+    {
+        // Arrange: two long words joined by the separator and a line feed, with long words not allowed
+        var text = Yaml.Lines("k: \"" + new string('a', 24) + separator + new string('b', 24) + "\"");
+        var settings = FixSupport.Only("line-length", Max(30), Flag("allow-non-breakable-words", false));
+
+        // Act: fix with the unsafe fixes
+        var fixedFile = FixSupport.FixChecked(text, settings, unsafeFixes: true);
+
+        // Assert: unchanged, with the reason that names why the fold was not possible
+        var refused = Assert.Single(fixedFile.RefusedFixes);
+        Assert.Equal(text, fixedFile.FixedText);
+        Assert.Equal($"no break at a single space makes every line fit, and {foldReason}; shorten the text by hand", refused.Reason);
     }
 }

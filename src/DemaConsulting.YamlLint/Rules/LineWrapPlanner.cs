@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Text;
 using YamlDotNet.Core;
 using YamlDotNet.Core.Events;
 
@@ -33,7 +34,9 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         same: a comment on a line of its own is re-wrapped (<see cref="CommentWrapper"/>); the paragraph of a
 ///         folded block scalar that holds the line (its run of lines of text) is re-flowed at single spaces; a
 ///         flow collection is broken after commas; a plain or quoted scalar is broken at its single spaces, and a
-///         value that does not fit behind its key moves to the next line, indented.
+///         value that does not fit behind its key moves to the next line, indented. With unsafe fixes, a quoted
+///         scalar whose value has line feeds becomes a folded block scalar (<see cref="FoldedScalarWriter"/>);
+///         without them that fold is offered as an unsafe fix when nothing else fits.
 ///     </para>
 ///     <para>
 ///         A plan has edits only when every line it writes fits within the limit or is accepted by the rule. A line
@@ -127,6 +130,16 @@ internal sealed class LineWrapPlanner
     private readonly string _newLine;
 
     /// <summary>
+    ///     Whether the run applies unsafe fixes, which makes the fold of a quoted scalar the first choice.
+    /// </summary>
+    private readonly bool _unsafeFixes;
+
+    /// <summary>
+    ///     The most blank lines in a row that a fold may write.
+    /// </summary>
+    private readonly int _maxEmptyLines;
+
+    /// <summary>
     ///     The tokens of the document.
     /// </summary>
     private readonly IReadOnlyList<SourceToken> _tokens;
@@ -168,7 +181,8 @@ internal sealed class LineWrapPlanner
     /// <param name="max">The longest allowed line, in code points.</param>
     /// <param name="isAccepted">Tells whether the rule accepts a line of the given text although it is too long. Must not be <see langword="null"/>.</param>
     /// <param name="context">
-    ///     The context of the fix, which gives the line terminator to write. Must not be <see langword="null"/>.
+    ///     The context of the fix: the line terminator to write, whether unsafe fixes are applied, and the most blank
+    ///     lines in a row. Must not be <see langword="null"/>.
     /// </param>
     /// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
     public LineWrapPlanner(SourceDocument document, int max, Func<string, bool> isAccepted, FixContext context)
@@ -181,6 +195,8 @@ internal sealed class LineWrapPlanner
         _max = max;
         _isAccepted = isAccepted;
         _newLine = context.NewLine;
+        _unsafeFixes = context.UnsafeFixes;
+        _maxEmptyLines = context.MaxEmptyLines;
 
         var stream = document.Tokens;
         _tokens = stream.Tokens;
@@ -228,8 +244,8 @@ internal sealed class LineWrapPlanner
     /// </summary>
     /// <param name="line">The line that is longer than the limit and is not accepted. Must not be <see langword="null"/>.</param>
     /// <returns>
-    ///     The edits that shorten the line, which belong together; or no edits, with the reason to tell the user when
-    ///     there is one.
+    ///     The edits that shorten the line, which belong together, and whether they are an unsafe fix; or no edits,
+    ///     with the reason to tell the user when there is one.
     /// </returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="line"/> is <see langword="null"/>.</exception>
     public LinePlan Plan(SourceLine line)
@@ -552,16 +568,38 @@ internal sealed class LineWrapPlanner
     }
 
     /// <summary>
-    ///     Plans the fix of a plain or quoted scalar that the line holds or ends on: the breaks at its single spaces.
+    ///     Plans the fix of a plain or quoted scalar that the line holds or ends on: the breaks at its single
+    ///     spaces, or, for a quoted scalar whose value has line feeds, its fold into a folded block scalar, which is
+    ///     the first choice with unsafe fixes and an unsafe fix otherwise.
     /// </summary>
     /// <param name="line">The line.</param>
     /// <param name="tokenIndex">The index of the scalar token.</param>
-    /// <returns>The plan; a reason when no break makes every line fit.</returns>
+    /// <returns>The plan; a reason when neither way makes every line fit.</returns>
     private LinePlan PlanWrappableScalar(SourceLine line, int tokenIndex)
     {
+        var fold = PlanFold(tokenIndex);
+        if (_unsafeFixes && fold.Edits is { } unsafeFirst)
+        {
+            return new LinePlan(unsafeFirst, null, FixSafety.Unsafe);
+        }
+
         var wrap = PlanBreaks(line, tokenIndex);
-        return wrap.Count > 0 ? LinePlan.Of(wrap) : LinePlan.Report(ReasonCannotBreak);
+        if (wrap.Count > 0)
+        {
+            return LinePlan.Of(wrap);
+        }
+
+        if (fold.Edits is { } onlyFold)
+        {
+            return new LinePlan(onlyFold, null, FixSafety.Unsafe);
+        }
+
+        // With unsafe fixes the user asked for the fold, so the reason says why it was not possible
+        return LinePlan.Report(_unsafeFixes && fold.Reason is { } foldReason
+            ? $"no break at a single space makes every line fit, and {foldReason}; shorten the text by hand"
+            : ReasonCannotBreak);
     }
+
     /// <summary>
     ///     Plans the breaks of a plain or quoted scalar at its single spaces, including the move of the value to the
     ///     line below its key.
@@ -588,6 +626,78 @@ internal sealed class LineWrapPlanner
 
         // Breaks are enough only when every piece fits or is a word that the rule accepts
         return breaks.Count > 0 && GreedyBreaker.Pieces(text, breaks, indent).All(Fits) ? ToEdits(line, breaks, indent) : [];
+    }
+
+    /// <summary>
+    ///     Plans the fold of a quoted scalar whose value has line feeds into a folded block scalar.
+    /// </summary>
+    /// <param name="tokenIndex">The index of the scalar token.</param>
+    /// <returns>
+    ///     The edits, or <see langword="null"/> edits with the reason of the writer when the value cannot be
+    ///     written as a folded block; both <see langword="null"/> when the scalar is not one that can be folded.
+    /// </returns>
+    private (List<TextEdit>? Edits, string? Reason) PlanFold(int tokenIndex)
+    {
+        // Only a quoted value with a line feed, outside of flow collections, is a candidate
+        var scalar = _tokens[tokenIndex];
+        if (scalar.ScalarStyle is not (TokenScalarStyle.SingleQuoted or TokenScalarStyle.DoubleQuoted)
+            || FlowDepthAt(scalar.Start.Index) > 0
+            || GetScalarValue(scalar.End.Index) is not { } value
+            || !value.Text.Contains('\n'))
+        {
+            return (null, null);
+        }
+
+        // The value follows a colon or a sequence marker on its line; its tag and anchor stay before the header
+        var first = scalar.Start.Line;
+        var start = tokenIndex;
+        while (start > 0 && _tokens[start - 1].Kind is TokenKind.Anchor or TokenKind.Tag && _tokens[start - 1].Start.Line == first)
+        {
+            start--;
+        }
+
+        var previous = start > 0 ? _tokens[start - 1] : null;
+        if (previous is null || previous.Kind is not (TokenKind.Value or TokenKind.BlockEntry) || previous.End.Line != first)
+        {
+            return (null, null);
+        }
+
+        // Nothing but blanks may follow the closing quote: a comment stays on its line
+        var lastLine = _document.Lines[scalar.End.Line - 1];
+        var rest = scalar.End.Index - lastLine.StartIndex;
+        if (rest > lastLine.Text.Length || !IsBlank(lastLine.Text, rest, lastLine.Text.Length))
+        {
+            return (null, null);
+        }
+
+        // The content goes two spaces deeper than the key or the marker; the indicator, when one is needed, is the
+        // indent relative to the node that the scalar belongs to
+        var firstLine = _document.Lines[first - 1];
+        var text = firstLine.Text;
+        var column = _tokens[start].Start.Index - firstLine.StartIndex;
+        var indent = ContinuationIndent(text, column);
+        var parent = previous.Kind == TokenKind.Value && column > ContentIndent(text)
+            ? ContentIndent(text)
+            : previous.Start.Index - firstLine.StartIndex;
+        var fold = FoldedScalarWriter.Write(value.Text, indent, indent - parent, _max, _isAccepted, _maxEmptyLines);
+        if (fold.Reason is not null)
+        {
+            return (null, fold.Reason);
+        }
+
+        var headerLine = text[..(scalar.Start.Index - firstLine.StartIndex)] + fold.Header;
+        if (!Fits(headerLine))
+        {
+            return (null, FoldedScalarWriter.ReasonTooLong);
+        }
+
+        var replacement = new StringBuilder(fold.Header);
+        foreach (var content in fold.Lines)
+        {
+            replacement.Append(_newLine).Append(content.Length == 0 ? string.Empty : new string(' ', indent) + content);
+        }
+
+        return ([TextEdit.Replace(scalar.Start.Index, lastLine.StartIndex + lastLine.Text.Length, replacement.ToString())], null);
     }
 
     /// <summary>
