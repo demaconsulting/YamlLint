@@ -47,11 +47,12 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         The rule instance is immutable and safe for concurrent use; it is synchronous and cannot be canceled.
 ///     </para>
 ///     <para>
-///         The fix shortens a line without changing the data: it re-wraps comments, breaks plain, quoted, and
-///         folded scalars at single spaces, breaks flow collections after commas, moves a comment behind content
-///         to a line of its own, and as a last resort writes a value as a double-quoted scalar with escaped line
-///         breaks (<see cref="LineWrapPlanner"/>). A line that is none of these, such as a key that is too long, has
-///         no fix.
+///         The fix shortens a line only where every value keeps how it is written (<see cref="LineWrapPlanner"/>): it
+///         re-wraps comments on lines of their own, breaks plain and quoted scalars at single spaces, re-flows the
+///         paragraph of a folded scalar, and breaks flow collections after commas, and only when every line it writes
+///         fits. It never rewrites a literal block scalar, a key, or a word, and never moves a comment that stands
+///         behind content off its line; such a line has no edits and a reason that the fix run reports. A line that is
+///         none of these, such as a long alias, has no fix and no reason.
 ///     </para>
 /// </remarks>
 internal sealed class LineLengthRule : IFixableRule
@@ -150,15 +151,19 @@ internal sealed class LineLengthRule : IFixableRule
     /// </summary>
     /// <param name="document">The document to check.</param>
     /// <param name="context">The context that gives the line terminator to write.</param>
-    /// <returns>One fix per line that is too long and not accepted, in line order; a line without a way to shorten it has no edits.</returns>
+    /// <returns>
+    ///     One fix per line that is too long and not accepted, in line order; a line without a way to shorten it has no
+    ///     edits, and a reason when the planner gives one.
+    /// </returns>
     private IEnumerable<RuleFix> AnalyzeLines(SourceDocument document, FixContext context)
     {
         // The planner reads the tokens of the document, so it is only created when a line needs it
         LineWrapPlanner? planner = null;
         foreach (var finding in CheckLines(document))
         {
-            planner ??= new LineWrapPlanner(document, _max, IsAccepted, context.NewLine);
-            yield return new RuleFix(finding, planner.Plan(document.Lines[finding.Line - 1]));
+            planner ??= new LineWrapPlanner(document, _max, IsAccepted, context);
+            var plan = planner.Plan(document.Lines[finding.Line - 1]);
+            yield return new RuleFix(finding, plan.Edits) { Safety = plan.Safety, Reason = plan.Reason };
         }
     }
 

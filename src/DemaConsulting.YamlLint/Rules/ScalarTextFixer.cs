@@ -141,7 +141,7 @@ internal sealed class ScalarTextFixer
 
         if (!_rewrites.TryGetValue(scalar.Start.Index, out var rewrite))
         {
-            _planner ??= new LineWrapPlanner(_document, _context.MaxLineLength, static _ => false, _context.NewLine);
+            _planner ??= new LineWrapPlanner(_document, _context.MaxLineLength, static _ => false, _context);
             rewrite = _planner.PlanScalarRewrite(scalar);
             _rewrites[scalar.Start.Index] = rewrite;
         }

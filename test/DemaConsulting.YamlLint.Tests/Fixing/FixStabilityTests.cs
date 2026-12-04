@@ -20,6 +20,7 @@
 
 using DemaConsulting.YamlLint.Configuration;
 using DemaConsulting.YamlLint.Fixing;
+using DemaConsulting.YamlLint.Rules;
 using DemaConsulting.YamlLint.Tests.TestSupport;
 
 namespace DemaConsulting.YamlLint.Tests.Fixing;
@@ -160,23 +161,25 @@ public class FixStabilityTests
     }
 
     /// <summary>
-    ///     Validates that a value that is written over two lines keeps the comment that stood behind it, in the
-    ///     passes that the fix needs, and that the result is stable.
+    ///     Validates that a long value with a comment behind it keeps the comment on its line, so the line stays as
+    ///     it is and is reported with the reason, and that the result is stable.
     /// </summary>
     [Fact]
     public void FixStability_LongValueWithCommentBehindIt_KeepsTheCommentAndIsStable()
     {
-        // Arrange: a value that has to be written over two lines, with a comment behind it
+        // Arrange: a value that does not fit on one line, with a comment behind it
         var value = "projects/123456789/locations/global/workloadIdentityPools/my-pool/providers/my-provider";
         var text = Yaml.Lines("---", "env:", $"  PROVIDER: '{value}' # update to your provider");
 
         // Act: fix twice
         var (first, second) = FixTwice(text);
 
-        // Assert: the comment is still there, nothing remains, and the second fix changes nothing
-        Assert.Contains("# update to your provider", first.FixedText, StringComparison.Ordinal);
-        Assert.Empty(first.RemainingProblems);
-        Assert.Empty(first.RefusedFixes);
+        // Assert: only the space before the comment changed, the line is reported with the comment reason, and the
+        // second fix changes nothing
+        var refused = Assert.Single(first.RefusedFixes);
+        Assert.Equal(Yaml.Lines("---", "env:", $"  PROVIDER: '{value}'  # update to your provider"), first.FixedText);
+        Assert.Equal(("line-length", 3), (refused.RuleId, refused.Line));
+        Assert.Equal(LineWrapPlanner.ReasonComment, refused.Reason);
         Assert.Equal(first.FixedText, second.FixedText);
     }
 

@@ -25,29 +25,77 @@ namespace DemaConsulting.YamlLint.Rules;
 
 /// <summary>
 ///     Plans the edits that shorten a line that is longer than the limit of the <c>line-length</c> rule, without
-///     changing the data that the YAML loads to.
+///     changing the data that the YAML loads to or how its values are written, and explains a line that it leaves.
 /// </summary>
 /// <remarks>
 ///     <para>
-///         The planner looks at what the line is and picks the gentlest way to shorten it, in this order: a comment
-///         on a line of its own is re-wrapped (<see cref="CommentWrapper"/>); the text of a folded block scalar is
-///         wrapped at its single spaces; a comment behind content moves to a line of its own above the content
-///         when the content alone fits; a flow collection is broken after commas; a plain or quoted scalar is
-///         broken at its single spaces, and a value that does not fit behind its key moves to the next line,
-///         indented. When that cannot make the lines fit (a word longer than the limit, for a rule that does not
-///         accept such words) or the text is the content of a literal block scalar, the value is rewritten as a
-///         double-quoted scalar with escaped line breaks (<see cref="QuotedScalarWriter"/>). A line that is none
-///         of these, such as a key that is too long or a long alias, has no fix.
+///         The planner looks at what the line is and shortens it only where the style of every scalar stays the
+///         same: a comment on a line of its own is re-wrapped (<see cref="CommentWrapper"/>); the paragraph of a
+///         folded block scalar that holds the line (its run of lines of text) is re-flowed at single spaces; a
+///         flow collection is broken after commas; a plain or quoted scalar is broken at its single spaces, and a
+///         value that does not fit behind its key moves to the next line, indented.
+///     </para>
+///     <para>
+///         A plan has edits only when every line it writes fits within the limit or is accepted by the rule. A line
+///         that cannot be shortened that way is left as it is, with a reason for the user: the content of a literal
+///         block scalar, a more-indented line of a folded scalar, a key, a flow collection that cannot be wrapped
+///         exactly, text without a single space to break at, and a line with a comment behind its content, because
+///         a comment is never moved off its line. A directive comment behind content does not stop the content from
+///         being broken. A line that is none of these, such as a long alias, has no fix and no reason.
 ///     </para>
 ///     <para>
 ///         The breaks are only placed at a single space between two words, so that the value that a scalar loads
-///         to stays the same: a loader folds one line break into one space. Only lines over the limit change. An
-///         instance reads the document once when it is created and is then used for the long lines of that
-///         document; it is not safe for concurrent use.
+///         to stays the same: a loader folds one line break into one space. An instance reads the document once
+///         when it is created and is then used for the long lines of that document; it is not safe for concurrent
+///         use.
 ///     </para>
 /// </remarks>
 internal sealed class LineWrapPlanner
 {
+    /// <summary>
+    ///     The reason for a long line in the content of a literal block scalar.
+    /// </summary>
+    public const string ReasonLiteral =
+        "cannot shorten without changing how the value is written; reflow by hand, or use `>` if the line breaks don't matter";
+
+    /// <summary>
+    ///     The reason for a long line of a folded block scalar that is more indented than its paragraph.
+    /// </summary>
+    public const string ReasonMoreIndented = "a more-indented line of a folded scalar keeps its line breaks; shorten it by hand";
+
+    /// <summary>
+    ///     The reason for a folded paragraph that cannot be re-flowed exactly.
+    /// </summary>
+    public const string ReasonFoldedParagraph =
+        "the paragraph of the folded scalar has white space at a line end or an indentation indicator; shorten it by hand";
+
+    /// <summary>
+    ///     The reason for text that has no single space at which every piece fits.
+    /// </summary>
+    public const string ReasonCannotBreak = "no break at a single space makes every line fit; shorten the text by hand";
+
+    /// <summary>
+    ///     The reason for a key that is too long.
+    /// </summary>
+    public const string ReasonKey = "a key is never rewritten to fit; shorten the key by hand";
+
+    /// <summary>
+    ///     The reason for a flow collection that cannot be wrapped exactly.
+    /// </summary>
+    public const string ReasonFlow = "the flow collection cannot be wrapped exactly; write it as a block collection by hand";
+
+    /// <summary>
+    ///     The reason for a line that is too long only because of the comment behind its content.
+    /// </summary>
+    public const string ReasonCommentOnly =
+        "the comment behind the content makes the line too long, and a comment is never moved off its line; shorten the comment by hand";
+
+    /// <summary>
+    ///     The reason for a line that has a comment behind content that is itself too long.
+    /// </summary>
+    public const string ReasonComment =
+        "the line has a comment behind it, and a comment is never moved off its line; shorten the line by hand";
+
     /// <summary>
     ///     The width of the shortest first line that is worth keeping a scalar behind its key for.
     /// </summary>
@@ -119,18 +167,20 @@ internal sealed class LineWrapPlanner
     /// <param name="document">The document whose lines are planned. Must not be <see langword="null"/>.</param>
     /// <param name="max">The longest allowed line, in code points.</param>
     /// <param name="isAccepted">Tells whether the rule accepts a line of the given text although it is too long. Must not be <see langword="null"/>.</param>
-    /// <param name="newLine">The line terminator to write. Must not be <see langword="null"/>.</param>
+    /// <param name="context">
+    ///     The context of the fix, which gives the line terminator to write. Must not be <see langword="null"/>.
+    /// </param>
     /// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
-    public LineWrapPlanner(SourceDocument document, int max, Func<string, bool> isAccepted, string newLine)
+    public LineWrapPlanner(SourceDocument document, int max, Func<string, bool> isAccepted, FixContext context)
     {
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(isAccepted);
-        ArgumentNullException.ThrowIfNull(newLine);
+        ArgumentNullException.ThrowIfNull(context);
 
         _document = document;
         _max = max;
         _isAccepted = isAccepted;
-        _newLine = newLine;
+        _newLine = context.NewLine;
 
         var stream = document.Tokens;
         _tokens = stream.Tokens;
@@ -177,9 +227,12 @@ internal sealed class LineWrapPlanner
     ///     Plans the edits that shorten a line.
     /// </summary>
     /// <param name="line">The line that is longer than the limit and is not accepted. Must not be <see langword="null"/>.</param>
-    /// <returns>The edits that shorten the line, which belong together; empty when the line has no fix.</returns>
+    /// <returns>
+    ///     The edits that shorten the line, which belong together; or no edits, with the reason to tell the user when
+    ///     there is one.
+    /// </returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="line"/> is <see langword="null"/>.</exception>
-    public IReadOnlyList<TextEdit> Plan(SourceLine line)
+    public LinePlan Plan(SourceLine line)
     {
         ArgumentNullException.ThrowIfNull(line);
 
@@ -187,13 +240,13 @@ internal sealed class LineWrapPlanner
         if (_ownLineComments.ContainsKey(line.Number))
         {
             var edit = CommentWrapper.Plan(_document, _ownLineComments, line, _max, _newLine, _isAccepted);
-            return edit is null ? [] : [edit.Value];
+            return edit is null ? LinePlan.None : LinePlan.Of([edit.Value]);
         }
 
         // The content of a block scalar is the value itself
         var block = _blockScalars.FirstOrDefault(entry =>
             entry.Token.Start.Line < line.Number && line.StartIndex < entry.Token.End.Index);
-        return block.Token is not null ? PlanBlockScalar(line, block.Index, block.Token) : PlanContent(line);
+        return block.Token is not null ? PlanBlockScalar(line, block.Token) : PlanContent(line);
     }
 
     /// <summary>
@@ -312,16 +365,17 @@ internal sealed class LineWrapPlanner
         text.TrimStart('#').TrimStart().StartsWith("yamllint ", StringComparison.Ordinal);
 
     /// <summary>
-    ///     Plans the edits for a line of content: a comment that moves up, a flow collection, or a scalar.
+    ///     Plans the edits for a line of content: a flow collection or a scalar, unless a comment stands behind the
+    ///     content.
     /// </summary>
     /// <param name="line">The line.</param>
-    /// <returns>The edits; empty when the line has no fix.</returns>
-    private IReadOnlyList<TextEdit> PlanContent(SourceLine line)
+    /// <returns>The plan.</returns>
+    private LinePlan PlanContent(SourceLine line)
     {
         var text = line.Text;
 
-        // A comment behind content that fits moves to a line of its own above the content; when the content is
-        // the end of a scalar that started on an earlier line, the comment moves above that line
+        // A comment behind content is never moved off its line, and breaking the content would leave the comment
+        // behind a different part of it; a directive comment is the exception, because it does not describe content
         var inline = FindInlineComment(line);
         if (inline is { } comment && !IsDirective(comment.Text))
         {
@@ -331,26 +385,27 @@ internal sealed class LineWrapPlanner
                 contentEnd--;
             }
 
-            if (GreedyBreaker.CodePoints(text, 0, contentEnd) <= _max)
-            {
-                var anchor = FindEntryStart(line, comment.Start);
-                return
-                [
-                    TextEdit.Insert(anchor.StartIndex, new string(' ', LeadingSpaces(anchor.Text)) + comment.Text + _newLine),
-                    TextEdit.Delete(line.StartIndex + contentEnd, line.StartIndex + text.Length)
-                ];
-            }
+            return LinePlan.Report(GreedyBreaker.CodePoints(text, 0, contentEnd) <= _max ? ReasonCommentOnly : ReasonComment);
         }
 
-        // Inside a flow collection the commas are the places to break
+        // Inside a flow collection the commas are the places to break; when that does not make every line fit, the
+        // scalar that crosses the limit may still be broken in place
         var excess = GreedyBreaker.IndexOfCodePoint(text, _max);
         if (FlowDepthAt(line.StartIndex + excess) > 0)
         {
             var flow = PlanFlow(line);
             if (flow.Count > 0)
             {
-                return flow;
+                return LinePlan.Of(flow);
             }
+
+            var scalar = PlanScalar(line, excess);
+            if (scalar.Edits.Count > 0)
+            {
+                return scalar;
+            }
+
+            return LinePlan.Report(scalar.Reason == ReasonKey ? ReasonKey : ReasonFlow);
         }
 
         return PlanScalar(line, excess);
@@ -388,32 +443,10 @@ internal sealed class LineWrapPlanner
     }
 
     /// <summary>
-    ///     Finds the line that a comment behind content moves above: the line on which the content starts.
-    /// </summary>
-    /// <param name="line">The line of the comment.</param>
-    /// <param name="commentStart">The index in the line where the comment starts.</param>
-    /// <returns>The first line of the scalar that ends before the comment on a line after it started; otherwise <paramref name="line"/>.</returns>
-    private SourceLine FindEntryStart(SourceLine line, int commentStart)
-    {
-        foreach (var token in (_tokensByLine.GetValueOrDefault(line.Number) ?? []).Select(index => _tokens[index]))
-        {
-            if (token.Kind == TokenKind.Scalar
-                && token.Start.Line < line.Number
-                && token.End.Line == line.Number
-                && token.End.Index <= line.StartIndex + commentStart)
-            {
-                return _document.Lines[token.Start.Line - 1];
-            }
-        }
-
-        return line;
-    }
-
-    /// <summary>
     ///     Plans the breaks of a line of a flow collection after its commas.
     /// </summary>
     /// <param name="line">The line.</param>
-    /// <returns>The edits; empty when no break helps.</returns>
+    /// <returns>The edits; empty when the breaks cannot make every line fit.</returns>
     private List<TextEdit> PlanFlow(SourceLine line)
     {
         var text = line.Text;
@@ -438,7 +471,8 @@ internal sealed class LineWrapPlanner
 
         // The lines that continue a collection that started above keep their indentation
         var indent = FlowDepthAt(line.StartIndex) > 0 ? LeadingSpaces(text) : ContentIndent(text) + ScalarIndent;
-        return ToEdits(line, GreedyBreaker.Break(text, candidates, _max, indent), indent);
+        var breaks = GreedyBreaker.Break(text, candidates, _max, indent);
+        return breaks.Count > 0 && GreedyBreaker.Pieces(text, breaks, indent).All(Fits) ? ToEdits(line, breaks, indent) : [];
     }
 
     /// <summary>
@@ -446,8 +480,8 @@ internal sealed class LineWrapPlanner
     /// </summary>
     /// <param name="line">The line.</param>
     /// <param name="excess">The index in the line text of the first character beyond the limit.</param>
-    /// <returns>The edits; empty when the line has no fix.</returns>
-    private List<TextEdit> PlanScalar(SourceLine line, int excess)
+    /// <returns>The plan.</returns>
+    private LinePlan PlanScalar(SourceLine line, int excess)
     {
         var text = line.Text;
 
@@ -467,28 +501,27 @@ internal sealed class LineWrapPlanner
             // The header of a block scalar is not on the lines of the token index: it is the end of a long line
             // when nothing before it reaches the limit
             var header = _blockScalars.FirstOrDefault(entry => entry.Token.Start.Line == line.Number);
-            return header.Token is not null ? PlanBeyondScalar(line, header.Index) : [];
+            return header.Token is not null ? PlanBeyondScalar(line, header.Index) : LinePlan.None;
         }
 
-        if (!IsWrappableScalar(tokenIndex))
+        // A key is never rewritten, whatever its style
+        if (IsKey(tokenIndex))
         {
-            var longKey = PlanLongKey(line, tokenIndex);
-            return longKey.Count > 0 ? longKey : PlanBeyondScalar(line, tokenIndex);
+            return LinePlan.Report(ReasonKey);
         }
 
-        return PlanWrappableScalar(line, tokenIndex);
+        return IsWrappableScalar(tokenIndex) ? PlanWrappableScalar(line, tokenIndex) : PlanBeyondScalar(line, tokenIndex);
     }
 
     /// <summary>
-    ///     Plans the edits for a line whose first token beyond the limit is not a scalar that can be wrapped and not a
-    ///     key that can be rewritten: the header of a block scalar that does not fit behind its key moves to a line of
-    ///     its own, and a scalar that ends within the limit and is followed by a closing bracket or a comma beyond it
-    ///     is wrapped.
+    ///     Plans the edits for a line whose first token beyond the limit is not a scalar that can be wrapped: the
+    ///     header of a block scalar that does not fit behind its key moves to a line of its own, and a scalar that
+    ///     ends within the limit and is followed by a closing bracket or a comma beyond it is wrapped.
     /// </summary>
     /// <param name="line">The line.</param>
     /// <param name="tokenIndex">The index of the first token that reaches beyond the limit.</param>
-    /// <returns>The edits; empty when the line has no fix.</returns>
-    private List<TextEdit> PlanBeyondScalar(SourceLine line, int tokenIndex)
+    /// <returns>The plan; no edits and no reason for a token that cannot be broken, such as an alias.</returns>
+    private LinePlan PlanBeyondScalar(SourceLine line, int tokenIndex)
     {
         var token = _tokens[tokenIndex];
         if (tokenIndex >= 2
@@ -500,11 +533,11 @@ internal sealed class LineWrapPlanner
             && _tokens[tokenIndex - 2].End.Line == line.Number
             && FlowDepthAt(token.Start.Index) == 0)
         {
-            // The header keeps its modifiers and comment; the content lines are indented more than the key, so they
-            // stay the content of the scalar
+            // The header keeps its modifiers; the content lines are indented more than the key, so they stay the
+            // content of the scalar
             var indicator = _tokens[tokenIndex - 1];
             var indent = _tokens[tokenIndex - 2].Start.Index - line.StartIndex + ScalarIndent;
-            return [TextEdit.Replace(indicator.End.Index, token.Start.Index, _newLine + new string(' ', indent))];
+            return LinePlan.Of([TextEdit.Replace(indicator.End.Index, token.Start.Index, _newLine + new string(' ', indent))]);
         }
 
         if (tokenIndex >= 1
@@ -515,16 +548,28 @@ internal sealed class LineWrapPlanner
             return PlanWrappableScalar(line, tokenIndex - 1);
         }
 
-        return [];
+        return LinePlan.None;
     }
 
     /// <summary>
-    ///     Plans the breaks of a scalar that can be wrapped, and that the line holds or ends on.
+    ///     Plans the fix of a plain or quoted scalar that the line holds or ends on: the breaks at its single spaces.
     /// </summary>
     /// <param name="line">The line.</param>
     /// <param name="tokenIndex">The index of the scalar token.</param>
-    /// <returns>The edits; empty when the line has no fix.</returns>
-    private List<TextEdit> PlanWrappableScalar(SourceLine line, int tokenIndex)
+    /// <returns>The plan; a reason when no break makes every line fit.</returns>
+    private LinePlan PlanWrappableScalar(SourceLine line, int tokenIndex)
+    {
+        var wrap = PlanBreaks(line, tokenIndex);
+        return wrap.Count > 0 ? LinePlan.Of(wrap) : LinePlan.Report(ReasonCannotBreak);
+    }
+    /// <summary>
+    ///     Plans the breaks of a plain or quoted scalar at its single spaces, including the move of the value to the
+    ///     line below its key.
+    /// </summary>
+    /// <param name="line">The line.</param>
+    /// <param name="tokenIndex">The index of the scalar token.</param>
+    /// <returns>The edits; empty when the breaks cannot make every line fit.</returns>
+    private List<TextEdit> PlanBreaks(SourceLine line, int tokenIndex)
     {
         var text = line.Text;
         var scalar = _tokens[tokenIndex];
@@ -541,90 +586,116 @@ internal sealed class LineWrapPlanner
             : ContinuationIndent(text, scalar.Start.Index - line.StartIndex);
         var breaks = GreedyBreaker.Break(text, candidates, _max, indent);
 
-        // Breaks are enough when every piece fits or is a word that the rule accepts
-        var edits = ToEdits(line, breaks, indent);
-        if (breaks.Count > 0 && Pieces(text, breaks, indent).All(Fits))
-        {
-            return edits;
-        }
-
-        var rewrite = RewriteAsQuoted(tokenIndex);
-        return rewrite.Count > 0 ? rewrite : edits;
+        // Breaks are enough only when every piece fits or is a word that the rule accepts
+        return breaks.Count > 0 && GreedyBreaker.Pieces(text, breaks, indent).All(Fits) ? ToEdits(line, breaks, indent) : [];
     }
 
     /// <summary>
-    ///     Plans the rewrite of a key that is too long as an explicit key: a double-quoted scalar with escaped line
-    ///     breaks behind a question mark, and the colon on the next line.
+    ///     Determines whether the token at an index is a scalar that is the key of a mapping entry on its line.
     /// </summary>
-    /// <param name="line">The line.</param>
-    /// <param name="tokenIndex">The index of the token that crosses the limit.</param>
-    /// <returns>The edits; empty when the token is not a key that can be rewritten.</returns>
-    private List<TextEdit> PlanLongKey(SourceLine line, int tokenIndex)
+    /// <param name="index">The index of the token.</param>
+    /// <returns><see langword="true"/> for a key, which must stay as it is.</returns>
+    private bool IsKey(int index)
     {
-        var key = _tokens[tokenIndex];
-
-        // Only the simple form is rewritten: a single-line scalar that starts its line in a block mapping, directly followed by the colon
-        if (key.Kind != TokenKind.Scalar
-            || key.IsBlockScalar
-            || key.Start.Line != key.End.Line
-            || tokenIndex + 1 >= _tokens.Count
-            || _tokens[tokenIndex + 1].Kind != TokenKind.Value
-            || _tokens[tokenIndex + 1].Start.Line != key.End.Line
-            || FlowDepthAt(key.Start.Index) > 0
-            || key.Start.Index - line.StartIndex != LeadingSpaces(line.Text))
-        {
-            return [];
-        }
-
-        var value = GetScalarValue(key.End.Index);
-        if (value is null || (value.IsPlain && !value.IsTagged && !ScalarKeepsText(value.Text)))
-        {
-            return [];
-        }
-
-        var indent = key.Start.Index - line.StartIndex;
-        var quoted = QuotedScalarWriter.Write(value.Text, indent + ScalarIndent, indent + ScalarIndent, _max, _newLine);
-        if (quoted is null)
-        {
-            return [];
-        }
-
-        var indicator = _tokens[tokenIndex + 1];
-        var replacement = "? " + quoted + _newLine + new string(' ', indent) + ":";
-        return [TextEdit.Replace(key.Start.Index, indicator.End.Index, replacement)];
+        var token = _tokens[index];
+        return token.Kind == TokenKind.Scalar
+            && !token.IsBlockScalar
+            && index + 1 < _tokens.Count
+            && _tokens[index + 1].Kind == TokenKind.Value
+            && _tokens[index + 1].Start.Line == token.End.Line;
     }
 
     /// <summary>
     ///     Plans the edits for a line that is part of a block scalar.
     /// </summary>
     /// <param name="line">The line.</param>
-    /// <param name="tokenIndex">The index of the block scalar token.</param>
     /// <param name="token">The block scalar token.</param>
-    /// <returns>The edits; empty when the line has no fix.</returns>
-    private IReadOnlyList<TextEdit> PlanBlockScalar(SourceLine line, int tokenIndex, SourceToken token)
+    /// <returns>The plan: the content of a literal scalar is never changed.</returns>
+    private LinePlan PlanBlockScalar(SourceLine line, SourceToken token) =>
+        token.ScalarStyle == TokenScalarStyle.Folded ? PlanFoldedRun(line, token) : LinePlan.Report(ReasonLiteral);
+
+    /// <summary>
+    ///     Plans the re-flow of the paragraph of a folded scalar that holds a long line: the run of lines of text
+    ///     around it, which a loader joins with single spaces.
+    /// </summary>
+    /// <param name="line">The long line, inside the content of the scalar.</param>
+    /// <param name="token">The folded block scalar token.</param>
+    /// <returns>The plan: one edit that replaces the run, or the reason why the run is left.</returns>
+    private LinePlan PlanFoldedRun(SourceLine line, SourceToken token)
     {
-        var text = line.Text;
-        var edits = new List<TextEdit>();
-        if (token.ScalarStyle == TokenScalarStyle.Folded)
+        // A line that is more indented than the paragraph, or starts with a tab, keeps its line breaks
+        var indent = ContentIndentOf(token);
+        if (!IsFoldedTextLine(line, token, indent))
         {
-            // In a folded scalar one line break is one space, so a single space is a place for a break; a line
-            // that is more indented than the scalar, or that starts with a tab, keeps its breaks
-            var indent = LeadingSpaces(text);
-            if (indent < text.Length && text[indent] != '\t' && indent <= ContentIndentOf(token))
+            return LinePlan.Report(ReasonMoreIndented);
+        }
+
+        // The run is the lines of text next to the long line, up to a blank line, a more-indented line, or the end
+        var first = line.Number;
+        while (first - 1 > token.Start.Line && IsFoldedTextLine(_document.Lines[first - 2], token, indent))
+        {
+            first--;
+        }
+
+        var last = line.Number;
+        while (last < _document.Lines.Count && IsFoldedTextLine(_document.Lines[last], token, indent))
+        {
+            last++;
+        }
+
+        // White space at the end of a line and an explicit indentation indicator are read differently by different
+        // loaders, so such a paragraph is not touched
+        var run = _document.Lines.Skip(first - 1).Take(last - first + 1).ToList();
+        if (HasIndentationIndicator(token) || run.Any(entry => entry.Text[^1] is ' ' or '\t'))
+        {
+            return LinePlan.Report(ReasonFoldedParagraph);
+        }
+
+        // One line break between two lines of text reads as one space, so the joined paragraph is the same value,
+        // and breaking it again at single spaces keeps it
+        var joined = new string(' ', indent) + string.Join(' ', run.Select(entry => entry.Text[indent..]));
+        var breaks = GreedyBreaker.Break(joined, GreedyBreaker.SingleSpaces(joined, indent + 1, joined.Length), _max, indent);
+        var pieces = GreedyBreaker.Pieces(joined, breaks, indent);
+        if (!pieces.All(Fits))
+        {
+            return LinePlan.Report(ReasonCannotBreak);
+        }
+
+        return LinePlan.Of([TextEdit.Replace(run[0].StartIndex, run[^1].StartIndex + run[^1].Text.Length, string.Join(_newLine, pieces))]);
+    }
+
+    /// <summary>
+    ///     Determines whether a line is a line of text of the paragraphs of a folded scalar: inside its content,
+    ///     indented exactly like the content, and starting with neither a space nor a tab.
+    /// </summary>
+    /// <param name="line">The line.</param>
+    /// <param name="token">The folded block scalar token.</param>
+    /// <param name="indent">The indentation of the content.</param>
+    /// <returns><see langword="true"/> for a line that folds into its neighbors.</returns>
+    private static bool IsFoldedTextLine(SourceLine line, SourceToken token, int indent) =>
+        line.StartIndex < token.End.Index
+        && line.Text.Length > indent
+        && LeadingSpaces(line.Text) == indent
+        && line.Text[indent] != '\t';
+
+    /// <summary>
+    ///     Determines whether the header of a block scalar has an explicit indentation indicator.
+    /// </summary>
+    /// <param name="token">The block scalar token.</param>
+    /// <returns><see langword="true"/> when a digit follows the style indicator.</returns>
+    private bool HasIndentationIndicator(SourceToken token)
+    {
+        var header = _document.Lines[token.Start.Line - 1];
+        for (var i = token.Start.Index - header.StartIndex + 1; i < header.Text.Length && header.Text[i] is '-' or '+' or (>= '0' and <= '9'); i++)
+        {
+            if (char.IsAsciiDigit(header.Text[i]))
             {
-                var breaks = GreedyBreaker.Break(text, SingleSpaces(text, indent + 1, text.Length), _max, indent);
-                edits = ToEdits(line, breaks, indent);
-                if (breaks.Count > 0 && Pieces(text, breaks, indent).All(Fits))
-                {
-                    return edits;
-                }
+                return true;
             }
         }
 
-        var rewrite = RewriteBlockAsQuoted(tokenIndex, token);
-        return rewrite.Count > 0 ? rewrite : edits;
+        return false;
     }
-
     /// <summary>
     ///     Finds the indentation of the content of a block scalar: the indentation of its least indented line of text.
     /// </summary>
@@ -677,26 +748,6 @@ internal sealed class LineWrapPlanner
     /// <returns><see langword="true"/> when the rule would not report the piece.</returns>
     private bool Fits(string piece) => GreedyBreaker.CodePoints(piece, 0, piece.Length) <= _max || _isAccepted(piece);
 
-    /// <summary>
-    ///     Splits a line at break points into the lines that the breaks make.
-    /// </summary>
-    /// <param name="text">The text of the line.</param>
-    /// <param name="breaks">The break points.</param>
-    /// <param name="indent">The indent of every piece after the first.</param>
-    /// <returns>The pieces with their indents.</returns>
-    private static List<string> Pieces(string text, IReadOnlyList<BreakPoint> breaks, int indent)
-    {
-        var pieces = new List<string>();
-        var from = 0;
-        foreach (var point in breaks)
-        {
-            pieces.Add((pieces.Count == 0 ? string.Empty : new string(' ', indent)) + text[from..point.Start]);
-            from = point.End;
-        }
-
-        pieces.Add((pieces.Count == 0 ? string.Empty : new string(' ', indent)) + text[from..]);
-        return pieces;
-    }
 
     /// <summary>
     ///     Turns break points into the edits that put line breaks there.
@@ -720,26 +771,6 @@ internal sealed class LineWrapPlanner
     /// <returns><see langword="true"/> when the part is blank, which includes the empty part.</returns>
     private static bool IsBlank(string text, int start, int end) => text.AsSpan(start, end - start).IndexOfAnyExcept(' ', '\t') < 0;
 
-    /// <summary>
-    ///     Finds the single spaces in a part of a line: spaces that have no space or tab next to them.
-    /// </summary>
-    /// <param name="text">The text of the line.</param>
-    /// <param name="start">The first index to look at.</param>
-    /// <param name="end">The index after the last index to look at.</param>
-    /// <returns>A break point for each single space.</returns>
-    private static List<BreakPoint> SingleSpaces(string text, int start, int end)
-    {
-        var points = new List<BreakPoint>();
-        for (var i = Math.Max(start, 1); i < end && i + 1 < text.Length; i++)
-        {
-            if (text[i] == ' ' && text[i - 1] is not (' ' or '\t') && text[i + 1] is not (' ' or '\t'))
-            {
-                points.Add(new BreakPoint(i, i + 1));
-            }
-        }
-
-        return points;
-    }
 
     /// <summary>
     ///     Finds the places inside a plain or quoted scalar where a line break keeps the value.
@@ -756,7 +787,7 @@ internal sealed class LineWrapPlanner
         var quoted = scalar.ScalarStyle is TokenScalarStyle.SingleQuoted or TokenScalarStyle.DoubleQuoted;
         var from = quoted && scalar.Start.Line == line.Number ? start + 2 : start + 1;
         var to = quoted && scalar.End.Line == line.Number ? end - 1 : end;
-        var points = SingleSpaces(text, from, to);
+        var points = GreedyBreaker.SingleSpaces(text, from, to);
 
         // A space after a backslash in a double-quoted scalar is an escaped space, which is part of the value
         if (scalar.ScalarStyle == TokenScalarStyle.DoubleQuoted)
@@ -959,4 +990,33 @@ internal sealed class LineWrapPlanner
     /// <param name="IsPlain">Whether the scalar is plain.</param>
     /// <param name="IsTagged">Whether the scalar has a tag.</param>
     private sealed record ScalarValue(string Text, bool IsPlain, bool IsTagged);
+
+    /// <summary>
+    ///     The plan for a long line: the edits that shorten it, whether they are an unsafe fix, and, when there are no
+    ///     edits, the reason to tell the user.
+    /// </summary>
+    /// <param name="Edits">The edits, which belong together; empty when the line is left as it is.</param>
+    /// <param name="Reason">Why the line is left as it is, in words for a user; <see langword="null"/> when there are edits or no reason.</param>
+    /// <param name="Safety">Whether the edits are a safe fix, or an unsafe one that changes how a value is written.</param>
+    internal readonly record struct LinePlan(IReadOnlyList<TextEdit> Edits, string? Reason, FixSafety Safety)
+    {
+        /// <summary>
+        ///     Gets the plan for a line that has no fix and no reason.
+        /// </summary>
+        public static LinePlan None { get; } = new([], null, FixSafety.Safe);
+
+        /// <summary>
+        ///     Creates the plan of a safe fix.
+        /// </summary>
+        /// <param name="edits">The edits.</param>
+        /// <returns>The plan.</returns>
+        public static LinePlan Of(IReadOnlyList<TextEdit> edits) => new(edits, null, FixSafety.Safe);
+
+        /// <summary>
+        ///     Creates the plan for a line that is left as it is, with the reason.
+        /// </summary>
+        /// <param name="reason">Why the line is left.</param>
+        /// <returns>The plan.</returns>
+        public static LinePlan Report(string reason) => new([], reason, FixSafety.Safe);
+    }
 }

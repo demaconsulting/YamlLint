@@ -745,4 +745,53 @@ public class YamlFixerTests
     /// <returns>The rule, line, column, message, and pass.</returns>
     private static (string RuleId, int Line, int Column, string Message, int Pass) Tuple(AppliedFix applied) =>
         (applied.RuleId, applied.Line, applied.Column, applied.Message, applied.Pass);
+
+    /// <summary>
+    ///     Validates that a long line that its rule cannot shorten is listed with the refused fixes, with the reason of
+    ///     the rule, and stays among the remaining problems.
+    /// </summary>
+    [Fact]
+    public void YamlFixer_FixText_ProblemThatItsRuleExplains_IsListedWithTheReason()
+    {
+        // Arrange: a literal block scalar with a line that is too long for 20
+        var text = Yaml.Lines("a: |", "  aaa bbb ccc ddd eee fff ggg hhh iii");
+        var settings = FixSupport.Only("line-length", ("max", OptionValue.Integer(20)));
+
+        // Act: fix
+        var fixedFile = YamlFixer.FixText(text, "a.yaml", settings);
+
+        // Assert: unchanged, and the line is listed with its reason at the position of its problem
+        var refused = Assert.Single(fixedFile.RefusedFixes);
+        var remaining = Assert.Single(fixedFile.RemainingProblems);
+        Assert.Multiple(
+            () => Assert.Equal(text, fixedFile.FixedText),
+            () => Assert.Equal(("line-length", 2, 21), (refused.RuleId, refused.Line, refused.Column)),
+            () => Assert.StartsWith("cannot shorten without changing how the value is written", refused.Reason, StringComparison.Ordinal),
+            () => Assert.Equal((refused.Line, refused.Column), (remaining.Line, remaining.Column)));
+    }
+
+    /// <summary>
+    ///     Validates that a long line is fixed next to a repeated key, with the unsafe fixes, and that both entries of
+    ///     the repeated key stay and the repeat is still reported and not fixable.
+    /// </summary>
+    [Fact]
+    public void YamlFixer_FixText_RepeatedKeyWithLongLineAndUnsafeFixes_FixesTheLineAndKeepsBothKeys()
+    {
+        // Arrange: a repeated key whose first value is too long for 20
+        var text = Yaml.Lines("---", "dup: aaa bbb ccc ddd eee fff ggg", "dup: 2");
+        var settings = FixSupport.Only("line-length", ("max", OptionValue.Integer(20)))
+            .WithRule("key-duplicates", RuleSettings.Enable(RuleLevel.Error));
+
+        // Act: fix with the unsafe fixes
+        var fixedFile = YamlFixer.FixText(text, "a.yaml", settings, new FixOptions { UnsafeFixes = true });
+
+        // Assert: the line is broken, both keys stay, and only the repeat remains, not fixable
+        var remaining = Assert.Single(fixedFile.RemainingProblems);
+        Assert.Multiple(
+            () => Assert.Equal(Yaml.Lines("---", "dup: aaa bbb ccc ddd", "  eee fff ggg", "dup: 2"), fixedFile.FixedText),
+            () => Assert.Equal("key-duplicates", remaining.RuleId),
+            () => Assert.False(remaining.Fixable),
+            () => Assert.False(remaining.UnsafeFixable),
+            () => Assert.Empty(fixedFile.RefusedFixes));
+    }
 }

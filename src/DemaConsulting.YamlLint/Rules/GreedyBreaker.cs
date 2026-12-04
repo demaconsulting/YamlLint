@@ -149,6 +149,49 @@ internal static class GreedyBreaker
     }
 
     /// <summary>
+    ///     Finds the single spaces in a part of a line: spaces that have no space or tab next to them, which are the
+    ///     only places where a line break of a plain, quoted, or folded scalar reads back as the same one space.
+    /// </summary>
+    /// <param name="text">The text of the line. Must not be <see langword="null"/>.</param>
+    /// <param name="start">The first index to look at; values below 1 are treated as 1, so a leading space never counts.</param>
+    /// <param name="end">The index after the last index to look at; a trailing space never counts.</param>
+    /// <returns>A break point for each single space, in order.</returns>
+    public static List<BreakPoint> SingleSpaces(string text, int start, int end)
+    {
+        var points = new List<BreakPoint>();
+        for (var i = Math.Max(start, 1); i < end && i + 1 < text.Length; i++)
+        {
+            if (text[i] == ' ' && text[i - 1] is not (' ' or '\t') && text[i + 1] is not (' ' or '\t'))
+            {
+                points.Add(new BreakPoint(i, i + 1));
+            }
+        }
+
+        return points;
+    }
+
+    /// <summary>
+    ///     Splits a line at break points into the lines that the breaks make.
+    /// </summary>
+    /// <param name="text">The text of the line. Must not be <see langword="null"/>.</param>
+    /// <param name="breaks">The break points, in order. Must not be <see langword="null"/>.</param>
+    /// <param name="indent">The number of spaces that every piece after the first starts with.</param>
+    /// <returns>The pieces with their indents; the first piece is the text up to the first break.</returns>
+    public static List<string> Pieces(string text, IReadOnlyList<BreakPoint> breaks, int indent)
+    {
+        var pieces = new List<string>();
+        var from = 0;
+        foreach (var point in breaks)
+        {
+            pieces.Add((pieces.Count == 0 ? string.Empty : new string(' ', indent)) + text[from..point.Start]);
+            from = point.End;
+        }
+
+        pieces.Add((pieces.Count == 0 ? string.Empty : new string(' ', indent)) + text[from..]);
+        return pieces;
+    }
+
+    /// <summary>
     ///     Measures a piece of the line.
     /// </summary>
     /// <param name="line">The text of the line.</param>
