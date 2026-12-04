@@ -88,35 +88,16 @@ same document; a document ends at the next `---` marker. It is an error in
 the `default` and `relaxed` presets, with the default options, which check
 aliases only.
 
-**Reported as** `found undeclared alias "name"` at the asterisk of the alias,
-`found duplicated anchor "name"` at the ampersand of an anchor whose name an
-earlier anchor of the document already has, and `found unused anchor "name"`
-at the ampersand of an anchor that no alias uses. When a name is declared
-again, later aliases refer to the later anchor. An earlier anchor with the
-same name is reported as duplicated only, and only the last anchor of a name
-is reported as unused, which follows yamllint. The unused check needs the end
-of the document, so it is skipped for the last document of a file that has a
-syntax error that the scanner stops at. Columns count characters (Unicode
-code points).
+## Reported as
 
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `forbid-undeclared-aliases` | `true` | Report an alias whose anchor is not declared before it. |
-| `forbid-duplicated-anchors` | `false` | Report an anchor whose name is already declared in the document. |
-| `forbid-unused-anchors` | `false` | Report an anchor that no alias uses. |
+- `found undeclared alias "name"` at the asterisk of the alias.
+- `found duplicated anchor "name"` at the ampersand of an anchor whose name an
+  earlier anchor of the document already has.
+- `found unused anchor "name"` at the ampersand of an anchor that no alias
+  uses.
 
-**Valid values.** All options are `true` or `false`, unquoted; a quoted word,
-a number, or a list is an error (`option "forbid-unused-anchors" must be true
-or false`). Option names are case-sensitive, and an unknown name is an error.
-A configuration with a bad option is rejected with its position, and nothing
-is linted.
-
-**Fixable:** partial. `yamllint --fix` renames a repeated anchor, and the aliases
-that refer to it, to a new name (`x` becomes `x_2`), and removes an unused
-anchor, without changing the data. An alias of an undeclared anchor is invalid
-YAML data, so it cannot be fixed. See [[fixing]].
-
-**Failing YAML** (from `bad`; the problem is at line 4, column 7):
+Columns count characters (Unicode code points). This file has a problem at
+line 4, column 7 (full file: [[#bad]]):
 
 ```yaml
 ---
@@ -125,25 +106,63 @@ base: &base
 copy: *missing
 ```
 
-**Corrected YAML.** Refer to the anchor that the document declares (from
-`good`):
+## How to fix
 
-```yaml
----
-base: &base
-  name: demo
-copy: *base
-```
+Fixable: partial. `yamllint --fix` renames a repeated anchor, and the aliases
+that refer to it, to a new name (`x` becomes `x_2`), and removes an unused
+anchor, without changing the data. An alias of an undeclared anchor is invalid
+YAML data, so it cannot be fixed (more in [[fixing]]).
 
-**How to fix.** Run `yamllint --fix` for what the Fixable line above covers. To fix it by hand:
+By hand:
 
 1. For an undeclared alias, declare the anchor before the alias, or correct
-   the name. Anchors do not carry over to the next document.
+   the name. Anchors do not carry over to the next document. Here, refer to
+   the anchor that the document declares (full file: [[#good]]):
+
+   ```yaml
+   ---
+   base: &base
+     name: demo
+   copy: *base
+   ```
+
 2. For a repeated anchor, give each anchor its own name, and point the
    aliases at the right one.
 3. For an unused anchor, remove the `&name`, or use it with `*name`.
-4. To turn the stricter checks on, use the configuration of `config-strict`.
+4. To turn the stricter checks on, set them in the configuration (full file:
+   [[#config-strict]]):
+
+   ```yaml
+   rules:
+     anchors:
+       forbid-undeclared-aliases: true
+       forbid-duplicated-anchors: true
+       forbid-unused-anchors: true
+   ```
+
    To skip one finding, write `# yamllint disable-line rule:anchors` above
    the line that is reported.
 
-See [[rules]], [[configuration]], and [[key-duplicates]].
+## Options
+
+- forbid-undeclared-aliases: report an alias whose anchor is not declared
+  before it. Default `true`.
+- forbid-duplicated-anchors: report an anchor whose name is already declared
+  in the document. Default `false`.
+- forbid-unused-anchors: report an anchor that no alias uses. Default
+  `false`.
+
+All options are `true` or `false`, unquoted; a quoted word, a number, or a
+list is an error (`option "forbid-unused-anchors" must be true or false`).
+Option names are case-sensitive, and an unknown name is an error. A
+configuration with a bad option is rejected with its position, and nothing is
+linted.
+
+## Details
+
+When a name is declared again, later aliases refer to the later anchor. An
+earlier anchor with the same name is reported as duplicated only, and only
+the last anchor of a name is reported as unused, which follows yamllint.
+
+The unused check needs the end of the document, so it is skipped for the last
+document of a file that has a syntax error that the scanner stops at.

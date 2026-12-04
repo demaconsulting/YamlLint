@@ -57,26 +57,23 @@ the rule; a test enforces that.
 **_cli**: `HelpCli` — the command-line helper of HelpCards, created from `CreateOptions`. It is
 immutable and keeps no state between calls.
 
-**Help cards**: the Markdown files under `src/DemaConsulting.YamlLint.Tool/Help/`, embedded by
-the HelpCards build targets. The rules for writing them are in the *Help Cards* section of
-`CONTRIBUTING.md`. Every rule card has the same skeleton so that an agent learns it once: what the
-rule checks, the exact message and column (*Reported as*), a table of options with defaults, the
-failing and the corrected YAML, and numbered *How to fix* steps. After the *Reported as*
-paragraph, the card has the line `**Fixable:** yes`, `partial`, `unsafe`, or `no`, which says whether `yamllint --fix`
-fixes the problems of the rule (`unsafe`: only `yamllint --fix --unsafe-fixes` does, for `truthy`, `octal-values`,
-`float-values`, and `key-ordering`; `no`: never, as for `key-duplicates`);
-the word is the one that the library reports for the rule (`RuleCatalog.GetFixability` and `GetFixSafety`),
-and a test fails when a card and the library disagree. The card of the `syntax` problem says `no` and that a file with a
-syntax error is never changed. The data file
-`Help/trailing-spaces/spaces.txt` holds the one example that needs trailing spaces, which a card
-cannot carry in its front matter; HelpCards saves it unchanged as `spaces.yaml`. Command examples
-cannot save a configuration under the name `.yamllint.yaml`, so they name their configuration
-files with `-c`.
+**Help cards**: the Markdown files under `src/DemaConsulting.YamlLint.Tool/Help/`, embedded by the HelpCards build
+targets. The rules for writing them are in the *Help Cards* section of `CONTRIBUTING.md`. Every rule card has the same
+skeleton so that an agent learns it once: what the rule checks; a *Reported as* section with the exact message and
+column and the failing YAML; a *How to fix* section with numbered steps and the corrected YAML; an *Options* section
+that lists the options with their defaults; and, when needed, a *Details* section. The *How to fix* section opens with
+the line `Fixable: yes`, `partial`, `unsafe`, or `no`, which says whether `yamllint --fix` fixes the problems of the
+rule (`unsafe`: only `yamllint --fix --unsafe-fixes` does, for `truthy`, `octal-values`, `float-values`, and
+`key-ordering`; `no`: never, as for `key-duplicates`); the word is the one that the library reports for the rule
+(`RuleCatalog.GetFixability` and `GetFixSafety`), and a test fails when a card and the library disagree. The card of the
+`syntax` problem says `no` and that a file with a syntax error is never changed. The data file
+`Help/trailing-spaces/spaces.txt` holds the one example that needs trailing spaces, which a card cannot carry in its
+front matter; HelpCards saves it unchanged as `spaces.yaml`. Command examples cannot save a configuration under the name
+`.yamllint.yaml`, so they name their configuration files with `-c`.
 
-**Rule status**: the `rules` card lists all 23 yamllint rule ids with their card, and has a column that says whether
-`--fix` fixes the problems of the rule (`yes`, `partial`, `unsafe`, or `no`, from the library). A test compares this
-list with
-`RuleCatalog`, so a rule that becomes checked cannot ship without its card and its entry.
+**Rule status**: the `rules` card lists all 23 yamllint rule ids, each with its level in the two presets and the word
+that says whether `--fix` fixes the problems of the rule (`yes`, `partial`, `unsafe`, or `no`, from the library). A test
+compares this list with `RuleCatalog`, so a rule that becomes checked cannot ship without its card and its entry.
 
 #### Key Methods
 

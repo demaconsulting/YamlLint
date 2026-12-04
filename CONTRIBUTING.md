@@ -238,10 +238,11 @@ assembly. `Cli/HelpCommand.cs` is the only code that uses the package.
 - **New topics.** Add the id of every new top-level card to `HelpCommand.RootCardIds`, the one list of topics; a
   missing or extra topic fails the tests.
 - **New rules.** A rule that the library starts to check needs a root card named exactly like the rule, with the
-  tag `rule` and the skeleton of the other rule cards: what it checks, *Reported as*, the options with defaults,
-  failing and corrected YAML, and numbered *How to fix* steps. Add the id to `RootCardIds`, change the row of the
-  rule in the `rules` card from `not yet` to `yes`, and give the card command examples that fail and pass. The
-  tests compare `RuleCatalog` with the cards, so a missing card or row fails the build.
+  tag `rule` and the skeleton of the other rule cards: what it checks, then the sections `## Reported as` (message,
+  column, failing YAML), `## How to fix` (opening with the line `Fixable: WORD.`, then numbered steps with the corrected
+  YAML), `## Options` (one `- name: meaning. Default ...` item per option), and `## Details` when needed. Add the id to
+  `RootCardIds`, add the item of the rule to the list in the `rules` card, and give the card command examples that fail
+  and pass. The tests compare `RuleCatalog` with the cards, so a missing card or item fails the build.
 - **Examples.** Give every task a runnable `command` example, one command per example: no pipes, redirection, or
   `&&`. Wrap `content` in single quotes and use double quotes inside the command, which bash, PowerShell, and cmd
   read alike. State the result when it matters with `exit:` (default 0) and `expect:`, a short fragment that must
@@ -262,11 +263,19 @@ assembly. `Cli/HelpCommand.cs` is the only code that uses the package.
   `kind: snippet` with `save-as`. A file that the runner cannot save, such as YAML without a final line feed, is
   written by `TestSupport/HelpExampleFixtures.cs` for the commands that name it; a file with trailing spaces is a
   `file:` data file next to the card. Never check bad YAML in as a `.yaml` file: the repository lints them all.
-- **Width.** A printed card may not be wider than 120 characters. Links print as full commands (`[[#name]]` as
-  about 50 characters) and `{{version}}` of a development build as about 46, so keep body lines near 75 characters
-  with at most one link each, and avoid one-word wrapped lines.
-- **Text.** Cards are linted and spell-checked like any Markdown file: no body line starting with `#`, no wide
-  tables, and every fenced block names its language.
+- **Write for the terminal.** Follow *Write for the Terminal* in the HelpCards user guide
+  (`docs/user_guide/writing-cards.md`): no tables (write lists as `- TERM: description` on one logical line), backticks
+  only where code must be told apart from prose, no bold lead-ins, the real command in a short fenced `shell` block,
+  links written without backticks and only as parenthetical references ("(more in [[fixing]])"), what the topic does
+  first, and upper-case placeholders (`FILE`, `N`), not `<file>`. A walkthrough that installs a local tool writes every
+  later command as `dotnet yamllint`, or says once that other topics show the global form.
+- **Width.** Text output re-wraps paragraphs and list items after links are expanded, so do not wrap by hand around
+  links. At `--width 80` no line outside a fenced block may be wider than 80 characters, and no printed line may be
+  wider than 120; long messages or commands belong in a fenced `text` or `shell` block.
+- **Text.** Cards are linted and spell-checked like any Markdown file: no body line starting with `#` other than a
+  `##` section heading (never `## Examples`, `## See also`, or `## Cards`, which HelpCards generates), and every
+  fenced block names its language. A GitHub Actions step in an example never puts `${{ }}` inside `run:`: pass the
+  value through `env:` and read it as `"$VAR"` with `shell: bash`.
 
 Run `pwsh ./build.ps1 -Changed` after changing a card. The `HelpCommand` unit tests validate every card, with
 warnings treated as errors, and check its printed width; an integration test runs every command example against

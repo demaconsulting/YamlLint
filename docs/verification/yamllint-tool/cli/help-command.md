@@ -44,6 +44,11 @@ printed with its links and tokens expanded and a fixed, long prerelease version 
 build's version; each exits with code 0 and has no line longer than 120 characters. This scenario
 is tested by `HelpCommand_TryRun_EveryCard_FitsMaximumLineWidth`.
 
+**HelpCommand_TryRun_EveryCardAtTerminalWidth_ProseFitsTerminalWidth**: Every card of the shipped catalog is printed
+in text format with `--width 80`, its links and tokens expanded, and the same fixed version; each exits with code 0
+and has no line outside a fenced code block longer than 80 characters. This scenario is tested by
+`HelpCommand_TryRun_EveryCardAtTerminalWidth_ProseFitsTerminalWidth`.
+
 **HelpCommand_RootCardIds_ShippedCatalog_AreTheExpectedTopics**: The root cards of the shipped
 catalog and `RootCardIds` are compared with the expected thirty-three topics, the usage topics, the `fixing`
 and `migration` topics, and the twenty-three rule cards. This scenario is tested by
@@ -63,17 +68,19 @@ scenario is tested by `HelpCommand_TryRun_RuleCardId_PrintsTheCard`.
 the output lists the command of every rule card and of `syntax`. This scenario is tested by
 `HelpCommand_TryRun_RuleTag_ListsRuleCards`.
 
-**HelpCommand_CreateOptions_RulesCard_ListsEveryRuleWithItsStatus**: The table of the `rules` card
-has one row for each of the 23 ids of `RuleCatalog.RuleIds`, its status column says `yes` for every implemented
-rule, and its fixable column holds the word of the
+**HelpCommand_CreateOptions_RulesCard_ListsEveryRuleWithItsStatus**: The list of the `rules` card
+has one item for each of the 23 ids of `RuleCatalog.RuleIds`, in the form `- id: default LEVEL, relaxed LEVEL,
+fixable WORD.`, the card says that all 23 rules report problems exactly when every rule is implemented, and the
+word of each item is the
 fixability that `RuleCatalog.GetFixability` and `GetFixSafety` report (`unsafe` for the four rules with unsafe
 fixes). This
 scenario is tested by
 `HelpCommand_CreateOptions_RulesCard_ListsEveryRuleWithItsStatus`.
 
 **HelpCommand_CreateOptions_EveryImplementedRule_CardStatesFixabilityOfTheLibrary**: The card of each implemented
-rule has one `**Fixable:**` line after the *Reported as* paragraph, with `yes`, `partial`, `unsafe`, or `no` as the
-library reports for the rule, and mentions `yamllint --fix` in that line and in the *How to fix* list. This scenario is
+rule has one `Fixable:` line, which opens the *How to fix* section that follows the *Reported as* section, with
+`yes`, `partial`, `unsafe`, or `no` as the library reports for the rule, and mentions `yamllint --fix` in that
+paragraph. This scenario is
 tested by `HelpCommand_CreateOptions_EveryImplementedRule_CardStatesFixabilityOfTheLibrary`.
 
 **HelpCommand_CreateOptions_UnsafeFixes_AreExplainedByTheCards**: The `command-line` card lists `--unsafe-fixes`, the

@@ -24,58 +24,61 @@ examples:
     content: '{{tool}} --fix -d "{extends: default, rules: {document-start: {present: false}}}" two.yaml'
     expect: 'not fixed (document-start)'
 ---
-Each rule card has a line `Fixable` with `yes`, `partial`, `unsafe`, or `no`;
-so has the table in [[rules]]. `yes` and `partial` rules are fixed by plain
-`--fix`, because their fixes change formatting only and keep what the file loads
-to under YAML 1.1 and under YAML 1.2. `unsafe` rules are fixed only with
-`--fix --unsafe-fixes`; `no` rules are never fixed.
+Each rule card says `Fixable:` with `yes`, `partial`, `unsafe`, or `no`, and
+the list of rules gives the same word (more in [[rules]]). `yes` and
+`partial` rules are fixed by
+plain --fix, because their fixes change formatting only and keep what the
+file loads to under YAML 1.1 and under YAML 1.2. `unsafe` rules are fixed only
+with --fix --unsafe-fixes; `no` rules are never fixed.
 
-| Rule | Fixable | What is left for you |
-| --- | --- | --- |
-| `trailing-spaces` | partial | The spaces that end a text line of a block scalar; they are data. |
-| `line-length` | partial | Aliases, anchors, tags, comments that are directives. |
-| `new-line-at-end-of-file` | yes | |
-| `new-lines` | yes | |
-| `empty-lines` | yes | |
-| `document-start` | partial | A marker that separates documents. |
-| `document-end` | partial | A marker that cannot go without changing the data. |
-| `colons` | yes | |
-| `commas` | yes | |
-| `hyphens` | yes | |
-| `braces` | partial | A mapping that `forbid` rejects. |
-| `brackets` | partial | A sequence that `forbid` rejects. |
-| `comments` | yes | |
-| `comments-indentation` | yes | |
-| `indentation` | partial | A line of a block scalar that is indented differently from the first line. |
-| `truthy` | unsafe | `yes` becomes `true`, which is text for YAML 1.2. Only with `--unsafe-fixes`. |
-| `octal-values` | unsafe | `010` becomes `8`. Only with `--unsafe-fixes`; not in a `%YAML 1.2` document. |
-| `float-values` | unsafe | `.5` becomes `0.5`. Only with `--unsafe-fixes`; not `.nan`, `.inf`, or `1e3`. |
-| `empty-values` | partial | The key of `{key:}`. |
-| `key-duplicates` | no | Never: every fix deletes or merges data. Resolve it by hand. |
-| `key-ordering` | unsafe | Only with `--unsafe-fixes`; not when an alias would come before its anchor. |
-| `quoted-strings` | partial | A value that the allowed quotes cannot hold, or that loaders read differently. |
-| `anchors` | partial | An undeclared alias, and names that loaders read differently. |
-| `syntax` | no | Everything: a syntax error is never fixed. |
+## What is left for you
 
-**Refused fixes.** A fix that would change what the file loads to is not
-applied. It is a note on standard error, such as
-`two.yaml:2:1: not fixed (document-start): ...`, and the problem stays in the
-report, so that the exit code follows it. The file from
-[[#two-documents]]
-is such a case; the command from
-[[#refused]]
-removes the first marker and refuses the second.
+The `yes` rules are `new-line-at-end-of-file`, `new-lines`, `empty-lines`,
+`colons`, `commas`, `hyphens`, `comments`, and `comments-indentation`. For
+the others:
 
-**Unsafe fixes.** The fixes of `truthy`, `octal-values`, `float-values`, and
-`key-ordering` change how a value is written or the order of the keys of a
-mapping, so `--fix` does not run them. `--fix --unsafe-fixes` runs them, and
-still guards each one: it may change only what its rule declares (the YAML 1.2
-reading of a rewritten value, or the order of keys) and nothing else. Review
-the diff, or use `--dry-run`, first. The rule `key-duplicates` has no fix at
-all, with or without the option.
+- trailing-spaces (partial): The spaces that end a text line of a block scalar; they are data.
+- line-length (partial): Aliases, anchors, tags, comments that are directives.
+- document-start (partial): A marker that separates documents.
+- document-end (partial): A marker that cannot go without changing the data.
+- braces (partial): A mapping that `forbid` rejects.
+- brackets (partial): A sequence that `forbid` rejects.
+- indentation (partial): A line of a block scalar that is indented differently from the first line.
+- truthy (unsafe): `yes` becomes `true`, which is text for YAML 1.2. Only with --unsafe-fixes.
+- octal-values (unsafe): `010` becomes `8`. Only with --unsafe-fixes; not in a `%YAML 1.2` document.
+- float-values (unsafe): `.5` becomes `0.5`. Only with --unsafe-fixes; not `.nan`, `.inf`, or `1e3`.
+- empty-values (partial): The key of `{key:}`.
+- key-duplicates (no): Never: every fix deletes or merges data. Resolve it by hand.
+- key-ordering (unsafe): Only with --unsafe-fixes; not when an alias would come before its anchor.
+- quoted-strings (partial): A value that the allowed quotes cannot hold, or that loaders read differently.
+- anchors (partial): An undeclared alias, and names that loaders read differently.
+- syntax (no): Everything: a syntax error is never fixed.
 
-**Good practice.** Commit your files first, run `yamllint --fix --dry-run` to
-see the change, run `yamllint --fix`, and review the diff. Then lint again;
-what remains needs your decision, and `yamllint help <rule>` says how. The
-self-test of `yamllint --validate` proves that fixing works; see
-[[self-validation]].
+## Refused fixes
+
+A fix that would change what the file loads to is not applied. It is a note
+on standard error, such as `two.yaml:2:1: not fixed (document-start): ...`,
+and the problem stays in the report, so that the exit code follows it. With
+the marker between two documents forbidden, the fix removes the first marker
+and refuses the second (full file: [[#two-documents]]):
+
+```shell
+{{tool}} --fix -d "{extends: default, rules: {document-start: {present: false}}}" two.yaml
+```
+
+## Unsafe fixes
+
+The fixes of `truthy`, `octal-values`, `float-values`, and `key-ordering`
+change how a value is written or the order of the keys of a mapping, so --fix
+does not run them. --fix --unsafe-fixes runs them, and still guards each one:
+it may change only what its rule declares (the YAML 1.2 reading of a
+rewritten value, or the order of keys) and nothing else. Review the diff, or
+use --dry-run, first. The rule `key-duplicates` has no fix at all, with or
+without the option.
+
+## Good practice
+
+Commit your files first, run `yamllint --fix --dry-run` to see the change,
+run `yamllint --fix`, and review the diff. Then lint again; what remains
+needs your decision, and `yamllint help RULE` says how. The self-test of
+`yamllint --validate` proves that fixing works (more in [[self-validation]]).

@@ -62,36 +62,18 @@ examples:
     content: '{{tool}} -c wide-hyphens.yaml spaced-hyphens.yaml'
 ---
 Rule `hyphens` counts the characters between the hyphen of an entry of a block
-list and the content of the entry. The content may be a scalar, a key
-(`-   name: value`), or another hyphen (`-   - a`), and the spaces are counted
-up to it. A hyphen that ends its line has no content on that line and is not
-reported. A hyphen inside a flow collection or a scalar is not a list entry and
-is not checked. It is an error in the `default` preset and a warning in the
-`relaxed` preset, with the default option.
+list and the content of the entry. It is an error in the `default` preset and
+a warning in the `relaxed` preset, with the default option.
 
-**Reported as** `too many spaces after hyphen` at the last space, which is the
-character just before the content. Columns count characters (Unicode code
-points).
+The content may be a scalar, a key (`-   name: value`), or another hyphen
+(`-   - a`), and the spaces are counted up to it.
 
-**Fixable:** yes. `yamllint --fix` reduces the spaces after each hyphen to the
-allowed number. See [[fixing]].
+## Reported as
 
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `max-spaces-after` | `1` | Most spaces allowed after the hyphen. `-1` switches the check off. |
-
-**Valid values.** `max-spaces-after` is an unquoted whole number from -1 to
-2147483647. A number below -1, a fraction, a quoted number, or text is an error
-(`option "max-spaces-after" must be a whole number at least -1`). Option
-names are case-sensitive, and an unknown name is an error. A configuration
-with a bad option is rejected with its position, and nothing is linted.
-
-A file with a syntax error is checked up to the error. The rule does not see
-text that the YAML scanner could not read; fix the syntax problem first (see
-[[syntax]]).
-
-**Failing YAML** (from `bad`; the problems are at line 3, column 6 and at line
-4, column 6):
+`too many spaces after hyphen` at the last space, which is the character just
+before the content. Columns count characters (Unicode code points). This file
+has problems at line 3, column 6 and at line 4, column 6
+(full file: [[#bad]]):
 
 ```yaml
 ---
@@ -100,31 +82,53 @@ items:
   -   two
 ```
 
-**Corrected YAML.** Put one space between the hyphen and the entry (from
-`good`):
+## How to fix
 
-```yaml
----
-items:
-  - one
-  - two
-```
+Fixable: yes. `yamllint --fix` reduces the spaces after each hyphen to the
+allowed number (more in [[fixing]]).
 
-**How to fix.**
+By hand:
 
-1. Run `yamllint --fix`, or reduce the spaces after each hyphen to one.
-2. If your files indent list content on purpose, allow a larger number for the
-   whole project (the configuration of `config-wide`), or switch the check
-   off:
+1. Reduce the spaces after each hyphen to one, so that one space is between
+   the hyphen and the entry (full file: [[#good]]).
 
-```yaml
-rules:
-  hyphens:
-    max-spaces-after: -1
-```
+   ```yaml
+   ---
+   items:
+     - one
+     - two
+   ```
 
-3. To skip the check for one line, put `# yamllint disable-line
-   rule:hyphens` on the line above it, or at its end. To skip the rule
-   everywhere use `hyphens: disable`.
+2. If your files indent list content on purpose, allow a larger number for
+   the whole project (full file: [[#config-wide]]), or switch the check off:
 
-See [[rules]], [[configuration]], and [[directives]].
+   ```yaml
+   rules:
+     hyphens:
+       max-spaces-after: -1
+   ```
+
+3. To skip the check for one line, put `# yamllint disable-line rule:hyphens`
+   on the line above it, or at its end. To skip the rule everywhere, use
+   `hyphens: disable`.
+
+## Options
+
+- max-spaces-after: most spaces allowed after the hyphen. `-1` switches the
+  check off. Default `1`.
+
+`max-spaces-after` is an unquoted whole number from -1 to 2147483647. A number
+below -1, a fraction, a quoted number, or text is an error
+(`option "max-spaces-after" must be a whole number at least -1`). Option
+names are case-sensitive, and an unknown name is an error. A configuration
+with a bad option is rejected with its position, and nothing is linted.
+
+## Details
+
+A hyphen that ends its line has no content on that line and is not reported.
+A hyphen inside a flow collection or a scalar is not a list entry and is not
+checked.
+
+A file with a syntax error is checked up to the error. The rule does not see
+text that the YAML scanner could not read, so fix the syntax problem first
+(more in [[syntax]]).

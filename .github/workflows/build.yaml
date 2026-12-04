@@ -179,18 +179,24 @@ jobs:
           /d:sonar.scanner.scanAll=false
 
       - name: Build
+        env:
+          VERSION: ${{ inputs.version }}
+        shell: bash
         run: >
           dotnet build
           --no-restore
           --configuration Release
-          --property:Version=${{ inputs.version }}
+          --property:Version="$VERSION"
 
       - name: Test
+        env:
+          VERSION: ${{ inputs.version }}
+        shell: pwsh
         run: >
           dotnet test
           --no-build
           --configuration Release
-          --property:Version=${{ inputs.version }}
+          --property:Version=$env:VERSION
           --coverlet
           --coverlet-output-format opencover
           --report-trx
@@ -217,8 +223,8 @@ jobs:
       # bin/Release. actions/upload-artifact roots its archive at the common ancestor of
       # the paths it matches, so with two packable projects per-project output would
       # preserve 'src/<project>/bin/Release/' inside the artifact, and neither the
-      # integration-test job (which installs the tool with
-      # 'dotnet tool install --add-source packages') nor the release job (which pushes
+      # integration-test job (which installs the tool with the folder as its only package
+      # source) nor the release job (which pushes
       # 'artifacts/*.nupkg') would find the packages at the top of the downloaded folder.
       #
       # The library is packed first and asserted before the tool is packed: the library
@@ -227,6 +233,9 @@ jobs:
       # the library assertions in .fileassert.yaml are only unambiguous while the tool
       # package is not yet in the folder.
       - name: Create Library Package
+        env:
+          VERSION: ${{ inputs.version }}
+        shell: bash
         run: >
           dotnet pack
           src/DemaConsulting.YamlLint/DemaConsulting.YamlLint.csproj
@@ -234,7 +243,7 @@ jobs:
           --no-restore
           --configuration Release
           --output packages
-          --property:PackageVersion=${{ inputs.version }}
+          --property:PackageVersion="$VERSION"
 
       # Asserts the shape of the library package just produced (net10.0 and net11.0 assemblies,
       # package id and metadata). These run here, against the real artifact, rather than inside
@@ -255,6 +264,9 @@ jobs:
           library-project
 
       - name: Create Dotnet Tool Package
+        env:
+          VERSION: ${{ inputs.version }}
+        shell: bash
         run: >
           dotnet pack
           src/DemaConsulting.YamlLint.Tool/DemaConsulting.YamlLint.Tool.csproj
@@ -262,7 +274,7 @@ jobs:
           --no-restore
           --configuration Release
           --output packages
-          --property:PackageVersion=${{ inputs.version }}
+          --property:PackageVersion="$VERSION"
 
       # === UPLOAD ARTIFACTS ===
       # This section uploads all generated artifacts for use by downstream jobs.
@@ -332,11 +344,14 @@ jobs:
       # Downstream projects: Add any additional analysis steps here.
 
       - name: Build
+        env:
+          VERSION: ${{ inputs.version }}
+        shell: bash
         run: >
           dotnet build
           --no-restore
           --configuration Release
-          --property:Version=${{ inputs.version }}
+          --property:Version="$VERSION"
 
       - name: Perform CodeQL Analysis
         uses: github/codeql-action/analyze@v4.39.5
@@ -399,18 +414,41 @@ jobs:
 
       # The tool is installed into an explicit folder and invoked by full path (never by PATH lookup):
       # runner images ship Python's yamllint, which uses the same command name and would shadow it.
+      # The install uses a temporary nuget.config whose only source is the downloaded package artifact (<clear/>
+      # removes nuget.org and every other configured feed), so it can only install the package this run built.
+      # On Windows, RUNNER_TEMP and the workspace are Windows paths: they are converted to forward slashes
+      # (cygpath -m) for the NuGet config and source, and to a POSIX path (cygpath -u) for the tool that bash runs.
+      # textlint:ignore configfile (the 'dotnet tool install' option name)
       - name: Install tool from package
+        env:
+          VERSION: ${{ inputs.version }}
         shell: bash
         run: |
-          echo "Installing package version ${{ inputs.version }} from: packages/"
-          TOOL_DIR="${RUNNER_TEMP}/yamllint-tool"
+          TEMP_DIR="${RUNNER_TEMP}"
+          PACKAGES="${GITHUB_WORKSPACE}/packages"
+          if [ "${RUNNER_OS}" = "Windows" ]; then
+            TEMP_DIR="$(cygpath -m "${RUNNER_TEMP}")"
+            PACKAGES="$(cygpath -m "${GITHUB_WORKSPACE}/packages")"
+          fi
+          TOOL_DIR="${TEMP_DIR}/yamllint-tool"
+          NUGET_CONFIG="${TEMP_DIR}/yamllint-nuget.config"
+          cat > "${NUGET_CONFIG}" <<EOF
+          <?xml version="1.0" encoding="utf-8"?>
+          <configuration>
+            <packageSources>
+              <clear />
+              <add key="yamllint-artifact" value="${PACKAGES}" />
+            </packageSources>
+          </configuration>
+          EOF
+          echo "Installing package version ${VERSION} from: ${PACKAGES} (only source)"
           dotnet tool install \
             --tool-path "${TOOL_DIR}" \
-            --add-source packages \
-            --version ${{ inputs.version }} \
+            --configfile "${NUGET_CONFIG}" \
+            --version "${VERSION}" \
             DemaConsulting.YamlLint.Tool
           if [ "${RUNNER_OS}" = "Windows" ]; then
-            echo "YAMLLINT_EXE=${TOOL_DIR}/yamllint.exe" >> "${GITHUB_ENV}"
+            echo "YAMLLINT_EXE=$(cygpath -u "${TOOL_DIR}")/yamllint.exe" >> "${GITHUB_ENV}"
           else
             echo "YAMLLINT_EXE=${TOOL_DIR}/yamllint" >> "${GITHUB_ENV}"
           fi
@@ -438,14 +476,16 @@ jobs:
       # Downstream projects: Add any additional integration test steps here.
 
       - name: Test version display
+        env:
+          VERSION: ${{ inputs.version }}
         shell: bash
         run: |
           echo "Testing yamllint --version..."
           VERSION_OUTPUT=$("${YAMLLINT_EXE}" --version) || { echo "✗ Version command failed"; exit 1; }
           echo "${VERSION_OUTPUT}"
           # Python yamllint prints "yamllint x.y.z"; our tool prints the package version
-          if [[ "${VERSION_OUTPUT}" != "${{ inputs.version }}"* ]]; then
-            echo "✗ Version output is not the ${{ inputs.version }} dotnet tool"; exit 1
+          if [[ "${VERSION_OUTPUT}" != "$VERSION"* ]]; then
+            echo "✗ Version output is not the ${VERSION} dotnet tool"; exit 1
           fi
           echo "✓ Version command succeeded"
 
@@ -573,10 +613,11 @@ jobs:
       - name: Generate Build Notes with BuildMark
         shell: bash
         env:
+          VERSION: ${{ inputs.version }}
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: >
           dotnet buildmark
-          --build-version ${{ inputs.version }}
+          --build-version "$VERSION"
           --report docs/build_notes/generated/build_notes.md
           --depth 1
 
@@ -601,11 +642,13 @@ jobs:
           cat docs/build_notes/generated/versions.md
 
       - name: Generate Build Notes HTML with Pandoc
+        env:
+          VERSION: ${{ inputs.version }}
         shell: bash
         run: >
           dotnet pandoc
           --defaults docs/build_notes/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/build_notes/generated/build_notes.html
 
@@ -668,12 +711,13 @@ jobs:
       - name: Generate SonarCloud Quality Report
         shell: bash
         env:
+          BRANCH: ${{ github.ref_name }}
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         run: >
           dotnet sonarmark
           --server https://sonarcloud.io
           --project-key demaconsulting_YamlLint
-          --branch ${{ github.ref_name }}
+          --branch "$BRANCH"
           --token "$SONAR_TOKEN"
           --report docs/code_quality/generated/sonar-quality.md
           --depth 1
@@ -685,11 +729,13 @@ jobs:
           cat docs/code_quality/generated/sonar-quality.md
 
       - name: Generate Code Quality HTML with Pandoc
+        env:
+          VERSION: ${{ inputs.version }}
         shell: bash
         run: >
           dotnet pandoc
           --defaults docs/code_quality/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/code_quality/generated/quality.html
 
@@ -746,11 +792,13 @@ jobs:
           cat docs/code_review_report/generated/report.md
 
       - name: Generate Review Plan HTML with Pandoc
+        env:
+          VERSION: ${{ inputs.version }}
         shell: bash
         run: >
           dotnet pandoc
           --defaults docs/code_review_plan/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/code_review_plan/generated/plan.html
 
@@ -762,11 +810,13 @@ jobs:
           "docs/generated/YamlLint Review Plan.pdf"
 
       - name: Generate Review Report HTML with Pandoc
+        env:
+          VERSION: ${{ inputs.version }}
         shell: bash
         run: >
           dotnet pandoc
           --defaults docs/code_review_report/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/code_review_report/generated/report.html
 
@@ -808,11 +858,13 @@ jobs:
           'docs/sysml2/views/design-views.sysml'
 
       - name: Generate Design HTML with Pandoc
+        env:
+          VERSION: ${{ inputs.version }}
         shell: bash
         run: >
           dotnet pandoc
           --defaults docs/design/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/design/generated/design.html
 
@@ -839,11 +891,13 @@ jobs:
         run: mkdir -p docs/verification/generated
 
       - name: Generate Verification HTML with Pandoc
+        env:
+          VERSION: ${{ inputs.version }}
         shell: bash
         run: >
           dotnet pandoc
           --defaults docs/verification/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/verification/generated/verification.html
 
@@ -870,11 +924,13 @@ jobs:
         run: mkdir -p docs/user_guide/generated
 
       - name: Generate User Guide HTML with Pandoc
+        env:
+          VERSION: ${{ inputs.version }}
         shell: bash
         run: >
           dotnet pandoc
           --defaults docs/user_guide/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/user_guide/generated/user_guide.html
 
@@ -934,11 +990,13 @@ jobs:
           --enforce
 
       - name: Generate Requirements HTML with Pandoc
+        env:
+          VERSION: ${{ inputs.version }}
         shell: bash
         run: >
           dotnet pandoc
           --defaults docs/requirements_doc/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/requirements_doc/generated/requirements.html
 
@@ -950,11 +1008,13 @@ jobs:
           "docs/generated/YamlLint Requirements.pdf"
 
       - name: Generate Trace Matrix HTML with Pandoc
+        env:
+          VERSION: ${{ inputs.version }}
         shell: bash
         run: >
           dotnet pandoc
           --defaults docs/requirements_report/definition.yaml
-          --metadata version="${{ inputs.version }}"
+          --metadata version="$VERSION"
           --metadata date="$(date +'%Y-%m-%d')"
           --output docs/requirements_report/generated/trace_matrix.html
 

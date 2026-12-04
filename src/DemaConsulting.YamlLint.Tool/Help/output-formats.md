@@ -75,15 +75,30 @@ examples:
     description: With --no-warnings the warning is hidden and does not count. Exits 0.
     content: '{{tool}} -d relaxed --strict --no-warnings bad.yaml'
 ---
-Choose the format with `-f` or `--format`. The default, `auto`, is `github`
-when the environment variable `GITHUB_ACTIONS` is `true` (as in a GitHub
-Actions step) and `standard` otherwise. The Python `yamllint` also chooses a
-colored format on a terminal; this tool has no colored format. A clean run prints nothing in
-`standard`, `parsable`, and `github`, and prints an object with empty lists in
-`json`. Problems go to the standard output; configuration and file errors
-also go to the error output.
+Choose the format with -f or --format. The default, `auto`, is `github` when
+the environment variable `GITHUB_ACTIONS` is `true` (as in a GitHub Actions
+step) and `standard` otherwise. A clean run prints nothing in `standard`,
+`parsable`, and `github`, and prints an object with empty lists in `json`.
+Problems go to the standard output; configuration and file errors also go to
+the error output.
 
-**standard**, for people:
+```shell
+{{tool}} -f json .
+```
+
+- standard: For people.
+- parsable: `file:line:column: [level] message (rule)`, one for each problem,
+  with no summary.
+- github: A workflow command for each problem, so that GitHub Actions marks
+  the line in the pull request.
+- json: Use it when you are an agent or a program.
+
+The Python `yamllint` also chooses a colored format on a terminal; this tool
+has no colored format.
+
+## Text formats
+
+`standard`:
 
 ```text
 bad.yaml
@@ -94,26 +109,26 @@ Rule help: yamllint help line-length
 All help topics: yamllint help
 ```
 
-**parsable**: `file:line:column: [level] message (rule)`, one for each
-problem, with no summary:
+`parsable`:
 
 ```text
 bad.yaml:2:81: [error] line too long (98 > 80 characters) (line-length)
 ```
 
-**github**: a workflow command for each problem, so that GitHub Actions
-marks the line in the pull request:
+`github`:
 
 ```text
 ::error file=bad.yaml,line=2,col=81,title=line-length::line too long (98 > 80 characters) (line-length)
 ```
 
-**json**: use it when you are an agent or a program. This is the shape:
+## JSON
+
+This is the shape:
 
 ```json
 {
   "tool": "yamllint",
-  "version": "<tool version>",
+  "version": "TOOL-VERSION",
   "summary": { "filesChecked": 1, "errors": 1, "warnings": 0, "unsafeFixable": 0, "failures": 0,
                "exitCode": 1, "strict": false },
   "problems": [
@@ -126,27 +141,25 @@ marks the line in the pull request:
 }
 ```
 
-| Field | Meaning |
-| --- | --- |
-| `problems[].file`, `line`, `column` | Where: path with `/`, 1-based line and column. |
-| `problems[].level` | `error` or `warning`. |
-| `problems[].rule` | The rule id, or `syntax`. Run `yamllint help <rule>`. |
-| `problems[].fixable` | `true` when a plain `--fix` has a fix for the problem, `false` otherwise. |
-| `problems[].unsafeFixable` | `true` when only `--fix --unsafe-fixes` has a fix; never with `fixable`. |
-| `summary.unsafeFixable` | The number of problems with `unsafeFixable: true`. |
-| `problems[].helpCommand` | The exact command that explains the rule. |
-| `failures[]` | Errors that are not problems: `kind` is `configuration` or `file`. |
-| `summary.exitCode` | The exit code of this run. |
-| `fix` | Only in the report of `--fix`: what was fixed, per file; see below. |
+- problems[].file, line, column: Where: path with `/`, 1-based line and column.
+- problems[].level: `error` or `warning`.
+- problems[].rule: The rule id, or `syntax`. Run `yamllint help RULE`.
+- problems[].fixable: `true` when a plain --fix has a fix for the problem, `false` otherwise.
+- problems[].unsafeFixable: `true` when only --fix --unsafe-fixes has a fix; never with `fixable`.
+- summary.unsafeFixable: The number of problems with `unsafeFixable: true`.
+- problems[].helpCommand: The exact command that explains the rule.
+- failures[]: Errors that are not problems: `kind` is `configuration` or `file`.
+- summary.exitCode: The exit code of this run.
+- fix: Only in the report of --fix: what was fixed, per file (below).
 
-**The `fix` object.** A run with `--fix` adds `fix` after `summary`, with
-`dryRun`, `filesChanged`, `applied`, and `files`. Each file that changed or had
-a refused fix has `file`, `changed`, `written`, `applied`, `passes`,
-`reachedPassLimit`, and `refused` (a list of `rule`, `line`, `column`,
-`message`, and `reason`). With `--dry-run` a changed file also has `diff`, the
-unified diff as text, and `written` is `false`. The `problems` of a fix run are
-the ones that remain. The text formats print the same problems, after a line
-for each changed file; see [[fixing]].
+A run with --fix adds `fix` after `summary`, with `dryRun`, `filesChanged`,
+`applied`, and `files`. Each file that changed or had a refused fix has
+`file`, `changed`, `written`, `applied`, `passes`, `reachedPassLimit`, and
+`refused` (a list of `rule`, `line`, `column`, `message`, and `reason`). With
+--dry-run a changed file also has `diff`, the unified diff as text, and
+`written` is `false`. The `problems` of a fix run are the ones that remain.
+The text formats print the same problems, after a line for each changed file
+(more in [[fixing]]).
 
 The JSON object is written even when the configuration is wrong, so you can
 always parse the standard output. `version` is the version of the tool that
@@ -154,18 +167,16 @@ wrote the report, the same text that `yamllint --version` prints (a
 placeholder is shown above, because it changes with each release). The shape
 of the other fields does not depend on it.
 
-**Exit codes.**
+## Exit codes
 
-| Code | Meaning |
-| --- | --- |
-| `0` | No error-level problems. Warnings may exist. |
-| `1` | An error-level problem, or a configuration, file, or usage failure. |
-| `2` | Only warnings were found, and `--strict` was given. |
+- 0: No error-level problems. Warnings may exist.
+- 1: An error-level problem, or a configuration, file, or usage failure.
+- 2: Only warnings were found, and --strict was given.
 
-After `--fix` the codes follow the problems that remain, and `--fix --dry-run`
-also exits `1` when a file would change.
+After --fix the codes follow the problems that remain, and --fix --dry-run
+also exits 1 when a file would change.
 
-`--no-warnings` hides warning problems; they no longer count for `--strict`.
-A missing path is reported as a failure and the other files are still
-linted. Run `yamllint help <rule>` for each rule id in the report: it tells
-you how to fix that problem. See [[rules]] and [[configuration]].
+--no-warnings hides warning problems; they no longer count for --strict. A
+missing path is reported as a failure and the other files are still linted.
+Run `yamllint help RULE` for each rule id in the report: it tells you how to
+fix that problem.

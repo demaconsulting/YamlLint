@@ -54,6 +54,17 @@ sections:
                 tests:
                   - HelpCommand_TryRun_EveryCard_FitsMaximumLineWidth
 
+              - id: YamlLintTool-HelpCommand-TerminalWidth
+                title: >-
+                  The HelpCommand class shall print the prose of every help card at a width of 80 columns in
+                  lines of at most 80 characters.
+                justification: |
+                  Most readers see help in a terminal of 80 columns. A prose line that is wider wraps at the
+                  edge of the terminal and breaks the text; fenced code keeps its line breaks and is left to the
+                  120-character limit.
+                tests:
+                  - HelpCommand_TryRun_EveryCardAtTerminalWidth_ProseFitsTerminalWidth
+
               - id: YamlLintTool-HelpCommand-RuleTopics
                 title: >-
                   The HelpCommand class shall offer the topics of the tool, from getting started to the card

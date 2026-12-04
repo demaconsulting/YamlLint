@@ -81,13 +81,10 @@ examples:
 Rule `comments` checks the style of the comments of a YAML file in two ways.
 A comment must have a space after its number signs (`# text`, `## text`, or
 just `#`), and a comment that follows content on the same line must be
-separated from it by enough spaces. A number sign inside a scalar, such as a
-quoted string, a plain scalar like `a#b`, or the text of a block scalar, is
-not a comment. A comment on the header line of a block scalar (`key: |  # note`)
-is not checked either. It is a warning in the `default` preset and the rule is
-off in the `relaxed` preset.
+separated from it by enough spaces. It is a warning in the `default` preset
+and the rule is off in the `relaxed` preset.
 
-**Reported as** one of two messages:
+## Reported as
 
 - `missing starting space in comment` at the first character after the number
   signs of the comment. The shebang `#!` at the first column of the first line
@@ -98,31 +95,8 @@ off in the `relaxed` preset.
   `[a, # c`. A comment on a line of its own has no content before it.
 
 Both can be reported for one comment. Columns count characters (Unicode code
-points).
-
-**Fixable:** yes. `yamllint --fix` adds the missing space after the number
-signs and the missing spaces before a comment that follows content. See
-[[fixing]].
-
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `require-starting-space` | `true` | `true` requires a space, or the end of the line, after the number signs. |
-| `ignore-shebangs` | `true` | `true` accepts `#!` at the first column of the first line without a space. |
-| `min-spaces-from-content` | `2` | Fewest spaces between content and a comment. `-1` switches the check off. |
-
-**Valid values.** `require-starting-space` and `ignore-shebangs` are `true` or
-`false`, unquoted. `min-spaces-from-content` is an unquoted whole number from
--1 to 2147483647; a number below -1, a fraction, a quoted number, or text is an
-error (`option "min-spaces-from-content" must be a whole number at least -1`).
-Option names are case-sensitive, and an unknown name is an error. A
-configuration with a bad option is rejected with its position, and nothing is
-linted.
-
-A file with a syntax error is checked up to the error. The rule does not see
-text that the YAML scanner could not read; fix the syntax problem first (see
-[[syntax]]).
-
-**Failing YAML** (from `bad`; the problems are at line 2, columns 12 and 13):
+points). This file has problems at line 2, columns 12 and 13 (full file:
+[[#bad]]):
 
 ```yaml
 ---
@@ -131,35 +105,62 @@ items:
   - one
 ```
 
-**Corrected YAML.** Put two spaces before the comment and a space after the
-number sign (from `good`):
+## How to fix
 
-```yaml
----
-name: demo  # note
-items:
-  - one
-```
+Fixable: yes. `yamllint --fix` adds the missing space after the number signs
+and the missing spaces before a comment that follows content (more in
+[[fixing]]).
 
-**How to fix.**
+By hand:
 
-1. Run `yamllint --fix`, or add a space after the number sign of the comment
-   by hand, and move a comment that
-   follows content to at least two spaces from it.
-2. If your files comment out settings with a number sign right before them, or
-   use one space before comments, change the options for the whole project
-   (the configuration of `config-commented-out`):
+1. Add a space after the number sign of the comment, and move a comment that
+   follows content to at least two spaces from it (full file: [[#good]]):
 
-```yaml
-rules:
-  comments:
-    require-starting-space: false
-    min-spaces-from-content: 1
-```
+   ```yaml
+   ---
+   name: demo  # note
+   items:
+     - one
+   ```
 
-3. To skip the check for one line, put `# yamllint disable-line
-   rule:comments` on the line above it, or at its end. To skip the rule
-   everywhere use `comments: disable`.
+2. If your files comment out settings with a number sign right before them,
+   or use one space before comments, change the options for the whole project
+   (the first option alone: [[#config-commented-out]]):
 
-See [[rules]], [[configuration]], [[directives]], and
-[[comments-indentation]].
+   ```yaml
+   rules:
+     comments:
+       require-starting-space: false
+       min-spaces-from-content: 1
+   ```
+
+3. To skip the check for one line, put `# yamllint disable-line rule:comments`
+   on the line above it, or at its end. To skip the rule everywhere, use
+   `comments: disable`.
+
+## Options
+
+- require-starting-space: `true` requires a space, or the end of the line,
+  after the number signs. Default `true`.
+- ignore-shebangs: `true` accepts `#!` at the first column of the first line
+  without a space. Default `true`.
+- min-spaces-from-content: fewest spaces between content and a comment; `-1`
+  switches the check off. Default `2`.
+
+`require-starting-space` and `ignore-shebangs` are `true` or `false`,
+unquoted. `min-spaces-from-content` is an unquoted whole number from -1 to
+2147483647; a number below -1, a fraction, a quoted number, or text is an
+error (`option "min-spaces-from-content" must be a whole number at least -1`).
+Option names are case-sensitive, and an unknown name is an error. A
+configuration with a bad option is rejected with its position, and nothing is
+linted.
+
+## Details
+
+A number sign inside a scalar, such as a quoted string, a plain scalar like
+`a#b`, or the text of a block scalar, is not a comment. A comment on the
+header line of a block scalar (`key: |  # note`) is not checked either.
+
+A file with a syntax error is checked up to the error. The rule does not see
+text that the YAML scanner could not read, so fix the syntax problem first
+(more in [[syntax]]).

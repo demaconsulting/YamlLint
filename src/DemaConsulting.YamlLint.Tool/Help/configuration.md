@@ -88,84 +88,107 @@ examples:
     content: '{{tool}} --list-files'
     expect: '.yamllint.yaml'
 ---
-`yamllint` reads a configuration in the format of the Python tool `yamllint`.
-Without any configuration the preset `default` applies. A configuration is a
-YAML mapping; an empty file is valid. A configuration without `extends` starts
-with no rule enabled, so begin it with `extends: default` unless you want
-only the rules that it lists.
+{{tool}} reads a configuration in the format of the Python tool `yamllint`.
+Without any configuration the preset `default` applies. A project
+configuration, saved as `.yamllint.yaml` where you run the tool (full file:
+[[#config]]):
 
-**Where it goes.** Save it as `.yamllint`, `.yamllint.yaml`, or
-`.yamllint.yml` (checked in this order) in the folder where you run the tool,
-or in any parent folder; the nearest one wins. The example `config` is such a
-file; save it under that name and the tool finds it. Two options override the
-search: `-c <file>` uses that file (the examples use `-c project.yaml`), and
-`-d <preset-or-yaml>` takes a preset name (`default`, `relaxed`) or the YAML
-text of a configuration, as in `check-data`. Do not give both. Patterns in
-`ignore` and `yaml-files` are relative to the folder of the configuration
-file (the working directory for `-d`).
+```yaml
+extends: default
+ignore: |
+  generated/
+rules:
+  line-length:
+    max: 90
+  empty-lines:
+    level: warning
+  trailing-spaces: disable
+```
 
-**The configuration file is itself a YAML file.** The default `yaml-files`
+A configuration is a YAML mapping; an empty file is valid. A configuration
+without `extends` starts with no rule enabled, so begin it with
+`extends: default` unless you want only the rules that it lists.
+
+## Where it goes
+
+Save it as `.yamllint`, `.yamllint.yaml`, or `.yamllint.yml` (checked in this
+order) in the folder where you run the tool, or in any parent folder; the
+nearest one wins. Two options override the search: -c FILE uses that file,
+and -d PRESET-OR-YAML takes a preset name (`default`, `relaxed`) or the YAML
+text of a configuration. Do not give both. Patterns in `ignore` and `yaml-files` are
+relative to the folder of the configuration file (the working directory for
+-d).
+
+The configuration file is itself a YAML file. The default `yaml-files`
 patterns (`*.yaml`, `*.yml`, `.yamllint`) match `.yamllint.yaml` and
 `.yamllint.yml` too, so a folder search lints the configuration file with the
-same rules, and `yamllint --list-files` lists it (see `list-files`).
-Add it to `ignore` if you want it skipped.
+same rules, and --list-files lists it. Add it to `ignore` if you want it
+skipped.
 
-**Keys.** Any other top-level key is an error.
+## Keys
 
-| Key | Meaning |
-| --- | --- |
-| `extends` | `default`, `relaxed`, or the path of another configuration file. |
-| `rules` | Maps a rule name to its setting; see below. |
-| `ignore` | Files to skip, as `.gitignore`-style patterns, one per line (a block or a list). |
-| `ignore-from-file` | The same patterns read from one or more files; not with `ignore`. |
-| `yaml-files` | Patterns of the files to lint in a folder; default `*.yaml`, `*.yml`, `.yamllint`. |
-| `locale` | Accepted and not used yet. |
+- extends: `default`, `relaxed`, or the path of another configuration file.
+- rules: Maps a rule name to its setting (below).
+- ignore: Files to skip, as `.gitignore`-style patterns, one per line (a block or a list).
+- ignore-from-file: The same patterns read from one or more files; not with `ignore`.
+- yaml-files: Patterns of the files to lint in a folder; default `*.yaml`, `*.yml`, `.yamllint`.
+- locale: Accepted and not used yet.
 
-**Presets.** `default` enables the usual rules; a few of them are warnings,
-and several are off. `relaxed` extends `default` with more warnings and larger
-limits. The card [[rules]] lists the rules and their levels in each preset. Under
-`extends`, your `rules` change the base option by option; `disable` replaces
-the setting, and your `ignore` or `yaml-files` replaces the base value.
+Any other top-level key is an error. A rule setting is one of:
 
-**A rule setting** is one of:
+- enable: Switch the rule on with its default options and level `error`.
+- disable: Switch the rule off.
+- A mapping: `level` (`error` or `warning`), `ignore` (patterns for the files
+  the rule skips), and the options of the rule, for example
+  `line-length: {max: 100}` or the block form above.
 
-- `enable`: switch the rule on with its default options and level `error`.
-- `disable`: switch the rule off.
-- a mapping with `level` (`error` or `warning`), `ignore` (patterns for the
-  files the rule skips), and the options of the rule, for example
-  `line-length: {max: 100}` or the block form shown in `config`.
+A warning problem exits 0, unless you run with --strict (exit 2). Run
+`yamllint help RULE` to see the options and defaults of a rule.
 
-A warning problem exits 0, unless you run with `--strict` (exit 2). Use
-`yamllint help <rule>` to see the options and defaults of a rule.
+## Presets
 
-**Option values are checked.** An option name is case-sensitive, and an unknown
-name is an error. A whole number must be unquoted and in range (for example
-`max: 0` or more), a boolean is `true` or `false` (unquoted), and a choice such as
-`type: unix` must be one of the listed words. The card of each rule has a
-"Valid values" paragraph, or says that the rule has no options.
+`default` enables the usual rules; a few of them are warnings, and several
+are off. `relaxed` extends `default` with more warnings and larger limits
+(the rules and their levels in each preset: [[rules]]). Under `extends`, your
+`rules` change the base option by option; `disable` replaces the setting, and
+your `ignore` or `yaml-files` replaces the base value.
 
-**Quote the words YAML 1.1 reads as booleans.** As in the Python tool, `on`,
+All 23 yamllint rules are implemented (the list: [[rules]]).
+
+## Option values
+
+An option name is case-sensitive, and an unknown name is an error. A whole
+number must be unquoted and in range (for example `max: 0` or more), a
+boolean is `true` or `false` (unquoted), and a choice such as `type: unix`
+must be one of the listed words. The card of each rule gives the valid
+values of its options, or says that the rule has no options.
+
+Quote the words YAML 1.1 reads as booleans. As in the Python tool, `on`,
 `off`, `yes`, `no`, `true`, and `false` are booleans, so where a setting needs
 text (a list option such as `allowed-values`, an `ignore` or `yaml-files`
 pattern) an unquoted one is an error with its position and the quoted
 spelling: write `allowed-values: ['on', 'off']`, not `[on, off]`. A boolean
 option accepts `yes` and `on` as well as `true`.
 
-All 23 rules are checked; [[rules]] lists them.
+## Fixing
 
-**Fixing.** `yamllint --fix` uses the configuration in the same way: it fixes
-only the rules that are enabled, honors the options of each rule and the
-`ignore` patterns, and fixes the configuration file too, unless you ignore it.
-See [[fixing]].
+`yamllint --fix` uses the configuration in the same way: it fixes only the
+rules that are enabled, honors the options of each rule and the `ignore`
+patterns, and fixes the configuration file too, unless you ignore it (more
+in [[fixing]]).
 
-**Errors.** Every problem of a configuration is listed as
+## Errors
+
+Every problem of a configuration is listed as
 `file(line,column): error: message`, with a 1-based position, on the error
-output, and nothing is linted (exit 1; see `check-broken`). Typical messages:
-an unknown rule name (with a "did you mean" hint), an unknown key, a wrong
-type or range for an option of a checked rule, a bad `level`, and invalid
-YAML in the configuration. Fix them all, then run again.
+output, and nothing is linted (exit 1; example: [[#check-broken]]). Typical
+messages: an unknown rule name (with a "did you mean" hint), an unknown key, a
+wrong type or range for an option of a checked rule, a bad `level`, and
+invalid YAML in the configuration. Fix them all, then run again.
 
-**In code.** The NuGet library `DemaConsulting.YamlLint` resolves the
-configuration the same way: `SettingsResolver.ResolveAsync` applies the order
-of this card (a file, then data, then the nearest file, then `default`) and
+## In code
+
+The NuGet library `DemaConsulting.YamlLint` resolves the configuration the
+same way: `SettingsResolver.ResolveAsync` applies the order of this card (a
+file, then data, then the nearest file, then `default`) and
 `YamlLinter.LintFilesAsync` lints with the settings.

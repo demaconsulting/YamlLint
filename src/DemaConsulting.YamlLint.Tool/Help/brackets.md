@@ -93,40 +93,17 @@ flow sequences altogether. It is an error in the `default` preset. The
 `relaxed` preset makes it a warning and allows up to one space inside
 (`max-spaces-inside: 1`).
 
-**Reported as** `too many spaces inside brackets` at the last space, or `too few
-spaces inside brackets` at the first token that is too close. For an empty
-sequence the words are `too many spaces inside empty brackets` and `too few
-spaces inside empty brackets`. A forbidden sequence is reported as `forbidden
-flow sequence` at the column after its opening bracket, and its opening bracket
-is then not checked for spaces. Nothing is reported when the bracket and its
-neighbor are on different lines. Columns count characters (Unicode code
-points).
+## Reported as
 
-**Fixable:** partial. `yamllint --fix` fixes the spaces inside the brackets. A
-sequence that `forbid` rejects is not fixed; rewrite it as a block sequence. See
-[[fixing]].
-
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `forbid` | `false` | `true` forbids every flow sequence, `non-empty` all but `[]`, `false` none. |
-| `min-spaces-inside` | `0` | Fewest spaces inside the brackets. `-1` switches the check off. |
-| `max-spaces-inside` | `0` | Most spaces inside the brackets. `-1` switches the check off. |
-| `min-spaces-inside-empty` | `-1` | Fewest spaces in `[]`. `-1` uses `min-spaces-inside`. |
-| `max-spaces-inside-empty` | `-1` | Most spaces in `[]`. `-1` uses `max-spaces-inside`. |
-
-**Valid values.** `forbid` is `true`, `false` (unquoted), or the word
-`non-empty`; anything else is an error (`option "forbid" must be true, false,
-or non-empty`). The four limits are unquoted whole numbers from -1 to
-2147483647. A number below -1, a fraction, a quoted number, or text is an error
-(`option "min-spaces-inside" must be a whole number at least -1`). Option
-names are case-sensitive, and an unknown name is an error. A configuration with
-a bad option is rejected with its position, and nothing is linted.
-
-A file with a syntax error is checked up to the error. The rule does not see
-text that the YAML scanner could not read; fix the syntax problem first (see
-[[syntax]]).
-
-**Failing YAML** (from `bad`; the problems are at 2:9, 2:17, and 3:9):
+`too many spaces inside brackets` at the last space, or
+`too few spaces inside brackets` at the first token that is too close. For an
+empty sequence the words are `too many spaces inside empty brackets` and
+`too few spaces inside empty brackets`. A forbidden sequence is reported as
+`forbidden flow sequence` at the column after its opening bracket, and its
+opening bracket is then not checked for spaces. Nothing is reported when the
+bracket and its neighbor are on different lines. Columns count characters
+(Unicode code points). This file has problems at 2:9, 2:17, and 3:9 (full
+file: [[#bad]]):
 
 ```yaml
 ---
@@ -134,31 +111,61 @@ ports: [ 80, 443 ]
 empty: [ ]
 ```
 
-**Corrected YAML.** Remove the spaces inside the brackets (from `good`):
+## How to fix
 
-```yaml
----
-ports: [80, 443]
-empty: []
-```
+Fixable: partial. `yamllint --fix` fixes the spaces inside the brackets. A
+sequence that `forbid` rejects is not fixed; rewrite it as a block sequence
+(more in [[fixing]]).
 
-**How to fix.**
+By hand:
 
-1. Run `yamllint --fix`, or remove the spaces after the opening bracket and
-   before the closing bracket by hand.
+1. Remove the spaces after the opening bracket and before the closing bracket
+   (full file: [[#good]]):
+
+   ```yaml
+   ---
+   ports: [80, 443]
+   empty: []
+   ```
+
 2. If your files put one space inside the brackets, require it for the whole
-   project (the configuration of `config-one`), or allow up to one:
+   project (full file: [[#config-one]]), or allow up to one:
 
-```yaml
-rules:
-  brackets:
-    max-spaces-inside: 1
-```
+   ```yaml
+   rules:
+     brackets:
+       max-spaces-inside: 1
+   ```
 
-3. If your files use block sequences only, forbid flow sequences (the
-   configuration of `config-forbid`), or use `forbid: non-empty` to allow `[]`.
-4. To skip the check for one line, put `# yamllint disable-line
-   rule:brackets` on the line above it, or at its end. To skip the rule
-   everywhere use `brackets: disable`.
+3. If your files use block sequences only, forbid flow sequences (full file:
+   [[#config-forbid]]), or use `forbid: non-empty` to allow `[]`.
+4. To skip the check for one line, put `# yamllint disable-line rule:brackets`
+   on the line above it, or at its end. To skip the rule everywhere, use
+   `brackets: disable`.
 
-See [[rules]], [[configuration]], and [[directives]].
+## Options
+
+- forbid: `true` forbids every flow sequence, `non-empty` all but `[]`,
+  `false` none. Default `false`.
+- min-spaces-inside: fewest spaces inside the brackets; `-1` switches the
+  check off. Default `0`.
+- max-spaces-inside: most spaces inside the brackets; `-1` switches the check
+  off. Default `0`.
+- min-spaces-inside-empty: fewest spaces in `[]`; `-1` uses
+  `min-spaces-inside`. Default `-1`.
+- max-spaces-inside-empty: most spaces in `[]`; `-1` uses
+  `max-spaces-inside`. Default `-1`.
+
+`forbid` is `true`, `false` (unquoted), or the word `non-empty`; anything else
+is an error (`option "forbid" must be true, false, or non-empty`). The four
+limits are unquoted whole numbers from -1 to 2147483647. A number below -1, a
+fraction, a quoted number, or text is an error
+(`option "min-spaces-inside" must be a whole number at least -1`). Option
+names are case-sensitive, and an unknown name is an error. A configuration
+with a bad option is rejected with its position, and nothing is linted.
+
+## Details
+
+A file with a syntax error is checked up to the error. The rule does not see
+text that the YAML scanner could not read, so fix the syntax problem first
+(more in [[syntax]]).

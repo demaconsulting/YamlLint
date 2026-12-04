@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Globalization;
 using System.Text.RegularExpressions;
 using DemaConsulting.HelpCards.Catalog;
 using DemaConsulting.HelpCards.Integration;
@@ -36,6 +37,11 @@ public class HelpCommandTests
     ///     The widest line a printed help card may have.
     /// </summary>
     private const int MaxLineWidth = 120;
+
+    /// <summary>
+    ///     The terminal width at which the prose of every printed help card must fit.
+    /// </summary>
+    private const int TerminalWidth = 80;
 
     /// <summary>
     ///     The version the width test prints for the <c>{{version}}</c> token: a long prerelease version
@@ -185,9 +191,9 @@ public class HelpCommandTests
     }
 
     /// <summary>
-    ///     Test that the rules card lists all 23 yamllint rules, and marks exactly the implemented ones as
-    ///     checked; the library is the source of truth, so a rule that becomes implemented fails here until
-    ///     the card says so.
+    ///     Test that the rules card lists all 23 yamllint rules with the word that says whether <c>--fix</c> fixes
+    ///     them, and says that all rules are checked only when the library implements every rule; the library is
+    ///     the source of truth, so a rule whose status changes fails here until the card says so.
     /// </summary>
     [Fact]
     public void HelpCommand_CreateOptions_RulesCard_ListsEveryRuleWithItsStatus()
@@ -196,25 +202,30 @@ public class HelpCommandTests
         var catalog = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration());
         var card = catalog.Find("rules");
         Assert.NotNull(card);
-        var rows = card.Body.Split('\n').Where(line => line.StartsWith("| `", StringComparison.Ordinal)).ToList();
+        var body = card.Body.ReplaceLineEndings("\n");
+        var items = body.Split('\n').Where(line => line.StartsWith("- ", StringComparison.Ordinal)).ToList();
 
-        // Act: find the table row of each rule
+        // Act: find the list item of each rule, "- id: default LEVEL, relaxed LEVEL, fixable WORD."
         var found = RuleCatalog.RuleIds
-            .Select(id => (Id: id, Row: rows.SingleOrDefault(row => row.StartsWith($"| `{id}` |", StringComparison.Ordinal))))
+            .Select(id => (Id: id, Item: items.SingleOrDefault(item => item.StartsWith($"- {id}: ", StringComparison.Ordinal))))
             .ToList();
 
-        // Assert: every rule has one row, the "Checked now" column says "yes" only for the implemented rules, and
-        // the "Fixable" column says what the library reports
+        // Assert: every rule has one item with both preset levels and the fixable word of the library, and the
+        // card claims that all rules are checked exactly when the library implements all of them
         Assert.Equal(23, found.Count);
         Assert.All(found, entry =>
         {
-            Assert.NotNull(entry.Row);
-            var cells = entry.Row.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-            var status = cells[3];
-            Assert.Equal(RuleCatalog.IsImplemented(entry.Id), status.StartsWith("yes", StringComparison.Ordinal));
-            Assert.Equal(!RuleCatalog.IsImplemented(entry.Id), status.StartsWith("not yet", StringComparison.Ordinal));
-            Assert.Equal(FixableWord(entry.Id), cells[4]);
+            Assert.NotNull(entry.Item);
+            var match = Regex.Match(
+                entry.Item,
+                @"^- [a-z-]+: default (error|warning|disabled), relaxed (error|warning|disabled), fixable ([a-z]+)\.$");
+            Assert.True(match.Success, $"The rules card item of '{entry.Id}' is not in the expected form: {entry.Item}");
+            Assert.Equal(FixableWord(entry.Id), match.Groups[3].Value);
         });
+        Assert.Equal(
+            RuleCatalog.RuleIds.All(RuleCatalog.IsImplemented),
+            string.Join(' ', body.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
+                .Contains("All 23 rules report problems", StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -233,9 +244,9 @@ public class HelpCommandTests
             };
 
     /// <summary>
-    ///     Test that every rule card states, right after the paragraph that says how the problem is reported,
-    ///     whether <c>--fix</c> fixes it, with the value that the library reports for the rule; the library is the
-    ///     source of truth, so a rule that gains or loses fixes fails here until its card says so.
+    ///     Test that every rule card opens its "How to fix" section, after the "Reported as" section, with the line
+    ///     that says whether <c>--fix</c> fixes the problem, with the value that the library reports for the rule;
+    ///     the library is the source of truth, so a rule that gains or loses fixes fails here until its card says so.
     /// </summary>
     [Fact]
     public void HelpCommand_CreateOptions_EveryImplementedRule_CardStatesFixabilityOfTheLibrary()
@@ -246,30 +257,30 @@ public class HelpCommandTests
         // Act: read the Fixable line of the card of each implemented rule
         var lines = RuleCatalog.ImplementedRuleIds
             .Select(id => (Id: id, Body: catalog.Find(id)!.Body.ReplaceLineEndings("\n")))
-            .Select(card => (card.Id, card.Body, Start: card.Body.IndexOf("**Fixable:** ", StringComparison.Ordinal)))
+            .Select(card => (card.Id, card.Body, Start: card.Body.IndexOf("\nFixable: ", StringComparison.Ordinal) + 1))
             .ToList();
 
-        // Assert: each card has the line once, after the "Reported as" paragraph, with the word of the library,
-        // and mentions yamllint --fix in the line and in the "How to fix" list
+        // Assert: each card has the line once, as the first paragraph of the "How to fix" section that follows the
+        // "Reported as" section, with the word of the library, and the paragraph mentions yamllint --fix
         Assert.All(lines, entry =>
         {
-            var expected = $"**Fixable:** {FixableWord(entry.Id)}.";
-            Assert.True(entry.Start >= 0, $"Card '{entry.Id}' has no Fixable line.");
+            var expected = $"Fixable: {FixableWord(entry.Id)}.";
+            Assert.True(entry.Start > 0, $"Card '{entry.Id}' has no Fixable line.");
             Assert.StartsWith(expected, entry.Body[entry.Start..], StringComparison.Ordinal);
+            Assert.Equal(entry.Start, entry.Body.LastIndexOf("\nFixable: ", StringComparison.Ordinal) + 1);
+
+            var howToFix = entry.Body.IndexOf("## How to fix\n\nFixable: ", StringComparison.Ordinal);
             Assert.True(
-                entry.Start > entry.Body.IndexOf("**Reported as**", StringComparison.Ordinal),
-                $"The Fixable line of '{entry.Id}' is not after the Reported as paragraph.");
-            Assert.Equal(entry.Start, entry.Body.LastIndexOf("**Fixable:** ", StringComparison.Ordinal));
+                howToFix >= 0 && howToFix + "## How to fix\n\n".Length == entry.Start,
+                $"The Fixable line of '{entry.Id}' does not open the How to fix section.");
+            var reported = entry.Body.IndexOf("## Reported as\n", StringComparison.Ordinal);
+            Assert.True(
+                reported >= 0 && reported < howToFix,
+                $"The How to fix section of '{entry.Id}' does not follow the Reported as section.");
 
-            var fixLine = entry.Body[entry.Start..entry.Body.IndexOf("\n\n", entry.Start, StringComparison.Ordinal)];
-            Assert.Contains("yamllint --fix", fixLine.ReplaceLineEndings(" "), StringComparison.Ordinal);
-            var howToFix = entry.Body[entry.Body.IndexOf("**How to fix", StringComparison.Ordinal)..];
-
-            // A rule that has no fix yet does not tell the reader to run the fixer
-            if (RuleCatalog.GetFixability(entry.Id) != RuleFixability.None)
-            {
-                Assert.Contains("yamllint --fix", howToFix, StringComparison.Ordinal);
-            }
+            var end = entry.Body.IndexOf("\n\n", entry.Start, StringComparison.Ordinal);
+            var fixParagraph = end < 0 ? entry.Body[entry.Start..] : entry.Body[entry.Start..end];
+            Assert.Contains("yamllint --fix", fixParagraph.ReplaceLineEndings(" "), StringComparison.Ordinal);
         });
     }
 
@@ -286,9 +297,9 @@ public class HelpCommandTests
 
         // Act and assert: the option is listed and explained, the four rules point at it, key-duplicates never fixes
         Assert.Multiple(
-            () => Assert.Contains("`--unsafe-fixes` | With `--fix`", Text("command-line"), StringComparison.Ordinal),
+            () => Assert.Contains("- --unsafe-fixes: With --fix, also run the unsafe fixes", Text("command-line"), StringComparison.Ordinal),
             () => Assert.Contains("never changes a value", Text("fixing"), StringComparison.Ordinal),
-            () => Assert.Contains("only with `--unsafe-fixes`", Text("fixing"), StringComparison.Ordinal),
+            () => Assert.Contains("only with --unsafe-fixes", Text("fixing"), StringComparison.Ordinal),
             () => Assert.All(
                 new[] { "truthy", "octal-values", "float-values", "key-ordering" },
                 id => Assert.Contains("yamllint --fix --unsafe-fixes", Text(id), StringComparison.Ordinal)),
@@ -306,7 +317,7 @@ public class HelpCommandTests
         var text = string.Join(' ', catalog.Find("syntax")!.Body.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 
         // Assert: the card says no, and that the file is not changed
-        Assert.Contains("**Fixable:** no.", text, StringComparison.Ordinal);
+        Assert.Contains("Fixable: no.", text, StringComparison.Ordinal);
         Assert.Contains("Syntax errors are never fixed", text, StringComparison.Ordinal);
     }
 
@@ -734,5 +745,79 @@ public class HelpCommandTests
                 width.Width <= MaxLineWidth,
                 $"Card '{width.Id}' has a line of {width.Width} characters; the maximum is {MaxLineWidth}.");
         });
+    }
+
+    /// <summary>
+    ///     Test that every card printed at the terminal width of 80 columns has no prose line wider than 80
+    ///     columns; lines inside fenced code blocks keep their breaks and are left to the 120-column test.
+    /// </summary>
+    [Fact]
+    public void HelpCommand_TryRun_EveryCardAtTerminalWidth_ProseFitsTerminalWidth()
+    {
+        // Arrange: the cards the tool ships
+        var catalog = HelpCatalog.Create(HelpCommand.CreateOptions().GetCatalogConfiguration());
+
+        // Act: print every card in text format at the terminal width with a fixed version, and collect
+        // the lines outside fenced code blocks that are wider than the terminal
+        var results = catalog.Cards.Select(card =>
+        {
+            using var output = new StringWriter();
+            using var error = new StringWriter();
+            var shipped = HelpCommand.CreateOptions(output, error);
+            var cli = HelpCli.Create(new HelpCliOptions
+            {
+                ToolName = shipped.ToolName,
+                Version = RepresentativeVersion,
+                ConfigureCatalog = shipped.ConfigureCatalog,
+                CommandTemplate = shipped.CommandTemplate,
+                DefaultWidth = shipped.DefaultWidth,
+                Output = output,
+                Error = error
+            });
+            var answered = cli.TryRun(
+                ["help", card.Id, "--width", TerminalWidth.ToString(CultureInfo.InvariantCulture)],
+                out var exitCode);
+            return (card.Id, Answered: answered, ExitCode: exitCode, WideLines: FindWideProseLines(output.ToString()));
+        }).ToList();
+
+        // Assert: every card was answered and printed, and none has a prose line wider than the terminal
+        Assert.NotEmpty(results);
+        Assert.All(results, result =>
+        {
+            Assert.True(result.Answered, $"Card '{result.Id}' was not answered.");
+            Assert.Equal(0, result.ExitCode);
+            Assert.True(
+                result.WideLines.Count == 0,
+                $"Card '{result.Id}' has prose lines wider than {TerminalWidth} columns:\n"
+                + string.Join("\n", result.WideLines));
+        });
+    }
+
+    /// <summary>
+    ///     Finds the lines of printed help text that are outside fenced code blocks and wider than the
+    ///     terminal width.
+    /// </summary>
+    /// <param name="text">The printed help text.</param>
+    /// <returns>The wide prose lines, in order.</returns>
+    private static List<string> FindWideProseLines(string text)
+    {
+        var wideLines = new List<string>();
+        var inFence = false;
+        foreach (var rawLine in text.Split('\n'))
+        {
+            var line = rawLine.TrimEnd('\r');
+            if (line.TrimStart().StartsWith("```", StringComparison.Ordinal))
+            {
+                inFence = !inFence;
+                continue;
+            }
+
+            if (!inFence && line.Length > TerminalWidth)
+            {
+                wideLines.Add(line);
+            }
+        }
+
+        return wideLines;
     }
 }

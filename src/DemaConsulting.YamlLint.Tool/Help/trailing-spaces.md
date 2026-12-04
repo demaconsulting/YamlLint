@@ -62,20 +62,12 @@ tabs. A line that holds only spaces or tabs is reported too, and the whole
 run is the trailing part. The `\r` of a Windows line ending is not a trailing
 space. The rule is an error in the `default` and `relaxed` presets.
 
-**Reported as** `trailing spaces` at the line and at the column of the first
-trailing character: `name: demo` followed by three spaces, after the line `---`, is `2:11`.
+## Reported as
 
-**Fixable:** partial. `yamllint --fix` removes the spaces and tabs. In a block
-scalar (`|` or `>`) the spaces of a text line are part of the value, so the
-fix leaves that line as it is, keeps the block scalar a block scalar, and the
-problem stays reported. A line of spaces that is not longer than the
-indentation of the scalar is an empty line, and the spaces after the header of
-the scalar are not part of the value; the fix deletes both. See [[fixing]].
-
-**Options.** None. A configuration that gives this rule an option is an error.
-
-**Failing YAML.** The text below looks clean; line 2 ends with three spaces
-after `demo`. Print the file with `yamllint help trailing-spaces --example bad`:
+`trailing spaces` at the line and at the column of the first trailing
+character: `name: demo` followed by three spaces, after the line `---`, is
+`2:11`. The text below looks clean; line 2 ends with three spaces after
+`demo`. Print the file with `yamllint help trailing-spaces --example bad`:
 
 ```yaml
 ---
@@ -85,30 +77,41 @@ items:
   - two
 ```
 
-**Corrected YAML.** The same text with nothing after `demo` (from `good`).
+## How to fix
 
-**How to fix.**
+Fixable: partial. `yamllint --fix` removes the spaces and tabs. In a block
+scalar (`|` or `>`) the spaces of a text line are part of the value, so the
+fix leaves that line as it is, keeps the block scalar a block scalar, and the
+problem stays reported. A line of spaces that is not longer than the
+indentation of the scalar is an empty line, and the spaces after the header of
+the scalar are not part of the value; the fix deletes both (more in
+[[fixing]]).
 
-1. Run `yamllint --fix`, or remove the spaces and tabs at the end of the
-   reported line by hand. Other ways to fix a whole file are
-   `sed -i 's/[[:space:]]*$//' file.yaml` on Linux and macOS, or
+By hand:
+
+1. Remove the spaces and tabs at the end of the reported line, so that
+   nothing follows `demo` (full file: [[#good]]). Other ways to fix a whole
+   file are `sed -i 's/[[:space:]]*$//' file.yaml` on Linux and macOS, or
    `(Get-Content file.yaml) -replace '\s+$' | Set-Content file.yaml` in
    PowerShell. Set your editor to trim trailing whitespace on save.
 2. A block scalar (`|` or `>`) whose value needs the spaces keeps them: the
-   fix does not change it and the problem stays reported. Remove the spaces by
-   hand when the value does not need them, or switch the rule off around that
-   block:
+   fix does not change it and the problem stays reported. Remove the spaces
+   by hand when the value does not need them, or switch the rule off around
+   that block:
 
-```yaml
-# yamllint disable rule:trailing-spaces
-text: |
-  keeps its trailing spaces
-# yamllint enable rule:trailing-spaces
-```
+   ```yaml
+   # yamllint disable rule:trailing-spaces
+   text: |
+     keeps its trailing spaces
+   # yamllint enable rule:trailing-spaces
+   ```
+
+   A directive comment cannot sit inside a block scalar, because it would
+   become part of the text; put it above the key as shown.
 
 3. To switch the rule off for the project, set `trailing-spaces: disable`
-   under `rules:` in `.yamllint.yaml` (the config of `config-off`).
+   under `rules:` in `.yamllint.yaml` (full file: [[#config-off]]).
 
-A directive comment cannot sit inside a block scalar, because it would become
-part of the text; put it above the key as shown. See [[rules]],
-[[configuration]], and [[directives]].
+## Options
+
+None. A configuration that gives this rule an option is an error.

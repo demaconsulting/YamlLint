@@ -84,36 +84,15 @@ question mark of an explicit key (`? key`). The colons of flow mappings
 error in the `default` preset and a warning in the `relaxed` preset, with the
 default options.
 
-**Reported as** `too many spaces before colon` or `too many spaces after
-colon` at the last space that is over the limit, which is the character just
-before the colon or the value, and `too many spaces after question mark` for an
-explicit key. Nothing is reported when the value is on the next line, when
-only a comment follows the colon, or when the colon ends the line. As in
-yamllint, an alias key (`*a : value`) that has exactly one space before its
-colon is not checked on either side, because an alias name may contain a colon
-and the space is the only way to end it. Columns
-count characters (Unicode code points).
+## Reported as
 
-**Fixable:** yes. `yamllint --fix` sets the spaces before and after the colon,
-and after the question mark of an explicit key. See [[fixing]].
-
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `max-spaces-before` | `0` | Most spaces between a key and its colon. `-1` switches the check off. |
-| `max-spaces-after` | `1` | Most spaces after the colon, or after the question mark of an explicit key. `-1` is off. |
-
-**Valid values.** Both options are unquoted whole numbers from -1 to
-2147483647. A number below -1, a fraction, a quoted number, or text is an error
-(`option "max-spaces-before" must be a whole number at least -1`). Option
-names are case-sensitive, and an unknown name is an error. A configuration
-with a bad option is rejected with its position, and nothing is linted.
-
-A file with a syntax error is checked up to the error. The rule does not see
-text that the YAML scanner could not read; fix the syntax problem first (see
-[[syntax]]).
-
-**Failing YAML** (from `bad`; the problems are at line 2, column 5 and at line
-4, column 10):
+`too many spaces before colon` or `too many spaces after colon` at the last
+space that is over the limit, which is the character just before the colon or
+the value, and `too many spaces after question mark` for an explicit key.
+Nothing is reported when the value is on the next line, when only a comment
+follows the colon, or when the colon ends the line. Columns count characters
+(Unicode code points). This file has problems at line 2, column 5 and at
+line 4, column 10 (full file: [[#bad]]):
 
 ```yaml
 ---
@@ -122,31 +101,55 @@ items:
   key:    value
 ```
 
-**Corrected YAML.** Put the colon right after the key and one space after the
-colon (from `good`):
+## How to fix
 
-```yaml
----
-name: demo
-items:
-  key: value
-```
+Fixable: yes. `yamllint --fix` sets the spaces before and after the colon,
+and after the question mark of an explicit key (more in [[fixing]]).
 
-**How to fix.**
+By hand:
 
-1. Run `yamllint --fix`, or remove the spaces before the colon and reduce the
-   spaces after it to one by hand.
+1. Remove the spaces before the colon and reduce the spaces after it to one
+   (full file: [[#good]]):
+
+   ```yaml
+   ---
+   name: demo
+   items:
+     key: value
+   ```
+
 2. If your files align values in a column, allow it for the whole project
-   (the configuration of `config-aligned`), or allow a larger number:
+   (full file: [[#config-aligned]]), or allow a larger number:
 
-```yaml
-rules:
-  colons:
-    max-spaces-after: 3
-```
+   ```yaml
+   rules:
+     colons:
+       max-spaces-after: 3
+   ```
 
-3. To skip the check for one line, put `# yamllint disable-line
-   rule:colons` on the line above it, or at its end. To skip the rule
-   everywhere use `colons: disable`.
+3. To skip the check for one line, put `# yamllint disable-line rule:colons`
+   on the line above it, or at its end. To skip the rule everywhere, use
+   `colons: disable`.
 
-See [[rules]], [[configuration]], and [[directives]].
+## Options
+
+- max-spaces-before: most spaces between a key and its colon; `-1` switches
+  the check off. Default `0`.
+- max-spaces-after: most spaces after the colon, or after the question mark of
+  an explicit key; `-1` is off. Default `1`.
+
+Both options are unquoted whole numbers from -1 to 2147483647. A number below
+-1, a fraction, a quoted number, or text is an error
+(`option "max-spaces-before" must be a whole number at least -1`). Option
+names are case-sensitive, and an unknown name is an error. A configuration
+with a bad option is rejected with its position, and nothing is linted.
+
+## Details
+
+As in yamllint, an alias key (`*a : value`) that has exactly one space before
+its colon is not checked on either side, because an alias name may contain a
+colon and the space is the only way to end it.
+
+A file with a syntax error is checked up to the error. The rule does not see
+text that the YAML scanner could not read, so fix the syntax problem first
+(more in [[syntax]]).

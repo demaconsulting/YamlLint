@@ -101,33 +101,33 @@ examples:
     content: '{{tool}} help command-line'
     expect: '--validate'
 ---
-{{tool}} {{version}} is a .NET tool (the NuGet package
-`DemaConsulting.YamlLint.Tool`). It lints YAML files and reports
-problems; it changes a file only when you run it with `--fix`. Apart from the
-files it lints, it uses only
-a temporary folder, for `--validate`.
+{{tool}} lints YAML files and reports problems; it changes a file only when
+you run it with --fix. Apart from the files it lints, it uses only a
+temporary folder, for --validate.
 
-1. **Install it.** The tool needs the .NET 10 SDK or later. The package is
-   **`DemaConsulting.YamlLint.Tool`** and the command is `yamllint`. Do not
-   install `DemaConsulting.YamlLint` (that is the library for programs), and
-   do not run `pip install yamllint` (that is Python's yamllint, a different
-   program with the same command name). For a repository, install it as a
-   local tool: run the commands that
-   [[#install-local]]
-   prints (skip `dotnet new tool-manifest` when `.config/dotnet-tools.json`
-   exists), commit that file, and run `dotnet yamllint` (a CI job then needs
-   `dotnet tool restore` first). For CI without a manifest, or for one
-   machine, install it globally, as
-   [[#install-global]]
-   shows, and run it as `yamllint`.
+1. Install it in your repository as a local tool. The package is
+   `DemaConsulting.YamlLint.Tool`, the command is `yamllint`, and it needs
+   the .NET 10 SDK or later. A local tool runs as `dotnet {{tool}}`, as in
+   every command below:
 
-2. **Lint.** Run `yamllint` to lint every YAML file below the current
-   folder, or `yamllint path/to/file.yaml`. A clean run prints nothing and
-   exits 0. The file from
-   [[#sample]]
-   has a problem; the command from
-   [[#lint-sample]]
-   prints it:
+   ```shell
+   dotnet new tool-manifest
+   dotnet tool install DemaConsulting.YamlLint.Tool
+   ```
+
+   Do not install `DemaConsulting.YamlLint` (that is the library for
+   programs), and do not run `pip install yamllint` (that is Python's
+   yamllint, a different program with the same command name).
+
+2. Lint every YAML file below the current folder, or name a file. A clean
+   run prints nothing and exits 0:
+
+   ```shell
+   dotnet {{tool}}
+   dotnet {{tool}} path/to/file.yaml
+   ```
+
+   A file with a line of 98 characters (full file: [[#sample]]) prints:
 
    ```text
    sample.yaml
@@ -136,19 +136,32 @@ a temporary folder, for `--validate`.
 
    Read it as `line:column  level  message  (rule)`. The exit code is 1
    because the level is `error`.
-3. **Fix it.** Run `yamllint --fix` to repair the formatting problems that have a safe fix; add
-   `--dry-run` first to see the change without writing it (`yamllint help
-   fixing` explains both, and `--unsafe-fixes`, which also rewrites values and
-   sorts keys). To fix a problem by hand, or one that no fix
-   repairs, run `yamllint help <rule>` with the rule from the
-   parentheses, such as
-   [[#rule-help]].
-   The card says what the rule checks, whether `--fix` fixes it, shows a
-   failing and a corrected example, and lists the options. Change the file and
-   lint again until the exit code is 0.
-4. **Choose the settings.** Without a configuration the preset `default`
+
+3. Fix the formatting problems that have a safe fix. Add --dry-run first to
+   see the change without writing it:
+
+   ```shell
+   dotnet {{tool}} --fix --dry-run
+   dotnet {{tool}} --fix
+   ```
+
+   To fix a problem by hand, or one that no fix repairs, print the card of
+   the rule in the parentheses. The card says what the rule checks, whether
+   --fix fixes it, shows a failing and a corrected example, and lists the
+   options:
+
+   ```shell
+   dotnet {{tool}} help line-length
+   ```
+
+   Change the file and lint again until the exit code is 0 (more in
+   [[fixing]], which also explains --unsafe-fixes, which rewrites values and
+   sorts keys).
+
+4. Choose the settings. Without a configuration the preset `default`
    applies. To change a rule, save a `.yamllint.yaml` in your project
-   folder:
+   folder (the file: [[configuration]]; the 23 rules and which are checked:
+   [[rules]]; comments that skip a line or a file: [[directives]]):
 
    ```yaml
    extends: default
@@ -157,24 +170,38 @@ a temporary folder, for `--validate`.
        max: 120
    ```
 
-   `yamllint help configuration` explains the file, `yamllint help rules`
-   lists the 23 rules and which are checked, and `yamllint help directives`
-   shows comments that skip a line or a file.
-5. **Use it in CI or from a program.** In GitHub Actions the default
-   `-f auto` picks the `github` format, which marks the lines in a pull
-   request, as in the steps that
-   [[#ci-steps]]
-   prints (they install the tool package and run `yamllint`).
-   `-f json` gives a report with a `helpCommand` for each problem;
-   see `yamllint help output-formats`. Exit code 0 means no errors, 1 means
-   errors or a failure, 2 means only warnings with `--strict`.
-6. **Check the tool.** The command that
-   [[#version]]
-   prints shows the version. The command from
-   [[#validate]]
-   runs the built-in self-tests; see `yamllint help self-validation`.
+5. Check the installed tool with its built-in self-tests (more in
+   [[self-validation]]), and print its version:
 
-Print any help topic with `yamllint help <topic>`, as in
-[[#topic]].
-Add `--search <words>` to find a topic, and `--json` to get any help answer
+   ```shell
+   dotnet {{tool}} --validate
+   dotnet {{tool}} --version
+   ```
+
+Print any help topic with `dotnet {{tool}} help TOPIC`, find one with
+`dotnet {{tool}} help --search WORDS`, and add --json to get any help answer
 as JSON.
+
+The other topics write commands as `{{tool}} ...`, the global form; with a
+local tool, start them with `dotnet {{tool}}`.
+
+## Install details
+
+Skip `dotnet new tool-manifest` when `.config/dotnet-tools.json` exists, and
+commit that file. A CI job then needs `dotnet tool restore` first. For CI
+without a manifest, or for one machine, install it globally and run it as
+`yamllint`:
+
+```shell
+dotnet tool install --global DemaConsulting.YamlLint.Tool
+```
+
+## In CI or from a program
+
+In GitHub Actions the default `-f auto` picks the `github` format, which marks
+the lines in a pull request (full steps that install the tool package and run
+`yamllint`: [[#ci-steps]]). `-f json` gives a report with a `helpCommand` for
+each problem (more in [[output-formats]]). Exit code 0 means no errors, 1
+means errors or a failure, and 2 means only warnings with --strict.
+
+This help describes {{tool}} {{version}}.
