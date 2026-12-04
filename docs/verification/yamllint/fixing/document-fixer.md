@@ -86,8 +86,8 @@ layout phase that adds a problem that a later pass removes is still applied. Tes
 `DocumentFixer_Fix_WrappingFixThatLeavesItsProblem_IsRefused`, and
 `DocumentFixer_Fix_LayoutFixThatAddsAProblem_IsStillApplied`.
 
-**Problems that their rule explains**: A problem that its rule cannot fix and gives a reason for is listed with the
-refused fixes, with that reason, at its position in the fixed text. Tested by
+**Problems that their rule explains**: A problem that its rule cannot fix and for which it gives a reason is listed
+next to the refused fixes, with that reason, at its position in the fixed text. Tested by
 `DocumentFixer_Fix_UnfixedReason_IsListedWithTheRefusedFixesAtTheFinalPosition`.
 
 **Fallback of a refused fix**: A refused fix with a fallback that keeps the data gets the fallback applied in its place

@@ -101,9 +101,9 @@ sections:
 
           - id: YamlLint-Fixing-ReportsRefusals
             title: >-
-              The Fixing subsystem shall report each refused fix, and each problem that its rule cannot fix and gives
-              a reason for, with the rule, position, and message of its problem and a reason, and keep the problem
-              among the remaining problems.
+              The Fixing subsystem shall report each refused fix, and each problem that its rule cannot fix and for
+              which it gives a reason, with the rule, position, and message of its problem and a reason, and keep the
+              problem among the remaining problems.
             justification: |
               The user has to know which problems were left alone and why.
             children:

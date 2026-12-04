@@ -123,9 +123,9 @@ sections:
 
               - id: YamlLint-YamlFixer-TextExplained
                 title: >-
-                  The YamlFixer shall list each problem that its rule cannot fix and gives a reason for with the
-                  refused fixes, with the rule, the position, the message, and the reason of the rule, and keep it
-                  among the remaining problems.
+                  The YamlFixer shall list, next to the refused fixes, each problem that its rule cannot fix and for
+                  which it gives a reason, with the rule, the position, the message, and the reason of the rule, and
+                  keep it among the remaining problems.
                 justification: |
                   A user who runs the fixer and still sees a problem has to learn why it was left, for example a long
                   line in a literal block scalar.
