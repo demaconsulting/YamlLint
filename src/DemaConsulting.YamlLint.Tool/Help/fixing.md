@@ -57,44 +57,41 @@ examples:
     description: Lint the fixed file. It prints nothing and exits 0.
     content: '{{tool}} messy.yaml'
 ---
-`yamllint --fix` repairs the formatting problems that a lint run reports, in the files
-themselves; without it no file changes. The file from
-[[#messy]]
-has five problems, which
-[[#lint-before]]
-lists. The command from
-[[#dry-run]]
-previews the change as a diff and writes nothing, the command from
-[[#apply]]
-repairs the file, and
-[[#lint-after]]
-prints nothing and exits 0.
+`yamllint --fix` repairs the formatting problems that a lint run reports, in
+the files themselves; without it no file changes. Preview the change first:
 
-**What the tool promises.**
+```shell
+{{tool}} --fix --dry-run messy.yaml
+{{tool}} --fix messy.yaml
+```
+
+The first command prints a diff and writes nothing; the second repairs the
+file, and a lint run then prints nothing and exits 0 (the file with five
+problems: [[#messy]]).
+
+## What the tool promises
 
 - It fixes formatting and never changes a value: the loaded data must be
   identical after every pass under YAML 1.1 (`yes` is a boolean) and YAML 1.2
   (`yes` is text), or the fix is refused (`not fixed`).
 - `truthy`, `octal-values`, `float-values`, and `key-ordering` change how a
-  value is written or the key order, so they run only with `--unsafe-fixes`.
+  value is written or the key order, so they run only with --unsafe-fixes.
   `key-duplicates` is never fixed: every fix deletes data.
 - A file with a syntax error is never changed.
 - Encoding, byte order mark, and line endings are kept, except that the fix
-  of `new-lines` converts them to its type (see [[new-lines]]). A file is
+  of `new-lines` converts them to its type (more in [[new-lines]]). A file is
   written atomically.
-- Disabled rules, directives ([[directives]]), `ignore` patterns, and options
-  are honored.
+- Disabled rules, directives, `ignore` patterns, and options are honored.
 
-**How it works.** The tool lints, applies the fixes that do not overlap,
-checks the data, and lints again, until no fix is left or 10 passes are done.
-Exit codes follow the problems that remain.
+## How it works
 
-**Unsafe fixes.** `--fix --unsafe-fixes` also runs those four rules, each
-within what it declares; review the result. Without it the report says
+The tool lints, applies the fixes that do not overlap, checks the data, and
+lints again, until no fix is left or 10 passes are done. Exit codes follow
+the problems that remain.
+
+--fix --unsafe-fixes also runs those four rules, each within what it
+declares; review the result. Without it the report says
 `N problems can also be fixed with --unsafe-fixes`.
 
-**Dry run.** `--fix --dry-run` prints `would fix` and a unified diff, and
-exits 1 when a file would change. `--dry-run` and `--unsafe-fixes` need `--fix`.
-
-**More.** [[fixing/rules]]: which rules; [[fixing/long-lines]]:
-`line-length`; [[fixing/json]]: JSON fields.
+--fix --dry-run prints `would fix` and a unified diff, and exits 1 when a
+file would change. --dry-run and --unsafe-fixes need --fix.

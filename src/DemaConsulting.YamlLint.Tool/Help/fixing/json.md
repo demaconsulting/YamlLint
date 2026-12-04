@@ -23,17 +23,18 @@ examples:
     exit: 1
     expect: '"dryRun": true'
 ---
-With `-f json` every problem has two booleans: `fixable` says whether a plain
-`--fix` has a fix for it, and `unsafeFixable` says whether only `--fix
---unsafe-fixes` has one (never both `true`). In a lint run they tell an agent
-which problems the tool can repair, and how. The `summary` has the number of
-problems that are `unsafeFixable`.
+With -f json every problem has two booleans: `fixable` says whether a plain
+--fix has a fix for it, and `unsafeFixable` says whether only
+--fix --unsafe-fixes has one (never both `true`). In a lint run they tell an
+agent which problems the tool can repair, and how. The `summary` has the
+number of problems that are `unsafeFixable`.
 
-A fix run (`--fix`, with or without `--dry-run`) adds an object `fix` after
-`summary`, as the command from
-[[#dry-run-json]]
-shows for the file from
-[[#file]]:
+A fix run (--fix, with or without --dry-run) adds an object `fix` after
+`summary` (full file: [[#file]]; a dry run of it: [[#dry-run-json]]):
+
+```shell
+{{tool}} --fix -f json colon.yaml
+```
 
 ```json
 "fix": {
@@ -47,17 +48,15 @@ shows for the file from
 }
 ```
 
-| Field | Meaning |
-| --- | --- |
-| `dryRun` | `true` for `--dry-run`, which writes nothing. |
-| `filesChanged`, `applied` | The number of files that changed and of fixes applied. |
-| `files[]` | The files that changed or had a refused fix. |
-| `files[].changed`, `written` | The text changed; the file was written (`false` for a dry run). |
-| `files[].applied`, `passes` | The fixes applied, and the passes that changed the text. |
-| `files[].reachedPassLimit` | `true` when 10 passes were not enough; run the fix again. |
-| `files[].refused[]` | Fixes left out, each with `rule`, `line`, `column`, `message`, and `reason`. |
-| `files[].diff` | Only for a dry run: the unified diff of the change, as text. |
+- dryRun: `true` for --dry-run, which writes nothing.
+- filesChanged, applied: The number of files that changed and of fixes applied.
+- files[]: The files that changed or had a refused fix.
+- files[].changed, written: The text changed; the file was written (`false` for a dry run).
+- files[].applied, passes: The fixes applied, and the passes that changed the text.
+- files[].reachedPassLimit: `true` when 10 passes were not enough; run the fix again.
+- files[].refused[]: Fixes left out, each with `rule`, `line`, `column`, `message`, and `reason`.
+- files[].diff: Only for a dry run: the unified diff of the change, as text.
 
 The `problems` of a fix run are the ones that remain after the fix, and
-`summary.exitCode` is the exit code that [[fixing]] describes. See
-[[output-formats]] for the other fields.
+`summary.exitCode` is the exit code of the run (more in [[fixing]]; the other
+fields: [[output-formats]]).

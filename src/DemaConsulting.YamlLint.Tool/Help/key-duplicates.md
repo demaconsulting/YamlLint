@@ -85,41 +85,14 @@ examples:
 ---
 Rule `key-duplicates` reports a key that a mapping has more than once, in a
 block mapping or in a flow mapping (`{a: 1, a: 2}`). Most loaders keep only
-the last value, so the earlier value is lost without a warning. It is an
-error in the `default` and `relaxed` presets.
+the last value, so the earlier value is lost without a warning. It is an error
+in the `default` and `relaxed` presets.
 
-Keys are compared by their value, not by how they are written: `a`, `"a"`,
-`'a'`, and an explicit key (`? a`) are the same key, and so are `1` and
-`"1"`, but `1` and `01` are different keys. A key
-that has an anchor or a tag, an alias, or a collection is not compared. The
-key-value pairs inside a flow sequence (`[a: 1, a: 2]`) are not a mapping and
-are not checked. The merge key `<<` may be repeated unless the option below
-is on.
+## Reported as
 
-**Reported as** `duplication of key "name" in mapping` at the first character
-of the key that repeats. Columns count characters (Unicode code points).
-
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `forbid-duplicated-merge-keys` | `false` | Also report a merge key `<<` that a mapping has more than once. |
-
-**Valid values.** `forbid-duplicated-merge-keys` is `true` or `false`,
-unquoted; a quoted word, a number, or a list is an error (`option
-"forbid-duplicated-merge-keys" must be true or false`). Option names are
-case-sensitive, and an unknown name is an error. A configuration with a bad
-option is rejected with its position, and nothing is linted.
-
-**Fixable:** no. `yamllint --fix` never changes a repeated key, with or without
-`--unsafe-fixes`: every way to resolve it (delete one entry, merge the values,
-rename a key) changes the data, and only the author knows which value is meant.
-A fix that deleted the earlier entry would lose its value without a word. The
-problem stays reported until you resolve it by hand. See [[fixing]].
-
-A file with a syntax error is checked up to the error. The rule does not see
-text that the YAML scanner could not read; fix the syntax problem first (see
-[[syntax]]).
-
-**Failing YAML** (from `bad`; the problem is at line 4, column 1):
+`duplication of key "name" in mapping` at the first character of the key that
+repeats. Columns count characters (Unicode code points). This file has a
+problem at line 4, column 1 (full file: [[#bad]]):
 
 ```yaml
 ---
@@ -128,22 +101,54 @@ port: 80
 name: other
 ```
 
-**Corrected YAML.** Give each key its own name, or remove the entry that
-loaders ignore (from `good`):
+## How to fix
 
-```yaml
----
-name: demo
-port: 80
-title: other
-```
+Fixable: no. `yamllint --fix` never changes a repeated key, with or without
+--unsafe-fixes: every way to resolve it (delete one entry, merge the values,
+rename a key) changes the data, and only the author knows which value is
+meant. A fix that deleted the earlier entry would lose its value without a
+word. The problem stays reported until you resolve it by hand
+(more in [[fixing]]).
 
-**How to fix.** `yamllint --fix` does not fix this rule; resolve it by hand:
+By hand:
 
 1. Decide which value is meant, and delete the other entry, or rename it.
+   Give each key its own name, or remove the entry that loaders ignore
+   (full file: [[#good]]).
+
+   ```yaml
+   ---
+   name: demo
+   port: 80
+   title: other
+   ```
+
 2. For repeated merge keys, merge a list of anchors in one entry
    (`<<: [*base, *other]`).
 3. To skip one finding, write `# yamllint disable-line rule:key-duplicates`
    above the line that is reported.
 
-See [[rules]], [[configuration]], and [[key-ordering]].
+## Options
+
+- forbid-duplicated-merge-keys: also report a merge key `<<` that a mapping
+  has more than once. Default `false`.
+
+`forbid-duplicated-merge-keys` is `true` or `false`, unquoted; a quoted word,
+a number, or a list is an error
+(`option "forbid-duplicated-merge-keys" must be true or false`). Option names
+are case-sensitive, and an unknown name is an error. A configuration with a
+bad option is rejected with its position, and nothing is linted.
+
+## Details
+
+Keys are compared by their value, not by how they are written: `a`, `"a"`,
+`'a'`, and an explicit key (`? a`) are the same key, and so are `1` and
+`"1"`, but `1` and `01` are different keys. A key that has an anchor or a
+tag, an alias, or a collection is not compared. The key-value pairs inside a
+flow sequence (`[a: 1, a: 2]`) are not a mapping and are not checked. The
+merge key `<<` may be repeated unless the option
+`forbid-duplicated-merge-keys` is on.
+
+A file with a syntax error is checked up to the error. The rule does not see
+text that the YAML scanner could not read, so fix the syntax problem first
+(more in [[syntax]]).

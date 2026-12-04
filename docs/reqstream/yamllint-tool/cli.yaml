@@ -185,6 +185,7 @@ sections:
               - YamlLintTool-HelpCommand-ValidCards
               - YamlLintTool-HelpCommand-PurposeTags
               - YamlLintTool-HelpCommand-LineWidth
+              - YamlLintTool-HelpCommand-TerminalWidth
               - YamlLintTool-HelpCommand-RuleTopics
               - YamlLintTool-HelpCommand-InstallInstructions
               - YamlLintTool-HelpCommand-GettingStartedInstall

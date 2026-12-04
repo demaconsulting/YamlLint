@@ -8,6 +8,9 @@ tags:
 order: 8
 see-also:
   - command-line
+  - configuration
+  - output-formats
+  - fixing
 examples:
   - name: run
     kind: command
@@ -39,39 +42,45 @@ examples:
     exit: 1
     expect: 'Unsupported results file format'
 ---
-`--validate` runs a short set of tests of the tool itself in a temporary
+--validate runs a short set of tests of the tool itself in a temporary
 folder, so a regulated project can show that the installed version works on
-its build machine.
+its build machine. The exit code is 0 only when every test passes.
 
-**Report.** The output is Markdown. It starts with a heading and a table of
-the tool version, machine name, operating system, .NET runtime, and time
-stamp. Each test prints one line marked `Passed`, or `Failed` with a
-reason, and the report ends with `Total Tests`, `Passed`, and `Failed`
-lines. The exit code is 0 only when every test passes. `--depth` sets the
-level of the first heading, as [[#depth]] shows.
+```shell
+{{tool}} --validate
+{{tool}} --validate --results validation.trx
+```
 
-**Results files.** `--results <file>` also writes the outcome; the
-extension chooses the format. `.trx` writes a Visual Studio TRX file and
-`.xml` writes JUnit XML, both readable by CI test-report tasks. Any other
-extension is an error after the tests ran ([[#bad-extension]]). A missing
-folder of the file is created.
+## Report
 
-**Evidence.** The tests have stable names, so a requirements file can list
-them as the tests that prove the tool works in its environment:
+The output is Markdown. It starts with a heading and a table of the tool
+version, machine name, operating system, .NET runtime, and time stamp. Each
+test prints one line marked `Passed`, or `Failed` with a reason, and the
+report ends with `Total Tests`, `Passed`, and `Failed` lines. --depth sets the
+level of the first heading (example: [[#depth]]).
 
-| Test | What it proves |
-| --- | --- |
-| `YamlLintTool_VersionDisplay` | `--version` prints a version. |
-| `YamlLintTool_HelpDisplay` | `--help` prints the usage text. |
-| `YamlLintTool_LintDetectsProblems` | A file with trailing spaces and a long line gives both problems, exit 1. |
-| `YamlLintTool_LintAcceptsCleanFile` | A clean file gives no output, exit 0. |
-| `YamlLintTool_LintHonorsConfiguration` | A configuration makes one rule a warning and disables another. |
-| `YamlLintTool_FixRepairsProblems` | `--fix` repairs a file with two problems, and it then lints clean. |
+## Results files
+
+--results FILE also writes the outcome; the extension chooses the format.
+`.trx` writes a Visual Studio TRX file and `.xml` writes JUnit XML, both
+readable by CI test-report tasks. Any other extension is an error after the
+tests ran (example: [[#bad-extension]]). A missing folder of the file is
+created.
+
+## Evidence
+
+The tests have stable names, so a requirements file can list them as the
+tests that prove the tool works in its environment:
+
+- YamlLintTool_VersionDisplay: --version prints a version.
+- YamlLintTool_HelpDisplay: --help prints the usage text.
+- YamlLintTool_LintDetectsProblems: A file with trailing spaces and a long line gives both problems, exit 1.
+- YamlLintTool_LintAcceptsCleanFile: A clean file gives no output, exit 0.
+- YamlLintTool_LintHonorsConfiguration: A configuration makes one rule a warning and disables another.
+- YamlLintTool_FixRepairsProblems: --fix repairs a file with two problems, and it then lints clean.
 
 The four lint and fix tests use the built-in `default` preset or their own
-configuration file, so the folder where you run `--validate` never changes
-the result. The `LintHonorsConfiguration` test runs with `--strict` and
-expects exit code 2. The fix test works on its own copy of the file in the
-temporary folder.
-See `yamllint help configuration`, `yamllint help output-formats`, and
-`yamllint help fixing`.
+configuration file, so the folder where you run --validate never changes the
+result. The `LintHonorsConfiguration` test runs with --strict and expects
+exit code 2. The fix test works on its own copy of the file in the temporary
+folder.

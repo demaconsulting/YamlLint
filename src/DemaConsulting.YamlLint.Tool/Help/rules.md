@@ -51,80 +51,78 @@ examples:
 ---
 YamlLint uses the rules of the Python tool `yamllint`. A rule is a check with
 a name; the report names the rule of each problem in parentheses, and
-`yamllint help <rule>` explains it. Each rule has a level, `error` or
-`warning`, and some rules have options. The presets `default` and `relaxed`
-set them; see [[configuration]].
+`yamllint help RULE` explains it. All 23 rules report problems, and each has
+a card:
 
-**Checked now.** All 23 rules report problems, and each has a card:
-
-- `anchors`, `braces`, `brackets`, `colons`, `commas`, `comments`,
-  `comments-indentation`, `document-end`, `document-start`, `empty-lines`,
-  `empty-values`, `float-values`, `hyphens`, `indentation`, `key-duplicates`,
-  `key-ordering`, `line-length`, `new-line-at-end-of-file`, `new-lines`,
-  `octal-values`, `quoted-strings`, `trailing-spaces`, and `truthy`.
-- `syntax` is not one of the 23 rules. It reports YAML that cannot be
-  parsed, and it is always on; see [[syntax]].
-
-**Levels in the presets.** `extends: default` enables the rules of the table
-at the level in the column `default`, and `extends: relaxed` at the level in
-the column `relaxed`; `disabled` means that the preset leaves the rule off.
-
-| Rule | Level in `default` | Level in `relaxed` | Checked now | Fixable |
-| --- | --- | --- | --- | --- |
-| `anchors` | error | error | yes: [[anchors]] | partial |
-| `braces` | error | warning | yes: [[braces]] | partial |
-| `brackets` | error | warning | yes: [[brackets]] | partial |
-| `colons` | error | warning | yes: [[colons]] | yes |
-| `commas` | error | warning | yes: [[commas]] | yes |
-| `comments` | warning | disabled | yes: [[comments]] | yes |
-| `comments-indentation` | warning | disabled | yes: [[comments-indentation]] | yes |
-| `document-end` | disabled | disabled | yes: [[document-end]] | partial |
-| `document-start` | warning | disabled | yes: [[document-start]] | partial |
-| `empty-lines` | error | warning | yes: [[empty-lines]] | yes |
-| `empty-values` | disabled | disabled | yes: [[empty-values]] | partial |
-| `float-values` | disabled | disabled | yes: [[float-values]] | unsafe |
-| `hyphens` | error | warning | yes: [[hyphens]] | yes |
-| `indentation` | error | warning | yes: [[indentation]] | partial |
-| `key-duplicates` | error | error | yes: [[key-duplicates]] | no |
-| `key-ordering` | disabled | disabled | yes: [[key-ordering]] | unsafe |
-| `line-length` | error | warning | yes: [[line-length]] | partial |
-| `new-line-at-end-of-file` | error | error | yes: [[new-line-at-end-of-file]] | yes |
-| `new-lines` | error | error | yes: [[new-lines]] | yes |
-| `octal-values` | disabled | disabled | yes: [[octal-values]] | unsafe |
-| `quoted-strings` | disabled | disabled | yes: [[quoted-strings]] | partial |
-| `trailing-spaces` | error | error | yes: [[trailing-spaces]] | partial |
-| `truthy` | warning | disabled | yes: [[truthy]] | unsafe |
-
-**Fixable.** `yamllint --fix` repairs the formatting problems of a rule when
-the column says `yes`, and most of them when it says `partial`; each rule card
-says what is left. The rule `indentation` says `partial`: it re-indents the
-lines it can move safely and leaves the rest reported. `unsafe` means that the
-fix changes how a value is written or the order of keys, so it runs only with
-`--fix --unsafe-fixes`. `no` means that you resolve the problem by hand: a
-repeated key (`key-duplicates`) is never fixed, because every fix deletes data.
-`--fix` never changes a value. See [[fixing]].
-
-**How to change a rule.**
-
-1. Put a file `.yamllint.yaml` in the folder where you run the tool, or in a
-   parent folder. For one run, use `-c <file>`, or `-d` with YAML text.
-2. Turn a rule off with `rule-name: disable` under `rules:`. Turn it on with
-   `enable`. Make it a warning, or set options, with a mapping:
-
-```yaml
-extends: default
-rules:
-  line-length:
-    max: 120
-    level: warning
-  trailing-spaces: disable
+```shell
+{{tool}} help line-length
+{{tool}} help --tag rule
 ```
 
-3. To skip a rule for one line, a range, or one file, write a comment such as
-   `# yamllint disable-line rule:line-length` in the file. See [[directives]].
+Each rule has a level, `error` or `warning`, and some rules have options. The
+presets `default` and `relaxed` set them (more in [[configuration]]).
+`syntax` is not one of the 23 rules. It reports YAML that cannot be parsed,
+and it is always on (more in [[syntax]]).
 
-Use [[#check-on]]
-and [[#check-off]]
-to see the effect of turning a rule off.
+## Levels and fixes
+
+Each rule, with its level under `extends: default` and under
+`extends: relaxed` (`disabled` means that the preset leaves the rule off),
+and whether --fix fixes it:
+
+- anchors: default error, relaxed error, fixable partial.
+- braces: default error, relaxed warning, fixable partial.
+- brackets: default error, relaxed warning, fixable partial.
+- colons: default error, relaxed warning, fixable yes.
+- commas: default error, relaxed warning, fixable yes.
+- comments: default warning, relaxed disabled, fixable yes.
+- comments-indentation: default warning, relaxed disabled, fixable yes.
+- document-end: default disabled, relaxed disabled, fixable partial.
+- document-start: default warning, relaxed disabled, fixable partial.
+- empty-lines: default error, relaxed warning, fixable yes.
+- empty-values: default disabled, relaxed disabled, fixable partial.
+- float-values: default disabled, relaxed disabled, fixable unsafe.
+- hyphens: default error, relaxed warning, fixable yes.
+- indentation: default error, relaxed warning, fixable partial.
+- key-duplicates: default error, relaxed error, fixable no.
+- key-ordering: default disabled, relaxed disabled, fixable unsafe.
+- line-length: default error, relaxed warning, fixable partial.
+- new-line-at-end-of-file: default error, relaxed error, fixable yes.
+- new-lines: default error, relaxed error, fixable yes.
+- octal-values: default disabled, relaxed disabled, fixable unsafe.
+- quoted-strings: default disabled, relaxed disabled, fixable partial.
+- trailing-spaces: default error, relaxed error, fixable partial.
+- truthy: default warning, relaxed disabled, fixable unsafe.
+
+`yamllint --fix` repairs the formatting problems of a rule when it says
+`yes`, and most of them when it says `partial`; each rule card says what is
+left. The rule `indentation` says `partial`: it re-indents the lines it can
+move safely and leaves the rest reported. `unsafe` means that the fix changes
+how a value is written or the order of keys, so it runs only with
+--fix --unsafe-fixes. `no` means that you resolve the problem by hand: a
+repeated key (`key-duplicates`) is never fixed, because every fix deletes
+data. --fix never changes a value (more in [[fixing]]).
+
+## How to change a rule
+
+1. Put a file `.yamllint.yaml` in the folder where you run the tool, or in a
+   parent folder. For one run, use -c FILE, or -d with YAML text.
+2. Turn a rule off with `RULE: disable` under `rules:`. Turn it on with
+   `enable`. Make it a warning, or set options, with a mapping:
+
+   ```yaml
+   extends: default
+   rules:
+     line-length:
+       max: 120
+       level: warning
+     trailing-spaces: disable
+   ```
+
+3. To skip a rule for one line, a range, or one file, write a comment such as
+   `# yamllint disable-line rule:line-length` in the file (more in
+   [[directives]]).
+
 An unknown rule name in the configuration is an error with a suggestion.
-Change one thing at a time: run the tool again after each change.
+Change one thing at a time: run the tool again after each change (the effect
+of turning a rule off: [[#check-on]], [[#check-off]]).

@@ -82,44 +82,21 @@ examples:
 ---
 Rule `empty-values` forbids nodes that have no content, which YAML loads as
 `null`: a key with nothing after the colon, a flow mapping entry with nothing
-after the colon, and a hyphen with nothing after it. A key that is followed by
-an indented block has content and passes, and so does an explicit `null` or
-`~`. A value that has only an anchor or a tag (`key: !!null`) is not empty.
-The rule is off in the `default` and `relaxed` presets; turn it on with
-`empty-values: enable`.
+after the colon, and a hyphen with nothing after it. The rule is off in the
+`default` and `relaxed` presets; turn it on with `empty-values: enable` (full
+file: [[#config-on]]).
 
-A common cause is a mistake in indentation: the key
-`some-mapping:` followed by an entry that is not indented is an empty
-value, and the entry belongs to the parent mapping.
+A common cause is a mistake in indentation: the key `some-mapping:` followed
+by an entry that is not indented is an empty value, and the entry belongs to
+the parent mapping.
 
-**Reported as** `empty value in block mapping`, `empty value in flow mapping`,
-or `empty value in block sequence`, on the line of the colon or hyphen, at the
-column just after it. Columns count characters (Unicode code points).
+## Reported as
 
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `forbid-in-block-mappings` | `true` | Reports `key:` with no value in a block mapping. |
-| `forbid-in-flow-mappings` | `true` | Reports `{key:}` and `{key: , other: 1}` in a flow mapping. |
-| `forbid-in-block-sequences` | `true` | Reports a hyphen with no content in a block sequence. |
-
-**Valid values.** All options are `true` or `false`, unquoted; a quoted word,
-a number, or a list is an error (`option "forbid-in-block-mappings" must be
-true or false`). Option names are case-sensitive, and an unknown name is an
-error. A configuration with a bad option is rejected with its position, and
-nothing is linted.
-
-**Fixable:** partial. `yamllint --fix` writes a space and the word `null` right
-after the colon or hyphen, which keeps the value and the rest of the line,
-including a comment. The empty value of `{key:}` is not fixed, because the
-colon is read as a part of the key; write a space before the closing brace
-first. See [[fixing]].
-
-A file with a syntax error is checked up to the error. The rule does not see
-text that the YAML scanner could not read; fix the syntax problem first (see
-[[syntax]]).
-
-**Failing YAML** (from `bad`; the problems are at line 2, column 6, at line 4,
-column 4, and at line 6, column 17):
+`empty value in block mapping`, `empty value in flow mapping`, or
+`empty value in block sequence`, on the line of the colon or hyphen, at the
+column just after it. Columns count characters (Unicode code points). This
+file has problems at line 2, column 6, at line 4, column 4, and at line 6,
+column 17 (full file: [[#bad]]):
 
 ```yaml
 ---
@@ -130,25 +107,55 @@ items:
 point: {x: 1, y:}
 ```
 
-**Corrected YAML.** Write `null` where a value is meant to be empty (from
-`good`):
+## How to fix
 
-```yaml
----
-name: null
-items:
-  - null
-  - a
-point: {x: 1, y: null}
-```
+Fixable: partial. `yamllint --fix` writes a space and the word `null` right
+after the colon or hyphen, which keeps the value and the rest of the line,
+including a comment. The empty value of `{key:}` is not fixed, because the
+colon is read as a part of the key; write a space before the closing brace
+first (more in [[fixing]]).
 
-**How to fix.** Run `yamllint --fix` for what the Fixable line above covers. To fix it by hand:
+By hand:
 
-1. If the value is meant to be empty, write `null` (or `~`).
+1. If the value is meant to be empty, write `null`, or `~` (full file:
+   [[#good]]):
+
+   ```yaml
+   ---
+   name: null
+   items:
+     - null
+     - a
+   point: {x: 1, y: null}
+   ```
+
 2. If the value is on the next lines, indent it more than the key.
 3. To allow empty values in some places, set the matching option to `false`
-   (the configuration of `config-flow`). To skip the check for one line, put
+   (full file: [[#config-flow]]). To skip the check for one line, put
    `# yamllint disable-line rule:empty-values` on the line above it, or at its
-   end. To skip the rule everywhere use `empty-values: disable`.
+   end. To skip the rule everywhere, use `empty-values: disable`.
 
-See [[rules]], [[configuration]], and [[directives]].
+## Options
+
+- forbid-in-block-mappings: reports `key:` with no value in a block mapping.
+  Default `true`.
+- forbid-in-flow-mappings: reports `{key:}` and `{key: , other: 1}` in a flow
+  mapping. Default `true`.
+- forbid-in-block-sequences: reports a hyphen with no content in a block
+  sequence. Default `true`.
+
+All options are `true` or `false`, unquoted; a quoted word, a number, or a
+list is an error (`option "forbid-in-block-mappings" must be true or false`).
+Option names are case-sensitive, and an unknown name is an error. A
+configuration with a bad option is rejected with its position, and nothing is
+linted.
+
+## Details
+
+A key that is followed by an indented block has content and passes, and so
+does an explicit `null` or `~`. A value that has only an anchor or a tag
+(`key: !!null`) is not empty.
+
+A file with a syntax error is checked up to the error. The rule does not see
+text that the YAML scanner could not read, so fix the syntax problem first
+(more in [[syntax]]).

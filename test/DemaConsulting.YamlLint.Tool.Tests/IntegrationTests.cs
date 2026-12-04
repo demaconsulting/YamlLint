@@ -467,7 +467,7 @@ public class IntegrationTests
 
         // Assert: the card has the line that states the fixability
         Assert.Equal(0, exitCode);
-        Assert.Contains($"**Fixable:** {fixable}.", output);
+        Assert.Contains($"Fixable: {fixable}.", output);
     }
 
     /// <summary>

@@ -59,37 +59,43 @@ Rule `new-line-at-end-of-file` reports a file that is not empty and does not
 end with a line feed. Both `\n` and `\r\n` count as a line break. The rule is
 an error in the `default` and `relaxed` presets.
 
-**Reported as** `no new line character at the end of file` at the last line,
-one column after its last character: `name: demo` on the second line, after the
-line `---`, is `2:11`.
+Several blank lines at the end of a file are the rule `empty-lines`, not this
+one.
 
-**Fixable:** yes. `yamllint --fix` adds the final line break. See [[fixing]].
+## Reported as
 
-**Options.** None. A configuration that gives this rule an option is an error.
-
-**Failing YAML.** The text below is a file whose last line has no line break
-after it. The runner of the help examples cannot save such a file, so the
-tests supply `no-final-newline.yaml`; to try it, save the text without
-pressing Enter at the end.
+`no new line character at the end of file` at the last line, one column after
+its last character: `name: demo` on the second line, after the line `---`, is
+`2:11`. The text below is a file whose last line has no line break after it
+(full file: [[#bad]]):
 
 ```yaml
 ---
 name: demo
 ```
 
-**Corrected YAML.** The same text followed by one line feed, so that the file
-ends in a line break (from `good`, whose saved file always ends that way).
+The runner of the help examples cannot save such a file, so the tests supply
+`no-final-newline.yaml`; to try it, save the text without pressing Enter at
+the end.
 
-**How to fix.**
+## How to fix
 
-1. Run `yamllint --fix`, or add one line break at the end of the file. In most
-   editors, enable
-   "insert final newline". In a script, write the text with a final `\n`.
+Fixable: yes. `yamllint --fix` adds the final line break (more in
+[[fixing]]).
+
+By hand:
+
+1. Add one line break at the end of the file, so that the same text is
+   followed by one line feed (full file: [[#good]], whose saved file always
+   ends that way). In most editors, enable "insert final newline". In a
+   script, write the text with a final `\n`.
 2. In a repository, a `.editorconfig` line `insert_final_newline = true`
    keeps editors consistent.
 3. To switch the rule off for the project, set
    `new-line-at-end-of-file: disable` under `rules:` in `.yamllint.yaml`.
 
-To skip one file, put `# yamllint disable-file` on its first line. Several
-blank lines at the end of a file are the rule `empty-lines`, not this one.
-See [[rules]], [[configuration]], and [[new-lines]].
+To skip one file, put `# yamllint disable-file` on its first line.
+
+## Options
+
+None. A configuration that gives this rule an option is an error.

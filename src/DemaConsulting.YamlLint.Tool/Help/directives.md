@@ -73,53 +73,55 @@ examples:
     content: '{{tool}} whole-file.yaml'
 ---
 A directive is a YAML comment that starts with `#`, a space, and `yamllint`.
-Use it to accept one known exception without changing the configuration.
+Use it to accept one known exception without changing the configuration:
 
-| Directive | Effect |
-| --- | --- |
-| `# yamllint disable` | Switch rules off from this line on, until an enable. |
-| `# yamllint enable` | Switch rules on again from this line on. |
-| `# yamllint disable-line` | At the end of a line: that line. On its own line: the next line. |
-| `# yamllint disable-file` | Skip the whole file; it must be the first line. |
+```yaml
+# yamllint disable-line rule:line-length
+description: LONG LINE
+```
 
-Add `rule:<id>` words to name rules: `# yamllint disable rule:line-length
-rule:trailing-spaces`. Without any rule, `disable` covers all rules, and
-`enable` without a rule switches every rule on again. `enable rule:<id>`
-switches back on only that rule.
+- `# yamllint disable`: Switch rules off from this line on, until an enable.
+- `# yamllint enable`: Switch rules on again from this line on.
+- `# yamllint disable-line`: At the end of a line, that line. On its own line, the next line.
+- `# yamllint disable-file`: Skip the whole file; it must be the first line.
 
-**Examples.**
+Add `rule:ID` words to name rules:
+`# yamllint disable rule:line-length rule:trailing-spaces`. Without any rule,
+`disable` covers all rules, and `enable` without a rule switches every rule
+on again. `enable rule:ID` switches back on only that rule.
+
+A range (full file: [[#ranged]]), and a comment on its own line that covers
+only the next line (full file: [[#single]]):
 
 ```yaml
 # yamllint disable rule:line-length
-description: <a long line>
+description: LONG LINE
 # yamllint enable rule:line-length
 ```
 
 ```yaml
 # yamllint disable-line rule:line-length
-description: <a long line>
-other: <a long line, still reported>
+description: LONG LINE
+other: LONG LINE, STILL REPORTED
 ```
 
-**Rules of the road.**
+Prefer fixing the file. Use a directive for a line that must stay as it is,
+and add a comment saying why.
+
+## Details
 
 - A directive works only in a real comment. Text that looks like one inside a
-  quoted string or a block scalar (`|` or `>`) is ignored. To cover lines of a
-  block scalar, put `disable` and `enable` comments around the whole key.
-- `disable` covers its own line and the lines after it. `enable` takes effect on
-  its own line, so that line and the lines after it are checked again.
+  quoted string or a block scalar (`|` or `>`) is ignored. To cover lines of
+  a block scalar, put `disable` and `enable` comments around the whole key.
+- `disable` covers its own line and the lines after it. `enable` takes effect
+  on its own line, so that line and the lines after it are checked again.
 - The spelling is exact: one space after `#`, one space between the words
-  and `rule:` items. `#yamllint`, `#  yamllint disable` and
+  and `rule:` items. `#yamllint`, `#  yamllint disable`, and
   `# yamllint-disable` are plain comments, as in the Python tool.
 - A rule id that does not exist is ignored without a message. Check the
-  spelling against [[rules]].
+  spelling (the rule names: [[rules]]).
 - The `syntax` problem is not hidden by `disable`, `disable-line`, or
   `enable`; only `disable-file` skips it. A broken file can also lose
   directives after the point where the parser fails.
-- Prefer fixing the file. Use a directive for a line that must stay as it is,
-  and add a comment saying why.
-- `yamllint --fix` honors directives: a rule that a directive switches off for
-  a line or a range is not fixed there. See [[fixing]].
-
-See [[configuration]] for the rule settings that apply to a whole project,
-and [[syntax]] for the syntax problem.
+- `yamllint --fix` honors directives: a rule that a directive switches off
+  for a line or a range is not fixed there (more in [[fixing]]).

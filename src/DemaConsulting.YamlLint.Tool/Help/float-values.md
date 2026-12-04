@@ -85,52 +85,26 @@ examples:
     expect: 'forbidden infinite value "-.inf"'
 ---
 Rule `float-values` limits the forms of floating-point numbers. YAML allows a
-decimal that starts with the point (`.5`), a number with an exponent (`10e-6`),
-a value that is not a number (`.nan`), and the infinite values (`.inf`,
-`-.inf`). All four options are `false` by default, so the rule reports nothing
-until you switch a check on. The rule is off in the `default` and `relaxed`
-presets; turn it on with `float-values: enable` or with its options.
+decimal that starts with the point (`.5`), a number with an exponent
+(`10e-6`), a value that is not a number (`.nan`), and the infinite values
+(`.inf`, `-.inf`). All four options are `false` by default, so the rule
+reports nothing until you switch a check on. The rule is off in the `default`
+and `relaxed` presets; turn it on with `float-values: enable` or with its
+options.
 
-Only plain scalars are checked. A quoted scalar (`'.5'`) is text, and a scalar
-after a tag (`!!str .5`) has an explicit type.
+## Reported as
 
-**Reported as** one of the messages below, at the first character of the
-number. For one number the messages come in this order. Columns count
-characters (Unicode code points).
+One of these messages, each with the number as written, at the first
+character of the number:
 
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `require-numeral-before-decimal` | `false` | Requires a digit before the point (`0.5`, not `.5`). |
-| `forbid-scientific-notation` | `false` | Forbids an exponent (`10e-6`). |
-| `forbid-nan` | `false` | Forbids `.nan`, `.NaN`, and `.NAN`. |
-| `forbid-inf` | `false` | Forbids `.inf`, `.Inf`, and `.INF`, with an optional sign. |
+- `forbidden decimal missing 0 prefix ".5"`
+- `forbidden scientific notation "10e-6"`
+- `forbidden not a number value ".NaN"`
+- `forbidden infinite value ".inf"`
 
-The messages are `forbidden decimal missing 0 prefix ".5"`, `forbidden
-scientific notation "10e-6"`, `forbidden not a number value ".NaN"`, and
-`forbidden infinite value ".inf"`, each with the number as written.
-
-**Valid values.** All options are `true` or `false`, unquoted; a quoted word,
-a number, or a list is an error (`option "forbid-nan" must be true or false`).
-Option names are case-sensitive, and an unknown name is an error. A
-configuration with a bad option is rejected with its position, and nothing is
-linted.
-
-**Fixable:** unsafe. `yamllint --fix` leaves it, because the rewrite changes how
-the number is written, and `--fix` never changes a value. Only
-`yamllint --fix --unsafe-fixes` writes a decimal that starts with the point
-with a zero (`.5` becomes `0.5`), and a number with an exponent as a decimal
-with the same value (`1.0e-3` becomes `0.001`). A forbidden `.nan` or `.inf`
-has no other spelling, so it is not fixed. A YAML 1.1 loader reads a number
-such as `1e3` or `-.5` as text, and writing it out would turn it into a
-number, so it is not fixed either; quote it or write it by hand. Review the
-result. See [[fixing]].
-
-A file with a syntax error is checked up to the error. The rule does not see
-text that the YAML scanner could not read; fix the syntax problem first (see
-[[syntax]]).
-
-**Failing YAML** (from `bad`; the problems are at line 2, column 8 and at
-line 3, column 7):
+For one number the messages come in this order. Columns count characters
+(Unicode code points). This file has problems at line 2, column 8 and at
+line 3, column 7 (full file: [[#bad]]; configuration: [[#config-on]]):
 
 ```yaml
 ---
@@ -138,22 +112,54 @@ angle: .5
 step: 10e-6
 ```
 
-**Corrected YAML.** Write the numbers in the allowed forms (from `good`):
+## How to fix
 
-```yaml
----
-angle: 0.5
-step: 0.00001
-```
+Fixable: unsafe. `yamllint --fix` leaves it, because the rewrite changes how
+the number is written, and --fix never changes a value. Only
+`yamllint --fix --unsafe-fixes` writes a decimal that starts with the point
+with a zero (`.5` becomes `0.5`), and a number with an exponent as a decimal
+with the same value (`1.0e-3` becomes `0.001`). A forbidden `.nan` or `.inf`
+has no other spelling, so it is not fixed. A YAML 1.1 loader reads a number
+such as `1e3` or `-.5` as text, and writing it out would turn it into a
+number, so it is not fixed either; quote it or write it by hand. Review the
+result (more in [[fixing]]).
 
-**How to fix.** Run `yamllint --fix --unsafe-fixes` for what the Fixable line covers (review it). By hand:
+By hand:
 
 1. Put a `0` before the point, and write numbers with an exponent as plain
-   decimals.
+   decimals (full file: [[#good]]):
+
+   ```yaml
+   ---
+   angle: 0.5
+   step: 0.00001
+   ```
+
 2. A value that is not a number or is infinite must be replaced by your own
    convention, such as a missing key or a large number.
-3. To skip the check for one line, put `# yamllint disable-line
-   rule:float-values` on the line above it, or at its end. To skip the rule
-   everywhere use `float-values: disable`.
+3. To skip the check for one line, put
+   `# yamllint disable-line rule:float-values` on the line above it, or at its
+   end. To skip the rule everywhere, use `float-values: disable`.
 
-See [[rules]], [[configuration]], and [[directives]].
+## Options
+
+- require-numeral-before-decimal: requires a digit before the point (`0.5`,
+  not `.5`). Default `false`.
+- forbid-scientific-notation: forbids an exponent (`10e-6`). Default `false`.
+- forbid-nan: forbids `.nan`, `.NaN`, and `.NAN`. Default `false`.
+- forbid-inf: forbids `.inf`, `.Inf`, and `.INF`, with an optional sign.
+  Default `false`.
+
+All options are `true` or `false`, unquoted; a quoted word, a number, or a
+list is an error (`option "forbid-nan" must be true or false`). Option names
+are case-sensitive, and an unknown name is an error. A configuration with a
+bad option is rejected with its position, and nothing is linted.
+
+## Details
+
+Only plain scalars are checked. A quoted scalar (`'.5'`) is text, and a
+scalar after a tag (`!!str .5`) has an explicit type.
+
+A file with a syntax error is checked up to the error. The rule does not see
+text that the YAML scanner could not read, so fix the syntax problem first
+(more in [[syntax]]).

@@ -74,68 +74,73 @@ examples:
 ---
 Rule `commas` counts the characters between an entry of a flow collection (a
 `[...]` sequence or a `{...}` mapping) and the comma that follows it, and
-between the comma and the next entry. A comma that starts or ends a line has
-no neighbor on its line, so it is never reported. A comma before a closing
-bracket or brace is checked against it (`[a,   ]`). It is an error in the
-`default` preset and a warning in the `relaxed` preset, with the default
-options.
+between the comma and the next entry. It is an error in the `default` preset
+and a warning in the `relaxed` preset, with the default options.
 
-**Reported as** `too many spaces before comma` or `too many spaces after
-comma` at the last space, which is the character just before the comma or the
-next entry, and `too few spaces after comma` at the first character of the
-next entry. Columns count characters (Unicode code points).
+## Reported as
 
-**Fixable:** yes. `yamllint --fix` sets the spaces around each comma, and moves
-a comma that starts a line to the end of the entry before it. See [[fixing]].
-
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `max-spaces-before` | `0` | Most spaces allowed between an entry and its comma. `-1` switches the check off. |
-| `min-spaces-after` | `1` | Fewest spaces allowed after a comma. `-1` switches the check off. |
-| `max-spaces-after` | `1` | Most spaces allowed after a comma. `-1` switches the check off. |
-
-**Valid values.** All options are unquoted whole numbers from -1 to
-2147483647. A number below -1, a fraction, a quoted number, or text is an error
-(`option "min-spaces-after" must be a whole number at least -1`). Option
-names are case-sensitive, and an unknown name is an error. A configuration
-with a bad option is rejected with its position, and nothing is linted.
-
-A file with a syntax error is checked up to the error. The rule does not see
-text that the YAML scanner could not read; fix the syntax problem first (see
-[[syntax]]).
-
-**Failing YAML** (from `bad`; the problems are at line 2, column 11 and at
-line 2, column 18):
+`too many spaces before comma` or `too many spaces after comma` at the last
+space, which is the character just before the comma or the next entry, and
+`too few spaces after comma` at the first character of the next entry.
+Columns count characters (Unicode code points). This file has problems at
+line 2, column 11 and at line 2, column 18 (full file: [[#bad]]):
 
 ```yaml
 ---
 ports: [80 , 443,8080]
 ```
 
-**Corrected YAML.** Put each comma right after its entry and one space after
-the comma (from `good`):
+## How to fix
 
-```yaml
----
-ports: [80, 443, 8080]
-```
+Fixable: yes. `yamllint --fix` sets the spaces around each comma, and moves a
+comma that starts a line to the end of the entry before it (more in
+[[fixing]]).
 
-**How to fix.**
+By hand:
 
-1. Run `yamllint --fix`, or remove the space before the comma and put exactly
-   one space after it by hand.
-2. If your files align entries in columns, allow a larger number for the whole
-   project (the configuration of `config-aligned`), or switch the upper limit
+1. Remove the space before the comma and put exactly one space after it
+   (full file: [[#good]]):
+
+   ```yaml
+   ---
+   ports: [80, 443, 8080]
+   ```
+
+2. If your files align entries in columns, allow a larger number for the
+   whole project (full file: [[#config-aligned]]), or switch the upper limit
    off:
 
-```yaml
-rules:
-  commas:
-    max-spaces-after: -1
-```
+   ```yaml
+   rules:
+     commas:
+       max-spaces-after: -1
+   ```
 
-3. To skip the check for one line, put `# yamllint disable-line
-   rule:commas` on the line above it, or at its end. To skip the rule
-   everywhere use `commas: disable`.
+3. To skip the check for one line, put `# yamllint disable-line rule:commas`
+   on the line above it, or at its end. To skip the rule everywhere, use
+   `commas: disable`.
 
-See [[rules]], [[configuration]], and [[directives]].
+## Options
+
+- max-spaces-before: most spaces allowed between an entry and its comma; `-1`
+  switches the check off. Default `0`.
+- min-spaces-after: fewest spaces allowed after a comma; `-1` switches the
+  check off. Default `1`.
+- max-spaces-after: most spaces allowed after a comma; `-1` switches the check
+  off. Default `1`.
+
+All options are unquoted whole numbers from -1 to 2147483647. A number below
+-1, a fraction, a quoted number, or text is an error
+(`option "min-spaces-after" must be a whole number at least -1`). Option
+names are case-sensitive, and an unknown name is an error. A configuration
+with a bad option is rejected with its position, and nothing is linted.
+
+## Details
+
+A comma that starts or ends a line has no neighbor on its line, so it is
+never reported. A comma before a closing bracket or brace is checked against
+it (`[a,   ]`).
+
+A file with a syntax error is checked up to the error. The rule does not see
+text that the YAML scanner could not read, so fix the syntax problem first
+(more in [[syntax]]).

@@ -86,38 +86,18 @@ Rule `document-end` checks the marker `...` that ends a YAML document. With
 `present: true` (the default value of the option) every document must end
 with it; with `present: false` the marker is not allowed. A document is
 missing its end marker when the next document starts with `---` right after
-it, or when the file ends right after the document. Text without any content,
-such as an empty file or a file of only comments, passes, and so does a
-directive before a marker. The rule itself is off in the `default` and
-`relaxed` presets: enable it with the configuration of `config-require`.
+it, or when the file ends right after the document. The rule itself is off in
+the `default` and `relaxed` presets: enable it with a configuration (full
+file: [[#config-require]]).
 
-**Reported as** `missing document end "..."` at column 1 of the line of the
-next start marker, or, at the end of the file, at column 1 of the last line of
-the file (the line of its last line break; a file without any line break is
-reported on line 1), or `found forbidden document end "..."` at the position
-of the marker.
+## Reported as
 
-**Fixable:** partial. `yamllint --fix` adds the `...` line before the next `---`
-or at the end of the file, and removes a forbidden marker. A marker that cannot
-be removed without changing the data stays, and is reported as not fixed. See
-[[fixing]].
-
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `present` | `true` | `true` requires the marker at the end of every document; `false` forbids it. |
-
-**Valid values.** `present` is `true` or `false`, unquoted; a quoted word, a
-number, or a list is an error (`option "present" must be true or false`).
-Option names are case-sensitive, and an unknown name is an error. A
-configuration with a bad option is rejected with its position, and nothing is
-linted. The default value applies when the rule is turned on without options.
-
-A file with a syntax error is checked up to the error, and the end of the file
-is never reported for it, because the scanner did not reach it (see
-[[syntax]]).
-
-**Failing YAML** (from `bad`, with the rule required; the problem is at line
-4):
+`missing document end "..."` at column 1 of the line of the next start
+marker, or, at the end of the file, at column 1 of the last line of the file
+(the line of its last line break; a file without any line break is reported
+on line 1), or `found forbidden document end "..."` at the position of the
+marker. With the rule required, this file has a problem at line 4 (full
+file: [[#bad]]):
 
 ```yaml
 ---
@@ -126,33 +106,57 @@ items:
   - one
 ```
 
-**Corrected YAML.** End the document with the marker, on a line of its own
-(from `good`):
+## How to fix
 
-```yaml
----
-name: demo
-items:
-  - one
-...
-```
+Fixable: partial. `yamllint --fix` adds the `...` line before the next `---`
+or at the end of the file, and removes a forbidden marker. A marker that
+cannot be removed without changing the data stays, and is reported as not
+fixed (more in [[fixing]]).
 
-**How to fix.**
+By hand:
 
-1. Run `yamllint --fix`, or add a line with `...` at the end of each document,
-   before the next `---` and at the end of the file.
+1. Add a line with `...` at the end of each document, before the next `---`
+   and at the end of the file. The marker goes on a line of its own (full
+   file: [[#good]]):
+
+   ```yaml
+   ---
+   name: demo
+   items:
+     - one
+   ...
+   ```
+
 2. If your files never use the marker, leave the rule off, which is the
-   default, or forbid it with `present: false` (the configuration of
-   `config-forbid`).
+   default, or forbid it with `present: false` (full file:
+   [[#config-forbid]]).
 3. To turn the rule on for the project, set it under `rules:`:
 
-```yaml
-rules:
-  document-end:
-    present: true
-```
+   ```yaml
+   rules:
+     document-end:
+       present: true
+   ```
 
 4. To skip one finding, write `# yamllint disable-line rule:document-end`
    above the line that is reported.
 
-See [[rules]], [[configuration]], and [[document-start]].
+## Options
+
+- present: `true` requires the marker at the end of every document; `false`
+  forbids it. Default `true`.
+
+`present` is `true` or `false`, unquoted; a quoted word, a number, or a list
+is an error (`option "present" must be true or false`). Option names are
+case-sensitive, and an unknown name is an error. A configuration with a bad
+option is rejected with its position, and nothing is linted. The default
+value applies when the rule is turned on without options.
+
+## Details
+
+Text without any content, such as an empty file or a file of only comments,
+passes, and so does a directive before a marker.
+
+A file with a syntax error is checked up to the error, and the end of the file
+is never reported for it, because the scanner did not reach it (more in
+[[syntax]]).
