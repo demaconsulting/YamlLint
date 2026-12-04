@@ -61,6 +61,11 @@ a setting that forbids the document start marker, is fixed. The space is fixed, 
 stays, and the refusal is listed with its rule, position, and reason and remains a problem. This scenario is tested by
 `FixingSubsystem_FixThatChangesData_IsRefusedAndOthersAreApplied`.
 
+**FixingSubsystem_LongLineFixThatWouldAddAProblem_IsRefusedWithTheRule**: A flow sequence that is too long is fixed with
+the line-length rule at 120 and the indentation rule. The break after a comma would add an indentation problem, so the
+line is left as it was and the refusal names the indentation rule. This scenario is tested by
+`FixingSubsystem_LongLineFixThatWouldAddAProblem_IsRefusedWithTheRule`.
+
 **FixingSubsystem_RuleRelaxations_AllowOnlyWhatTheRuleDeclares**: A rule that rewrites a whole text is run with the
 engine, with the unsafe fixes enabled, and with different relaxations. The reordering of keys is applied with the key
 order relaxation and refused without it, the rewrite of a value that keeps its YAML 1.1 value is applied with the YAML

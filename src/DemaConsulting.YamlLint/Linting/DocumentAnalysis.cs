@@ -37,4 +37,18 @@ namespace DemaConsulting.YamlLint.Linting;
 internal sealed record DocumentAnalysis(
     IReadOnlyList<LintProblem> Problems,
     IReadOnlyList<PlannedFix> Fixes,
-    bool HasSyntaxError);
+    bool HasSyntaxError)
+{
+    /// <summary>
+    ///     Gets the problems that their rule cannot fix, with the reason that the rule gives, in the order of the
+    ///     rules and then of the document; empty for a document with a syntax error or a skipped file.
+    /// </summary>
+    public IReadOnlyList<UnfixedProblem> Unfixed { get; init; } = [];
+}
+
+/// <summary>
+///     A problem that its rule cannot fix, together with the reason that the rule gives.
+/// </summary>
+/// <param name="Problem">The problem.</param>
+/// <param name="Reason">Why the rule cannot fix it, in words for a user.</param>
+internal sealed record UnfixedProblem(LintProblem Problem, string Reason);

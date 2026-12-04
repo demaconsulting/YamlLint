@@ -123,7 +123,7 @@ collection is broken after commas and a long entry is
 quoted, a comment moves above its content only when the content fits, and a directive does not move. Tested by
 `LineLengthRule_Fix_ValueThatDoesNotFitBehindItsKey_MovesToTheNextLine`,
 `LineLengthRule_Fix_TagAndAnchor_TravelWithTheValue`,
-`LineLengthRule_Fix_NumberThatDoesNotFitAndNoWordsAllowed_IsMovedButNeverQuoted`,
+`LineLengthRule_Fix_NumberThatDoesNotFitAndNoWordsAllowed_IsLeftUnchanged`,
 `LineLengthRule_Fix_LongWordThatIsANumberUnderYaml12_IsNotQuoted`,
 `LineLengthRule_Fix_FlowCollection_IsBrokenAfterCommas`,
 `LineLengthRule_Fix_FlowCollectionWithOneLongEntry_QuotesTheEntry`,
@@ -134,7 +134,7 @@ quoted, a comment moves above its content only when the content fits, and a dire
 **Last resort through the rule**: A value without a space to break at, a literal scalar (also with trailing blank
 lines), and a value that the rule does not accept as a word are rewritten as a double-quoted scalar; the comment in the
 header of a block scalar stays behind the quoted scalar, or moves above the entry when it makes the last line too long.
-Tested by `LineLengthRule_Fix_HeaderCommentOnLongHeader_MovesAboveTheEntry`,
+Tested by `LineLengthRule_Fix_HeaderComment_StaysAndIsReported`,
 `LineLengthRule_Fix_CommentBehindMultiLineScalar_MovesAboveTheScalar`,
 `FixStability_LongValueWithCommentBehindIt_KeepsTheCommentAndIsStable`,
 `LineLengthRule_Fix_NoSingleSpaceToBreakAt_RewritesAsQuotedScalar`,

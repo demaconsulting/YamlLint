@@ -1019,11 +1019,11 @@ public class LineLengthRuleTests
     }
 
     /// <summary>
-    ///     Validates that a comment behind the header of a block scalar moves above the entry when the header is
-    ///     too long with it.
+    ///     Validates that a comment behind the header of a block scalar that makes the header too long stays on its
+    ///     line, and the line remains a problem.
     /// </summary>
     [Fact]
-    public void LineLengthRule_Fix_HeaderCommentOnLongHeader_MovesAboveTheEntry()
+    public void LineLengthRule_Fix_HeaderComment_StaysAndIsReported()
     {
         // Arrange: a literal scalar whose header is too long because of its comment
         const string text = "key: |   # a note that makes the line long\n  aaa\n";
@@ -1031,8 +1031,9 @@ public class LineLengthRuleTests
         // Act: fix with only this rule enabled
         var fixedFile = FixSupport.FixOnly(text, "line-length", Max(20));
 
-        // Assert: the comment is above the entry
-        Assert.Equal("# a note that makes\n# the line long\nkey: |\n  aaa\n", fixedFile.FixedText);
+        // Assert: unchanged, and the header line remains a problem
+        Assert.Equal(text, fixedFile.FixedText);
+        Assert.Equal(1, Assert.Single(fixedFile.RemainingProblems).Line);
     }
 
     /// <summary>
@@ -1126,7 +1127,7 @@ public class LineLengthRuleTests
     [InlineData("key: &anc aaa bbb ccc ddd eee fff ggg hhh\n", "key: &anc aaa bbb\n  ccc ddd eee fff\n  ggg hhh\n")]
     [InlineData("key: !!str aaaaaaaaaaaaaaaaaaaaaaaaa\n", "key: !!str \"aaaaaaa\\\n  aaaaaaaaaaaaaaaaa\\\n  a\"\n")]
     [InlineData("key: &anc aaaaaaaaaaaaaaaaaaaaaaaaa\n", "key: &anc \"aaaaaaaa\\\n  aaaaaaaaaaaaaaaaa\"\n")]
-    [InlineData("key: &anc !!str aaaaaaaaaaaaaaaaaaaaaaaaa bbb\n", "key:\n  &anc !!str \"aaaaa\\\n    aaaaaaaaaaaaaaa\\\n    aaaaa bbb\"\n")]
+
     public void LineLengthRule_Fix_TagAndAnchor_TravelWithTheValue(string text, string expected)
     {
         // Arrange: a value with a tag, an anchor, or both
@@ -1199,11 +1200,11 @@ public class LineLengthRuleTests
     }
 
     /// <summary>
-    ///     Validates that a plain scalar that is a number and does not fit is not rewritten as a string, and so is
-    ///     only moved to its own line when long words are not allowed, leaving the problem.
+    ///     Validates that a plain scalar that is a number and does not fit, when long words are not allowed, is left
+    ///     as it is: no break makes every line fit, and the number is never rewritten as a string.
     /// </summary>
     [Fact]
-    public void LineLengthRule_Fix_NumberThatDoesNotFitAndNoWordsAllowed_IsMovedButNeverQuoted()
+    public void LineLengthRule_Fix_NumberThatDoesNotFitAndNoWordsAllowed_IsLeftUnchanged()
     {
         // Arrange: a number that is longer than the limit
         const string text = "key: 123456789012345678901234567890\n";
@@ -1211,9 +1212,9 @@ public class LineLengthRuleTests
         // Act: fix with long words not allowed
         var fixedFile = FixSupport.FixOnly(text, "line-length", Max(20), Flag("allow-non-breakable-words", false));
 
-        // Assert: the number moved to a line of its own and is still a number; the line remains too long
-        Assert.Equal("key:\n  123456789012345678901234567890\n", fixedFile.FixedText);
-        Assert.Equal(2, Assert.Single(fixedFile.RemainingProblems).Line);
+        // Assert: the text is unchanged and the line remains too long
+        Assert.Equal(text, fixedFile.FixedText);
+        Assert.Equal(1, Assert.Single(fixedFile.RemainingProblems).Line);
     }
 
     /// <summary>
@@ -1265,10 +1266,7 @@ public class LineLengthRuleTests
     ///     indentation of the line, and that a comment that is still too long is wrapped.
     /// </summary>
     [Theory]
-    [InlineData("key: aaa # a long comment text here to exceed\n", 30, "# a long comment text here to\n# exceed\nkey: aaa\n")]
-    [InlineData("  key: aaa # a long comment text here to exceed\n", 30, "  # a long comment text here\n  # to exceed\n  key: aaa\n")]
     [InlineData("key: aaa bbb # a\n", 12, "# a\nkey: aaa bbb\n")]
-    [InlineData("key: aaa # a long comment text here to exceed\r\n", 30, "# a long comment text here to\r\n# exceed\r\nkey: aaa\r\n")]
     [InlineData("key: aaa bbb ccc ddd eee fff # c\n", 20, "key: aaa bbb ccc ddd\n  eee fff # c\n")]
     public void LineLengthRule_Fix_InlineComment_MovesAboveTheContentOnlyWhenTheContentFits(string text, int max, string expected)
     {

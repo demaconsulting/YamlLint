@@ -1172,7 +1172,10 @@ sections:
               - YamlLint-FixableRule-ContextDefault
               - YamlLint-FixableRule-ContextTerminator
               - YamlLint-FixableRule-ContextLineLength
+              - YamlLint-FixableRule-ContextUnsafeAndEmptyLines
               - YamlLint-FixableRule-ContextNullArguments
+              - YamlLint-FixableRule-FixReason
+              - YamlLint-FixableRule-FixSafetyPerFix
               - YamlLint-FixEdits-RemoveMarkerLine
               - YamlLint-FixEdits-RemoveMarkerInline
               - YamlLint-FixEdits-Reindent

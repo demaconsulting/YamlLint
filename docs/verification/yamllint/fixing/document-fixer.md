@@ -77,6 +77,17 @@ a fix that changes the data is refused. Tested by `DocumentFixer_Fix_SafeRuleDec
 reported as fixable only with them. Tested by
 `DocumentFixer_Fix_UnsafeRuleWithoutUnsafeFixes_LeavesTheTextAndReportsUnsafeFixable`.
 
+**The last phase adds no problem**: A fix of the wrapping phase that would add a problem of another enabled rule is
+refused with that rule named, a fix of the wrapping phase that would leave its own problem is refused, and a fix of the
+layout phase that adds a problem that a later pass removes is still applied. Tested by
+`DocumentFixer_Fix_WrappingFixThatAddsAProblem_IsRefusedWithTheRule`,
+`DocumentFixer_Fix_WrappingFixThatLeavesItsProblem_IsRefused`, and
+`DocumentFixer_Fix_LayoutFixThatAddsAProblem_IsStillApplied`.
+
+**Problems that their rule explains**: A problem that its rule cannot fix and gives a reason for is listed with the
+refused fixes, with that reason, at its position in the fixed text. Tested by
+`DocumentFixer_Fix_UnfixedReason_IsListedWithTheRefusedFixesAtTheFinalPosition`.
+
 **End of the loop**: Rules that undo each other, and a rule that toggles the text, stop at the cycle; a rule that needs
 four passes honors the limit; a document with a syntax error is never changed; a canceled token, also between passes,
 throws. Tested by `DocumentFixer_Fix_RulesThatUndoEachOther_StopAtTheCycle`,

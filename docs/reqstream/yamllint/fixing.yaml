@@ -85,14 +85,29 @@ sections:
             tests:
               - FixingSubsystem_FixThatChangesData_IsRefusedAndOthersAreApplied
 
+          - id: YamlLint-Fixing-WrappingAddsNoProblem
+            title: >-
+              The Fixing subsystem shall not apply a fix that shortens a long line when its result would have a problem
+              of an enabled rule that the text did not have, or would still have the long line, and shall report the
+              line with a reason.
+            justification: |
+              Breaking a line is the last thing a fix run does, so a break that another rule reports, or that leaves
+              the line too long, would stay in the file; the user is better served by the line and the reason.
+            children:
+              - YamlLint-DocumentFixer-WrappingGuard
+            tests:
+              - FixingSubsystem_LongLineFixThatWouldAddAProblem_IsRefusedWithTheRule
+
           - id: YamlLint-Fixing-ReportsRefusals
             title: >-
-              The Fixing subsystem shall report each refused fix with the rule, position, and message of its
-              problem and a reason, and keep the problem among the remaining problems.
+              The Fixing subsystem shall report each refused fix, and each problem that its rule cannot fix and gives
+              a reason for, with the rule, position, and message of its problem and a reason, and keep the problem
+              among the remaining problems.
             justification: |
               The user has to know which problems were left alone and why.
             children:
               - YamlLint-YamlFixer-TextRefused
+              - YamlLint-DocumentFixer-UnfixedReasons
             tests:
               - FixingSubsystem_FixThatChangesData_IsRefusedAndOthersAreApplied
 

@@ -48,6 +48,18 @@ internal sealed record FixContext(string NewLine, int MaxLineLength = FixContext
     public static FixContext Default { get; } = new("\n");
 
     /// <summary>
+    ///     Gets the most blank lines in a row that the <c>empty-lines</c> rule allows, so that a fix that writes
+    ///     blank lines does not write a run that the rule would report; <see cref="Unlimited"/> when the rule is off.
+    /// </summary>
+    public int MaxEmptyLines { get; init; } = Unlimited;
+
+    /// <summary>
+    ///     Gets whether the run applies unsafe fixes, so that a safe rule can prefer a fix that changes how a value
+    ///     is written over a safe one when the user asked for it. The default is <see langword="false"/>.
+    /// </summary>
+    public bool UnsafeFixes { get; init; }
+
+    /// <summary>
     ///     Creates the context of a document.
     /// </summary>
     /// <param name="document">The document. Must not be <see langword="null"/>.</param>
@@ -62,12 +74,29 @@ internal sealed record FixContext(string NewLine, int MaxLineLength = FixContext
     /// <param name="maxLineLength">The longest allowed line, or <see cref="Unlimited"/>.</param>
     /// <returns>The context; its terminator is the one of the first line that has one, or a line feed.</returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="document"/> is <see langword="null"/>.</exception>
-    public static FixContext For(SourceDocument document, int maxLineLength)
+    public static FixContext For(SourceDocument document, int maxLineLength) =>
+        For(document, maxLineLength, Unlimited, false);
+
+    /// <summary>
+    ///     Creates the context of a document that is checked with a limit for the length of a line and for the
+    ///     number of blank lines in a row, in a run that does or does not apply unsafe fixes.
+    /// </summary>
+    /// <param name="document">The document. Must not be <see langword="null"/>.</param>
+    /// <param name="maxLineLength">The longest allowed line, or <see cref="Unlimited"/>.</param>
+    /// <param name="maxEmptyLines">The most blank lines allowed in a row, or <see cref="Unlimited"/>.</param>
+    /// <param name="unsafeFixes">Whether the run applies unsafe fixes.</param>
+    /// <returns>The context; its terminator is the one of the first line that has one, or a line feed.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="document"/> is <see langword="null"/>.</exception>
+    public static FixContext For(SourceDocument document, int maxLineLength, int maxEmptyLines, bool unsafeFixes)
     {
         ArgumentNullException.ThrowIfNull(document);
 
         // The first terminator decides: a document of mixed endings is normalized by the new-lines rule
         var terminated = document.Lines.FirstOrDefault(line => line.Terminator.Length > 0);
-        return new FixContext(terminated is null ? Default.NewLine : terminated.Terminator, maxLineLength);
+        return new FixContext(terminated is null ? Default.NewLine : terminated.Terminator, maxLineLength)
+        {
+            MaxEmptyLines = maxEmptyLines,
+            UnsafeFixes = unsafeFixes
+        };
     }
 }

@@ -127,7 +127,9 @@ public sealed class FixedFile
     public IReadOnlyList<AppliedFix> AppliedFixes { get; }
 
     /// <summary>
-    ///     Gets the fixes that the last pass refused because they would have changed the loaded data.
+    ///     Gets the problems that the run did not fix, each with the reason: the fixes that the last pass refused
+    ///     because they would have changed the loaded data (or, for a long line, added a problem or kept the line too
+    ///     long), and the problems that their rule cannot fix and explains.
     /// </summary>
     public IReadOnlyList<RefusedFix> RefusedFixes { get; }
 

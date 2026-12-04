@@ -65,3 +65,11 @@ writes it into the line that it adds; a null document is rejected. Tested by `Fi
 `FixContext_For_UsedByRule_WritesTheDocumentsTerminator`, `FixContext_MaxLineLength_DefaultAndGiven_AreKept`,
 `FixContext_For_WithLimit_KeepsLimitAndTerminator`, `FixContext_For_WithoutLimitOrWithNullDocument_IsUnlimitedOrThrows`,
 and `FixContext_For_NullDocument_ThrowsArgumentNullException`.
+
+**Limits and unsafe fixes in the context**: The default context and the context of a document without them have no
+limit for blank lines and no unsafe fixes; a context created with them keeps them, with the terminator of the document.
+Tested by `FixContext_Default_IsSafeAndUnlimited` and `FixContext_For_UnsafeFixesAndMaxEmptyLines_AreCarried`.
+
+**Reason and safety of a fix**: An unfixable fix with a reason keeps the reason and has no edits, and a null reason is
+rejected; a fix is safe and has no reason by default, and a copy can be marked unsafe with the same edits. Tested by
+`RuleFix_Unfixable_WithReason_KeepsReasonAndHasNoEdits` and `RuleFix_Safety_DefaultsToSafeAndCanBeSetPerFix`.

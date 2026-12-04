@@ -25,9 +25,12 @@ namespace DemaConsulting.YamlLint.Rules;
 /// </summary>
 /// <remarks>
 ///     The edits of one fix belong together: the engine applies all of them or none of them. A finding that
-///     the rule cannot fix has no edits. The fix takes a snapshot of the edits it is created with, so that a
-///     later change of the collection that the caller passed does not change the fix. A fix is an immutable
-///     value and is safe for concurrent use.
+///     the rule cannot fix has no edits, and may have a <see cref="Reason"/> that tells the user why, so that the
+///     fixing run can report the line instead of leaving it without a word. A fix of a safe rule may itself be
+///     unsafe (<see cref="Safety"/>), when it is the only way to remove the finding but changes how a value is
+///     written; the engine applies it only when unsafe fixes are enabled. The fix takes a snapshot of the edits it
+///     is created with, so that a later change of the collection that the caller passed does not change the fix. A
+///     fix is an immutable value and is safe for concurrent use.
 /// </remarks>
 /// <param name="Finding">The finding that the fix removes; it is the same finding that <c>ILintRule.Check</c> reports.</param>
 /// <param name="Edits">
@@ -48,11 +51,36 @@ internal readonly record struct RuleFix(RuleFinding Finding, IReadOnlyList<TextE
     public bool IsFixable => Edits is { Count: > 0 };
 
     /// <summary>
+    ///     Gets whether this fix is applied by default or only when unsafe fixes are enabled. The default is
+    ///     <see cref="FixSafety.Safe"/>; a fix of an unsafe rule is unsafe whatever this value is.
+    /// </summary>
+    public FixSafety Safety { get; init; } = FixSafety.Safe;
+
+    /// <summary>
+    ///     Gets why the finding cannot be fixed, in words for a user, or <see langword="null"/> when the rule gives no
+    ///     reason. Only a fix without edits has a reason.
+    /// </summary>
+    public string? Reason { get; init; }
+
+    /// <summary>
     ///     Creates the result for a finding that cannot be fixed.
     /// </summary>
     /// <param name="finding">The finding.</param>
     /// <returns>A fix without edits.</returns>
     public static RuleFix Unfixable(RuleFinding finding) => new(finding, []);
+
+    /// <summary>
+    ///     Creates the result for a finding that cannot be fixed, with the reason to show to the user.
+    /// </summary>
+    /// <param name="finding">The finding.</param>
+    /// <param name="reason">Why the finding cannot be fixed. Must not be <see langword="null"/>.</param>
+    /// <returns>A fix without edits that carries the reason.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="reason"/> is <see langword="null"/>.</exception>
+    public static RuleFix Unfixable(RuleFinding finding, string reason)
+    {
+        ArgumentNullException.ThrowIfNull(reason);
+        return new RuleFix(finding, []) { Reason = reason };
+    }
 
     /// <summary>
     ///     Creates the fix of a finding from its edits.

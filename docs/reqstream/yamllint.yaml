@@ -695,8 +695,9 @@ sections:
 
       - id: YamlLint-System-FixRefusesDataChange
         title: >-
-          The library shall refuse a fix that would change the data that the YAML loads to, apply the other fixes, and
-          report the refused fix with a reason.
+          The library shall refuse a fix that would change the data that the YAML loads to, and a fix of a long line
+          that would add a problem of an enabled rule or leave the line too long, apply the other fixes, and report
+          the refused fix with a reason.
         tags: [system]
         justification: |
           Some fixes are right in one place and wrong in another, and the user has to learn which problems were
@@ -705,8 +706,10 @@ sections:
           - YamlLint-Fixing-RefusesDataChange
           - YamlLint-Fixing-ReportsRefusals
           - YamlLint-Fixing-DeliberateRewrites
+          - YamlLint-Fixing-WrappingAddsNoProblem
         tests:
           - YamlLint_Fix_ChangeOfData_IsRefusedAndReported
+          - YamlLint_Fix_LongLineFixThatWouldAddAProblem_IsRefusedAndReported
 
       - id: YamlLint-System-FixSyntaxErrors
         title: >-

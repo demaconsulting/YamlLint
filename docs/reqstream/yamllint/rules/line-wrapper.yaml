@@ -247,7 +247,7 @@ sections:
                 tests:
                   - LineLengthRule_Fix_ValueThatDoesNotFitBehindItsKey_MovesToTheNextLine
                   - LineLengthRule_Fix_TagAndAnchor_TravelWithTheValue
-                  - LineLengthRule_Fix_NumberThatDoesNotFitAndNoWordsAllowed_IsMovedButNeverQuoted
+                  - LineLengthRule_Fix_NumberThatDoesNotFitAndNoWordsAllowed_IsLeftUnchanged
                   - LineLengthRule_Fix_LongWordThatIsANumberUnderYaml12_IsNotQuoted
 
               - id: YamlLint-LineWrapper-FlowCollection
@@ -279,7 +279,7 @@ sections:
                 justification: |
                   A comment must not move into the text of a scalar, where it would become part of the value.
                 tests:
-                  - LineLengthRule_Fix_HeaderCommentOnLongHeader_MovesAboveTheEntry
+                  - LineLengthRule_Fix_HeaderComment_StaysAndIsReported
                   - LineLengthRule_Fix_CommentBehindMultiLineScalar_MovesAboveTheScalar
                   - FixStability_LongValueWithCommentBehindIt_KeepsTheCommentAndIsStable
 

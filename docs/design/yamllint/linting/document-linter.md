@@ -65,15 +65,16 @@ the error.
   problems that a lint run reports, and a lint run marks the problems that only unsafe fixes repair as `UnsafeFixable`.
 
 Algorithm: as for `Lint`, with these differences. A rule that implements `IFixableRule` is run through
-`Analyze(document, context)` with the `FixContext` of the document (the terminator that it uses) instead of `Check`; a
-fix is dropped together with its problem when a directive disables the rule at the line of the finding, and a rule that
-the ignore patterns skip is not run at all, so a fix exists only for a reported problem. A rule applies its fixes when
-it is safe or when `unsafeFixes` is true. The problem of a finding whose fix has edits has `Fixable` set to true
-when the
-rule applies its fixes, and the fix is added to the planned fixes in the order of the rules and then of the document;
-when the rule is unsafe and `unsafeFixes` is false, the problem has `UnsafeFixable` set to true instead, `Fixable`
-false, and no fix is planned, so that the two flags are never both true. The problems of the other rules are as before,
-with both flags false. A document with a `disable-file`
+`Analyze(document, context)` with the `FixContext` of the document instead of `Check`: the terminator that it uses, the
+`max` of the first `line-length` rule and the `max` of the first `empty-lines` rule (or no limit when the rule is off),
+and `unsafeFixes`. A fix is dropped together with its problem when a directive disables the rule at the line of the
+finding, and a rule that the ignore patterns skip is not run at all, so a fix exists only for a reported problem. A fix
+applies when the rule and the fix itself (`RuleFix.Safety`) are safe, or when `unsafeFixes` is true. The problem of a
+finding whose fix has edits has `Fixable` set to true when the fix applies, and the fix is added to the planned fixes in
+the order of the rules and then of the document; when the fix does not apply, the problem has `UnsafeFixable` set to
+true instead, `Fixable` false, and no fix is planned, so that the two flags are never both true. A finding without edits
+whose fix has a `Reason` is added to `DocumentAnalysis.Unfixed` with its problem and the reason. The problems of the
+other rules are as before, with both flags false. A document with a `disable-file`
 directive gives an empty analysis. When the document has a syntax error, the planned fixes are dropped and every problem
 has both flags false: the fixing engine does not change a document that does not parse, because the data comparison
 needs the data. `Lint` is the same code, returning only the problems.

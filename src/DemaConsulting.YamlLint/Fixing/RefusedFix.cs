@@ -21,15 +21,18 @@
 namespace DemaConsulting.YamlLint.Fixing;
 
 /// <summary>
-///     A fix that the fixing engine did not apply because it would have changed the loaded data of the file.
+///     A problem that the fixing run did not fix, with the reason: a fix that the engine refused because it would have
+///     changed the loaded data of the file or, for a long line, would have added a problem or kept the line too long;
+///     or a problem that its rule cannot fix and explains, such as a long line in a literal block scalar.
 /// </summary>
 /// <remarks>
 ///     The problem stays in the remaining problems of the file. The position is the one that the linter reported
-///     in the text of the last pass. The record is immutable and safe for concurrent use.
+///     in the text of the last pass, or of the fixed text for a problem that its rule explains. The record is immutable
+///     and safe for concurrent use.
 /// </remarks>
-/// <param name="RuleId">The identifier of the rule whose fix was refused.</param>
+/// <param name="RuleId">The identifier of the rule whose problem was not fixed.</param>
 /// <param name="Line">The 1-based line of the problem in the text of the pass.</param>
 /// <param name="Column">The 1-based column of the problem in the text of the pass.</param>
 /// <param name="Message">The message of the problem, using the wording of yamllint.</param>
-/// <param name="Reason">Why the fix was refused, in words for a user.</param>
+/// <param name="Reason">Why the problem was not fixed, in words for a user.</param>
 public sealed record RefusedFix(string RuleId, int Line, int Column, string Message, string Reason);

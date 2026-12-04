@@ -134,6 +134,18 @@ of each implemented rule is fixable when its rule has a fix, and fixable only wi
 `octal-values`, `float-values`, and `key-ordering`, and neither for `key-duplicates`. This scenario is tested by
 `DocumentLinter_Lint_EachImplementedRule_ReportsProblemWithAllFields`.
 
+**DocumentLinter_Analyze_UnsafeFixOfSafeRule_IsPlannedOnlyWithUnsafeFixes**: A safe rule that marks its fix as unsafe
+has the fix planned only with the unsafe fixes, and its problem is otherwise fixable only with the unsafe fixes. This
+scenario is tested by `DocumentLinter_Analyze_UnsafeFixOfSafeRule_IsPlannedOnlyWithUnsafeFixes`.
+
+**DocumentLinter_Analyze_FindingWithReason_IsListedAsUnfixed**: A finding that its rule cannot fix and explains is
+listed with the reason and its problem; a finding without a reason is not listed. This scenario is tested by
+`DocumentLinter_Analyze_FindingWithReason_IsListedAsUnfixed`.
+
+**DocumentLinter_Analyze_Context_CarriesTheLimitsAndUnsafeFixes**: The context that a fixable rule gets has the `max`
+of the line-length rule, the `max` of the empty-lines rule, and the unsafe fixes option. This scenario is tested by
+`DocumentLinter_Analyze_Context_CarriesTheLimitsAndUnsafeFixes`.
+
 **DocumentLinter_Analyze_SyntaxError_HasNoFixesAndNoFixableProblems**: A document with a syntax error has no fix and no
 fixable problem and says that it has the error; a valid document says that it has none. This scenario is tested by
 `DocumentLinter_Analyze_SyntaxError_HasNoFixesAndNoFixableProblems` and

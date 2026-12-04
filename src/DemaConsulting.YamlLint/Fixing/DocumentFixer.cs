@@ -18,6 +18,7 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
+using System.Globalization;
 using DemaConsulting.YamlLint.Linting;
 using DemaConsulting.YamlLint.Rules;
 
@@ -33,12 +34,16 @@ namespace DemaConsulting.YamlLint.Fixing;
 ///         <see cref="FixPhase"/> that has any, keeps the ones whose edits do not overlap, applies them all at
 ///         once, and compares the data that the text loads to before and after (<see cref="DataSnapshot"/>). A
 ///         pass that changes the data is not applied as a whole: the fixes are split until the largest part that
-///         keeps the data is found, and the others are refused and reported. The loop ends when no fix is left,
+///         keeps the data is found, and the others are refused and reported. The fixes of the last phase,
+///         <see cref="FixPhase.Wrapping"/>, which nothing cleans up after, must also add no problem of any enabled
+///         rule and must remove the problem they fix; a fix that does not is refused in the same way. The loop ends when no fix is left,
 ///         when a pass changes nothing, when a pass would produce a text that an earlier pass produced (which would
 ///         never end), or when <see cref="FixOptions.MaxPasses"/> passes were made.
 ///     </para>
 ///     <para>
-///         A document that does not parse is never changed, because the data comparison needs the data. The unit
+///         The problems that their rule cannot fix and explains are listed with the refused fixes, with the reason
+///         of the rule, so that a user learns why a problem stays. A document that does not parse is never
+///         changed, because the data comparison needs the data. The unit
 ///         is stateless, performs no I/O, and is safe for concurrent use.
 ///     </para>
 /// </remarks>
@@ -48,6 +53,17 @@ internal static class DocumentFixer
     ///     The reason that the engine gives for a refused fix.
     /// </summary>
     private const string RefusalReason = "the fix would change the data that the file loads to";
+
+    /// <summary>
+    ///     The reason that the engine gives for a fix of the last phase that would add problems; the placeholder
+    ///     is the list of the rules that would report them.
+    /// </summary>
+    private const string AddsProblemReason = "the fix would add a problem ({0})";
+
+    /// <summary>
+    ///     The reason that the engine gives for a fix of the last phase that would leave the problem it fixes.
+    /// </summary>
+    private const string KeepsProblemReason = "the fix would not remove the problem";
 
     /// <summary>
     ///     Fixes a document.
@@ -81,6 +97,7 @@ internal static class DocumentFixer
         var analysis = DocumentLinter.Analyze(SourceDocument.Create(current), displayPath, ignorePath, rules, options.UnsafeFixes);
         var passes = 0;
         var reachedLimit = false;
+        var lint = new LintRun(displayPath, ignorePath, rules, options.UnsafeFixes);
 
         while (!analysis.HasSyntaxError)
         {
@@ -102,7 +119,7 @@ internal static class DocumentFixer
                 break;
             }
 
-            var pass = RunPass(current, candidates, passes + 1);
+            var pass = RunPass(current, candidates, analysis.Problems, lint, passes + 1);
             refused = pass.Refused;
 
             // No fix survived, or the pass would repeat an earlier text: there is nothing more to gain
@@ -117,6 +134,10 @@ internal static class DocumentFixer
             analysis = DocumentLinter.Analyze(SourceDocument.Create(current), displayPath, ignorePath, rules, options.UnsafeFixes);
         }
 
+        // The problems that their rule cannot fix are reported with the reason of the rule, at the positions of the
+        // final text
+        refused.AddRange(analysis.Unfixed.Select(entry => new RefusedFix(
+            entry.Problem.RuleId, entry.Problem.Line, entry.Problem.Column, entry.Problem.Message, entry.Reason)));
         return new FixOutcome(current, passes, reachedLimit, applied, refused, analysis.Problems);
     }
 
@@ -125,9 +146,16 @@ internal static class DocumentFixer
     /// </summary>
     /// <param name="current">The text before the pass.</param>
     /// <param name="candidates">The fixes that would change the text.</param>
+    /// <param name="problems">The problems of the text before the pass.</param>
+    /// <param name="lint">How the text is linted, for the check of the last phase.</param>
     /// <param name="passNumber">The 1-based number of the pass.</param>
     /// <returns>The text after the pass, or <see langword="null"/> when no fix was applied, with the refused fixes.</returns>
-    private static PassOutcome RunPass(string current, List<PlannedFix> candidates, int passNumber)
+    private static PassOutcome RunPass(
+        string current,
+        List<PlannedFix> candidates,
+        IReadOnlyList<LintProblem> problems,
+        LintRun lint,
+        int passNumber)
     {
         // The data that every fix has to keep; a text that was checked without a syntax error always parses
         var baseline = DataSnapshot.TryRead(current);
@@ -142,6 +170,10 @@ internal static class DocumentFixer
             // Fixes that overlap an earlier fix wait for the next pass, unless nothing could be applied: the
             // fixes that were refused are out of the way then, so the ones that waited get their turn
             var pool = candidates.Where(planned => planned.Rule.Phase == phase).ToList();
+
+            // Nothing runs after the last phase to clean up, so its fixes must also add no problem and must remove
+            // the problem they fix
+            var check = new PassCheck(current, baseline, phase == FixPhase.Wrapping ? lint : null, CountByRule(problems));
             while (pool.Count > 0)
             {
                 var editor = new TextEditor();
@@ -153,7 +185,7 @@ internal static class DocumentFixer
                 }
 
                 var accepted = new List<PlannedFix>();
-                Resolve(current, baseline, accepted, selected, refused);
+                Resolve(check, accepted, selected, refused);
                 if (accepted.Count > 0)
                 {
                     var text = TextEditor.Apply(current, accepted.SelectMany(planned => planned.Fix.Edits));
@@ -172,18 +204,15 @@ internal static class DocumentFixer
     }
 
     /// <summary>
-    ///     Adds the fixes of a list to the accepted fixes as far as the data stays the same: all of them when
-    ///     they keep it, otherwise the two halves one after the other, and a single fix that changes the data
-    ///     is refused.
+    ///     Adds the fixes of a list to the accepted fixes as far as the check of the pass allows: all of them when
+    ///     they pass it, otherwise the two halves one after the other, and a single fix that fails it is refused.
     /// </summary>
-    /// <param name="current">The text before the pass.</param>
-    /// <param name="baseline">The data of the text before the pass.</param>
-    /// <param name="accepted">The fixes that keep the data so far; receives the fixes that are accepted.</param>
+    /// <param name="check">What the fixes of the pass must keep.</param>
+    /// <param name="accepted">The fixes that pass the check so far; receives the fixes that are accepted.</param>
     /// <param name="pending">The fixes to try.</param>
-    /// <param name="refused">Receives the fixes that change the data.</param>
+    /// <param name="refused">Receives the fixes that fail the check, with the reason.</param>
     private static void Resolve(
-        string current,
-        DataSnapshot baseline,
+        PassCheck check,
         List<PlannedFix> accepted,
         List<PlannedFix> pending,
         List<RefusedFix> refused)
@@ -195,7 +224,8 @@ internal static class DocumentFixer
 
         // Try everything at once, which is what happens for almost every file
         var trial = accepted.Concat(pending).ToList();
-        if (KeepsData(current, baseline, trial))
+        var failure = Failure(check, trial);
+        if (failure is null)
         {
             accepted.Clear();
             accepted.AddRange(trial);
@@ -205,15 +235,63 @@ internal static class DocumentFixer
         if (pending.Count == 1)
         {
             var problem = pending[0].Problem;
-            refused.Add(new RefusedFix(problem.RuleId, problem.Line, problem.Column, problem.Message, RefusalReason));
+            refused.Add(new RefusedFix(problem.RuleId, problem.Line, problem.Column, problem.Message, failure));
             return;
         }
 
-        // Some fix changes the data: find it by halving
+        // Some fix fails the check: find it by halving
         var half = pending.Count / 2;
-        Resolve(current, baseline, accepted, pending.GetRange(0, half), refused);
-        Resolve(current, baseline, accepted, pending.GetRange(half, pending.Count - half), refused);
+        Resolve(check, accepted, pending.GetRange(0, half), refused);
+        Resolve(check, accepted, pending.GetRange(half, pending.Count - half), refused);
     }
+
+    /// <summary>
+    ///     Checks a set of fixes that would be applied together.
+    /// </summary>
+    /// <param name="check">What the fixes of the pass must keep.</param>
+    /// <param name="fixes">The fixes to apply together.</param>
+    /// <returns>The reason to refuse the set, or <see langword="null"/> when it passes the check.</returns>
+    private static string? Failure(PassCheck check, List<PlannedFix> fixes)
+    {
+        // The data comes first: a fix that changes it is never applied
+        if (!KeepsData(check.Current, check.Baseline, fixes))
+        {
+            return RefusalReason;
+        }
+
+        if (check.Lint is not { } lint)
+        {
+            return null;
+        }
+
+        // The fixes of the last phase must add no problem of another rule, and each must remove its own problem
+        var trial = TextEditor.Apply(check.Current, fixes.SelectMany(planned => planned.Fix.Edits));
+        var after = CountByRule(DocumentLinter.Analyze(
+            SourceDocument.Create(trial), lint.DisplayPath, lint.IgnorePath, lint.Rules, lint.UnsafeFixes).Problems);
+        var fixedByRule = fixes.GroupBy(planned => planned.Rule.Id).ToDictionary(group => group.Key, group => group.Count());
+        var added = after
+            .Where(entry => !fixedByRule.ContainsKey(entry.Key) && entry.Value > check.Before.GetValueOrDefault(entry.Key))
+            .Select(entry => entry.Key)
+            .Order(StringComparer.Ordinal)
+            .ToList();
+        if (added.Count > 0)
+        {
+            return string.Format(CultureInfo.InvariantCulture, AddsProblemReason, string.Join(", ", added));
+        }
+
+        return fixedByRule.Any(entry => after.GetValueOrDefault(entry.Key) > check.Before.GetValueOrDefault(entry.Key) - entry.Value)
+            ? KeepsProblemReason
+            : null;
+    }
+
+    /// <summary>
+    ///     Counts problems by the rule that reports them.
+    /// </summary>
+    /// <param name="problems">The problems.</param>
+    /// <returns>The number of problems of each rule that reports any.</returns>
+    private static Dictionary<string, int> CountByRule(IReadOnlyList<LintProblem> problems) =>
+        problems.GroupBy(problem => problem.RuleId, StringComparer.Ordinal)
+            .ToDictionary(group => group.Key, group => group.Count(), StringComparer.Ordinal);
 
     /// <summary>
     ///     Determines whether applying a set of fixes leaves the loaded data unchanged.
@@ -259,6 +337,24 @@ internal static class DocumentFixer
     /// <returns>The relaxation to check the fix against.</returns>
     private static DataRelaxation Declared(PlannedFix planned) =>
         planned.Rule.Safety == FixSafety.Safe ? DataRelaxation.None : planned.Rule.Relaxation;
+
+    /// <summary>
+    ///     How the fixing loop lints a text, so that a pass can lint the text that a set of fixes would produce.
+    /// </summary>
+    /// <param name="DisplayPath">The path to report in the problems.</param>
+    /// <param name="IgnorePath">The path that the ignore patterns of the rules are matched against, or <see langword="null"/>.</param>
+    /// <param name="Rules">The rules to run.</param>
+    /// <param name="UnsafeFixes">Whether the unsafe fixes are enabled.</param>
+    private sealed record LintRun(string DisplayPath, string? IgnorePath, IReadOnlyList<ConfiguredRule> Rules, bool UnsafeFixes);
+
+    /// <summary>
+    ///     What the fixes of one phase of a pass must keep.
+    /// </summary>
+    /// <param name="Current">The text before the pass.</param>
+    /// <param name="Baseline">The data of the text before the pass.</param>
+    /// <param name="Lint">How to lint the result, for the last phase; <see langword="null"/> when only the data is checked.</param>
+    /// <param name="Before">The number of problems of each rule in the text before the pass.</param>
+    private sealed record PassCheck(string Current, DataSnapshot Baseline, LintRun? Lint, Dictionary<string, int> Before);
 
     /// <summary>
     ///     The result of one pass.

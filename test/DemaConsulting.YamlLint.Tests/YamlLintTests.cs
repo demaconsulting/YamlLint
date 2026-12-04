@@ -1446,4 +1446,31 @@ public class YamlLintTests
             () => Assert.Equal([("anchors", RuleLevel.Error), ("key-duplicates", RuleLevel.Error)], byDefault.Select(p => (p.RuleId, p.Level))),
             () => Assert.Equal([("anchors", RuleLevel.Error), ("key-duplicates", RuleLevel.Error)], relaxed.Select(p => (p.RuleId, p.Level))));
     }
+
+    /// <summary>
+    ///     Test that the fix of a long line that would add a problem of another enabled rule is refused and reported, and
+    ///     the line stays as it was.
+    /// </summary>
+    [Fact]
+    public void YamlLint_Fix_LongLineFixThatWouldAddAProblem_IsRefusedAndReported()
+    {
+        // Arrange: a flow sequence whose break after a comma would be indented less than the indentation rule expects
+        var text = Yaml.Lines(
+            "---",
+            "item:",
+            "  children: [ReviewMark-PathHelpers-SafeCombine, ReviewMark-PathHelpers-NullRejection, "
+                + "ReviewMark-PathHelpers-TraversalRejection]");
+        var settings = YamlLintSettings.Default
+            .WithRule("line-length", RuleSettings.Enable(RuleLevel.Error, ("max", OptionValue.Integer(120))));
+
+        // Act: fix
+        var fixedFile = YamlFixer.FixText(text, "a.yaml", settings);
+
+        // Assert: the text is unchanged and the long line is reported with the reason
+        var refused = Assert.Single(fixedFile.RefusedFixes);
+        Assert.Multiple(
+            () => Assert.Equal(text, fixedFile.FixedText),
+            () => Assert.Equal("line-length", refused.RuleId),
+            () => Assert.Contains("indentation", refused.Reason, StringComparison.Ordinal));
+    }
 }

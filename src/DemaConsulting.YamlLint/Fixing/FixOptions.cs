@@ -57,7 +57,9 @@ public sealed record FixOptions
     /// <remarks>
     ///     The unsafe fixes rewrite how a value is written (<c>truthy</c>, <c>octal-values</c>, <c>float-values</c>:
     ///     the YAML 1.1 value is kept, the YAML 1.2 value may differ) or put the keys of a mapping in order
-    ///     (<c>key-ordering</c>). Each is still guarded: it may change only what its rule declares. The rule
+    ///     (<c>key-ordering</c>), and turn a quoted value with line breaks into a folded block when its line is too long
+    ///     (<c>line-length</c>, with the data identical). Each is still guarded: it may change only what its rule
+    ///     declares. The rule
     ///     <c>key-duplicates</c> has no fix, safe or unsafe.
     /// </remarks>
     public bool UnsafeFixes { get; init; }

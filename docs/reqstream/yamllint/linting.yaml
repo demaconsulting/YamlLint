@@ -445,6 +445,8 @@ sections:
               - YamlLint-DocumentLinter-AnalyzeProblems
               - YamlLint-DocumentLinter-AnalyzeFixable
               - YamlLint-DocumentLinter-AnalyzeUnsafeFixable
+              - YamlLint-DocumentLinter-AnalyzeUnfixedReasons
+              - YamlLint-DocumentLinter-AnalyzeContext
               - YamlLint-DocumentLinter-AnalyzeSyntaxErrors
               - YamlLint-DocumentLinter-AnalyzeSuppression
               - YamlLint-DocumentLinter-AnalyzeNullArguments

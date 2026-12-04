@@ -1054,4 +1054,94 @@ public class DocumentFixerTests
             () => Assert.Throws<ArgumentNullException>(() => DocumentFixer.Fix("a.yaml", "a: 1\n", null, rules, null!, CancellationToken.None)),
             () => Assert.Empty(DocumentFixer.Fix("a.yaml", "a: 1\n", null, rules, FixOptions.Default, CancellationToken.None).Applied));
     }
+
+    /// <summary>
+    ///     Validates that a fix of the wrapping phase that would add a problem of another rule is refused with that rule
+    ///     named, and the text stays as it was.
+    /// </summary>
+    [Fact]
+    public void DocumentFixer_Fix_WrappingFixThatAddsAProblem_IsRefusedWithTheRule()
+    {
+        // Arrange: a wrapping rule that writes a trailing space into a comment, with trailing-spaces enabled
+        const string text = "a: 1 # zz\n";
+        var rules = Real(FixSupport.Only("trailing-spaces"))
+            .Append(FakeFixableRule.Configure(FakeFixableRule.Replacing("wrap", "zz", "yy ", FixPhase.Wrapping)))
+            .ToList();
+
+        // Act: fix
+        var outcome = Fix(text, rules);
+
+        // Assert: refused, with the rule that would have reported the new problem
+        var refused = Assert.Single(outcome.Refused);
+        Assert.Multiple(
+            () => Assert.Equal(text, outcome.Text),
+            () => Assert.Equal("wrap", refused.RuleId),
+            () => Assert.Equal("the fix would add a problem (trailing-spaces)", refused.Reason));
+    }
+
+    /// <summary>
+    ///     Validates that a fix of the wrapping phase that leaves its own problem is refused.
+    /// </summary>
+    [Fact]
+    public void DocumentFixer_Fix_WrappingFixThatLeavesItsProblem_IsRefused()
+    {
+        // Arrange: a wrapping rule whose fix writes the text that it reports again
+        const string text = "a: 1 # zz\n";
+        var rules = Fakes(FakeFixableRule.Replacing("wrap", "zz", "zzx", FixPhase.Wrapping));
+
+        // Act: fix
+        var outcome = Fix(text, rules);
+
+        // Assert: refused, because the problem would stay
+        var refused = Assert.Single(outcome.Refused);
+        Assert.Multiple(
+            () => Assert.Equal(text, outcome.Text),
+            () => Assert.Equal("the fix would not remove the problem", refused.Reason));
+    }
+
+    /// <summary>
+    ///     Validates that a fix of an earlier phase that adds a problem of a later phase is still applied, because the
+    ///     later phase cleans up after it.
+    /// </summary>
+    [Fact]
+    public void DocumentFixer_Fix_LayoutFixThatAddsAProblem_IsStillApplied()
+    {
+        // Arrange: a layout rule that writes a trailing space into a comment, with trailing-spaces enabled
+        const string text = "a: 1 # zz\n";
+        var rules = Real(FixSupport.Only("trailing-spaces"))
+            .Append(FakeFixableRule.Configure(FakeFixableRule.Replacing("layout", "zz", "yy ", FixPhase.Layout)))
+            .ToList();
+
+        // Act: fix
+        var outcome = Fix(text, rules);
+
+        // Assert: applied, and the trailing space was removed by the next pass
+        Assert.Multiple(
+            () => Assert.Equal("a: 1 # yy\n", outcome.Text),
+            () => Assert.Empty(outcome.Refused),
+            () => Assert.Empty(outcome.Remaining));
+    }
+
+    /// <summary>
+    ///     Validates that a problem that its rule cannot fix and explains is listed with the refused fixes, with the
+    ///     reason of the rule and the position in the fixed text.
+    /// </summary>
+    [Fact]
+    public void DocumentFixer_Fix_UnfixedReason_IsListedWithTheRefusedFixesAtTheFinalPosition()
+    {
+        // Arrange: a surplus blank line that empty-lines removes above a finding that another rule explains
+        var settings = new YamlLintSettings().WithRule("empty-lines", RuleSettings.Enable(RuleLevel.Error, ("max", OptionValue.Integer(1))));
+        var rules = Real(settings)
+            .Append(FakeFixableRule.Configure(FakeFixableRule.Reporting("explained", "q", "too hard")))
+            .ToList();
+
+        // Act: fix "a: 1", two blank lines, and "b: q"
+        var outcome = Fix("a: 1\n\n\nb: q\n", rules);
+
+        // Assert: the blank line is gone and the explained finding is listed at its line in the fixed text
+        var refused = Assert.Single(outcome.Refused);
+        Assert.Multiple(
+            () => Assert.Equal("a: 1\n\nb: q\n", outcome.Text),
+            () => Assert.Equal(("explained", 3, 4, "too hard"), (refused.RuleId, refused.Line, refused.Column, refused.Reason)));
+    }
 }

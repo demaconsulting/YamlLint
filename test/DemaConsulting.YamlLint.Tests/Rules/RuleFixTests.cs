@@ -209,4 +209,42 @@ public class RuleFixTests
             () => Assert.True(RuleFixability.None < RuleFixability.Partial),
             () => Assert.True(RuleFixability.Partial < RuleFixability.Full));
     }
+
+    /// <summary>
+    ///     Validates that the factory for a finding that cannot be fixed with a reason keeps the reason and has no edits.
+    /// </summary>
+    [Fact]
+    public void RuleFix_Unfixable_WithReason_KeepsReasonAndHasNoEdits()
+    {
+        // Arrange: a finding and a reason
+
+        // Act: create the unfixable fix with the reason
+        var fix = RuleFix.Unfixable(Finding, "why it stays");
+
+        // Assert: the finding and the reason are kept, there are no edits, and a null reason is rejected
+        Assert.Equal(Finding, fix.Finding);
+        Assert.Equal("why it stays", fix.Reason);
+        Assert.False(fix.IsFixable);
+        Assert.Equal("reason", Assert.Throws<ArgumentNullException>(() => RuleFix.Unfixable(Finding, null!)).ParamName);
+    }
+
+    /// <summary>
+    ///     Validates that a fix is safe and has no reason by default, and that a single fix can be marked as unsafe.
+    /// </summary>
+    [Fact]
+    public void RuleFix_Safety_DefaultsToSafeAndCanBeSetPerFix()
+    {
+        // Arrange: a fix with an edit
+        var fix = RuleFix.Of(Finding, TextEdit.Insert(0, "x"));
+
+        // Act: mark a copy of it as unsafe
+        var unsafeFix = fix with { Safety = FixSafety.Unsafe };
+
+        // Assert: the default is safe without a reason; the copy is unsafe and keeps its edits
+        Assert.Equal(FixSafety.Safe, fix.Safety);
+        Assert.Null(fix.Reason);
+        Assert.Null(RuleFix.Unfixable(Finding).Reason);
+        Assert.Equal(FixSafety.Unsafe, unsafeFix.Safety);
+        Assert.Equal(fix.Edits, unsafeFix.Edits);
+    }
 }

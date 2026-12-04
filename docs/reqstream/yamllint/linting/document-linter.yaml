@@ -231,14 +231,35 @@ sections:
 
               - id: YamlLint-DocumentLinter-AnalyzeUnsafeFixable
                 title: >-
-                  The DocumentLinter shall mark a problem whose rule has only an unsafe fix as fixable only with the
-                  unsafe fixes, and not as fixable, and give no fix for it, unless the analysis is asked for the unsafe
-                  fixes, and shall never mark a problem as both.
+                  The DocumentLinter shall mark a problem whose rule has only an unsafe fix, or whose fix the rule marks
+                  as unsafe, as fixable only with the unsafe fixes, and not as fixable, and give no fix for it, unless
+                  the analysis is asked for the unsafe fixes, and shall never mark a problem as both.
                 justification: |
                   A plain fix run does not apply a rewrite of a value or of the order of keys, so a problem must not
                   promise that it does, but the user is told which problems the opt-in would repair.
                 tests:
                   - DocumentLinter_Lint_EachImplementedRule_ReportsProblemWithAllFields
+                  - DocumentLinter_Analyze_UnsafeFixOfSafeRule_IsPlannedOnlyWithUnsafeFixes
+
+              - id: YamlLint-DocumentLinter-AnalyzeUnfixedReasons
+                title: >-
+                  The DocumentLinter shall list each problem that its rule cannot fix and gives a reason for, with that
+                  reason, and shall not list a problem whose rule gives no reason.
+                justification: |
+                  The fixing engine tells the user why a problem stays, and only the rule knows why it cannot fix it.
+                tests:
+                  - DocumentLinter_Analyze_FindingWithReason_IsListedAsUnfixed
+
+              - id: YamlLint-DocumentLinter-AnalyzeContext
+                title: >-
+                  The DocumentLinter shall give the fixable rules the longest line that the line-length rule allows,
+                  the most blank lines in a row that the empty-lines rule allows, and whether the run applies unsafe
+                  fixes.
+                justification: |
+                  A fix that writes lines must stay within the limits of the other enabled rules, and a rule that has
+                  a safe and an unsafe way to fix a finding must know which one the user asked for.
+                tests:
+                  - DocumentLinter_Analyze_Context_CarriesTheLimitsAndUnsafeFixes
 
               - id: YamlLint-DocumentLinter-AnalyzeSyntaxErrors
                 title: >-
