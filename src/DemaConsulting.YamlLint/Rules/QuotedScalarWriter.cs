@@ -24,8 +24,8 @@ using System.Text;
 namespace DemaConsulting.YamlLint.Rules;
 
 /// <summary>
-///     Writes a value as a double-quoted scalar whose lines are at most a given width, the last resort for a
-///     value that cannot be wrapped any other way.
+///     Writes a value as a double-quoted scalar whose lines are at most a given width, for the scalar text fixer,
+///     which rewrites a scalar when a fix of its whitespace or blank lines would otherwise change its value.
 /// </summary>
 /// <remarks>
 ///     <para>

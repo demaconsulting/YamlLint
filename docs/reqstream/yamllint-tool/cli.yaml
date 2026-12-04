@@ -240,6 +240,7 @@ sections:
               - YamlLintTool-HelpCommand-FixingChildTopics
               - YamlLintTool-HelpCommand-FixingExamples
               - YamlLintTool-HelpCommand-UnsafeFixes
+              - YamlLintTool-HelpCommand-LongLineFixes
             tests:
               - CliSubsystem_HelpCommand_FixingTopic_PrintsTopicChildAndExample
 
@@ -535,13 +536,14 @@ sections:
 
           - id: YamlLintTool-Cli-FixRefused
             title: >-
-              The Cli subsystem shall report a fix that the library refused on stderr, without changing the exit
-              code of the remaining problems.
+              The Cli subsystem shall report a fix that the library refused, and a problem that its rule cannot fix
+              and explains, on stderr with the reason, without changing the exit code of the remaining problems.
             justification: |
-              A refused fix leaves its problem in the report; the note explains why, and the exit code stays that
-              of the problems that remain.
+              A refused fix or an explained problem leaves its problem in the report; the note explains why, and the
+              exit code stays that of the problems that remain.
             children:
               - YamlLintTool-FixCommand-RefusedFixes
+              - YamlLintTool-FixCommand-UnfixedReasons
               - YamlLintTool-FixCommand-RefusedFixesExitCode
             tests:
               - CliSubsystem_FixFlow_RefusedFix_ReportsNoteAndKeepsExitCode

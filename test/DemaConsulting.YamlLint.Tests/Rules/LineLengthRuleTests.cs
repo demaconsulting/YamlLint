@@ -1059,7 +1059,7 @@ public class LineLengthRuleTests
             "    steps:",
             "      - name: Download and check",
             "        run: |",
-            "          set -euo pipefail",
+            "          set -e",
             "          for file in alpha beta gamma; do",
             "            curl --fail --silent --show-error --location --retry 3 --output \"$file.tar.gz\" "
                 + "\"https://example.com/downloads/releases/v1.2.3/packages/$file/$file-linux-x64.tar.gz\"",

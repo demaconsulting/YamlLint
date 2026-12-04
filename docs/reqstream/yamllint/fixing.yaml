@@ -107,6 +107,7 @@ sections:
               The user has to know which problems were left alone and why.
             children:
               - YamlLint-YamlFixer-TextRefused
+              - YamlLint-YamlFixer-TextExplained
               - YamlLint-DocumentFixer-UnfixedReasons
             tests:
               - FixingSubsystem_FixThatChangesData_IsRefusedAndOthersAreApplied

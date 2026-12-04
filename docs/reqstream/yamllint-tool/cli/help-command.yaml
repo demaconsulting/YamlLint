@@ -225,6 +225,18 @@ sections:
                 tests:
                   - HelpCommand_CreateOptions_UnsafeFixes_AreExplainedByTheCards
 
+              - id: YamlLintTool-HelpCommand-LongLineFixes
+                title: >-
+                  The HelpCommand class shall say on the `line-length` and `fixing/long-lines` cards that the fix never
+                  rewrites a literal block, a key, or a long word, never moves a comment off its line, leaves such a
+                  line with a `not fixed` note that gives the reason, and folds quoted text with line breaks only with
+                  `--unsafe-fixes`.
+                justification: |
+                  A user who sees a long line after `--fix` reads the card of the rule first, and must learn there why
+                  the line stays and how to shorten it by hand.
+                tests:
+                  - HelpCommand_CreateOptions_LongLineCards_ExplainWhatTheFixLeaves
+
               - id: YamlLintTool-HelpCommand-FixingChildTopics
                 title: >-
                   The HelpCommand class shall provide the cards `fixing/rules`, `fixing/long-lines`, and

@@ -646,6 +646,20 @@ sections:
           - YamlLint_Fix_ProblemsOfSeveralRules_AreFixedAndLintClean
           - YamlLint_Fix_ValueKeyAndQuoteProblems_AreFixedSafelyAndWithUnsafeFixes
 
+      - id: YamlLint-System-FixLongLines
+        title: >-
+          The library shall shorten an over-long line only where every value keeps how it is written, shall never move
+          a comment off its line, and shall report each over-long line that it leaves with a reason.
+        tags: [system]
+        justification: |
+          A fixer that rewrites a script or a prose block as an escaped string, or moves the version comment of a
+          pinned action away from it, makes a file worse; the user fixes such a line by hand and needs to know why.
+        children:
+          - YamlLint-Rules-FixLineLength
+          - YamlLint-Fixing-ReportsRefusals
+        tests:
+          - YamlLint_Fix_LongLines_KeepHowValuesAreWrittenAndAreReportedWithAReason
+
       - id: YamlLint-System-FixKeepsData
         title: >-
           The library shall fix YAML without changing the data that it loads to, under the rules of YAML 1.1 that

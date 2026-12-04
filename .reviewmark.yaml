@@ -922,10 +922,12 @@ reviews:
       - "src/**/Rules/LineWrapPlanner.cs"
       - "src/**/Rules/GreedyBreaker.cs"
       - "src/**/Rules/CommentWrapper.cs"
+      - "src/**/Rules/FoldedScalarWriter.cs"
       - "src/**/Rules/QuotedScalarWriter.cs"
       - "src/**/Rules/ScalarTextFixer.cs"
       - "test/**/Rules/GreedyBreakerTests.cs"
       - "test/**/Rules/CommentWrapperTests.cs"
+      - "test/**/Rules/FoldedScalarWriterTests.cs"
       - "test/**/Rules/QuotedScalarWriterTests.cs"
       - "test/**/Rules/ScalarTextFixerTests.cs"
 

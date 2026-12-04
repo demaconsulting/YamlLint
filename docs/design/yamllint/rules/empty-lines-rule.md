@@ -12,8 +12,8 @@ lines. It limits the size of gaps inside a document and, separately, the blank l
 `EmptyLinesRule` is an internal sealed immutable class that implements `IFixableRule` (which extends `ILintRule`). It
 holds the three limits and exposes a static `RuleDescriptor` with the identifier `empty-lines`. The options are `max`
 (default 2), `max-start` (default 0), and `max-end` (default 0), each a whole number of at least 0. `MaxBlankLines`
-gives `max` to `DocumentLinter`, which passes it to every fixable rule in the `FixContext`, so that a fix of another rule
-that writes blank lines stays within it.
+gives `max` to `DocumentLinter`, which passes it to every fixable rule in the `FixContext`, so that a fix of another
+rule that writes blank lines stays within it.
 
 #### Key Methods
 

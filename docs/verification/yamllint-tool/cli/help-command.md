@@ -89,6 +89,12 @@ tested by `HelpCommand_CreateOptions_EveryImplementedRule_CardStatesFixabilityOf
 card says that a repeated key is never changed. This scenario is tested by
 `HelpCommand_CreateOptions_UnsafeFixes_AreExplainedByTheCards`.
 
+**HelpCommand_CreateOptions_LongLineCards_ExplainWhatTheFixLeaves**: The `line-length` card says that the fix never
+rewrites a literal block, a key, or a long word, never moves a comment behind a value, and leaves a `not fixed` note;
+the `fixing/long-lines` card says that a comment is never moved off its line, shows the form of the note, and that the
+unsafe fixes fold quoted text with line breaks; the `fixing` card says the same of the unsafe fixes. This scenario is
+tested by `HelpCommand_CreateOptions_LongLineCards_ExplainWhatTheFixLeaves`.
+
 **HelpCommand_CreateOptions_SyntaxCard_StatesThatSyntaxErrorsAreNeverFixed**: The `syntax` card says `no` and that
 syntax errors are never fixed. This scenario is tested by
 `HelpCommand_CreateOptions_SyntaxCard_StatesThatSyntaxErrorsAreNeverFixed`.

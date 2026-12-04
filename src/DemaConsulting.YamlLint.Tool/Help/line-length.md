@@ -90,6 +90,22 @@ examples:
     content: '{{tool}} -c strict.yaml url.yaml'
     exit: 1
     expect: 'line too long (101 > 80 characters)'
+  - name: literal
+    kind: source
+    language: yaml
+    save-as: script.yaml
+    description: A script in a literal block, with a line of 86 characters.
+    content: |
+      ---
+      run: |
+        curl --fail --silent --location --output tool.tar.gz https://example.com/tool.tar.gz
+  - name: fix-literal
+    kind: command
+    language: shell
+    description: The fix leaves the script line and says why. Exits 1.
+    content: '{{tool}} --fix script.yaml'
+    exit: 1
+    expect: 'not fixed (line-length): cannot shorten without changing how the value is written'
 ---
 Rule `line-length` reports a line with more characters than `max`. It counts
 characters (Unicode code points), not bytes, and a line of exactly `max`
@@ -109,15 +125,15 @@ description: This sentence has many separate words, so this line is longer than 
 
 ## How to fix
 
-Fixable: partial. `yamllint --fix` wraps the line without changing the
-value: comments are re-wrapped, plain, quoted, and folded text breaks at
-single spaces, flow collections break after commas, and as a last resort a
-value becomes a double-quoted scalar. A URL in a comment is a word that stays
-whole, list items and commented-out YAML are wrapped with a hanging indent,
-and a comment behind a value moves above it. A long key becomes an explicit
-key with a double-quoted scalar, and a list item in a comment that is one
-long URL puts the URL on a line of its own. Aliases, anchors, tags, and
-directives are left (more in [[fixing]]).
+Fixable: partial. `yamllint --fix` shortens a line only where every value
+keeps how it is written: a comment on its own line is re-wrapped, plain and
+quoted text breaks at single spaces, the paragraph of a folded scalar (`>`)
+is re-flowed, and a flow collection breaks after commas. It never rewrites a
+literal block (`|`), a key, or a long word, and never moves a comment that
+stands behind a value. Such a line stays, and the fix prints a `not fixed`
+note that says why (full file: [[#literal]]). With --unsafe-fixes, a quoted
+value with line breaks can become a folded block (more in
+[[fixing/long-lines]]).
 
 By hand:
 

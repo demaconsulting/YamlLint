@@ -284,6 +284,11 @@ each group; the repeated key rule has no row because it has no fix. This scenari
 not fixable but fixable with the unsafe fixes, while a run with the unsafe fixes rewrites the text and leaves no
 problem. This scenario is tested by `RulesSubsystem_UnsafeRules_AreFixedOnlyWithUnsafeFixes`.
 
+**RulesSubsystem_LineLengthFix_KeepsHowValuesAreWrittenAndExplainsTheRest**: The `line-length` rule, created through the
+catalog with a limit of 20, breaks a plain value and re-flows a folded paragraph with the data kept, and leaves the
+literal line, the key, and the line with a comment behind it without edits and with their reasons. This scenario is
+tested by `RulesSubsystem_LineLengthFix_KeepsHowValuesAreWrittenAndExplainsTheRest`.
+
 **RulesSubsystem_FixableRules_ForbiddenFlowCollection_IsReportedWithoutFix**: With the option `forbid`, `braces` and
 `brackets` each report their collection and neither has an edit for it. This scenario is tested by
 `RulesSubsystem_FixableRules_ForbiddenFlowCollection_IsReportedWithoutFix`.

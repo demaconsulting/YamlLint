@@ -22,11 +22,43 @@ examples:
     content: '{{tool}} --fix stuck.yaml'
     exit: 1
     expect: '(line-length)'
+  - name: pinned
+    kind: source
+    language: yaml
+    save-as: pinned.yaml
+    description: A pinned action whose version comment makes the line 92 characters.
+    content: |
+      ---
+      steps:
+        - uses: actions/checkout@0123456789abcdef0123456789abcdef01234567  # v4.1.1 pinned by SHA
+  - name: fix-pinned
+    kind: command
+    language: shell
+    description: The fix keeps the comment on its line and says why. Exits 1.
+    content: '{{tool}} --fix pinned.yaml'
+    exit: 1
+    expect: 'a comment is never moved off its line'
+  - name: quoted
+    kind: source
+    language: yaml
+    save-as: quoted.yaml
+    description: A double-quoted value with line breaks, on a line of 89 characters.
+    content: |
+      ---
+      message: "First line of the message, long enough to wrap.\nSecond line.\n\nThird line.\n"
+  - name: fix-quoted
+    kind: command
+    language: shell
+    description: With --unsafe-fixes the value becomes a folded block. Exits 0.
+    content: '{{tool}} --fix --unsafe-fixes quoted.yaml'
 ---
 The rule `line-length` is the hardest one to fix, because a line can be
-shortened in many ways and only some keep the value. `yamllint --fix` changes
-only the lines that are over the limit, so that the diff stays small, and it
-never changes the value that the YAML loads to.
+shortened in many ways and only some keep the value and how it is written.
+`yamllint --fix` changes only the lines that are over the limit, and the
+paragraph of a folded scalar that holds one. It never changes the value that
+the YAML loads to, never changes the style of a value, and never moves a
+comment off its line. A line that it cannot shorten that way stays, with a
+note that says why.
 
 ## What it does
 
@@ -36,36 +68,51 @@ never changes the value that the YAML loads to.
   indent under its text, and commented-out YAML (`# key: value`) with a
   hanging indent of two spaces. A word that is longer than the limit stays
   whole, and gives up the spaces that indent it when the rule then accepts it.
-- A plain, single-quoted, or double-quoted scalar breaks at single spaces.
-  YAML folds the break back into one space, so the value is the same. A
-  folded block scalar (`>`) breaks at spaces too.
-- A flow collection (`[a, b]` or `{a: 1}`) breaks after commas.
-- A comment after a value, or after the header of a block scalar, moves to
-  the line above it, when the value then fits; a comment after the last line
-  of a scalar that spans lines moves above the first line of the scalar.
+- A plain, single-quoted, or double-quoted scalar breaks at single spaces, in
+  its style. YAML folds the break back into one space, so the value is the
+  same. Its next lines are indented two spaces deeper than its key or entry.
+  A double space or a tab is never a place to break.
+- In a folded block scalar (`>`), the paragraph that holds the long line is
+  re-flowed as a whole, so that no short line is left behind. More-indented
+  lines, blank lines, the header, and the chomping indicator stay.
+- A flow collection (`[a, b]` or `{a: 1}`) breaks after commas, but only when
+  every line then fits.
 - A value that cannot start behind its key moves to the next line.
-- A key that is too long becomes an explicit key (`? `) with a double-quoted
-  scalar and the colon on the next line.
 - A list item in a comment that is one long URL keeps its marker on a line
   and puts the URL on the next line.
-- As a last resort a value becomes a double-quoted scalar with `\` at the end
-  of its lines. The tool does this for a long word when the rule does not
-  allow one, and for a literal block scalar (`|`), whose lines cannot be
-  broken. A plain scalar that is not a string, such as a number, is never
-  rewritten.
+- With --unsafe-fixes, a quoted value with line breaks (`"a\nb"`) becomes a
+  folded block (`>-`, `>`, or `>+`) in which each line break is a blank line
+  (full file: [[#quoted]]). A value with a control character, a carriage
+  return, a line that ends in white space, or a comment behind it is not
+  folded. Without the option the value is wrapped in place, and when only the
+  fold would help, the report says `can also be fixed with --unsafe-fixes`.
+
+A fix is applied only when every line it writes fits, the data is the same,
+and no other enabled rule reports a new problem.
 
 ## What it leaves
 
-These lines stay as problems; `yamllint help line-length` says how to fix
-them by hand:
+These lines stay as problems. The fix prints a note on stderr for each one,
+`FILE:LINE:COLUMN: not fixed (line-length): REASON`, and the JSON report lists
+them under `refused`:
 
-- A comment that is a directive or a shebang, and a comment that is one long
-  word after the number sign when the rule does not accept it.
-- An alias (`*name`), an anchor, or a tag: they are never broken.
-- A key that is not the first thing on its line (behind `- `, in a flow
-  collection, or behind an anchor or tag) or that loads as a number or other
-  non-string.
-- A line that the data check refuses to change.
+- A line in a literal block scalar (`|`): its line breaks are part of the
+  value. Reflow it by hand, or use `>` if the line breaks don't matter.
+- A line with a comment behind a value, a key, a flow collection, or a block
+  header. The comment is never moved, so that a version comment such as
+  `uses: owner/repo@SHA  # v1.2.3` stays with its SHA (full file: [[#pinned]]).
+  Shorten the comment or the value by hand.
+- A key that is too long: shorten the key.
+- A word, a run of double spaces, or a tagged value that no break at a single
+  space can make fit.
+- A flow collection that cannot be wrapped exactly: write it as a block list
+  or mapping.
+- A more-indented line of a folded scalar, and a folded paragraph with white
+  space at a line end or an indentation indicator.
+- A break that another rule would report, such as an `indentation` problem.
+- A comment that is a directive or a shebang, a comment that is one long word
+  when the rule does not accept it, and an alias (`*name`), an anchor, or a
+  tag, which have no note.
 
 An anchor that is too long cannot be broken over two lines, so --fix leaves
 the line and reports it as a lint run does, and exits 1 (full file:

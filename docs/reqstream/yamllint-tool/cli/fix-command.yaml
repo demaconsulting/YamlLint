@@ -181,6 +181,18 @@ sections:
                 tests:
                   - FixCommand_RunAsync_RefusedFix_WritesNoteToStderrAndKeepsExitCodeOfRemainingProblems
 
+              - id: YamlLintTool-FixCommand-UnfixedReasons
+                title: >-
+                  The FixCommand class shall report a problem that its rule cannot fix and explains, such as a long
+                  line in a literal block scalar or a long line with a comment behind it, on stderr with the file,
+                  line, column, rule, and the reason, and leave the line as it is.
+                justification: |
+                  A user who runs the fixer and still sees a long line must learn why the fixer left it and what to
+                  do, so that the line is fixed by hand instead of the fixer being run again.
+                tests:
+                  - FixCommand_RunAsync_LiteralBlockLongLine_PrintsTheReasonAndExitsOne
+                  - FixCommand_RunAsync_ShaPinnedUsesWithComment_KeepsTheCommentAndPrintsTheReason
+
               - id: YamlLintTool-FixCommand-RefusedFixesExitCode
                 title: The FixCommand class shall not change the exit code because of a refused fix.
                 justification: |
@@ -201,6 +213,7 @@ sections:
                 tests:
                   - FixCommand_RunAsync_UnsafeFixes_AreAppliedOnlyWithTheOption
                   - FixCommand_RunAsync_UnsafeProblemsWithoutUnsafeFixes_LeavesFileAndReportsHowToFixThem
+                  - FixCommand_RunAsync_UnsafeFixes_FoldsQuotedValueWithLineFeeds
 
               - id: YamlLintTool-FixCommand-RepeatedKeys
                 title: >-
