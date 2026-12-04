@@ -85,8 +85,8 @@ note that says why.
   (full file: [[#quoted]]). A value with a control character, a carriage
   return, a line that ends in white space, a comment behind it, or blank or
   deeper comment lines below it that the block would take in, is not folded:
-  it is wrapped in place, as without the option. Without the option the value
-  is wrapped in place, and when only the fold would help, the report says
+  it is wrapped in place, as it is without the option. When only the fold
+  would help, a run without the option says
   `can also be fixed with --unsafe-fixes`.
 
 A fix is applied only when every line it writes fits, the data is the same,
