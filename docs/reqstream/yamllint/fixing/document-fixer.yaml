@@ -240,6 +240,19 @@ sections:
                   - DocumentFixer_Fix_CanceledToken_ThrowsOperationCanceledException
                   - DocumentFixer_Fix_CanceledBetweenPasses_ThrowsOperationCanceledException
 
+              - id: YamlLint-DocumentFixer-Fallback
+                title: >-
+                  The DocumentFixer shall, when it refuses a fix that has a fallback, check the fallback in its place
+                  in the same way, apply it when it passes, and refuse it with its own reason otherwise; a fallback
+                  that overlaps another fix of the pass is not tried.
+                justification: |
+                  An unsafe fix that the engine refuses must not leave a problem that its safe fallback would fix, and
+                  a fallback that overlaps another fix cannot be applied together with it.
+                tests:
+                  - DocumentFixer_Fix_RefusedFixWithFallback_AppliesTheFallback
+                  - DocumentFixer_Fix_FallbackThatIsRefusedToo_IsRefusedWithItsReason
+                  - DocumentFixer_Fix_FallbackOverlappingAnotherFix_IsNotTried
+
               - id: YamlLint-DocumentFixer-NullArguments
                 title: >-
                   The DocumentFixer shall reject a null display path, text, rules, or options with an argument null

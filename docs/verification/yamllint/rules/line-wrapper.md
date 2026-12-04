@@ -34,11 +34,14 @@ N/A - standard test environment.
   more-indented lines, blank lines, header, and chomping stay.
 - A literal block scalar, a key, a word that does not fit, a flow collection that cannot be wrapped exactly, a
   more-indented folded line, and a line with a comment behind its content are left as they are with their reasons; a
-  comment behind content is never moved, and a directive comment does not stop the fix.
+  comment behind content is never moved, also when it is a `# yamllint` directive, and an explicit key (`? key`, also a
+  block scalar) is a key.
 - With the unsafe fixes, a quoted value with line feeds becomes a folded block of the same value, with its anchor, tag,
   and indentation indicator; it is not folded when it is in a flow collection, has a character that a folded block
-  cannot hold, a line that ends in white space, too many blank lines, or a comment behind its last line. Without them,
-  the in-place wrap is the safe fix and a fold that is the only way is an unsafe fix.
+  cannot hold, a line that ends in white space, too many blank lines, a comment behind its last line, or blank or
+  comment lines below it that the block would take in, or would end the file with a blank line. Without them, the
+  in-place wrap is the safe fix and a fold that is the only way is an unsafe fix. With them, the fold carries the
+  in-place wrap as its fallback, so that a run with unsafe fixes never fixes fewer lines than a run without them.
 - The quoted writer writes a double-quoted scalar of the same value at every width, with escapes, escaped leading
   spaces, no split escapes or pairs; it gives nothing when the width is too small.
 - A list item in a comment that is one long word is split into the marker and the word.
@@ -149,19 +152,24 @@ flow collection with one long entry is left with the flow reason. Tested by
 with carriage return line feeds, behind a long prose value, behind a flow collection, behind the header of a block
 scalar, and behind the last line of a scalar that spans lines is never moved and the line is never broken; the reason
 says whether the comment alone makes the line too long. The SHA-pinned action of issue 22 keeps its version comment,
-with the default limit and with 120. A directive comment does not stop the fix. Tested by
+with the default limit and with 120. A directive comment behind content is not moved and the line is left with the
+reason of a comment, for a `disable-line` and a range directive of another rule and behind the header of a block scalar;
+a `line-length` directive leaves no problem and no note. Tested by
 `LineLengthRule_Fix_InlineComment_IsNeverMovedOffItsLine`, `LineLengthRule_Analyze_InlineComment_HasNoEditsAndAReason`,
 `LineLengthRule_Fix_ShaPinnedUses_KeepsTheCommentAndIsReported`,
 `LineLengthRule_Fix_ProseValueWithComment_IsLeftAndReported`, `LineLengthRule_Fix_HeaderComment_StaysAndIsReported`,
 `LineLengthRule_Fix_CommentBehindMultiLineScalar_StaysAndIsReported`,
-`FixStability_LongValueWithCommentBehindIt_KeepsTheCommentAndIsStable`, and
-`LineLengthRule_Fix_DirectiveCommentBehindContent_IsNotMoved`.
+`FixStability_LongValueWithCommentBehindIt_KeepsTheCommentAndIsStable`,
+`LineLengthRule_Fix_DirectiveCommentBehindContent_IsNotMoved`, and
+`LineLengthRule_Fix_DirectiveForAnotherRuleBehindContent_IsLeftWithTheCommentReason`.
 
 **Literal blocks, keys, and words through the rule**: The literal block of issue 21 is left with the literal reason at
 4:121; literal blocks with chomping, an indentation indicator, in a sequence, in a nested mapping, with carriage return
 line feeds, with several long lines, with trailing blank lines, and with a header comment are left; a script is left
-with each long line reported; a key in a block mapping, before a block scalar, behind a sequence entry, and in a flow
-mapping is left with the key reason; doubled and escaped spaces, a tagged or anchored word, forty words joined by two
+with each long line reported; a key in a block mapping, before a block scalar, behind a sequence entry, in a flow
+mapping, and as an explicit key (plain, with an anchor and a tag, in a sequence entry, in a flow mapping before its
+closing brace, and as a folded or literal block scalar) is left with the key reason; doubled and escaped spaces, a
+tagged or anchored word, forty words joined by two
 spaces, a word when long words are not allowed, and a number are left with the break reason. Tested by
 `LineLengthRule_Fix_LiteralScalar_IsReportedWithTheLiteralReason`,
 `LineLengthRule_Fix_LiteralScalarForms_AreLeftUnchanged`, `LineLengthRule_Fix_LiteralScript_IsReportedAndUnchanged`,
@@ -176,13 +184,21 @@ spaces, a word when long words are not allowed, and a number are left with the b
 **Unsafe fold through the rule**: With the unsafe fixes, the message of the experiment becomes a folded block, and the
 safe run keeps it double-quoted; a fold keeps the anchor and the tag, works in a sequence entry, and adds the
 indentation indicator; a value in a flow collection, with a carriage return, a line separator, or a bell, with a line
-that ends in a space, with more blank lines than empty-lines allows, or with a comment behind its last line is wrapped
-in place instead; the in-place wrap is the safe fix and the fold the unsafe one; a value that only the fold can shorten
+that ends in a space, with more blank lines than empty-lines allows, with a comment behind its last line, with a keep
+fold followed by a blank line or at the end of the file, or with a deeper comment line below it is wrapped in place
+instead; the in-place wrap is the safe fix and the fold the unsafe one; a value that only the fold can shorten
 is fixable with the unsafe fixes; and a value that neither can shorten is reported with the reason of the fold. Tested
 by `LineLengthRule_Fix_UnsafeQuotedValueWithLineFeeds_BecomesFoldedBlock`,
 `LineLengthRule_Fix_UnsafeFold_KeepsAnchorTagAndIndentation`, `LineLengthRule_Fix_UnsafeFoldRefusals_AreWrappedInPlace`,
 `LineLengthRule_Analyze_QuotedWithLineFeeds_PrefersInPlaceWrapUnlessUnsafe`,
 `LineLengthRule_Fix_OnlyTheFoldFits_IsUnsafeFixable`, and `LineLengthRule_Fix_UnsafeFoldNotPossible_ReportsWhy`.
+
+**Unsafe fold fallback**: With the unsafe fixes, the fold carries the in-place wrap as its fallback, and the safe fix
+has none; for a keep fold before a blank line or at the end of the file, a fold with a deeper comment line below it, a
+fold that succeeds, a value without a line feed, and the message of the `quoted` help example, a run with the unsafe
+fixes leaves no more long lines than a run without them, keeps the data, and has no refusal for a changed value.
+Tested by `LineLengthRule_Analyze_UnsafeFold_HasTheInPlaceWrapAsFallback` and
+`LineLengthRule_Fix_UnsafeFixes_FixEveryLineThatTheDefaultRunFixes`.
 
 **Folded writer**: Paragraphs get one blank line per line feed, more-indented lines one fewer, a first line that starts
 with a space or a tab gets the indentation indicator, the trailing line feeds choose the chomping, leading line feeds

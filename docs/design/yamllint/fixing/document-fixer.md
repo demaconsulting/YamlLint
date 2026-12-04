@@ -55,13 +55,18 @@ edits with `TextEditor.Apply`, build the applied fixes with the pass number, and
 document again, so a later phase decides on the new text. If none is accepted, the fixes that waited get their turn in
 the same phase (the refused fixes are out of the way now); when nobody is left, the next phase is tried.
 
-**Resolve(check, accepted, pending, refused)**: The refusal by bisecting.
+**Resolve(check, accepted, pending, refused, pass)**: The refusal by bisecting.
 
 Algorithm: try all accepted and pending fixes together (`Failure`), which is what happens for almost every file. When
 they pass the check, they are all accepted. When a single fix is pending and it fails the check, it is refused: a
-`RefusedFix` with the rule, position, and message of its problem and the reason of the failure. Otherwise split the
-pending fixes in two halves and resolve the first and then the second, so the accepted fixes of the first half are part
-of the check of the second. The number of checks is at most twice the number of fixes, and one in the usual case.
+`RefusedFix` with the rule, position, and message of its problem and the reason of the failure. A single fix that has a
+fallback (`RuleFix.Fallback`, the edits of a safe fix of the same problem) is not refused at once: when the fallback
+overlaps no edit of the other fixes of the pass (`pass`, the fixes selected for the pass; checked with a new
+`TextEditor`), the fix is replaced by a fix with the fallback edits and no fallback, which is resolved in the same way,
+so it is accepted when it passes the check and refused with its own reason otherwise. Otherwise split the pending fixes
+in two halves and resolve the first and then the second, so the accepted fixes of the first half are part of the check
+of the second. The number of checks is at most twice the number of fixes (plus one for each fallback), and one in the
+usual case.
 
 **Failure(check, fixes)**: The check of a set of fixes. When the fixes do not keep the data (`KeepsData`), the reason is
 "the fix would change the data that the file loads to". In the last phase, the text that the fixes produce is linted

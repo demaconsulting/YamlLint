@@ -119,7 +119,9 @@ rule reports a new problem:
   to the line below it.
 - With `--unsafe-fixes`, a quoted value with line breaks becomes a folded block in which each line break is a blank
   line. A value with a control character, a carriage return or another line break than a line feed, a line that ends
-  in white space, more blank lines than `empty-lines` allows, or a comment behind it is not folded.
+  in white space, more blank lines than `empty-lines` allows, or a comment behind it is not folded, and neither is a
+  value whose folded block would take in the blank or comment lines below it, or end the file with a blank line. When
+  the fold is not possible or is refused, the value is wrapped in place, as without the option.
 
 The fix never rewrites a value in another style, and never moves a comment off its line. These lines stay, and
 `--fix` prints a note on stderr for each, such as:
@@ -132,10 +134,11 @@ The lines that stay are:
 
 - A line in a literal block scalar (`|`), whose line breaks are part of the value.
 - A line with a comment behind a value, a key, a flow collection, or a block header, for example the version comment of
-  a pinned action (`uses: owner/repo@SHA  # v1.2.3`), which tools update together with the SHA.
-- A key that is too long, a word that is longer than the limit (when the rule does not accept it), text with only
-  double spaces, a flow collection that cannot be wrapped exactly, a more-indented line of a folded scalar, and a break
-  that another rule would report.
+  a pinned action (`uses: owner/repo@SHA  # v1.2.3`), which tools update together with the SHA. A `# yamllint`
+  directive behind content is such a comment too: it stays on its line, so that it still applies to that line.
+- A key that is too long (also an explicit `? key`), a word that is longer than the limit (when the rule does not
+  accept it), text with only double spaces, a flow collection that cannot be wrapped exactly, a more-indented line of a
+  folded scalar, and a break that another rule would report.
 - An alias, an anchor, and a tag, without a note.
 
 ## What Stays Reported

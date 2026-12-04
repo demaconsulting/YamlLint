@@ -247,4 +247,29 @@ public class RuleFixTests
         Assert.Equal(FixSafety.Unsafe, unsafeFix.Safety);
         Assert.Equal(fix.Edits, unsafeFix.Edits);
     }
+
+    /// <summary>
+    ///     Validates that a fix has no fallback by default, that the fallback it is given is a snapshot that a later
+    ///     change of the collection does not change, and that a missing collection is rejected.
+    /// </summary>
+    [Fact]
+    public void RuleFix_Fallback_IsASnapshotAndEmptyByDefault()
+    {
+        // Arrange: a mutable list of fallback edits
+        var edit = TextEdit.Insert(1, "a");
+        var edits = new List<TextEdit> { edit };
+        var fix = RuleFix.Of(Finding, TextEdit.Insert(0, "x")) with { Fallback = edits };
+
+        // Act: change the list after the fix was created
+        edits.Add(TextEdit.Insert(5, "b"));
+        edits[0] = TextEdit.Delete(0, 1);
+
+        // Assert: no fallback by default, the original fallback edits are kept, and null is rejected
+        Assert.Multiple(
+            () => Assert.Empty(RuleFix.Of(Finding, TextEdit.Insert(0, "x")).Fallback),
+            () => Assert.Empty(default(RuleFix).Fallback),
+            () => Assert.Equal([edit], fix.Fallback),
+            () => Assert.False(fix.Fallback is List<TextEdit>),
+            () => Assert.Throws<ArgumentNullException>(() => RuleFix.Of(Finding) with { Fallback = null! }));
+    }
 }

@@ -52,7 +52,9 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         paragraph of a folded scalar, and breaks flow collections after commas, and only when every line it writes
 ///         fits. It never rewrites a literal block scalar, a key, or a word, and never moves a comment that stands
 ///         behind content off its line; such a line has no edits and a reason that the fix run reports. A line that is
-///         none of these, such as a long alias, has no fix and no reason.
+///         none of these, such as a long alias, has no fix and no reason. With unsafe fixes, the fold of a quoted
+///         value into a folded block scalar carries the breaks in place as its fallback, which the engine applies
+///         when it refuses the fold.
 ///     </para>
 /// </remarks>
 internal sealed class LineLengthRule : IFixableRule
@@ -163,7 +165,7 @@ internal sealed class LineLengthRule : IFixableRule
         {
             planner ??= new LineWrapPlanner(document, _max, IsAccepted, context);
             var plan = planner.Plan(document.Lines[finding.Line - 1]);
-            yield return new RuleFix(finding, plan.Edits) { Safety = plan.Safety, Reason = plan.Reason };
+            yield return new RuleFix(finding, plan.Edits) { Safety = plan.Safety, Reason = plan.Reason, Fallback = plan.Fallback ?? [] };
         }
     }
 

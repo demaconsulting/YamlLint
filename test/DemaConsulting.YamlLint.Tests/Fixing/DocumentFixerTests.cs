@@ -1144,4 +1144,87 @@ public class DocumentFixerTests
             () => Assert.Equal("a: 1\n\nb: q\n", outcome.Text),
             () => Assert.Equal(("explained", 3, 4, "too hard"), (refused.RuleId, refused.Line, refused.Column, refused.Reason)));
     }
+
+    /// <summary>
+    ///     Creates a rule that, while the text is the given one, has one fix with a fallback.
+    /// </summary>
+    /// <param name="id">The rule identifier.</param>
+    /// <param name="from">The text that the rule fixes.</param>
+    /// <param name="edit">The edit of the fix.</param>
+    /// <param name="fallback">The edit of the fallback.</param>
+    /// <returns>The rule.</returns>
+    private static FakeFixableRule FallingBack(string id, string from, TextEdit edit, TextEdit fallback) =>
+        new(
+            id,
+            FixPhase.Layout,
+            DataRelaxation.None,
+            (document, _) => document.Text == from
+                ? [RuleFix.Of(new RuleFinding(1, 1, id + " found"), edit) with { Fallback = [fallback] }]
+                : []);
+
+    /// <summary>
+    ///     Validates that a refused fix that has a fallback gets the fallback in its place, which is applied when it
+    ///     keeps the data.
+    /// </summary>
+    [Fact]
+    public void DocumentFixer_Fix_RefusedFixWithFallback_AppliesTheFallback()
+    {
+        // Arrange: a fix that changes the value 1 to 2, with a fallback that only widens the space after the colon
+        const string text = "a: 1\n";
+        var rules = Fakes(FallingBack("fallback", text, TextEdit.Replace(3, 4, "2"), TextEdit.Replace(1, 3, ":  ")));
+
+        // Act: fix
+        var outcome = Fix(text, rules);
+
+        // Assert: the fallback was applied, and nothing was refused
+        var applied = Assert.Single(outcome.Applied);
+        Assert.Multiple(
+            () => Assert.Equal("a:  1\n", outcome.Text),
+            () => Assert.Equal("fallback", applied.RuleId),
+            () => Assert.Empty(outcome.Refused));
+    }
+
+    /// <summary>
+    ///     Validates that a fallback that fails the check too is refused, with its own reason, and that the text stays.
+    /// </summary>
+    [Fact]
+    public void DocumentFixer_Fix_FallbackThatIsRefusedToo_IsRefusedWithItsReason()
+    {
+        // Arrange: a fix that changes the value 1 to 2, with a fallback that changes it to 3
+        const string text = "a: 1\n";
+        var rules = Fakes(FallingBack("fallback", text, TextEdit.Replace(3, 4, "2"), TextEdit.Replace(3, 4, "3")));
+
+        // Act: fix
+        var outcome = Fix(text, rules);
+
+        // Assert: unchanged, with one refusal that says the data would change
+        var refused = Assert.Single(outcome.Refused);
+        Assert.Multiple(
+            () => Assert.Equal(text, outcome.Text),
+            () => Assert.Empty(outcome.Applied),
+            () => Assert.Equal("fallback", refused.RuleId),
+            () => Assert.Equal("the fix would change the data that the file loads to", refused.Reason));
+    }
+
+    /// <summary>
+    ///     Validates that the fallback of a refused fix is not tried when it overlaps another fix of the pass, so that
+    ///     the other fix is applied and the refused fix stays refused.
+    /// </summary>
+    [Fact]
+    public void DocumentFixer_Fix_FallbackOverlappingAnotherFix_IsNotTried()
+    {
+        // Arrange: a fix that changes the value 1, with a fallback inside the text that another rule widens
+        const string text = "a: 1\nb: 2\n";
+        var rules = Fakes(
+            FallingBack("fallback", text, TextEdit.Replace(3, 4, "9"), TextEdit.Replace(6, 8, ":  ")),
+            ReplacingFirst("other", "b: 2", "b:  2", DataRelaxation.None));
+
+        // Act: fix
+        var outcome = Fix(text, rules);
+
+        // Assert: only the other fix was applied; the fallback would have conflicted with it
+        Assert.Multiple(
+            () => Assert.Equal("a: 1\nb:  2\n", outcome.Text),
+            () => Assert.Equal(["other"], outcome.Applied.Select(applied => applied.RuleId)));
+    }
 }

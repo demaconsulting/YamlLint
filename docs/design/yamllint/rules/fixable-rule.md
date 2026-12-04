@@ -19,8 +19,10 @@ about what is wrong.
   that the fix takes when it is created, so that a later change of the collection that was passed does not change the
   fix (missing edits throw `ArgumentNullException`); `IsFixable` is true when the list is not empty. `Safety` (safe by
   default) lets a safe rule mark one fix as unsafe, which the engine then applies only with the unsafe fixes; `Reason`
-  (none by default) tells the user why a finding without edits cannot be fixed. `Unfixable(finding)`,
-  `Unfixable(finding, reason)`, and `Of(finding, edits)` create fixes.
+  (none by default) tells the user why a finding without edits cannot be fixed. `Fallback` (empty by default; a
+  read-only copy like the edits, and `null` throws `ArgumentNullException`) holds the edits of a safe fix of the same
+  finding that the engine applies when it refuses the fix, such as the in-place wrap behind the unsafe fold of
+  `line-length`. `Unfixable(finding)`, `Unfixable(finding, reason)`, and `Of(finding, edits)` create fixes.
 - `TextEdit` (internal readonly record struct): `Start` (a UTF-16 offset into `SourceDocument.Text`), `Length`, and
   `Replacement`; `End` is `Start + Length`; `Insert`, `Delete`, and `Replace` create edits; `ConflictsWith` tells
   whether two edits cannot be applied together. An edit always refers to the text that the rule checked.

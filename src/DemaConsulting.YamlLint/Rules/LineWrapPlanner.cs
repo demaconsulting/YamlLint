@@ -35,16 +35,18 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         folded block scalar that holds the line (its run of lines of text) is re-flowed at single spaces; a
 ///         flow collection is broken after commas; a plain or quoted scalar is broken at its single spaces, and a
 ///         value that does not fit behind its key moves to the next line, indented. With unsafe fixes, a quoted
-///         scalar whose value has line feeds becomes a folded block scalar (<see cref="FoldedScalarWriter"/>);
-///         without them that fold is offered as an unsafe fix when nothing else fits.
+///         scalar whose value has line feeds becomes a folded block scalar (<see cref="FoldedScalarWriter"/>), with
+///         the breaks in place as the fallback that the engine applies when it refuses the fold; without them that
+///         fold is offered as an unsafe fix when nothing else fits. A fold that would take in the blank or comment
+///         lines below it, or end the file with a blank line, is not planned.
 ///     </para>
 ///     <para>
 ///         A plan has edits only when every line it writes fits within the limit or is accepted by the rule. A line
 ///         that cannot be shortened that way is left as it is, with a reason for the user: the content of a literal
 ///         block scalar, a more-indented line of a folded scalar, a key, a flow collection that cannot be wrapped
 ///         exactly, text without a single space to break at, and a line with a comment behind its content, because
-///         a comment is never moved off its line. A directive comment behind content does not stop the content from
-///         being broken. A line that is none of these, such as a long alias, has no fix and no reason.
+///         a comment is never moved off its line; a <c># yamllint</c> directive behind content is such a comment too. A
+///         line that is none of these, such as a long alias, has no fix and no reason.
 ///     </para>
 ///     <para>
 ///         The breaks are only placed at a single space between two words, so that the value that a scalar loads
@@ -98,6 +100,16 @@ internal sealed class LineWrapPlanner
     /// </summary>
     public const string ReasonComment =
         "the line has a comment behind it, and a comment is never moved off its line; shorten the line by hand";
+
+    /// <summary>
+    ///     The reason not to fold a quoted scalar whose folded block would take in the blank or comment lines below it.
+    /// </summary>
+    public const string ReasonFoldTakesIn = "the folded block would take in the blank or comment lines below it";
+
+    /// <summary>
+    ///     The reason not to fold a quoted scalar whose folded block would end the file with a blank line.
+    /// </summary>
+    public const string ReasonFoldEndsFile = "the folded block would end the file with a blank line";
 
     /// <summary>
     ///     The width of the shortest first line that is worth keeping a scalar behind its key for.
@@ -259,10 +271,15 @@ internal sealed class LineWrapPlanner
             return edit is null ? LinePlan.None : LinePlan.Of([edit.Value]);
         }
 
-        // The content of a block scalar is the value itself
+        // The content of a block scalar is the value itself, and a block scalar that is an explicit key is a key
         var block = _blockScalars.FirstOrDefault(entry =>
             entry.Token.Start.Line < line.Number && line.StartIndex < entry.Token.End.Index);
-        return block.Token is not null ? PlanBlockScalar(line, block.Token) : PlanContent(line);
+        if (block.Token is null)
+        {
+            return PlanContent(line);
+        }
+
+        return IsKey(block.Index) ? LinePlan.Report(ReasonKey) : PlanBlockScalar(line, block.Token);
     }
 
     /// <summary>
@@ -373,14 +390,6 @@ internal sealed class LineWrapPlanner
     }
 
     /// <summary>
-    ///     Determines whether a comment is a <c># yamllint</c> directive.
-    /// </summary>
-    /// <param name="text">The text of the comment.</param>
-    /// <returns><see langword="true"/> for a directive.</returns>
-    private static bool IsDirective(string text) =>
-        text.TrimStart('#').TrimStart().StartsWith("yamllint ", StringComparison.Ordinal);
-
-    /// <summary>
     ///     Plans the edits for a line of content: a flow collection or a scalar, unless a comment stands behind the
     ///     content.
     /// </summary>
@@ -391,9 +400,10 @@ internal sealed class LineWrapPlanner
         var text = line.Text;
 
         // A comment behind content is never moved off its line, and breaking the content would leave the comment
-        // behind a different part of it; a directive comment is the exception, because it does not describe content
+        // behind a different part of it; a directive comment is no exception, because a disable-line directive
+        // applies to the line it is on
         var inline = FindInlineComment(line);
-        if (inline is { } comment && !IsDirective(comment.Text))
+        if (inline is { } comment)
         {
             var contentEnd = comment.Start;
             while (contentEnd > 0 && text[contentEnd - 1] is ' ' or '\t')
@@ -517,7 +527,12 @@ internal sealed class LineWrapPlanner
             // The header of a block scalar is not on the lines of the token index: it is the end of a long line
             // when nothing before it reaches the limit
             var header = _blockScalars.FirstOrDefault(entry => entry.Token.Start.Line == line.Number);
-            return header.Token is not null ? PlanBeyondScalar(line, header.Index) : LinePlan.None;
+            if (header.Token is null)
+            {
+                return LinePlan.None;
+            }
+
+            return IsKey(header.Index) ? LinePlan.Report(ReasonKey) : PlanBeyondScalar(line, header.Index);
         }
 
         // A key is never rewritten, whatever its style
@@ -558,10 +573,17 @@ internal sealed class LineWrapPlanner
 
         if (tokenIndex >= 1
             && token.Kind is TokenKind.FlowSequenceEnd or TokenKind.FlowMappingEnd or TokenKind.FlowEntry
-            && _tokens[tokenIndex - 1].End.Line == line.Number
-            && IsWrappableScalar(tokenIndex - 1))
+            && _tokens[tokenIndex - 1].End.Line == line.Number)
         {
-            return PlanWrappableScalar(line, tokenIndex - 1);
+            if (IsKey(tokenIndex - 1))
+            {
+                return LinePlan.Report(ReasonKey);
+            }
+
+            if (IsWrappableScalar(tokenIndex - 1))
+            {
+                return PlanWrappableScalar(line, tokenIndex - 1);
+            }
         }
 
         return LinePlan.None;
@@ -578,12 +600,13 @@ internal sealed class LineWrapPlanner
     private LinePlan PlanWrappableScalar(SourceLine line, int tokenIndex)
     {
         var fold = PlanFold(tokenIndex);
+        var wrap = PlanBreaks(line, tokenIndex);
         if (_unsafeFixes && fold.Edits is { } unsafeFirst)
         {
-            return new LinePlan(unsafeFirst, null, FixSafety.Unsafe);
+            // The breaks in place are the fallback, so that a run with unsafe fixes never fixes less than one without
+            return new LinePlan(unsafeFirst, null, FixSafety.Unsafe, wrap.Count > 0 ? wrap : null);
         }
 
-        var wrap = PlanBreaks(line, tokenIndex);
         if (wrap.Count > 0)
         {
             return LinePlan.Of(wrap);
@@ -629,7 +652,8 @@ internal sealed class LineWrapPlanner
     }
 
     /// <summary>
-    ///     Plans the fold of a quoted scalar whose value has line feeds into a folded block scalar.
+    ///     Plans the fold of a quoted scalar whose value has line feeds into a folded block scalar, unless the block
+    ///     would take in the lines below it or end the file with a blank line.
     /// </summary>
     /// <param name="tokenIndex">The index of the scalar token.</param>
     /// <returns>
@@ -685,6 +709,13 @@ internal sealed class LineWrapPlanner
             return (null, fold.Reason);
         }
 
+        // The folded block must not take in the lines below it, and a block that keeps its final line breaks must
+        // not end the file, where they would be a blank line at the end
+        if (FoldTakesIn(scalar.End.Line, indent, fold.Header.Contains('+')) is { } takesIn)
+        {
+            return (null, takesIn);
+        }
+
         var headerLine = text[..(scalar.Start.Index - firstLine.StartIndex)] + fold.Header;
         if (!Fits(headerLine))
         {
@@ -701,18 +732,65 @@ internal sealed class LineWrapPlanner
     }
 
     /// <summary>
-    ///     Determines whether the token at an index is a scalar that is the key of a mapping entry on its line.
+    ///     Determines whether a folded block scalar that replaces a quoted scalar would take in the lines below it.
+    /// </summary>
+    /// <param name="lastLine">The 1-based number of the line on which the quoted scalar ends.</param>
+    /// <param name="indent">The indentation of the content of the folded block.</param>
+    /// <param name="keeps">Whether the block keeps its final line breaks (the <c>+</c> chomping indicator).</param>
+    /// <returns>
+    ///     The reason not to fold: a line below that is indented at least as deep as the content, after any blank
+    ///     lines, would become content, and a block that keeps its final line breaks takes in a blank line directly
+    ///     below it or ends the file with a blank line; <see langword="null"/> when the fold takes in nothing.
+    /// </returns>
+    private string? FoldTakesIn(int lastLine, int indent, bool keeps)
+    {
+        // The lines of the document are numbered from 1, so the line below is at the index of the last line
+        var lines = _document.Lines;
+        if (keeps && lastLine >= lines.Count)
+        {
+            return ReasonFoldEndsFile;
+        }
+
+        if (keeps && lastLine < lines.Count && IsBlank(lines[lastLine].Text, 0, lines[lastLine].Text.Length))
+        {
+            return ReasonFoldTakesIn;
+        }
+
+        var next = lines.Skip(lastLine).FirstOrDefault(entry => !IsBlank(entry.Text, 0, entry.Text.Length));
+        return next is not null && LeadingSpaces(next.Text) >= indent ? ReasonFoldTakesIn : null;
+    }
+
+    /// <summary>
+    ///     Determines whether the token at an index is a scalar that is the key of a mapping entry: a scalar directly
+    ///     followed by its colon on its line, or a scalar that follows the question mark of an explicit key, after its
+    ///     anchor and tag.
     /// </summary>
     /// <param name="index">The index of the token.</param>
     /// <returns><see langword="true"/> for a key, which must stay as it is.</returns>
     private bool IsKey(int index)
     {
         var token = _tokens[index];
-        return token.Kind == TokenKind.Scalar
-            && !token.IsBlockScalar
+        if (token.Kind != TokenKind.Scalar)
+        {
+            return false;
+        }
+
+        if (!token.IsBlockScalar
             && index + 1 < _tokens.Count
             && _tokens[index + 1].Kind == TokenKind.Value
-            && _tokens[index + 1].Start.Line == token.End.Line;
+            && _tokens[index + 1].Start.Line == token.End.Line)
+        {
+            return true;
+        }
+
+        // The scanner puts a key token before the anchor and the tag of every key, explicit or not
+        var previous = index - 1;
+        while (previous >= 0 && _tokens[previous].Kind is TokenKind.Anchor or TokenKind.Tag)
+        {
+            previous--;
+        }
+
+        return previous >= 0 && _tokens[previous].Kind == TokenKind.Key;
     }
 
     /// <summary>
@@ -1108,7 +1186,11 @@ internal sealed class LineWrapPlanner
     /// <param name="Edits">The edits, which belong together; empty when the line is left as it is.</param>
     /// <param name="Reason">Why the line is left as it is, in words for a user; <see langword="null"/> when there are edits or no reason.</param>
     /// <param name="Safety">Whether the edits are a safe fix, or an unsafe one that changes how a value is written.</param>
-    internal readonly record struct LinePlan(IReadOnlyList<TextEdit> Edits, string? Reason, FixSafety Safety)
+    /// <param name="Fallback">
+    ///     The edits of a safe fix of the same line that the engine applies when it refuses the unsafe edits;
+    ///     <see langword="null"/> when there is none.
+    /// </param>
+    internal readonly record struct LinePlan(IReadOnlyList<TextEdit> Edits, string? Reason, FixSafety Safety, IReadOnlyList<TextEdit>? Fallback = null)
     {
         /// <summary>
         ///     Gets the plan for a line that has no fix and no reason.

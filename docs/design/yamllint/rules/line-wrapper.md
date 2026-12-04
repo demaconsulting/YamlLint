@@ -20,7 +20,8 @@ with line breaks into a folded block scalar.
   token. It is not safe for concurrent use; the rule creates one for each analysis. Its public reason texts are
   constants, so that the tests and the documentation use the same words.
 - `LineWrapPlanner.LinePlan` (internal readonly record struct): the edits of a line, which belong together, the reason
-  when there are no edits, and whether the edits are a safe or an unsafe fix.
+  when there are no edits, whether the edits are a safe or an unsafe fix, and the edits of the safe fallback of an
+  unsafe fix, when it has one.
 - `GreedyBreaker` and `BreakPoint` (internal): a break point is the range of white space that a line break replaces, in
   indexes of the line text; the breaker is static and stateless. It also finds the single spaces of a text and splits a
   text into the pieces that the breaks make.
@@ -43,8 +44,9 @@ fits within the limit or is accepted by the rule; otherwise it has no edits and,
 order of the cases is fixed:
 
 1. A comment on a line of its own is re-wrapped by `CommentWrapper` (no reason when it is left).
-2. The content of a literal block scalar is never changed: reason `ReasonLiteral` ("cannot shorten without changing how
-   the value is written; reflow by hand, or use `>` if the line breaks don't matter").
+2. The content of a block scalar that is an explicit key (`? |` or `? >`) is never changed (`ReasonKey`). The content of
+   a literal block scalar is never changed: reason `ReasonLiteral` ("cannot shorten without changing how the value is
+   written; reflow by hand, or use `>` if the line breaks don't matter").
 3. The content of a folded block scalar: a line that is more indented than the content, or starts with a tab, keeps its
    line breaks (`ReasonMoreIndented`). Otherwise the run of lines of text around the long line (up to a blank line, a
    more-indented or tab-led line, or the end of the scalar) is joined with single spaces, which is what a loader reads,
@@ -53,13 +55,15 @@ order of the cases is fixed:
    loaders read such text differently. Several long lines of one run give the same edit; the engine applies it once.
 4. A comment behind content (behind a value, a key, a flow collection, or the header of a block scalar) is never moved
    and the line is never broken: `ReasonCommentOnly` when the content before the comment fits, `ReasonComment`
-   otherwise. A `# yamllint` directive comment is the exception: the content is planned as if it had no comment, and
-   the directive stays at the end of the line that the content ends on.
+   otherwise. A `# yamllint` directive comment is no exception: a `disable-line` directive applies to the line it is on,
+   so neither the directive nor the content moves. A line that a `disable-line rule:line-length` directive covers has no
+   problem, so it is not planned.
 5. Inside a flow collection, the line is broken after its commas when every piece fits (the edits replace the blanks
    behind a comma by a line break and the indentation of the collection or of its context). Otherwise the scalar that
    crosses the limit is broken as in case 6, and when that does not fit either, the line is left with `ReasonKey` for
    a key and `ReasonFlow` otherwise.
-6. A key, a scalar that is directly followed by its colon on its line, is never rewritten (`ReasonKey`). A plain,
+6. A key (a scalar that is directly followed by its colon on its line, or the scalar of an explicit key `? key`, after
+   its anchor and tag) is never rewritten (`ReasonKey`). A plain,
    single-quoted, or double-quoted scalar that is not a key is broken at its single spaces, in its style; a value that
    does not fit behind its key may move to the next line, indented two spaces deeper than the key or at the column of
    the value behind a sequence marker, with its tag and anchor. A space after a backslash in a double-quoted scalar is
@@ -69,14 +73,21 @@ order of the cases is fixed:
    collections, that follows a colon or a sequence marker on its first line and has nothing but blanks behind its
    closing quote, can become a folded block scalar written by `FoldedScalarWriter`, with the content two spaces deeper
    than the key or the marker, the anchor and the tag in front of the header, and the indentation indicator relative to
-   the key or the marker. The header line must fit too. With unsafe fixes the fold is the first choice and is an
-   unsafe fix; the in-place breaks are the fallback. Without them the breaks come first, and the fold is offered as an
-   unsafe fix only when the breaks do not fit, so that a plain run reports the problem as fixable with the unsafe
-   fixes. When nothing fits and unsafe fixes are on, the reason names why the fold was not possible.
+   the key or the marker. The header line must fit too. The fold is not planned when a line below, after any blank
+   lines, is indented at least as deep as the content, such as a deeper comment line that would become content, or when
+   the block keeps its final line breaks (`>+`) and a blank line follows directly (`ReasonFoldTakesIn`, "the folded
+   block would take in the blank or comment lines below it") or the scalar ends the file (`ReasonFoldEndsFile`, "the
+   folded block would end the file with a blank line"). With unsafe fixes the fold is the first choice and is an unsafe
+   fix, and it carries the in-place breaks as its fallback (`LinePlan.Fallback`, then `RuleFix.Fallback`), which the
+   engine applies when it refuses the fold, so that a run with unsafe fixes never fixes fewer lines than one without.
+   Without them the breaks come first, and the fold is offered as an unsafe fix only when the breaks do not fit, so that
+   a plain run reports the problem as fixable with the unsafe fixes. When nothing fits and unsafe fixes are on, the
+   reason names why the fold was not possible.
 8. The header of a block scalar that does not fit behind its key (the key itself fits) moves to the line below the key,
    indented two more spaces than the key; the content lines stay as they are, because they are indented more than the
    key. A quoted or plain scalar that ends within the limit in a flow collection, and is followed beyond the limit by
-   the closing bracket or a comma, is broken as in case 6.
+   the closing bracket or a comma, is broken as in case 6, unless it is a key (`ReasonKey`). The header of a block
+   scalar that is an explicit key is left with `ReasonKey`.
 
 An alias, an anchor, a tag, and a line that is none of these have no fix and no reason.
 

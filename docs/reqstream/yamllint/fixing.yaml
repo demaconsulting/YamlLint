@@ -81,6 +81,7 @@ sections:
               - YamlLint-DocumentFixer-Refusal
               - YamlLint-DocumentFixer-RefusalIsolated
               - YamlLint-DocumentFixer-RefuseSyntaxBreak
+              - YamlLint-DocumentFixer-Fallback
               - YamlLint-YamlFixer-TextRefusedOthers
             tests:
               - FixingSubsystem_FixThatChangesData_IsRefusedAndOthersAreApplied

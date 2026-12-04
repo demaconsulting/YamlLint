@@ -305,12 +305,15 @@ sections:
 
               - id: YamlLint-LineWrapper-DirectiveComment
                 title: >-
-                  The LineWrapper shall not treat a directive comment behind content as a comment that stops the fix,
-                  and shall not move it.
+                  The LineWrapper shall treat a directive comment behind content like any other comment behind
+                  content: it shall not move it off its line and shall not break the line, and a line that stays a
+                  problem gets the reason of a comment.
                 justification: |
-                  A directive applies to its own line and is not prose about the content.
+                  A `disable-line` directive applies to the line it is on; a directive that moves, or content that
+                  moves away from it, changes what it disables.
                 tests:
                   - LineLengthRule_Fix_DirectiveCommentBehindContent_IsNotMoved
+                  - LineLengthRule_Fix_DirectiveForAnotherRuleBehindContent_IsLeftWithTheCommentReason
 
               - id: YamlLint-LineWrapper-LiteralReported
                 title: >-
@@ -344,7 +347,9 @@ sections:
                 title: >-
                   The LineWrapper shall, with the unsafe fixes, write a long single-quoted or double-quoted scalar whose
                   value has a line feed as a folded block scalar with the same value, when the scalar is not a key, not
-                  in a flow collection, and has nothing but blanks behind it on its last line.
+                  in a flow collection, has nothing but blanks behind it on its last line, and is not followed by lines
+                  that the folded block would take in or by the end of the file when the block keeps its final blank
+                  lines.
                 justification: |
                   A value with line breaks that is written on one line in quotes is hard to read, and a folded block
                   shows its paragraphs; the change of style is the choice of the user.
@@ -357,14 +362,18 @@ sections:
                 title: >-
                   The LineWrapper shall, without the unsafe fixes, prefer the in-place wrap of a quoted scalar with
                   line feeds, offer the fold as an unsafe fix when only the fold makes the lines fit, and, with the
-                  unsafe fixes, prefer the fold and give the reason why it was not possible when nothing fits.
+                  unsafe fixes, prefer the fold, give the in-place wrap as the fallback of the fold, so that a run
+                  with the unsafe fixes fixes every line that a run without them fixes, and give the reason why the
+                  fold was not possible when nothing fits.
                 justification: |
                   A plain fix run never changes the style of a value, but the user is told which problems the opt-in
-                  would repair, and why a line stays.
+                  would repair, and why a line stays; the opt-in never leaves a line that the plain run fixes.
                 tests:
                   - LineLengthRule_Analyze_QuotedWithLineFeeds_PrefersInPlaceWrapUnlessUnsafe
                   - LineLengthRule_Fix_OnlyTheFoldFits_IsUnsafeFixable
                   - LineLengthRule_Fix_UnsafeFoldNotPossible_ReportsWhy
+                  - LineLengthRule_Analyze_UnsafeFold_HasTheInPlaceWrapAsFallback
+                  - LineLengthRule_Fix_UnsafeFixes_FixEveryLineThatTheDefaultRunFixes
 
               - id: YamlLint-LineWrapper-FoldEncoding
                 title: >-
@@ -495,7 +504,8 @@ sections:
               - id: YamlLint-LineWrapper-KeyReported
                 title: >-
                   The LineWrapper shall never rewrite a key that is too long, in a block mapping, behind a sequence
-                  entry, or in a flow mapping, and shall leave its line with a reason.
+                  entry, as an explicit key (`? key`, also a block scalar), or in a flow mapping, and shall leave its
+                  line with a reason.
                 justification: |
                   A key cannot be broken over lines in its implicit form, and its explicit form with an escaped
                   double-quoted scalar is unreadable; the user can choose a shorter key.

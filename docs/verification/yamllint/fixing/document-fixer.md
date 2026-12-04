@@ -23,6 +23,8 @@ N/A - standard test environment.
 - A fix that changes the data or the syntax is refused and listed, the other fixes are applied, and the refused fix is
   named exactly; a data relaxation allows only the difference that it names, only to a rule with unsafe fixes, and never
   the removal of an entry; a rule with safe fixes gets no relaxation, whatever it declares.
+- A refused fix with a fallback gets the fallback in its place, checked in the same way, unless the fallback overlaps
+  another fix of the pass.
 - The fixes of a rule with unsafe fixes are applied only when the unsafe fixes are enabled; otherwise the text is left
   and the problems are reported as fixable only with the unsafe fixes.
 - The loop ends at the cycle, at the pass limit, and on a syntax error, and a canceled token stops it with an exception.
@@ -87,6 +89,13 @@ layout phase that adds a problem that a later pass removes is still applied. Tes
 **Problems that their rule explains**: A problem that its rule cannot fix and gives a reason for is listed with the
 refused fixes, with that reason, at its position in the fixed text. Tested by
 `DocumentFixer_Fix_UnfixedReason_IsListedWithTheRefusedFixesAtTheFinalPosition`.
+
+**Fallback of a refused fix**: A refused fix with a fallback that keeps the data gets the fallback applied in its place
+and nothing is refused; a fallback that changes the data too is refused with the reason of the data check and the text
+stays; a fallback that overlaps another fix of the pass is not tried, and the other fix is applied. Tested by
+`DocumentFixer_Fix_RefusedFixWithFallback_AppliesTheFallback`,
+`DocumentFixer_Fix_FallbackThatIsRefusedToo_IsRefusedWithItsReason`, and
+`DocumentFixer_Fix_FallbackOverlappingAnotherFix_IsNotTried`.
 
 **End of the loop**: Rules that undo each other, and a rule that toggles the text, stop at the cycle; a rule that needs
 four passes honors the limit; a document with a syntax error is never changed; a canceled token, also between passes,

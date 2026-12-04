@@ -73,3 +73,7 @@ Tested by `FixContext_Default_IsSafeAndUnlimited` and `FixContext_For_UnsafeFixe
 **Reason and safety of a fix**: An unfixable fix with a reason keeps the reason and has no edits, and a null reason is
 rejected; a fix is safe and has no reason by default, and a copy can be marked unsafe with the same edits. Tested by
 `RuleFix_Unfixable_WithReason_KeepsReasonAndHasNoEdits` and `RuleFix_Safety_DefaultsToSafeAndCanBeSetPerFix`.
+
+**Fallback of a fix**: A fix has no fallback by default, also as a default value; the fallback it is given is a
+read-only snapshot that a later change of the collection does not change; a null fallback is rejected. Tested by
+`RuleFix_Fallback_IsASnapshotAndEmptyByDefault`.

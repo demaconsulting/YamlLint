@@ -36,7 +36,9 @@ namespace DemaConsulting.YamlLint.Fixing;
 ///         pass that changes the data is not applied as a whole: the fixes are split until the largest part that
 ///         keeps the data is found, and the others are refused and reported. The fixes of the last phase,
 ///         <see cref="FixPhase.Wrapping"/>, which nothing cleans up after, must also add no problem of any enabled
-///         rule and must remove the problem they fix; a fix that does not is refused in the same way. The loop ends when no fix is left,
+///         rule and must remove the problem they fix; a fix that does not is refused in the same way. A refused fix
+///         that has a fallback (<see cref="RuleFix.Fallback"/>), a safe fix of the same problem, is replaced by it and
+///         checked again in the same way, unless the fallback overlaps another fix of the pass. The loop ends when no fix is left,
 ///         when a pass changes nothing, when a pass would produce a text that an earlier pass produced (which would
 ///         never end), or when <see cref="FixOptions.MaxPasses"/> passes were made.
 ///     </para>
@@ -185,7 +187,7 @@ internal static class DocumentFixer
                 }
 
                 var accepted = new List<PlannedFix>();
-                Resolve(check, accepted, selected, refused);
+                Resolve(check, accepted, selected, refused, selected);
                 if (accepted.Count > 0)
                 {
                     var text = TextEditor.Apply(current, accepted.SelectMany(planned => planned.Fix.Edits));
@@ -205,17 +207,20 @@ internal static class DocumentFixer
 
     /// <summary>
     ///     Adds the fixes of a list to the accepted fixes as far as the check of the pass allows: all of them when
-    ///     they pass it, otherwise the two halves one after the other, and a single fix that fails it is refused.
+    ///     they pass it, otherwise the two halves one after the other, and a single fix that fails it is refused, or
+    ///     replaced by its fallback, which is checked in the same way.
     /// </summary>
     /// <param name="check">What the fixes of the pass must keep.</param>
     /// <param name="accepted">The fixes that pass the check so far; receives the fixes that are accepted.</param>
     /// <param name="pending">The fixes to try.</param>
     /// <param name="refused">Receives the fixes that fail the check, with the reason.</param>
+    /// <param name="pass">All fixes that the pass tries, which a fallback must not overlap.</param>
     private static void Resolve(
         PassCheck check,
         List<PlannedFix> accepted,
         List<PlannedFix> pending,
-        List<RefusedFix> refused)
+        List<RefusedFix> refused,
+        IReadOnlyList<PlannedFix> pass)
     {
         if (pending.Count == 0)
         {
@@ -234,15 +239,42 @@ internal static class DocumentFixer
 
         if (pending.Count == 1)
         {
-            var problem = pending[0].Problem;
+            // A refused fix with a fallback, a safe fix of the same problem, gets the fallback in its place; the
+            // fallback has no fallback, so it is refused with its own reason when it fails too
+            var single = pending[0];
+            if (single.Fix.Fallback.Count > 0 && FallbackFits(single, pass))
+            {
+                var fallback = single with { Fix = new RuleFix(single.Fix.Finding, single.Fix.Fallback) };
+                Resolve(check, accepted, [fallback], refused, pass);
+                return;
+            }
+
+            var problem = single.Problem;
             refused.Add(new RefusedFix(problem.RuleId, problem.Line, problem.Column, problem.Message, failure));
             return;
         }
 
         // Some fix fails the check: find it by halving
         var half = pending.Count / 2;
-        Resolve(check, accepted, pending.GetRange(0, half), refused);
-        Resolve(check, accepted, pending.GetRange(half, pending.Count - half), refused);
+        Resolve(check, accepted, pending.GetRange(0, half), refused, pass);
+        Resolve(check, accepted, pending.GetRange(half, pending.Count - half), refused, pass);
+    }
+
+    /// <summary>
+    ///     Determines whether the fallback of a fix overlaps no edit of the other fixes of the pass.
+    /// </summary>
+    /// <param name="planned">The fix whose fallback is tried.</param>
+    /// <param name="pass">All fixes that the pass tries.</param>
+    /// <returns><see langword="true"/> when the fallback can be applied together with any of the other fixes.</returns>
+    private static bool FallbackFits(PlannedFix planned, IReadOnlyList<PlannedFix> pass)
+    {
+        var editor = new TextEditor();
+        foreach (var other in pass.Where(other => !ReferenceEquals(other, planned)))
+        {
+            editor.TryAdd(other.Fix.Edits);
+        }
+
+        return editor.TryAdd(planned.Fix.Fallback);
     }
 
     /// <summary>

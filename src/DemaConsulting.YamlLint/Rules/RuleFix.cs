@@ -28,9 +28,10 @@ namespace DemaConsulting.YamlLint.Rules;
 ///     the rule cannot fix has no edits, and may have a <see cref="Reason"/> that tells the user why, so that the
 ///     fixing run can report the line instead of leaving it without a word. A fix of a safe rule may itself be
 ///     unsafe (<see cref="Safety"/>), when it is the only way to remove the finding but changes how a value is
-///     written; the engine applies it only when unsafe fixes are enabled. The fix takes a snapshot of the edits it
-///     is created with, so that a later change of the collection that the caller passed does not change the fix. A
-///     fix is an immutable value and is safe for concurrent use.
+///     written; the engine applies it only when unsafe fixes are enabled. Such a fix may carry a
+///     <see cref="Fallback"/>, the edits of a safe fix of the same finding, which the engine applies when it refuses
+///     the fix. The fix takes a snapshot of the edits it is created with, so that a later change of the collection
+///     that the caller passed does not change the fix. A fix is an immutable value and is safe for concurrent use.
 /// </remarks>
 /// <param name="Finding">The finding that the fix removes; it is the same finding that <c>ILintRule.Check</c> reports.</param>
 /// <param name="Edits">
@@ -61,6 +62,22 @@ internal readonly record struct RuleFix(RuleFinding Finding, IReadOnlyList<TextE
     ///     reason. Only a fix without edits has a reason.
     /// </summary>
     public string? Reason { get; init; }
+
+    /// <summary>
+    ///     Gets the edits of a safe fix of the same finding that the engine applies instead when it refuses this fix;
+    ///     empty when there is none. The fix keeps an immutable snapshot of the edits it is given.
+    /// </summary>
+    /// <exception cref="ArgumentNullException">Thrown on initialization when the edits are <see langword="null"/>.</exception>
+    public IReadOnlyList<TextEdit> Fallback
+    {
+        get => _fallback ?? [];
+        init => _fallback = Snapshot(value);
+    }
+
+    /// <summary>
+    ///     The snapshot of the fallback edits; <see langword="null"/> for a default value.
+    /// </summary>
+    private readonly IReadOnlyList<TextEdit>? _fallback;
 
     /// <summary>
     ///     Creates the result for a finding that cannot be fixed.

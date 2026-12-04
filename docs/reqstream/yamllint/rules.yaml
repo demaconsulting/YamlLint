@@ -1176,6 +1176,7 @@ sections:
               - YamlLint-FixableRule-ContextNullArguments
               - YamlLint-FixableRule-FixReason
               - YamlLint-FixableRule-FixSafetyPerFix
+              - YamlLint-FixableRule-FixFallback
               - YamlLint-FixEdits-RemoveMarkerLine
               - YamlLint-FixEdits-RemoveMarkerInline
               - YamlLint-FixEdits-Reindent

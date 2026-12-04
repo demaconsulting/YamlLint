@@ -174,6 +174,17 @@ sections:
                 tests:
                   - RuleFix_Safety_DefaultsToSafeAndCanBeSetPerFix
 
+              - id: YamlLint-FixableRule-FixFallback
+                title: >-
+                  The FixableRule shall let a fix carry an optional fallback, the edits of a safe fix of the same
+                  finding that the engine applies when it refuses the fix; the fallback is an immutable snapshot and
+                  is empty by default.
+                justification: |
+                  A rule that prefers an unsafe fix the user asked for must not fix less than without it when the
+                  engine refuses that fix, so it gives the safe fix of the same finding along with it.
+                tests:
+                  - RuleFix_Fallback_IsASnapshotAndEmptyByDefault
+
               - id: YamlLint-FixableRule-ContextUnsafeAndEmptyLines
                 title: >-
                   The FixableRule shall give the context of a document the most blank lines in a row that the

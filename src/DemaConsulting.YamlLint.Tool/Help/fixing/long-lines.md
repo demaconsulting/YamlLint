@@ -83,9 +83,11 @@ note that says why.
 - With --unsafe-fixes, a quoted value with line breaks (`"a\nb"`) becomes a
   folded block (`>-`, `>`, or `>+`) in which each line break is a blank line
   (full file: [[#quoted]]). A value with a control character, a carriage
-  return, a line that ends in white space, or a comment behind it is not
-  folded. Without the option the value is wrapped in place, and when only the
-  fold would help, the report says `can also be fixed with --unsafe-fixes`.
+  return, a line that ends in white space, a comment behind it, or blank or
+  deeper comment lines below it that the block would take in, is not folded:
+  it is wrapped in place, as without the option. Without the option the value
+  is wrapped in place, and when only the fold would help, the report says
+  `can also be fixed with --unsafe-fixes`.
 
 A fix is applied only when every line it writes fits, the data is the same,
 and no other enabled rule reports a new problem.
@@ -101,8 +103,9 @@ them under `refused`:
 - A line with a comment behind a value, a key, a flow collection, or a block
   header. The comment is never moved, so that a version comment such as
   `uses: owner/repo@SHA  # v1.2.3` stays with its SHA (full file: [[#pinned]]).
+  A `# yamllint` directive behind content stays on its line too.
   Shorten the comment or the value by hand.
-- A key that is too long: shorten the key.
+- A key that is too long, also an explicit key (`? key`): shorten the key.
 - A word, a run of double spaces, or a tagged value that no break at a single
   space can make fit.
 - A flow collection that cannot be wrapped exactly: write it as a block list
@@ -110,9 +113,9 @@ them under `refused`:
 - A more-indented line of a folded scalar, and a folded paragraph with white
   space at a line end or an indentation indicator.
 - A break that another rule would report, such as an `indentation` problem.
-- A comment that is a directive or a shebang, a comment that is one long word
-  when the rule does not accept it, and an alias (`*name`), an anchor, or a
-  tag, which have no note.
+- A comment on its own line that is a directive or a shebang, a comment that
+  is one long word when the rule does not accept it, and an alias (`*name`),
+  an anchor, or a tag, which have no note.
 
 An anchor that is too long cannot be broken over two lines, so --fix leaves
 the line and reports it as a lint run does, and exits 1 (full file:
