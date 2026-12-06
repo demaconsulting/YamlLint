@@ -257,7 +257,7 @@ assembly. `Cli/HelpCommand.cs` is the only code that uses the package.
   produces (TRX, JUnit) in prose. When an example reads a file that users do not author (for example a SARIF file
   from an analyzer), keep it in the test project under `TestData/HelpExamples/`, copy it to the test output with
   `<None Update=…>` (not a second `Include`), and copy it into `invocation.WorkingDirectory` in the example-runner
-  test before running the tool. `save-as` cannot write dotfiles or `.md` names (HelpCards 0.1.0-beta.3): stage
+  test before running the tool. `save-as` cannot write dotfiles or `.md` names (HelpCards): stage
   such files from `TestData` or use `.markdown`. Check that `.gitignore` does not hide staged files. Generate binary
   inputs in the test or link them from `src`. Examples that need a network, a server, or credentials are
   `kind: snippet` with `save-as`. A file that the runner cannot save, such as YAML without a final line feed, is
