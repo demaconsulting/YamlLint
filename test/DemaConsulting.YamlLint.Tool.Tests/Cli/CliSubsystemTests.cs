@@ -487,12 +487,13 @@ public class CliSubsystemTests
         Assert.True(answered);
         Assert.Equal(0, exitCode);
         Assert.Equal(string.Empty, error.ToString());
+        Assert.Contains($"Help topics ({HelpCommand.ToolName} help <topic>):", output.ToString());
         foreach (var topic in HelpCommand.RootCardIds)
         {
-            Assert.Matches($@"(?m)^{topic}\s{{2,}}", output.ToString());
+            Assert.Matches($@"(?m)^[ \t]*{topic}[ \t]{{2,}}\S", output.ToString());
         }
 
-        Assert.Matches(@"(?m)^fixing\s{2,}", output.ToString());
+        Assert.Matches(@"(?m)^[ \t]*fixing[ \t]{2,}\S", output.ToString());
     }
 
     /// <summary>

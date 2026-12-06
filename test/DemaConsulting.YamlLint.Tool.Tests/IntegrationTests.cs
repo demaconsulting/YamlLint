@@ -1600,9 +1600,10 @@ public class IntegrationTests
 
         // Assert: every topic is listed as an id and description row, without the banner
         Assert.Equal(0, exitCode);
+        Assert.Contains($"Help topics ({HelpCommand.ToolName} help <topic>):", output);
         foreach (var topic in HelpCommand.RootCardIds)
         {
-            Assert.Matches($@"(?m)^{topic}\s{{2,}}", output);
+            Assert.Matches($@"(?m)^[ \t]*{topic}[ \t]{{2,}}\S", output);
         }
 
         Assert.DoesNotContain("Copyright", output);

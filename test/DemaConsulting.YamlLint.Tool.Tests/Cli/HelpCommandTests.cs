@@ -67,9 +67,10 @@ public class HelpCommandTests
         // Assert: the command answered, succeeded, and listed every root topic as an id and description row
         Assert.True(answered);
         Assert.Equal(0, exitCode);
+        Assert.Contains($"Help topics ({HelpCommand.ToolName} help <topic>):", output.ToString());
         foreach (var topic in HelpCommand.RootCardIds)
         {
-            Assert.Matches($@"(?m)^{topic}\s{{2,}}", output.ToString());
+            Assert.Matches($@"(?m)^[ \t]*{topic}[ \t]{{2,}}\S", output.ToString());
         }
     }
 
@@ -381,7 +382,8 @@ public class HelpCommandTests
         var searched = HelpCommand.Create(searchOutput, searchError).TryRun(["help", "--search", "fix"], out var searchExitCode);
         Assert.True(searched);
         Assert.Equal(0, searchExitCode);
-        Assert.Matches(@"(?m)^fixing\s{2,}", searchOutput.ToString());
+        Assert.Contains($"Help cards matching 'fix' ({HelpCommand.ToolName} help <topic>):", searchOutput.ToString());
+        Assert.Matches(@"(?m)^[ \t]*fixing[ \t]{2,}\S", searchOutput.ToString());
     }
 
     /// <summary>
@@ -409,7 +411,8 @@ public class HelpCommandTests
         // Assert: the card is listed
         Assert.True(answered);
         Assert.Equal(0, exitCode);
-        Assert.Matches($@"(?m)^{cardId}\s{{2,}}", output.ToString());
+        Assert.Contains($"Help cards matching '{words}' ({HelpCommand.ToolName} help <topic>):", output.ToString());
+        Assert.Matches($@"(?m)^[ \t]*{cardId}[ \t]{{2,}}\S", output.ToString());
     }
 
     /// <summary>
