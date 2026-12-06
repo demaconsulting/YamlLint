@@ -103,7 +103,7 @@ offered to `HelpCommand.TryRun`, which answers with the command-line topic and e
 scenario is tested by `CliSubsystem_HelpCommand_TopicRequested_PrintsTopic`.
 
 **CliSubsystem_HelpCommand_NoTopic_PrintsIndexOfAllRootTopics**: The arguments `["help"]` print the
-index with the `yamllint help <topic>` command of every root topic, including `fixing`, nothing on
+index with every root topic and its description, including `fixing`, nothing on
 stderr, and exit code 0. This scenario is tested by
 `CliSubsystem_HelpCommand_NoTopic_PrintsIndexOfAllRootTopics`.
 

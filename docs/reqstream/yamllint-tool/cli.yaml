@@ -195,7 +195,8 @@ sections:
 
           - id: YamlLintTool-Cli-HelpIndex
             title: >-
-              The Cli subsystem shall print an index of the root help topics with the command of each when the
+              The Cli subsystem shall print an index of the root help topics, one row with the id and the
+              description of each, when the
               `help` command is given no topic.
             justification: |
               A user or an AI agent that knows nothing but the tool must be able to discover every topic from

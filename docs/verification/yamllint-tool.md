@@ -262,7 +262,8 @@ non-zero code and no file is created at the specified path. This scenario is tes
 `YamlLintTool_ValidateWithBadExtension_ExtensionInvalid_ReturnsNonZero`.
 
 **YamlLintTool_HelpTopics_HelpVerb_ListsTopics**: The `help` command is passed as the
-sole argument; the combined output lists every root topic with its command, contains no banner, and
+sole argument; the combined output has the "Help topics" header and lists every root topic as a row with its
+id and description, contains no banner, and
 the tool exits with code 0. This scenario is tested by
 `YamlLintTool_HelpTopics_HelpVerb_ListsTopics`.
 

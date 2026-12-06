@@ -470,7 +470,7 @@ public class CliSubsystemTests
     }
 
     /// <summary>
-    ///     Test that the help command without a topic prints the index with the command of every root topic.
+    ///     Test that the help command without a topic prints the index with the id and description of every root topic.
     /// </summary>
     [Fact]
     public void CliSubsystem_HelpCommand_NoTopic_PrintsIndexOfAllRootTopics()
@@ -489,10 +489,10 @@ public class CliSubsystemTests
         Assert.Equal(string.Empty, error.ToString());
         foreach (var topic in HelpCommand.RootCardIds)
         {
-            Assert.Contains($"{HelpCommand.ToolName} help {topic}", output.ToString());
+            Assert.Matches($@"(?m)^{topic}\s{{2,}}", output.ToString());
         }
 
-        Assert.Contains($"{HelpCommand.ToolName} help fixing", output.ToString());
+        Assert.Matches(@"(?m)^fixing\s{2,}", output.ToString());
     }
 
     /// <summary>

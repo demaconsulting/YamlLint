@@ -30,7 +30,8 @@ N/A - standard test environment.
 #### Test Scenarios
 
 **HelpCommand_TryRun_HelpVerb_PrintsTopicIndexAndReturnsZero**: `TryRun` is called with
-`["help"]`; it answers with exit code 0 and the output lists the command of every root topic.
+`["help"]`; it answers with exit code 0 and the output lists every root topic as a row with the topic id
+followed by its description, under a "Help topics" header.
 This scenario is tested by `HelpCommand_TryRun_HelpVerb_PrintsTopicIndexAndReturnsZero`.
 
 **HelpCommand_CreateOptions_ShippedCatalog_PassesValidation**: The catalog configuration from
@@ -101,7 +102,7 @@ syntax errors are never fixed. This scenario is tested by
 
 **HelpCommand_TryRun_FixingCard_IsRootCardFoundByAliasesAndSearch**: The `fixing` card is a root card with the tags
 `tutorial` and `reference` and the aliases `fix` and `autofix`; `help fix` and `help autofix` print it, and
-`help --search fix` lists it. This scenario is tested by
+`help --search fix` lists it as a row with its id and description. This scenario is tested by
 `HelpCommand_TryRun_FixingCard_IsRootCardFoundByAliasesAndSearch`.
 
 **HelpCommand_TryRun_FixingChildCard_IsPrintedAndBelongsToFixing**: `fixing/rules`, `fixing/long-lines`, and
