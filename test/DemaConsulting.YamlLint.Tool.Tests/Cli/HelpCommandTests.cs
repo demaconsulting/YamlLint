@@ -64,12 +64,13 @@ public class HelpCommandTests
         // Act: run the help verb
         var answered = command.TryRun(["help"], out var exitCode);
 
-        // Assert: the command answered, succeeded, and listed every root topic with its command
+        // Assert: the command answered, succeeded, and listed every root topic as an id and description row
         Assert.True(answered);
         Assert.Equal(0, exitCode);
+        Assert.Contains($"Help topics ({HelpCommand.ToolName} help <topic>):", output.ToString());
         foreach (var topic in HelpCommand.RootCardIds)
         {
-            Assert.Contains($"{HelpCommand.ToolName} help {topic}", output.ToString());
+            Assert.Matches($@"(?m)^[ \t]*{topic}[ \t]{{2,}}\S", output.ToString());
         }
     }
 
@@ -381,7 +382,8 @@ public class HelpCommandTests
         var searched = HelpCommand.Create(searchOutput, searchError).TryRun(["help", "--search", "fix"], out var searchExitCode);
         Assert.True(searched);
         Assert.Equal(0, searchExitCode);
-        Assert.Contains($"{HelpCommand.ToolName} help fixing", searchOutput.ToString());
+        Assert.Contains($"Help cards matching 'fix' ({HelpCommand.ToolName} help <topic>):", searchOutput.ToString());
+        Assert.Matches(@"(?m)^[ \t]*fixing[ \t]{2,}\S", searchOutput.ToString());
     }
 
     /// <summary>
@@ -409,7 +411,8 @@ public class HelpCommandTests
         // Assert: the card is listed
         Assert.True(answered);
         Assert.Equal(0, exitCode);
-        Assert.Contains($"{HelpCommand.ToolName} help {cardId}", output.ToString());
+        Assert.Contains($"Help cards matching '{words}' ({HelpCommand.ToolName} help <topic>):", output.ToString());
+        Assert.Matches($@"(?m)^[ \t]*{cardId}[ \t]{{2,}}\S", output.ToString());
     }
 
     /// <summary>
@@ -586,7 +589,7 @@ public class HelpCommandTests
         // Act: ask for a topic that does not exist
         var answered = command.TryRun(["help", wrong], out var exitCode);
         var text = $"{output}{error}";
-        var suggestions = Regex.Matches(text, "Did you mean '([^']+)'").Select(match => match.Groups[1].Value).ToList();
+        var suggestions = Regex.Matches(text, "Did you mean '(?:yamllint help )?([^']+)'").Select(match => match.Groups[1].Value).ToList();
 
         // Assert: the command answered with a failure, there is a suggestion, and each suggestion prints a card
         Assert.True(answered);
