@@ -51,7 +51,8 @@ dotnet new tool-manifest
 dotnet tool install DemaConsulting.YamlLint.Tool
 ```
 
-Or install it globally, for CI or one machine:
+Commit `.config/dotnet-tools.json`; CI then runs `dotnet tool restore` and `dotnet yamllint`. Or install it globally,
+for one machine or CI without a tool manifest:
 
 ```bash
 dotnet tool install --global DemaConsulting.YamlLint.Tool
