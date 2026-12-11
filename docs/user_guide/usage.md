@@ -1,8 +1,9 @@
 # Usage
 
 This chapter covers linting from the command line, the options, the report formats, and the exit codes. Fixing is
-described in *Fixing Files*, and the configuration in *Configuration*. The examples use the global command `yamllint`;
-with a local tool manifest, run `dotnet yamllint` instead (see *Installation*).
+described in *Fixing Files*, and the configuration in *Configuration*. The examples use the global command `yamllint`,
+except the CI example, which uses `dotnet yamllint`; with a local tool manifest, run `dotnet yamllint` instead (see
+*Installation*).
 
 ## Display Version
 

@@ -58,8 +58,9 @@ for one machine or CI without a tool manifest:
 dotnet tool install --global DemaConsulting.YamlLint.Tool
 ```
 
-The examples in this README and the User Guide use the global command `yamllint`; with a local tool manifest, prefix it
-with `dotnet`, as in `dotnet yamllint --version`. Python's yamllint uses the same command name, so prefer the local
+The shell examples in this README and the User Guide use the global command `yamllint`, except the CI example, which
+uses `dotnet yamllint`; with a local tool manifest, prefix the global command with `dotnet`, as in
+`dotnet yamllint --version`. Python's yamllint uses the same command name, so prefer the local
 manifest if both are installed. To embed YamlLint in an application, add the library instead:
 
 ```bash

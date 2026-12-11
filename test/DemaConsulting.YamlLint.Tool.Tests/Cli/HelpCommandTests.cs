@@ -656,8 +656,9 @@ public class HelpCommandTests
     }
 
     /// <summary>
-    ///     Test that every command of the getting-started card installs the tool package, never the library or the
-    ///     Python tool, and that the card gives both the local and the global form of the install command.
+    ///     Test that every install command of the getting-started card installs the tool package, never the library or
+    ///     the Python tool, that the card gives both the local and the global form of the install command, and that
+    ///     the CI steps use the local tool manifest (restore, then <c>dotnet yamllint</c>) instead of an install.
     /// </summary>
     [Fact]
     public void HelpCommand_CreateOptions_GettingStartedCard_InstallsTheToolPackage()
