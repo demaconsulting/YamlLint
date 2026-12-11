@@ -118,10 +118,11 @@ contains `DemaConsulting.YamlLint.Tool`, `dotnet new tool-manifest`, the local a
 word `library`, and `pip install yamllint`. This scenario is tested by
 `HelpCommand_TryRun_HelpVerb_NamesToolPackageAndInstallCommands`.
 
-**HelpCommand_CreateOptions_GettingStartedCard_InstallsTheToolPackage**: The install, global install, and CI examples
-of the getting-started card have at least three `dotnet tool install` lines, and each names
+**HelpCommand_CreateOptions_GettingStartedCard_InstallsTheToolPackage**: The install and global install examples of
+the getting-started card have at least two `dotnet tool install` lines, and each names
 `DemaConsulting.YamlLint.Tool`. The local example has the command without the `--global` switch, and the global
-example has the command with it. This scenario is tested by
+example has the command with it. The CI example uses the local tool manifest: it runs `dotnet tool restore` and
+`dotnet yamllint --strict .`, with no global install. This scenario is tested by
 `HelpCommand_CreateOptions_GettingStartedCard_InstallsTheToolPackage`.
 
 **HelpCommand_CreateOptions_EveryCard_HasPurposeTagFromTheVocabulary**: Every card of the shipped catalog has at least

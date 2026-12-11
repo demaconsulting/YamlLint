@@ -43,7 +43,7 @@ examples:
     kind: snippet
     language: yaml
     save-as: ci-steps.yaml
-    description: GitHub Actions steps that set up .NET, install the tool package, and lint the repository.
+    description: GitHub Actions steps that set up .NET, restore the tools of the tool manifest, and lint the repository.
     content: |
       - name: Check out the repository
         uses: actions/checkout@v4
@@ -51,10 +51,10 @@ examples:
         uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 10.x
-      - name: Install the YamlLint tool
-        run: dotnet tool install --global DemaConsulting.YamlLint.Tool
+      - name: Restore the tools of the tool manifest
+        run: dotnet tool restore
       - name: Lint the YAML files
-        run: yamllint --strict .
+        run: dotnet yamllint --strict .
   - name: version
     kind: command
     language: shell
@@ -188,9 +188,9 @@ local tool, start them with `dotnet {{tool}}`.
 ## Install details
 
 Skip `dotnet new tool-manifest` when `.config/dotnet-tools.json` exists, and
-commit that file. A CI job then needs `dotnet tool restore` first. For CI
-without a manifest, or for one machine, install it globally and run it as
-`yamllint`:
+commit that file. A CI job then runs `dotnet tool restore` first and
+`dotnet yamllint` after it (the steps: [[#ci-steps]]). For one machine, or
+for CI without a manifest, install it globally and run it as `yamllint`:
 
 ```shell
 dotnet tool install --global DemaConsulting.YamlLint.Tool
@@ -199,8 +199,8 @@ dotnet tool install --global DemaConsulting.YamlLint.Tool
 ## In CI or from a program
 
 In GitHub Actions the default `-f auto` picks the `github` format, which marks
-the lines in a pull request (full steps that install the tool package and run
-`yamllint`: [[#ci-steps]]). `-f json` gives a report with a `helpCommand` for
+the lines in a pull request (full steps that restore the local tool and run
+`dotnet yamllint`: [[#ci-steps]]). `-f json` gives a report with a `helpCommand` for
 each problem (more in [[output-formats]]). Exit code 0 means no errors, 1
 means errors or a failure, and 2 means only warnings with --strict.
 

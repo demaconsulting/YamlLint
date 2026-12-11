@@ -656,8 +656,9 @@ public class HelpCommandTests
     }
 
     /// <summary>
-    ///     Test that every command of the getting-started card installs the tool package, never the library or the
-    ///     Python tool, and that the card gives both the local and the global form of the install command.
+    ///     Test that every install command of the getting-started card installs the tool package, never the library or
+    ///     the Python tool, that the card gives both the local and the global form of the install command, and that
+    ///     the CI steps use the local tool manifest (restore, then <c>dotnet yamllint</c>) instead of an install.
     /// </summary>
     [Fact]
     public void HelpCommand_CreateOptions_GettingStartedCard_InstallsTheToolPackage()
@@ -667,23 +668,29 @@ public class HelpCommandTests
         var card = catalog.Find("getting-started");
         Assert.NotNull(card);
         var installLines = card.Examples
-            .Where(example => example.Name is "install-local" or "install-global" or "ci-steps")
+            .Where(example => example.Name is "install-local" or "install-global")
             .SelectMany(example => example.Content.Split('\n'))
             .Where(line => line.Contains("dotnet tool install", StringComparison.Ordinal))
             .ToList();
         var localExample = card.Examples.Single(example => example.Name == "install-local").Content;
         var globalExample = card.Examples.Single(example => example.Name == "install-global").Content;
+        var ciExample = card.Examples.Single(example => example.Name == "ci-steps").Content;
 
         // Act: find the install lines that do not name the tool package
         var wrong = installLines.Where(line => !line.Contains("DemaConsulting.YamlLint.Tool", StringComparison.Ordinal)).ToList();
 
         // Assert: there are install lines, each installs the tool package, and both forms are present: the
-        // local form without the global switch, and the global form with it
-        Assert.True(installLines.Count >= 3);
+        // local form without the global switch, and the global form with it; the CI steps use the local tool
+        // manifest (restore, then dotnet yamllint) and no global install
+        Assert.True(installLines.Count >= 2);
         Assert.Empty(wrong);
         Assert.Contains("dotnet tool install DemaConsulting.YamlLint.Tool", localExample);
         Assert.DoesNotContain("--global", localExample, StringComparison.Ordinal);
         Assert.Contains("dotnet tool install --global DemaConsulting.YamlLint.Tool", globalExample);
+        Assert.Contains("run: dotnet tool restore", ciExample, StringComparison.Ordinal);
+        Assert.Contains("run: dotnet yamllint --strict .", ciExample, StringComparison.Ordinal);
+        Assert.DoesNotContain("--global", ciExample, StringComparison.Ordinal);
+        Assert.DoesNotContain("tool install", ciExample, StringComparison.Ordinal);
     }
 
     /// <summary>

@@ -1,8 +1,9 @@
 # Usage
 
 This chapter covers linting from the command line, the options, the report formats, and the exit codes. Fixing is
-described in *Fixing Files*, and the configuration in *Configuration*. The examples use the global command `yamllint`;
-with a local tool manifest, run `dotnet yamllint` instead (see *Installation*).
+described in *Fixing Files*, and the configuration in *Configuration*. The examples use the global command `yamllint`,
+except the CI example, which uses `dotnet yamllint`; with a local tool manifest, run `dotnet yamllint` instead (see
+*Installation*).
 
 ## Display Version
 
@@ -178,11 +179,12 @@ change.
 ## Using YamlLint in CI
 
 A pipeline step only needs the tool and the exit code. In GitHub Actions the default `auto` format is `github`, which
-turns each problem into an annotation on the changed file:
+turns each problem into an annotation on the changed file. With the tool in a committed local tool manifest (see
+*Installation*), the steps restore the tool and run it as `dotnet yamllint`:
 
 ```yaml
+- name: Restore the tools of the tool manifest
+  run: dotnet tool restore
 - name: Lint YAML
-  run: |
-    dotnet tool install --global DemaConsulting.YamlLint.Tool
-    yamllint --strict .
+  run: dotnet yamllint --strict .
 ```

@@ -253,16 +253,17 @@ assembly. `Cli/HelpCommand.cs` is the only code that uses the package.
   steps snippet (`language: yaml`) with `actions/setup-dotnet` for that .NET version, `dotnet tool restore`, and a
   `dotnet <command>` step that runs the tool's main function; prose alone is not enough. Mark the install and CI
   examples as `snippet` examples so that the example runner does not run them.
-- **Input files.** Show complete files only for formats that users author, and describe formats that the tool
-  produces (TRX, JUnit) in prose. When an example reads a file that users do not author (for example a SARIF file
-  from an analyzer), keep it in the test project under `TestData/HelpExamples/`, copy it to the test output with
-  `<None Update=…>` (not a second `Include`), and copy it into `invocation.WorkingDirectory` in the example-runner
-  test before running the tool. `save-as` cannot write dotfiles or `.md` names (HelpCards): stage
-  such files from `TestData` or use `.markdown`. Check that `.gitignore` does not hide staged files. Generate binary
-  inputs in the test or link them from `src`. Examples that need a network, a server, or credentials are
-  `kind: snippet` with `save-as`. A file that the runner cannot save, such as YAML without a final line feed, is
-  written by `TestSupport/HelpExampleFixtures.cs` for the commands that name it; a file with trailing spaces is a
-  `file:` data file next to the card. Never check bad YAML in as a `.yaml` file: the repository lints them all.
+- **Input files.** Show complete files only for formats that users author, and describe formats that the tool produces
+  (TRX, JUnit) in prose. When an example reads a file that users do not author (for example a SARIF file from an
+  analyzer), keep it in the test project under `TestData/HelpExamples/`, copy it to the test output with
+  `<None Update=…>` (not a second `Include`), and copy it into `invocation.WorkingDirectory` in the example-runner test
+  before running the tool. `save-as` names must start with a letter or digit and cannot end in `.md` (HelpCards 0.1.0),
+  so it cannot write dotfiles or `.md` names: stage such files from `TestData` or use `.markdown`. Check that
+  `.gitignore` does not hide staged files. Generate binary inputs in the test or link them from `src`. Examples that
+  need a network, a server, or credentials are `kind: snippet` with `save-as`. A file that the runner cannot save, such
+  as YAML without a final line feed, is written by `TestSupport/HelpExampleFixtures.cs` for the commands that name it; a
+  file with trailing spaces is a `file:` data file next to the card. Never check bad YAML in as a `.yaml` file: the
+  repository lints them all.
 - **Write for the terminal.** Follow *Write for the Terminal* in the HelpCards user guide
   (`docs/user_guide/writing-cards.md`): no tables (write lists as `- TERM: description` on one logical line), backticks
   only where code must be told apart from prose, no bold lead-ins, the real command in a short fenced `shell` block,
