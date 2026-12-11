@@ -157,18 +157,16 @@ internal sealed class CommasRule : IFixableRule
             }
 
             var next = TokenSpacing.Next(stream, i);
-            var after = next is null
-                ? null
-                : TokenSpacing.Evaluate(document, token, next, _minAfter, _maxAfter, "too few spaces after comma", "too many spaces after comma");
-            if (after is not null)
+            if (next is not null
+                && TokenSpacing.Evaluate(document, token, next, _minAfter, _maxAfter, "too few spaces after comma", "too many spaces after comma") is { } after)
             {
                 // A trailing comma that touches the closing token cannot be satisfied together with the rules for
                 // braces and brackets (one wants a space after it, the other forbids it), so the fix removes the
                 // comma, which does not change what the collection loads to
-                var closes = next?.Kind is TokenKind.FlowSequenceEnd or TokenKind.FlowMappingEnd;
-                yield return closes && after.Value.IsFixable && after.Value.Finding.Message.StartsWith("too few", StringComparison.Ordinal)
-                    ? RuleFix.Of(after.Value.Finding, TextEdit.Delete(token.Start.Index, token.End.Index))
-                    : after.Value;
+                var closes = next.Kind is TokenKind.FlowSequenceEnd or TokenKind.FlowMappingEnd;
+                yield return closes && after.IsFixable && after.Finding.Message.StartsWith("too few", StringComparison.Ordinal)
+                    ? RuleFix.Of(after.Finding, TextEdit.Delete(token.Start.Index, token.End.Index))
+                    : after;
             }
         }
     }
