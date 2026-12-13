@@ -2,7 +2,10 @@
 # FileAssert document validation tests for YamlLint.
 # Tests are tagged by document group to allow per-group execution during the build pipeline.
 # Tags: sonarscanner, build-notes, code-quality, code-review, design, verification, user-guide, requirements,
-# packages, library-project.
+# packages, sbommark, library-project.
+#
+# NOTE: the sbommark test runs in the build job after the tool package is packed; the library package SBOM
+# test is tagged 'packages' because it must run before the tool package exists (see PACKAGES below).
 #
 # NOTE: build-notes through user-guide tests provide OTS evidence for Pandoc and WeasyPrint
 # and run before ReqStream. The requirements tests run after ReqStream and validate the
@@ -496,6 +499,51 @@ tests:
               max: 1
             - pattern: "api/**/*.md"
               min: 50
+
+  # --- SBOMS EMBEDDED IN THE PACKAGES ---
+  #
+  # SbomMark embeds a CycloneDX 1.6 and an SPDX 2.3 SBOM in every package during 'dotnet pack'; these
+  # tests are the OTS evidence for it (docs/reqstream/ots/tools/sbommark.yaml). The library package is
+  # asserted with the 'packages' tag, before the tool package is packed (a pattern that names only the
+  # library package would also match the tool package, whose id starts with the same text). The tool
+  # package is asserted with the 'sbommark' tag after it is packed: its pattern names '.Tool.', so it
+  # is unambiguous.
+
+  - name: SbomMark_LibraryPackageSboms
+    description: "SbomMark embedded a CycloneDX 1.6 and an SPDX 2.3 SBOM in the library package"
+    tags: [packages]
+    files:
+      - pattern: "packages/DemaConsulting.YamlLint.*.nupkg"
+        count: 1
+        zip:
+          files:
+            - pattern: "_manifest/cyclonedx_1.6/manifest.cdx.json"
+              count: 1
+              text:
+                - contains: "CycloneDX"
+                - contains: "pkg:nuget/DemaConsulting.YamlLint@"
+            - pattern: "_manifest/spdx_2.3/manifest.spdx.json"
+              count: 1
+              text:
+                - contains: "SPDX-2.3"
+
+  - name: SbomMark_ToolPackageSboms
+    description: "SbomMark embedded a CycloneDX 1.6 and an SPDX 2.3 SBOM in the tool package"
+    tags: [sbommark]
+    files:
+      - pattern: "packages/DemaConsulting.YamlLint.Tool.*.nupkg"
+        count: 1
+        zip:
+          files:
+            - pattern: "_manifest/cyclonedx_1.6/manifest.cdx.json"
+              count: 1
+              text:
+                - contains: "CycloneDX"
+                - contains: "pkg:nuget/DemaConsulting.YamlLint.Tool@"
+            - pattern: "_manifest/spdx_2.3/manifest.spdx.json"
+              count: 1
+              text:
+                - contains: "SPDX-2.3"
 
   # --- LIBRARY PROJECT ---
   #

@@ -145,8 +145,8 @@ of its own.
 - **Runtime**: YamlDotNet (OTS), the YAML parser, scanner, and node model that the library uses for the
   configuration loader, syntax checking, and directive comments (see *ots/yamldotnet.md*). No YamlDotNet type
   appears in the public API.
-- **Build time**: SourceLink and the SBOM targets package (both private to the build), and the
-  .NET and Sonar analyzers. None of these flow to consumers of the package.
+- **Build time**: SourceLink and the SbomMark MSBuild extension that embeds the package SBOMs (both private to the
+  build), and the .NET and Sonar analyzers. None of these flow to consumers of the package.
 - **Consumers**: the `DemaConsulting.YamlLint.Tool` project depends on this library, never the
   reverse.
 
