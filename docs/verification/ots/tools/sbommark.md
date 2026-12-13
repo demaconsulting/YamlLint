@@ -30,8 +30,8 @@ it is packed.
 
 ### Test Environment
 
-The standard CI build job after the Release build, the packing of the library, and the packing of the tool. No
-network access or external services are required beyond restoring the packages.
+The tests run in the standard CI build job, after the Release build, the packing of the library, and the packing of
+the tool. No network access or external services are required beyond restoring the packages.
 
 ### Acceptance Criteria
 
