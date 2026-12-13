@@ -116,6 +116,18 @@ sections:
         children:
           - YamlLint-OTS-ApiMark
 
+      - id: Quality-PackageSboms
+        title: >-
+          The repository shall embed accurate, verifiable CycloneDX and SPDX SBOMs, meeting the NTIA minimum
+          elements, in each package it publishes.
+        tags: [quality]
+        justification: |
+          Consumers of the library and tool packages depend on their software bills of materials to inventory the
+          components that they ship and to match them against vulnerability data, so the SBOMs must describe the
+          files of each package and be checked on every build.
+        children:
+          - YamlLint-OTS-SbomMark
+
       - id: Quality-GeneratedDocumentsValid
         title: The repository shall check its generated documents against acceptance criteria.
         tags: [quality]

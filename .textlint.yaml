@@ -49,10 +49,13 @@ words:
   - Dema
   - distinguishability
   - demaconsulting
+  - cyclonedx
   - lintmark
   - ncipollo
   - nestings
   - netstandard
+  - sbommark
+  - sboms
   - fixabilities
   - fixability
   - Fixability

@@ -35,6 +35,7 @@ OTS items:
 - **ReqStream**: integration and usage design.
 - **ReviewMark**: integration and usage design.
 - **SarifMark**: integration and usage design.
+- **SbomMark**: integration and usage design.
 - **SonarMark**: integration and usage design.
 - **SonarScanner**: integration and usage design.
 - **SysML2Tools**: integration and usage design.
