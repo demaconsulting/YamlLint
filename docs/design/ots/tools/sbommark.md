@@ -22,14 +22,15 @@ dependencies and match them against vulnerability data.
 
 ### Integration Pattern
 
-The MSBuild extension is a build-time package reference of both packable projects (`PrivateAssets="all"`), so
-it never becomes a dependency of the packages. The projects set no SBOM identity or supplier properties: the
-identity of each SBOM comes from the nuspec of its package, and the supplier defaults to the package authors.
-Both set `SbomMarkConformance` to `ntia-2021`, so that `dotnet pack` evaluates the same conformance profile as
-the CI gate. The tool project also lists `DemaConsulting.YamlLint` in `SbomMarkPublishedProjects`: the library
-is bundled in the tool package through a project reference and is also published as its own package, so its
-component keeps the package identity and the version of the release. The extension reads the restore graph of
-each project, so no staging target is needed.
+The MSBuild extension is a build-time package reference of both packable projects (`PrivateAssets="all"`), so it never
+becomes a dependency of the packages. The projects set no SBOM identity or supplier properties: the identity of each
+SBOM comes from the nuspec of its package, and the supplier defaults to the package authors. Both set
+`SbomMarkConformance` to `ntia-2021`, so that `dotnet pack` evaluates the same conformance profile as the CI gate, and
+both list the reviewed license conclusions (`SbomMarkConclude`) of the third-party packages they ship, so that each of
+them carries a concluded license in the SBOM. The tool project also lists `DemaConsulting.YamlLint` in
+`SbomMarkPublishedProjects`: the library is bundled in the tool package through a project reference and is also
+published as its own package, so its component keeps the package identity and the version of the release. The extension
+reads the restore graph of each project, so no staging target is needed.
 
 The `sbommark` command is also consumed as a dotnet tool restored from the tool manifest. The CI build job
 runs `dotnet sbommark --validate --results artifacts/sbommark-self-validation-{os}.trx` before the build. After
