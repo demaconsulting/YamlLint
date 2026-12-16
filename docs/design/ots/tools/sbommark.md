@@ -43,3 +43,8 @@ asserts that each package contains both SBOMs: the library package with the othe
 `dotnet fileassert --results artifacts/fileassert-sbommark-{os}.trx sbommark`; both store the results as OTS
 evidence. VersionMark records the SbomMark version (`sbommark`) in the build notes. Each invocation is a single
 process call with no persistent state.
+
+The tool project sets `SbomMarkDecorationFile` to `sbom-decoration.yaml`, which credits Simon Cropp as the
+supplier and manufacturer of the source-only Polyfill package, whose nuspec names only the package as its author,
+and records the upstream source repository and a description of the package. The library project does not
+reference Polyfill and sets no decoration file.
