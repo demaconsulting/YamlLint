@@ -46,6 +46,7 @@ enableGlobDot: true
 words:
   - alnum
   - cntrl
+  - Cropp
   - Dema
   - distinguishability
   - demaconsulting
