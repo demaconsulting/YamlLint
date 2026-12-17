@@ -29,13 +29,12 @@ with line breaks into a folded block scalar.
 - `FoldedScalarWriter` (internal static class) and `FoldedScalar` (internal sealed record): the writer of a value as the
   content of a folded block scalar, and its result: the header indicators and the content lines, or the reason why the
   value cannot be written.
-- `QuotedScalarWriter` (internal static class): the writer of a value as a double-quoted scalar with escaped line
-  breaks, which the scalar text fixer uses, and as a double-quoted or single-quoted scalar on one line, which the fix
-  of `quoted-strings` uses. The `line-length` fix never uses it.
+- `QuotedScalarWriter` (internal static class): the writer of a value as a double-quoted or single-quoted scalar on one
+  line, which the fix of `quoted-strings` uses. The `line-length` fix never uses it.
 - `ScalarTextFixer` (internal sealed class): created by the line-based rules (`trailing-spaces`, `empty-lines`,
   `new-line-at-end-of-file`) for one document and one analysis. It finds the scalar that spans lines at an offset,
-  checks whether edits keep the values of the scalars, and turns the edits of a rule for such a scalar into edits
-  that keep its value. It is not safe for concurrent use.
+  checks whether edits keep the values of the scalars, and holds the reasons that the rules give for what they leave.
+  It never rewrites a scalar: the style of a scalar is kept. It is not safe for concurrent use.
 
 #### Key Methods
 
@@ -122,28 +121,21 @@ next\nline, at the indentation of the comment; when that line is accepted by the
 indent it (the rule skips one space after the number signs), the indent is given up. Runs of spaces in a changed line
 become one space. The result is one edit that replaces the lines of the paragraph that change.
 
-**QuotedScalarWriter.Write(value, firstLineLength, indent, max, newLine)**: Writes the value with the escapes that YAML
-defines for characters that cannot stand for themselves, and breaks it with an escaped line break (a backslash at the
-end of a line joins it to the next line, whose leading spaces are not part of the value). A line of the text ends after
-an escaped line feed, so that each line of a text is a line of the scalar; a break within a line goes after a space when
-one is near enough, otherwise where the line is full; an escape or a surrogate pair is never split; a space that would
-start a continuation line is written escaped. Returns `null` when the width leaves no room for a character on a line.
-
 **ScalarTextFixer.ScalarAt(offset)**: The scalar token that spans lines and contains the offset, found by a binary
 search over the scalars that span lines, or `null`.
 
-**ScalarTextFixer.Fix(scalar, edits, appended)**: Applies `edits` to a copy of the text and compares the values of all
-the scalars (YamlDotNet events) before and after; when they are the same, `edits` is returned as it is. Otherwise it
-returns the rewrite of `scalar`, planned once per scalar by `LineWrapPlanner.PlanScalarRewrite` (a block scalar is
-written as a double-quoted scalar after its key, with its header comment behind it, and the line breaks that follow it
-kept; a plain or quoted scalar is rewritten as a double-quoted scalar by `QuotedScalarWriter`) with the limit of the
-context, and `appended`
-follows the last edit of the rewrite. The rewrite is empty when the scalar cannot be rewritten.
+**ScalarTextFixer.KeepsValues(edits)**: Applies `edits` to a copy of the text and compares the values of all the
+scalars (YamlDotNet events) before and after: `true` when they are the same; a text that does not parse after the edits
+counts as a change. The line-based rules use it for a scalar that spans lines: the edits that keep the values are their
+fixes, and the other findings are given without edits and with a reason, so that no scalar is ever rewritten in another
+style. A `null` list of edits throws `ArgumentNullException`.
 
-**ScalarTextFixer.KeepsValues(edits)**: The check that `Fix` makes, available alone: applies `edits` to a copy of the
-text and tells whether the values of all the scalars stay the same. The `trailing-spaces` rule uses it for a block
-scalar, which it never rewrites: the edits that keep the values are its fixes and the other findings stay without a fix.
-
+**ScalarTextFixer reasons**: Constants that the rules give to `RuleFix.Unfixable(finding, reason)`, which the engine
+reports as `not fixed (RULE): REASON`, in the words of the other refused fixes (lowercase, no period, what to do by
+hand): `ReasonBlockSpaces` (the spaces at the end of a line of a block scalar), `ReasonScalarWhitespace` (white space
+of a multi-line scalar that is part of its value), `ReasonBlockBlankLines` (blank lines inside a block scalar or kept
+at its end by `+`), `ReasonScalarBlankLines` (blank lines inside a multi-line scalar), and `ReasonFinalBreak` (the
+missing final line break of a block scalar that ends the file).
 **QuotedScalarWriter.WriteDouble(value)** and **QuotedScalarWriter.WriteSingle(value)**: Write a value on one line, as a
 double-quoted scalar with every character that cannot stand for itself escaped, or as a single-quoted scalar with each
 single quote doubled. `WriteSingle` returns `null` for a value with a character that a single-quoted scalar cannot hold:
@@ -162,10 +154,12 @@ line too long. The units perform no I/O.
 - **SourceDocument**, **TokenStream**, **SourceToken**, **SourceComment**, **SourceLine** (rules subsystem) — the views
   of the document.
 - **FixableRule** — `TextEdit`.
-- **ScalarResolver** — whether a plain scalar is text under YAML 1.1 and under YAML 1.2.
-- **YamlDotNet** (OTS) — the parser events that give the value of a scalar for the fold and the rewrite.
+- **YamlDotNet** (OTS) — the parser events that give the value of a scalar for the fold and for the check of the fixes
+  of the line-based rules.
 
 #### Callers
 
 - **LineLengthRule** — creates a planner for the document and asks for the edits of each long line that the rule does
   not accept.
+- **TrailingSpacesRule**, **EmptyLinesRule**, and **NewLineAtEndOfFileRule** — create a ScalarTextFixer for the document
+  to check whether their edits keep the values of the scalars, and use its reasons for what they leave.

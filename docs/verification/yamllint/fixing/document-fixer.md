@@ -88,7 +88,8 @@ layout phase that adds a problem that a later pass removes is still applied. Tes
 
 **Problems that their rule explains**: A problem that its rule cannot fix and for which it gives a reason is listed
 next to the refused fixes, with that reason, at its position in the fixed text. Tested by
-`DocumentFixer_Fix_UnfixedReason_IsListedWithTheRefusedFixesAtTheFinalPosition`.
+`DocumentFixer_Fix_UnfixedReason_IsListedWithTheRefusedFixesAtTheFinalPosition` and
+`FixStability_BlockScalarsWithSpacesAndBlankLines_AreLeftAndStay`.
 
 **Fallback of a refused fix**: A refused fix with a fallback that keeps the data gets the fallback applied in its place
 and nothing is refused; a fallback that changes the data too is refused with the reason of the data check and the text

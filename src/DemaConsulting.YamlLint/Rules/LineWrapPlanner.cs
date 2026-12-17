@@ -112,11 +112,6 @@ internal sealed class LineWrapPlanner
     public const string ReasonFoldEndsFile = "the folded block would end the file with a blank line";
 
     /// <summary>
-    ///     The width of the shortest first line that is worth keeping a scalar behind its key for.
-    /// </summary>
-    private const int MinimumFirstLine = 6;
-
-    /// <summary>
     ///     The number of spaces by which a scalar is indented relative to its key.
     /// </summary>
     private const int ScalarIndent = 2;
@@ -282,25 +277,6 @@ internal sealed class LineWrapPlanner
         return IsKey(block.Index) ? LinePlan.Report(ReasonKey) : PlanBlockScalar(line, block.Token);
     }
 
-    /// <summary>
-    ///     Plans the rewrite of a scalar that spans lines as a double-quoted scalar with escaped line breaks, for a
-    ///     fix that cannot keep its form, such as the removal of whitespace that is part of its text.
-    /// </summary>
-    /// <param name="token">The scalar token. Must not be <see langword="null"/>.</param>
-    /// <returns>The edits; empty when the value cannot be rewritten.</returns>
-    /// <exception cref="ArgumentNullException">Thrown when <paramref name="token"/> is <see langword="null"/>.</exception>
-    public IReadOnlyList<TextEdit> PlanScalarRewrite(SourceToken token)
-    {
-        ArgumentNullException.ThrowIfNull(token);
-
-        var index = LastTokenBefore(token.Start.Index + 1);
-        if (index < 0 || _tokens[index].Start.Index != token.Start.Index || _tokens[index].Kind != TokenKind.Scalar)
-        {
-            return [];
-        }
-
-        return token.IsBlockScalar ? RewriteBlockAsQuoted(index, token) : RewriteAsQuoted(index);
-    }
     /// <summary>
     ///     Counts the spaces that start a text.
     /// </summary>
@@ -1020,125 +996,6 @@ internal sealed class LineWrapPlanner
                 ? new BreakPoint(start, end)
                 : null;
     }
-
-    /// <summary>
-    ///     Plans the rewrite of a plain or quoted scalar as a double-quoted scalar with escaped line breaks.
-    /// </summary>
-    /// <param name="tokenIndex">The index of the scalar token.</param>
-    /// <returns>The edits; empty when the value cannot be rewritten.</returns>
-    private List<TextEdit> RewriteAsQuoted(int tokenIndex)
-    {
-        var scalar = _tokens[tokenIndex];
-        var value = GetScalarValue(scalar.End.Index);
-
-        // A plain scalar that loads as a number, a boolean, or null would turn into a string
-        if (value is null || (value.IsPlain && !value.IsTagged && !ScalarKeepsText(value.Text)))
-        {
-            return [];
-        }
-
-        var firstLine = _document.Lines[scalar.Start.Line - 1];
-        var startColumn = scalar.Start.Index - firstLine.StartIndex;
-        var indent = ContinuationIndent(firstLine.Text, startColumn);
-        return WriteQuoted(tokenIndex, scalar.Start.Index, scalar.End.Index, string.Empty, value.Text, firstLine, startColumn, indent);
-    }
-
-    /// <summary>
-    ///     Plans the rewrite of a block scalar as a double-quoted scalar with escaped line breaks.
-    /// </summary>
-    /// <param name="tokenIndex">The index of the block scalar token.</param>
-    /// <param name="token">The block scalar token.</param>
-    /// <returns>The edits; empty when the value cannot be rewritten.</returns>
-    private List<TextEdit> RewriteBlockAsQuoted(int tokenIndex, SourceToken token)
-    {
-        var value = GetScalarValue(token.End.Index);
-        var header = _document.Lines[token.Start.Line - 1];
-        var startColumn = token.Start.Index - header.StartIndex;
-
-        // The header is the indicator and its modifiers, and may have a comment, which stays behind the scalar
-        var headerText = header.Text[startColumn..].TrimEnd();
-        var comment = FindInlineComment(header);
-        if (comment is { } found)
-        {
-            headerText = header.Text[startColumn..found.Start].TrimEnd();
-        }
-
-        if (value is null || headerText.Length == 0 || headerText.Skip(1).Any(character => !(char.IsAsciiDigit(character) || character is '-' or '+')))
-        {
-            return [];
-        }
-
-        // The line breaks after the last text line, and the blank lines that follow, stay as they are
-        var region = _document.Text[token.Start.Index..token.End.Index];
-        var tail = (comment is { } kept ? "  " + kept.Text : string.Empty) + region[region.TrimEnd('\r', '\n').Length..];
-        var indent = ContinuationIndent(header.Text, startColumn);
-        return WriteQuoted(tokenIndex, token.Start.Index, token.End.Index, tail, value.Text, header, startColumn, indent);
-    }
-
-    /// <summary>
-    ///     Writes the edits that replace a range of the text with a double-quoted scalar.
-    /// </summary>
-    /// <param name="tokenIndex">The index of the token that is replaced.</param>
-    /// <param name="start">The offset where the replaced text starts.</param>
-    /// <param name="end">The offset after the replaced text.</param>
-    /// <param name="tail">The text that follows the scalar in the replaced range and has to stay.</param>
-    /// <param name="value">The value of the scalar.</param>
-    /// <param name="firstLine">The line on which the replaced text starts.</param>
-    /// <param name="startColumn">The index in the first line where the replaced text starts.</param>
-    /// <param name="indent">The indent of the lines after the first.</param>
-    /// <returns>The edits; empty when the scalar cannot be written within the limit.</returns>
-    private List<TextEdit> WriteQuoted(
-        int tokenIndex,
-        int start,
-        int end,
-        string tail,
-        string value,
-        SourceLine firstLine,
-        int startColumn,
-        int indent)
-    {
-        var edits = new List<TextEdit>();
-        var firstLength = GreedyBreaker.CodePoints(firstLine.Text, 0, startColumn);
-
-        // When the value does not fit behind its key, it starts on a line of its own
-        if (firstLength + MinimumFirstLine > _max)
-        {
-            var move = FindMovePoint(tokenIndex, firstLine);
-            if (move is null)
-            {
-                return [];
-            }
-
-            edits.Add(TextEdit.Replace(
-                firstLine.StartIndex + move.Value.Start,
-                firstLine.StartIndex + move.Value.End,
-                _newLine + new string(' ', indent)));
-            firstLength = indent;
-        }
-
-        var quoted = QuotedScalarWriter.Write(value, firstLength, indent, _max, _newLine);
-        if (quoted is null)
-        {
-            return [];
-        }
-
-        var replacement = quoted + tail;
-        if (!string.Equals(_document.Text[start..end], replacement, StringComparison.Ordinal))
-        {
-            edits.Add(TextEdit.Replace(start, end, replacement));
-        }
-
-        return edits;
-    }
-
-    /// <summary>
-    ///     Determines whether a plain scalar loads as text, so that writing it in quotes keeps its type.
-    /// </summary>
-    /// <param name="text">The text of the scalar.</param>
-    /// <returns><see langword="true"/> when the scalar is a string for a YAML 1.1 loader and for a YAML 1.2 loader.</returns>
-    private static bool ScalarKeepsText(string text) =>
-        ScalarResolver.Canonical(text).StartsWith("str:", StringComparison.Ordinal)
-        && ScalarResolver.CanonicalYaml12(text).StartsWith("str:", StringComparison.Ordinal);
 
     /// <summary>
     ///     Gets the value of the scalar that ends at an offset.

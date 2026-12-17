@@ -20,8 +20,9 @@ sections:
 
           - id: YamlLintTool-Program-Help
             title: >-
-              The Program class shall support -?, -h, and --help flags to display usage information that lists
-              every option, including the `--result` alias of `--results` and the `--fix` and `--dry-run` options.
+              The Program class shall support -?, -h, and --help flags to display usage information that lists every
+              option, including the `--result` alias of `--results` and the `--fix`, `--unsafe-fixes`, and `--dry-run`
+              options.
             justification: |
               Users need access to command-line usage documentation without requiring
               external resources.

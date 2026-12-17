@@ -33,11 +33,15 @@ with --fix --unsafe-fixes; `no` rules are never fixed.
 
 ## What is left for you
 
-The `yes` rules are `new-line-at-end-of-file`, `new-lines`, `empty-lines`,
-`colons`, `commas`, `hyphens`, `comments`, and `comments-indentation`. For
-the others:
+The `yes` rules are `new-lines`, `colons`, `commas`, `hyphens`, `comments`,
+and `comments-indentation`. For the others:
 
-- trailing-spaces (partial): The spaces that end a text line of a block scalar; they are data.
+- trailing-spaces (partial): The spaces that end a text line of a block scalar, and white space that is part of a
+  multi-line scalar; they are data (reported with a note).
+- empty-lines (partial): Blank lines inside a block scalar, kept at its end by `+`, or inside a multi-line scalar; they
+  are data (reported with a note).
+- new-line-at-end-of-file (partial): The missing final line break of a block scalar `|`, `>`, `|+`, or `>+` at the end
+  of the file; it is part of the value (reported with a note).
 - line-length (partial): Literal blocks, keys, long words, lines with a comment behind them, aliases, anchors, tags.
 - document-start (partial): A marker that separates documents.
 - document-end (partial): A marker that cannot go without changing the data.

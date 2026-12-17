@@ -23,8 +23,9 @@ N/A - standard test environment.
 - Columns count a character outside the Basic Multilingual Plane once.
 - An option is reported as unknown; a `null` document is rejected.
 - The fix of a line with trailing whitespace deletes the whole run once per line; inside a scalar that spans lines it
-  deletes the whitespace that is not part of the value; a block scalar is never written as a quoted scalar, and the
-  trailing whitespace of its text lines stays reported without a fix; the rule states the fixability partial.
+  deletes the whitespace that is not part of the value; no scalar is ever written in another style, and the
+  trailing whitespace that is part of a value stays reported, refused with a reason; the rule states the fixability
+  partial.
 
 #### Test Scenarios
 
@@ -79,9 +80,10 @@ surrogate pair before the run does not shift the edit. This scenario is tested b
 `TrailingSpacesRule_Fix_TrailingWhitespace_IsRemoved`, and `TrailingSpacesRule_Fix_TwoLines_AreReportedAsAppliedFixes`.
 
 **TrailingSpacesRule_Analyze_BlockScalarContent_HasNoFix**: The trailing spaces of a text line of a block scalar are
-part of the value, so the finding has no fix and the scalar stays as it is, for literal and folded scalars, with every
-chomping indicator, an indentation indicator, line feed, and carriage return and line feed terminators; the problem
-stays reported and is not fixable, and the result is stable. A line of spaces that is not longer than the indentation
+part of the value, so the finding has no fix and a reason (`ScalarTextFixer.ReasonBlockSpaces`) and the scalar stays as
+it is, in the same style, for literal and folded scalars, with every chomping indicator, an indentation indicator, line
+feed, and carriage return and line feed terminators; the problem stays reported, is not fixable, and is listed with the
+refused fixes, and the result is stable. A line of spaces that is not longer than the indentation
 of the scalar is an empty line and is deleted; a longer one is content and has no fix; a text line and an empty line of
 one scalar are handled separately; the spaces after the header, with and without a comment, are deleted; and the line
 length of the context does not make the scalar change. This scenario is tested by
@@ -92,12 +94,18 @@ length of the context does not make the scalar change. This scenario is tested b
 `TrailingSpacesRule_Analyze_EmptyLineAndTextLineOfABlockScalar_TrimsOnlyTheEmptyLine`,
 `TrailingSpacesRule_Analyze_BlockScalarHeaderWithTrailingSpaces_IsTrimmed`,
 `TrailingSpacesRule_Analyze_BlockScalarWithLineLimit_IsLeftAsItIs`,
-`TrailingSpacesRule_Fix_BlockScalarContent_IsLeftUnchangedAndReported`, and
-`TrailingSpacesRule_Fix_BlockScalarContent_TrimsWhatIsNotValueAndIsStable`.
+`TrailingSpacesRule_Fix_BlockScalarContent_IsLeftUnchangedAndReported`,
+`TrailingSpacesRule_Fix_BlockScalarContent_TrimsWhatIsNotValueAndIsStable`,
+`TrailingSpacesRule_Fix_LiteralAndFoldedBlocks_AreRefusedAndKeepTheirStyle`,
+`TrailingSpacesRule_Fix_BlockHeaderSpaces_AreRemoved`, and
+`TrailingSpacesRule_Fix_LineLongerThanTheIndentation_IsRefused`.
 
 **TrailingSpacesRule_Analyze_MultiLineScalar_KeepsItsValue**: Trailing whitespace inside a plain or quoted scalar that
-spans lines is deleted when a loader drops it anyway, and the scalar is written with escapes when the whitespace is an
-escaped tab. This scenario is tested by `TrailingSpacesRule_Analyze_MultiLineScalar_KeepsItsValue`.
+spans lines is deleted when a loader drops it anyway, and is refused with the reason, with the scalar left as it is in
+its style, when the whitespace is an escaped tab. This scenario is tested by
+`TrailingSpacesRule_Analyze_MultiLineScalar_KeepsItsValue`,
+`TrailingSpacesRule_Analyze_MultiLineScalarWithEscapedWhitespace_IsRefusedWithReason`, and
+`TrailingSpacesRule_Fix_EscapedWhitespaceInMultiLineScalar_IsRefusedAndKeepsItsStyle`.
 
 **TrailingSpacesRule_Analyze_Contract_PhaseRelaxationAndNullArguments**: The fixes are in the layout phase without a
 data relaxation, the descriptor states the fixability partial, and a null document or context is rejected by the call.

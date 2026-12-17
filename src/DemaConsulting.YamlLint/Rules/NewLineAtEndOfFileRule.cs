@@ -29,7 +29,10 @@ namespace DemaConsulting.YamlLint.Rules;
 ///     and line feed), complies. A last line that consists only of spaces is still a line without a terminator
 ///     and is reported. The rule has no options. It is stateless, so the one instance is immutable and safe for
 ///     concurrent use; it is synchronous and cannot be canceled. The fix appends the line terminator that the
-///     file already uses.
+///     file already uses. A block scalar that ends the file without a line break has no final line break in its
+///     value, so appending one would change the value of a clipped or kept scalar (<c>|</c>, <c>&gt;</c>,
+///     <c>|+</c>, <c>&gt;+</c>): that finding is refused with a reason and the scalar keeps its style. The rule is
+///     therefore partly fixable.
 /// </remarks>
 internal sealed class NewLineAtEndOfFileRule : IFixableRule
 {
@@ -52,7 +55,7 @@ internal sealed class NewLineAtEndOfFileRule : IFixableRule
     {
         var reader = new OptionReader(options);
         return RuleCreation.FromReader(reader, () => Instance);
-    }, RuleFixability.Full);
+    }, RuleFixability.Partial);
 
     /// <inheritdoc/>
     public string Id => "new-line-at-end-of-file";
@@ -107,12 +110,10 @@ internal sealed class NewLineAtEndOfFileRule : IFixableRule
         {
             return [RuleFix.Of(finding, insert)];
         }
-
-
         // The end of a block scalar is not the end of its value: a final line break is part of it, so a scalar
-        // that ends the file is written another way when the break would change its value
-        var fixer = new ScalarTextFixer(document, context);
+        // that ends the file is kept as it is and the finding is refused when the break would change its value
+        var fixer = new ScalarTextFixer(document);
         var scalar = fixer.ScalarAt(document.Text.Length - 1);
-        return [scalar is null ? RuleFix.Of(finding, insert) : new RuleFix(finding, fixer.Fix(scalar, [insert], context.NewLine))];
+        return [scalar is null || fixer.KeepsValues([insert]) ? RuleFix.Of(finding, insert) : RuleFix.Unfixable(finding, ScalarTextFixer.ReasonFinalBreak)];
     }
 }

@@ -22,8 +22,9 @@ N/A - standard test environment.
 - Blank lines with carriage return and line feed terminators, and runs of mixed terminators, are counted; lines of
   spaces are not blank.
 - Invalid values and unknown options are reported together; a `null` document is rejected.
-- The fix deletes the surplus terminators of a run to the limit that applies, also for mixed terminators, writes a
-  scalar whose value includes the blank lines as a double-quoted scalar, and the rule states the fixability full.
+- The fix deletes the surplus terminators of a run to the limit that applies, also for mixed terminators; it never
+  changes the style of a scalar, so the blank lines that are part of the value of a scalar stay and are refused with a
+  reason; the rule states the fixability partial.
 
 #### Test Scenarios
 
@@ -98,12 +99,18 @@ This scenario is tested by `EmptyLinesRule_Analyze_StartRun_IsCutToMaxStart`,
 **EmptyLinesRule_Analyze_MixedTerminatorsInRun_AreCutFromTheEnd**: A run of lines with different terminators is cut from
 its end. This scenario is tested by `EmptyLinesRule_Analyze_MixedTerminatorsInRun_AreCutFromTheEnd`.
 
-**EmptyLinesRule_Fix_BlankLinesInsideScalar_AreWrittenAsEscapes**: Blank lines inside a scalar are part of its value, so
-the scalar is written as a double-quoted scalar with the same value and no blank lines, nothing is refused, and blank
-lines between a block scalar and the next key are removed. This scenario is tested by
-`EmptyLinesRule_Fix_BlankLinesInsideScalar_AreWrittenAsEscapes` and
+**EmptyLinesRule_Fix_BlankLinesInsideScalar_AreRefusedAndReported**: Blank lines inside a literal or folded block
+scalar, before its first line, kept at its end by the `+` indicator, or inside a multi-line plain or quoted scalar are
+part of its value, so the text is left as it is, in the same style, the run is refused with the reason and stays a
+remaining problem, and the rule gives no edits for it. The blank lines after a block scalar that is clipped or stripped
+are removed and the block keeps its indicator, and a document with a run outside and a run inside a block scalar fixes
+the first and refuses the second. This scenario is tested by
+`EmptyLinesRule_Fix_BlankLinesInsideScalar_AreRefusedAndReported`,
+`EmptyLinesRule_Analyze_BlankLinesInsideABlockScalar_HaveNoFixAndAReason`,
+`EmptyLinesRule_Fix_BlankLinesAfterAClippedOrStrippedBlock_AreRemovedAndTheStyleIsKept`,
+`EmptyLinesRule_Fix_RunOutsideAndRunInsideABlock_AreFixedAndRefusedApart`, and
 `EmptyLinesRule_Fix_BlankLinesBetweenBlockScalarAndNextKey_AreRemoved`.
 
 **EmptyLinesRule_Analyze_Contract_PhaseRelaxationAndNullArguments**: The fixes are in the layout phase without a data
-relaxation, the descriptor states the fixability full, and a null document or context is rejected by the call. This
+relaxation, the descriptor states the fixability partial, and a null document or context is rejected by the call. This
 scenario is tested by `EmptyLinesRule_Analyze_Contract_PhaseRelaxationAndNullArguments`.

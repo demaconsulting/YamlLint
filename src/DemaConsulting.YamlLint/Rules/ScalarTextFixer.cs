@@ -25,41 +25,56 @@ namespace DemaConsulting.YamlLint.Rules;
 
 /// <summary>
 ///     Makes the fixes of the line-based rules safe for the text of scalars that span lines: a fix that touches
-///     the lines of a multi-line scalar is kept when the scalar loads to the same value, and otherwise the scalar
-///     is written another way that has no such lines.
+///     the lines of a multi-line scalar is kept only when every scalar loads to the same value afterwards, and
+///     otherwise the rule leaves the scalar as it is and reports why.
 /// </summary>
 /// <remarks>
 ///     <para>
 ///         The whitespace and the blank lines inside a block scalar or a multi-line scalar can be part of its value,
-///         so deleting them is a fix only when the value stays the same. <see cref="Fix"/> applies the edits of the
-///         rule to a copy of the text and compares the values of all scalars before and after; when they differ,
-///         it plans the rewrite of the scalar as a double-quoted scalar with escaped line breaks
-///         (<see cref="LineWrapPlanner"/>), which keeps the value and has no trailing spaces and no blank lines,
-///         and the edits of the rule are dropped. One instance serves one document and one analysis. It is not
-///         safe for concurrent use.
+///         so deleting them is a fix only when the value stays the same. <see cref="KeepsValues"/> applies the edits
+///         of a rule to a copy of the text and compares the values of all scalars before and after. A fix is never
+///         allowed to change how a scalar is written: the edits only delete or add whitespace and line breaks, so a
+///         literal or folded block scalar stays literal or folded and a plain or quoted scalar keeps its quotes.
+///         What cannot be fixed that way is refused with one of the reasons defined here. One instance serves one
+///         document and one analysis. It is not safe for concurrent use.
 ///     </para>
 /// </remarks>
 internal sealed class ScalarTextFixer
 {
     /// <summary>
+    ///     The reason of a refused fix: the spaces at the end of a line of a block scalar.
+    /// </summary>
+    public const string ReasonBlockSpaces =
+        "the spaces at the end of a line of a block scalar are part of its value; remove them by hand if the value may change";
+
+    /// <summary>
+    ///     The reason of a refused fix: white space at the end of a line of a multi-line scalar that is part of its value.
+    /// </summary>
+    public const string ReasonScalarWhitespace =
+        "the white space is part of the value of the scalar; remove it by hand if the value may change";
+
+    /// <summary>
+    ///     The reason of a refused fix: blank lines inside a block scalar or kept at its end.
+    /// </summary>
+    public const string ReasonBlockBlankLines =
+        "the blank lines in a block scalar (or kept at its end by `+`) are part of its value; remove them by hand if the value may change";
+
+    /// <summary>
+    ///     The reason of a refused fix: blank lines inside a multi-line plain or quoted scalar.
+    /// </summary>
+    public const string ReasonScalarBlankLines =
+        "the blank lines in a multi-line scalar are part of its value; remove them by hand if the value may change";
+
+    /// <summary>
+    ///     The reason of a refused fix: the missing final line break of a block scalar that ends the file.
+    /// </summary>
+    public const string ReasonFinalBreak =
+        "the final line break of a block scalar that ends the file is part of its value; add it by hand, or use the `-` chomping indicator if the value may change";
+
+    /// <summary>
     ///     The document.
     /// </summary>
     private readonly SourceDocument _document;
-
-    /// <summary>
-    ///     The context of the fix.
-    /// </summary>
-    private readonly FixContext _context;
-
-    /// <summary>
-    ///     The rewrites that were planned, by the offset where the scalar starts.
-    /// </summary>
-    private readonly Dictionary<int, IReadOnlyList<TextEdit>> _rewrites = [];
-
-    /// <summary>
-    ///     The planner of the rewrites; created when the first rewrite is needed.
-    /// </summary>
-    private LineWrapPlanner? _planner;
 
     /// <summary>
     ///     The values of the scalars of the document; read when first needed.
@@ -75,15 +90,12 @@ internal sealed class ScalarTextFixer
     ///     Initializes a new instance of the <see cref="ScalarTextFixer"/> class.
     /// </summary>
     /// <param name="document">The document. Must not be <see langword="null"/>.</param>
-    /// <param name="context">The context of the fix. Must not be <see langword="null"/>.</param>
-    /// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
-    public ScalarTextFixer(SourceDocument document, FixContext context)
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="document"/> is <see langword="null"/>.</exception>
+    public ScalarTextFixer(SourceDocument document)
     {
         ArgumentNullException.ThrowIfNull(document);
-        ArgumentNullException.ThrowIfNull(context);
 
         _document = document;
-        _context = context;
     }
 
     /// <summary>
@@ -116,44 +128,6 @@ internal sealed class ScalarTextFixer
         }
 
         return null;
-    }
-
-    /// <summary>
-    ///     Gives the edits that fix a place inside a multi-line scalar without changing its value.
-    /// </summary>
-    /// <param name="scalar">The scalar that contains the place. Must not be <see langword="null"/>.</param>
-    /// <param name="edits">The edits that the rule wants to make. Must not be <see langword="null"/>.</param>
-    /// <param name="appended">The text that a rewrite of the scalar is followed by, when the edits add it to the document.</param>
-    /// <returns>
-    ///     <paramref name="edits"/> when they keep the value of every scalar; otherwise the edits that rewrite the
-    ///     scalar, which are empty when the scalar cannot be rewritten.
-    /// </returns>
-    /// <exception cref="ArgumentNullException">Thrown when an argument is <see langword="null"/>.</exception>
-    public IReadOnlyList<TextEdit> Fix(SourceToken scalar, IReadOnlyList<TextEdit> edits, string appended = "")
-    {
-        ArgumentNullException.ThrowIfNull(scalar);
-        ArgumentNullException.ThrowIfNull(edits);
-
-        if (KeepsValues(edits))
-        {
-            return edits;
-        }
-
-        if (!_rewrites.TryGetValue(scalar.Start.Index, out var rewrite))
-        {
-            _planner ??= new LineWrapPlanner(_document, _context.MaxLineLength, static _ => false, _context);
-            rewrite = _planner.PlanScalarRewrite(scalar);
-            _rewrites[scalar.Start.Index] = rewrite;
-        }
-
-        // The text that the rewrite is followed by goes with the last edit, which ends the scalar
-        if (appended.Length == 0 || rewrite.Count == 0)
-        {
-            return rewrite;
-        }
-
-        var last = rewrite[^1];
-        return [.. rewrite.Take(rewrite.Count - 1), new TextEdit(last.Start, last.Length, last.Replacement + appended)];
     }
 
     /// <summary>

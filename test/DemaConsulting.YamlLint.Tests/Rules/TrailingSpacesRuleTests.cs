@@ -376,9 +376,11 @@ public class TrailingSpacesRuleTests
         // Act: analyze the document
         var fix = Assert.Single(Analyze(text));
 
-        // Assert: the finding stays, without edits, and applying the fixes leaves the text as it is
+        // Assert: the finding stays, without edits and with the reason, and applying the fixes leaves the text as it is
         Assert.Equal(2, fix.Finding.Line);
         Assert.False(fix.IsFixable);
+        Assert.Empty(fix.Edits);
+        Assert.Equal(ScalarTextFixer.ReasonBlockSpaces, fix.Reason);
         Assert.Equal(text, RuleFixing.Apply(text, [fix]));
     }
 
@@ -398,6 +400,7 @@ public class TrailingSpacesRuleTests
         // Assert: both findings are reported and neither has a fix
         Assert.Equal([2, 4], fixes.Select(f => f.Finding.Line));
         Assert.All(fixes, f => Assert.False(f.IsFixable));
+        Assert.All(fixes, f => Assert.Equal(ScalarTextFixer.ReasonBlockSpaces, f.Reason));
         Assert.Equal(text, RuleFixing.Apply(text, fixes));
     }
 
@@ -446,6 +449,7 @@ public class TrailingSpacesRuleTests
         // Assert: the blank line has no fix; the key line has its own fix
         Assert.Equal([3, 5], fixes.Select(f => f.Finding.Line));
         Assert.Equal([false, true], fixes.Select(f => f.IsFixable));
+        Assert.Equal(ScalarTextFixer.ReasonBlockSpaces, fixes[0].Reason);
         Assert.Equal(Yaml.Lines("a: |", "  x", "   ", "  y", "b: 1"), RuleFixing.Apply(text, fixes));
     }
 
@@ -488,22 +492,40 @@ public class TrailingSpacesRuleTests
 
     /// <summary>
     ///     Validates that trailing spaces inside a multi-line scalar of another style are deleted when the value is
-    ///     the same without them, and that the scalar is written with escapes when they are part of the value.
+    ///     the same without them.
     /// </summary>
     [Theory]
     [InlineData("a: x  \n  y\n", "a: x\n  y\n")]
     [InlineData("a: 'x  \n  y'\n", "a: 'x\n  y'\n")]
     [InlineData("a: \"x  \n  y\"\n", "a: \"x\n  y\"\n")]
-    [InlineData("a: \"x\\\t\n  y\"\n", "a: \"x\\t y\"\n")]
     public void TrailingSpacesRule_Analyze_MultiLineScalar_KeepsItsValue(string text, string expected)
     {
-        // Arrange: a scalar over two lines whose first line ends with spaces or an escaped tab
+        // Arrange: a scalar over two lines whose first line ends with spaces
 
         // Act: analyze and apply every fix
         var fixes = Analyze(text);
 
         // Assert: the text after the fixes
         Assert.Equal(expected, RuleFixing.Apply(text, fixes));
+    }
+
+    /// <summary>
+    ///     Validates that an escaped white space at the end of a line of a double-quoted scalar is part of the value:
+    ///     the finding is refused with the reason, and the scalar is not written in another style.
+    /// </summary>
+    [Fact]
+    public void TrailingSpacesRule_Analyze_MultiLineScalarWithEscapedWhitespace_IsRefusedWithReason()
+    {
+        // Arrange: a double-quoted scalar over two lines whose first line ends with an escaped tab
+        var text = "a: \"x\\\t\n  y\"\n";
+
+        // Act: analyze the document
+        var fix = Assert.Single(Analyze(text));
+
+        // Assert: no edits, the reason of a multi-line scalar, and the text is as it was
+        Assert.False(fix.IsFixable);
+        Assert.Equal(ScalarTextFixer.ReasonScalarWhitespace, fix.Reason);
+        Assert.Equal(text, RuleFixing.Apply(text, [fix]));
     }
 
     /// <summary>
@@ -605,7 +627,92 @@ public class TrailingSpacesRuleTests
         Assert.Equal("trailing-spaces", remaining.RuleId);
         Assert.Equal(2, remaining.Line);
         Assert.False(remaining.Fixable);
+        var refused = Assert.Single(fixedFile.RefusedFixes);
+        Assert.Equal(("trailing-spaces", 2, ScalarTextFixer.ReasonBlockSpaces), (refused.RuleId, refused.Line, refused.Reason));
+    }
+
+    /// <summary>
+    ///     Validates that literal and folded block scalars with trailing spaces on their lines of text are refused and
+    ///     reported with the reason, and keep their style, while the spaces of the header line and of an empty line
+    ///     and the spaces after the block are fixed.
+    /// </summary>
+    [Theory]
+    [InlineData("|", "\n")]
+    [InlineData(">", "\n")]
+    [InlineData("|+", "\r\n")]
+    [InlineData(">-", "\n")]
+    [InlineData("|2", "\n")]
+    public void TrailingSpacesRule_Fix_LiteralAndFoldedBlocks_AreRefusedAndKeepTheirStyle(string indicator, string newLine)
+    {
+        // Arrange: a block with spaces on its header, on a text line, on an empty line, and on the key behind it
+        var text = string.Join(newLine, "a: " + indicator + "  ", "  one  ", "  ", "  two", "b: 1  ", string.Empty);
+
+        // Act: fix
+        var fixedFile = FixSupport.FixOnly(text, "trailing-spaces");
+
+        // Assert: the text line is kept with its spaces, the rest is fixed, and the refusal names the line
+        Assert.Equal(string.Join(newLine, "a: " + indicator, "  one  ", string.Empty, "  two", "b: 1", string.Empty), fixedFile.FixedText);
+        var refused = Assert.Single(fixedFile.RefusedFixes);
+        Assert.Equal(("trailing-spaces", 2, ScalarTextFixer.ReasonBlockSpaces), (refused.RuleId, refused.Line, refused.Reason));
+        Assert.StartsWith("a: " + indicator + newLine, fixedFile.FixedText, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Validates that the spaces that end the header line of a block scalar are fixed, whatever its indicators and
+    ///     comment, and that the scalar keeps its style.
+    /// </summary>
+    [Theory]
+    [InlineData("a: |  \n  x\n", "a: |\n  x\n")]
+    [InlineData("a: >2+ # note  \n   x\n", "a: >2+ # note\n   x\n")]
+    [InlineData("a: |-  \r\n  x\r\n", "a: |-\r\n  x\r\n")]
+    public void TrailingSpacesRule_Fix_BlockHeaderSpaces_AreRemoved(string text, string expected)
+    {
+        // Arrange: a block scalar whose header line ends with spaces
+
+        // Act: fix
+        var fixedFile = FixSupport.FixOnly(text, "trailing-spaces");
+
+        // Assert: fixed, nothing refused, nothing left
+        Assert.Equal(expected, fixedFile.FixedText);
         Assert.Empty(fixedFile.RefusedFixes);
+        Assert.Empty(fixedFile.RemainingProblems);
+    }
+
+    /// <summary>
+    ///     Validates that a line of more spaces than the indentation of a block scalar is content and is refused.
+    /// </summary>
+    [Fact]
+    public void TrailingSpacesRule_Fix_LineLongerThanTheIndentation_IsRefused()
+    {
+        // Arrange: a literal scalar with a line of three spaces between two lines of text indented by two
+        var text = Yaml.Lines("a: |", "  x", "   ", "  y");
+
+        // Act: fix
+        var fixedFile = FixSupport.FixOnly(text, "trailing-spaces");
+
+        // Assert: the text is as it was and the refusal is reported
+        Assert.Equal(text, fixedFile.FixedText);
+        var refused = Assert.Single(fixedFile.RefusedFixes);
+        Assert.Equal(ScalarTextFixer.ReasonBlockSpaces, refused.Reason);
+    }
+
+    /// <summary>
+    ///     Validates that an escaped white space in a multi-line scalar is refused through the engine and the scalar
+    ///     keeps its quotes.
+    /// </summary>
+    [Fact]
+    public void TrailingSpacesRule_Fix_EscapedWhitespaceInMultiLineScalar_IsRefusedAndKeepsItsStyle()
+    {
+        // Arrange: a double-quoted scalar whose first line ends with an escaped tab
+        var text = "a: \"x\\\t\n  y\"\n";
+
+        // Act: fix
+        var fixedFile = FixSupport.FixOnly(text, "trailing-spaces");
+
+        // Assert: unchanged, refused with the reason of a multi-line scalar
+        Assert.Equal(text, fixedFile.FixedText);
+        var refused = Assert.Single(fixedFile.RefusedFixes);
+        Assert.Equal(ScalarTextFixer.ReasonScalarWhitespace, refused.Reason);
     }
 
     /// <summary>

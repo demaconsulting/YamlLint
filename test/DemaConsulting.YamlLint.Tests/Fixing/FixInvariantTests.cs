@@ -21,6 +21,8 @@
 using DemaConsulting.YamlLint.Configuration;
 using DemaConsulting.YamlLint.Rules;
 using DemaConsulting.YamlLint.Tests.TestSupport;
+using YamlDotNet.Core;
+using YamlDotNet.Core.Events;
 
 namespace DemaConsulting.YamlLint.Tests.Fixing;
 
@@ -98,7 +100,18 @@ public class FixInvariantTests
         { "yaml-merge", "base: &b\n  x:   1\nuse:\n  <<:   *b\n  y: 2\n" },
         { "null-bytes-free-binary", "a: !!binary |\n  R0lGODlhDAAMAIQAAP//9/X17unp5WZmZgAAAOfn515eXvPz7Y6OjuDg4J+fn5OTk6enp56enmleECcgggoBADs=\n" },
         { "top-level-scalar-long", "one two three four five six seven eight nine ten eleven twelve thirteen fourteen\n" },
-        { "top-level-flow", "[ a, b ]\n" }
+        { "top-level-flow", "[ a, b ]\n" },
+        { "literal-keep-trailing-blanks", "a: |+\n  x\n\n\n\nb: 1\n" },
+        { "folded-blank-lines", "a: >\n  x\n\n\n\n  y\nb: 1\n" },
+        { "literal-leading-blanks", "a: |\n\n\n\n  x\n" },
+        { "literal-at-eof-no-newline", "a: |\n  x" },
+        { "folded-at-eof", "a: >\n  x\n  y" },
+        { "keep-at-eof-no-newline", "a: |+\n  x" },
+        { "literal-header-spaces", "a: |  \n  x\n" },
+        { "literal-whitespace-only-lines", "a: |\n  x\n  \n   \n  y\n" },
+        { "folded-trailing-spaces", "a: >\n  one  \n  two\nb: 1\n" },
+        { "plain-multiline-blank-lines", "a: x\n\n\n\n  y\n" },
+        { "quoted-multiline-escaped-tab", "a: \"x\\\t\n  y\"\n" }
     };
 
     /// <summary>
@@ -147,6 +160,34 @@ public class FixInvariantTests
             .WithRule("empty-lines", RuleSettings.Enable(RuleLevel.Error, ("max", OptionValue.Integer(1)), ("max-start", OptionValue.Integer(0)), ("max-end", OptionValue.Integer(0))));
 
     /// <summary>
+    ///     Reads the styles of the scalars of a text in document order.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The styles; <see langword="null"/> when the text does not parse.</returns>
+    private static List<ScalarStyle>? Styles(string text)
+    {
+        try
+        {
+            using var reader = new StringReader(text);
+            var parser = new Parser(reader);
+            var styles = new List<ScalarStyle>();
+            while (parser.MoveNext())
+            {
+                if (parser.Current is Scalar scalar)
+                {
+                    styles.Add(scalar.Style);
+                }
+            }
+
+            return styles;
+        }
+        catch (Exception exception) when (TokenFailure.IsParserFailure(exception))
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
     ///     Validates that fixing never changes the loaded data, never throws, and is idempotent.
     /// </summary>
     /// <param name="name">The name of the document.</param>
@@ -166,6 +207,13 @@ public class FixInvariantTests
         if (name.StartsWith("syntax-error", StringComparison.Ordinal))
         {
             Assert.Equal(text, fixedFile.FixedText);
+        }
+
+        // Assert: the style of every scalar is as it was, so that no fix rewrites a block scalar as another kind
+        var stylesBefore = Styles(text);
+        if (stylesBefore is not null)
+        {
+            Assert.Equal(stylesBefore, Styles(fixedFile.FixedText));
         }
 
         // Assert: every problem that remains is either unfixable or a fix that was refused

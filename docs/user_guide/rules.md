@@ -15,9 +15,9 @@ written or the order of keys, and `no` is never fixed; see *Fixing Files*.
 | --- | --- | --- | --- | --- |
 | `line-length` | Lines longer than `max` (default 80) characters | error | warning | partial |
 | `trailing-spaces` | Spaces or tabs at the end of a line | error | error | partial |
-| `new-line-at-end-of-file` | A missing line break at the end of the file | error | error | yes |
+| `new-line-at-end-of-file` | A missing line break at the end of the file | error | error | partial |
 | `new-lines` | A line break style other than `type` (`unix`, `dos`, `platform`) | error | error | yes |
-| `empty-lines` | More than `max` blank lines in a row, or at the start or end | error | warning | yes |
+| `empty-lines` | More than `max` blank lines in a row, or at the start or end | error | warning | partial |
 | `document-start` | A document that does not start with `---` (or does, if forbidden) | warning | off | partial |
 | `document-end` | A document that does not end with `...` (or does, if forbidden) | off | off | partial |
 | `colons` | Spaces before a colon or too many after it, and after a question mark | error | warning | yes |

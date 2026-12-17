@@ -39,11 +39,15 @@ accepted. (5) Report when the count is larger than the limit.
 **Analyze(document, context)**: Yields one fix for each run that `Check` reports, which returns the findings of
 `Analyze`. The edit deletes the surplus line terminators from the end of the run (a carriage return and line feed counts
 as one), so that the allowed number of blank lines is left and the terminator of the line in front of the run stays. A
-run that is inside a block scalar or a scalar that spans lines is handed to a `ScalarTextFixer` (see *LineWrapper*): the
-deletion is kept when it leaves the values of the scalars as they are (for instance the blank lines after a clipped
-block scalar), and otherwise the scalar is written as a double-quoted scalar with the same value, which has no blank
-lines. The fixes are in the layout phase, need no data relaxation, and the descriptor states the fixability full. A
-`null` document or context throws `ArgumentNullException` when the method is called.
+run that is inside a block scalar or a scalar that spans lines is checked with a `ScalarTextFixer` (see *LineWrapper*):
+the deletion is kept when it leaves the values of the scalars as they are (the blank lines after a block scalar that is
+clipped or stripped, or all blank lines outside scalars), and otherwise the finding is given without edits
+(`RuleFix.Unfixable`) and with a reason, so that the scalar is never rewritten in another style: inside a block scalar,
+before its first line, or at its end under the keep indicator `+`, the reason is
+`ScalarTextFixer.ReasonBlockBlankLines`, and inside a multi-line plain or quoted scalar it is `ReasonScalarBlankLines`.
+The engine reports the reason as a refused fix (`RefusedFix`). The fixes are in the layout phase, need no data
+relaxation, and the descriptor states the fixability partial. A `null` document or context throws
+`ArgumentNullException` when the method is called.
 
 #### Error Handling
 

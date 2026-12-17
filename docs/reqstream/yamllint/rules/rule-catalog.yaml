@@ -152,7 +152,7 @@ sections:
                   A repeated key is only reported for a person, so the one rule without a fix must be named by the
                   catalog, and every other implemented rule has a fix.
                 tests:
-                  - RuleCatalog_GetFixability_ExactCounts_NineFullThirteenPartialOneNone
+                  - RuleCatalog_GetFixability_ExactCounts_SevenFullFifteenPartialOneNone
 
               - id: YamlLint-RuleCatalog-FixSafety
                 title: >-

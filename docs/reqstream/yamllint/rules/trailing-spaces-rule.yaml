@@ -106,12 +106,12 @@ sections:
                 title: >-
                   The TrailingSpacesRule shall delete the trailing whitespace of the header line and of an empty line
                   of a literal or folded block scalar, and shall leave a block scalar whose line of text has trailing
-                  whitespace as it is, with that finding reported and not fixable, without writing the scalar as a
-                  quoted scalar.
+                  whitespace as it is, in the same style, with that finding reported as not fixable with a reason.
                 justification: |
-                  A fix must not change what the file loads to, and in a block scalar every space of a text line
-                  counts. Writing the spaces as escapes in a quoted scalar keeps the data but destroys the block form
-                  that makes a script or a text readable, so the scalar is left alone and the problem stays reported.
+                  A fix must not change what the file loads to or how a value is written, and in a block scalar every
+                  space of a text line counts. Writing the spaces as escapes in a quoted scalar keeps the data but
+                  destroys the block form that makes a script or a text readable, so the scalar is left alone and the
+                  problem stays reported with the reason, for the user to resolve by hand.
                 tests:
                   - TrailingSpacesRule_Analyze_BlockScalarContent_HasNoFix
                   - TrailingSpacesRule_Analyze_SeveralLinesOfABlockScalar_HaveNoFix
@@ -121,27 +121,33 @@ sections:
                   - TrailingSpacesRule_Analyze_BlockScalarHeaderWithTrailingSpaces_IsTrimmed
                   - TrailingSpacesRule_Fix_BlockScalarContent_IsLeftUnchangedAndReported
                   - TrailingSpacesRule_Fix_BlockScalarContent_TrimsWhatIsNotValueAndIsStable
+                  - TrailingSpacesRule_Fix_LiteralAndFoldedBlocks_AreRefusedAndKeepTheirStyle
+                  - TrailingSpacesRule_Fix_BlockHeaderSpaces_AreRemoved
+                  - TrailingSpacesRule_Fix_LineLongerThanTheIndentation_IsRefused
 
               - id: YamlLint-TrailingSpacesRule-FixBlockScalarUnchanged
                 title: >-
                   The TrailingSpacesRule shall leave a block scalar as it is whatever the line length that the context
                   gives.
                 justification: |
-                  The line limit only matters for a rewrite as a quoted scalar, which the rule does not do for a block
-                  scalar.
+                  The line limit only mattered for a rewrite as a quoted scalar, which the rule never does: a block
+                  scalar keeps its style.
                 tests:
                   - TrailingSpacesRule_Analyze_BlockScalarWithLineLimit_IsLeftAsItIs
 
               - id: YamlLint-TrailingSpacesRule-FixMultiLineScalar
                 title: >-
                   The TrailingSpacesRule shall delete the trailing whitespace inside a plain or quoted scalar that spans
-                  lines when the value stays the same, and write the scalar as a double-quoted scalar when the
-                  whitespace is part of the value, such as an escaped tab.
+                  lines when the value stays the same, and shall leave the scalar as it is, in the same style, with the
+                  finding reported as not fixable with a reason, when the whitespace is part of the value, such as an
+                  escaped tab.
                 justification: |
-                  The trailing whitespace of a folded line is dropped by a loader, but an escaped one is not.
+                  The trailing whitespace of a folded line is dropped by a loader, but an escaped one is not. Writing
+                  the scalar in another style would change how the value is written, so it is refused and reported.
                 tests:
                   - TrailingSpacesRule_Analyze_MultiLineScalar_KeepsItsValue
-
+                  - TrailingSpacesRule_Analyze_MultiLineScalarWithEscapedWhitespace_IsRefusedWithReason
+                  - TrailingSpacesRule_Fix_EscapedWhitespaceInMultiLineScalar_IsRefusedAndKeepsItsStyle
               - id: YamlLint-TrailingSpacesRule-FixFixability
                 title: >-
                   The TrailingSpacesRule shall state its fixability as partial.

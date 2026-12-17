@@ -609,11 +609,11 @@ public class YamlFixerTests
     }
 
     /// <summary>
-    ///     Validates that blank lines inside a block scalar, which are data, are not removed: the scalar is written as
-    ///     a quoted scalar with the same value, and no fix is refused.
+    ///     Validates that blank lines inside a block scalar, which are data, are not removed: the block scalar keeps its
+    ///     style and text, and the refused fix is reported with the reason.
     /// </summary>
     [Fact]
-    public void YamlFixer_FixText_BlankLinesInsideBlockScalar_AreWrittenAsEscapes()
+    public void YamlFixer_FixText_BlankLinesInsideBlockScalar_AreRefusedAndKeepTheBlock()
     {
         // Arrange: a literal block scalar with three blank lines inside, and a limit of one
         var text = Yaml.Lines("a: |", "  x", string.Empty, string.Empty, string.Empty, "  y", "b: 1");
@@ -621,12 +621,12 @@ public class YamlFixerTests
         // Act: fix
         var fixedFile = FixSupport.FixOnly(text, "empty-lines", ("max", OptionValue.Integer(1)));
 
-        // Assert: the text has no blank line left, the scalar is a quoted one, and nothing was refused
+        // Assert: the text is as it was, with the literal block, and the empty-lines refusal names its reason
         Assert.Multiple(
-            () => Assert.DoesNotContain("\n\n", fixedFile.FixedText, StringComparison.Ordinal),
-            () => Assert.StartsWith("a: \"x\\n", fixedFile.FixedText, StringComparison.Ordinal),
-            () => Assert.Empty(fixedFile.RefusedFixes),
-            () => Assert.Empty(fixedFile.RemainingProblems));
+            () => Assert.Equal(text, fixedFile.FixedText),
+            () => Assert.StartsWith("a: |\n", fixedFile.FixedText, StringComparison.Ordinal),
+            () => Assert.Equal([("empty-lines", ScalarTextFixer.ReasonBlockBlankLines)], fixedFile.RefusedFixes.Select(r => (r.RuleId, r.Reason))),
+            () => Assert.Single(fixedFile.RemainingProblems));
     }
 
     /// <summary>

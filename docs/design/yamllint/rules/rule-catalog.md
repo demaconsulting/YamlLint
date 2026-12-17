@@ -44,8 +44,8 @@ comparison, so names are case-sensitive; `null` is not found.
 partial, or full. It is public, so that the help of a rule and the report of a lint run use the same answer. The value
 is none for a name that is not an exact rule identifier, for `null`, for a rule that is known but not implemented, and
 for the pseudo rule `syntax`. A test checks that the descriptors state a fixability other than none exactly for the
-rules that implement `IFixableRule`, and that exactly one implemented rule, `key-duplicates`, has none: 9 rules are
-fixable fully, 13 partially, and 1 is report-only.
+rules that implement `IFixableRule`, and that exactly one implemented rule, `key-duplicates`, has none: 7 rules are
+fixable fully, 15 partially, and 1 is report-only.
 
 **GetFixSafety(ruleId)**: Returns the `FixSafety` that the descriptor of an implemented rule states. It is public, so
 that the help of a rule and the report of a lint run use the same answer. The value is `Unsafe` for `truthy`,

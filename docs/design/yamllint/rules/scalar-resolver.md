@@ -58,5 +58,5 @@ N/A - the unit uses only .NET base class library types.
 #### Callers
 
 - **DataSnapshot** (fixing subsystem) — compares plain scalars by both canonical forms.
-- **LineWrapPlanner** and **QuotedStringsRule** — decide whether a plain scalar may be rewritten as a quoted string, or
-  a quoted string as a plain one, without changing its type under either schema.
+- **QuotedStringsRule** — decides whether a plain scalar may be rewritten as a quoted string, or a quoted string as a
+  plain one, without changing its type under either schema.

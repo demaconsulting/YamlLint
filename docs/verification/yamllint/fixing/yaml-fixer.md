@@ -69,12 +69,13 @@ paragraph of long comments, and scalars whose whitespace or blank lines are part
 `FixStability_TrailingCommaInFlowCollection_ConvergesAndStays`, `FixStability_LongCommentParagraph_IsWrappedOnce`,
 `FixStability_CommentsWithUrlsListsAndCode_AreWrappedAndStable`,
 `FixStability_BlockScalarsWithSpacesAndBlankLines_AreLeftAndStay`, and
-`YamlFixer_FixText_BlankLinesInsideBlockScalar_AreWrittenAsEscapes`.
+`YamlFixer_FixText_BlankLinesInsideBlockScalar_AreRefusedAndKeepTheBlock`.
 
 **Refused fixes**: A fix that changes the data is refused with a reason, and the other fixes of the text are applied.
-Blank lines inside a block scalar are not refused, because the fix writes the scalar with escapes. Tested by
+Blank lines inside a block scalar are refused and reported with the reason of the rule, and the block scalar keeps its
+style. Tested by
 `YamlFixer_FixText_FixThatChangesData_IsRefusedWithReason`,
-`YamlFixer_FixText_BlankLinesInsideBlockScalar_AreWrittenAsEscapes`, and
+`YamlFixer_FixText_BlankLinesInsideBlockScalar_AreRefusedAndKeepTheBlock`, and
 `YamlFixer_FixText_RefusedFixAmongOtherFixes_OtherFixesAreApplied`.
 
 **Problems that their rule explains**: A long line in a literal block scalar is left, listed with the refused fixes

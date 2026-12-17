@@ -74,6 +74,15 @@ Tested by `FixContext_Default_IsSafeAndUnlimited` and `FixContext_For_UnsafeFixe
 rejected; a fix is safe and has no reason by default, and a copy can be marked unsafe with the same edits. Tested by
 `RuleFix_Unfixable_WithReason_KeepsReasonAndHasNoEdits` and `RuleFix_Safety_DefaultsToSafeAndCanBeSetPerFix`.
 
+**Fixes keep the style of a scalar**: The line-based rules never change how a scalar is written: over a collection of
+documents and settings every scalar has the same style after fixing, and a literal or folded block with trailing spaces,
+blank lines inside it, or no final line break is left as it is and refused with a reason, while the spaces of its header
+line and the blank lines after a clipped block are fixed. Tested by
+`FixInvariant_FixText_DocumentWithSettings_KeepsDataAndIsIdempotent`,
+`TrailingSpacesRule_Fix_LiteralAndFoldedBlocks_AreRefusedAndKeepTheirStyle`,
+`EmptyLinesRule_Fix_BlankLinesInsideScalar_AreRefusedAndReported`, and
+`NewLineAtEndOfFileRule_Fix_BlockScalarAtEndOfText_IsRefusedAndReported`.
+
 **Fallback of a fix**: A fix has no fallback by default, also as a default value; the fallback it is given is a
 read-only snapshot that a later change of the collection does not change; a null fallback is rejected. Tested by
 `RuleFix_Fallback_IsASnapshotAndEmptyByDefault`.

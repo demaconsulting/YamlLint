@@ -55,11 +55,11 @@ directory with only a clean file, `Program.Run` is called with an empty argument
 stdout nor stderr receives output and exit code is 0. This scenario is tested by
 `Program_Run_NoArgumentsInCleanDirectory_PrintsNothingAndSucceeds`.
 
-**Program_Run_WithHelpFlag_ListsLintOptions**: `Program.Run` is called with a context from
-`["--help"]`; the output has the banner, the `[options] [paths...]` usage line, every lint option
-(`--config`, `--config-data`, `--format`, `--strict`, `--no-warnings`, `--list-files`, `--fix`, `--dry-run`), the
-`--results, --result <file>` line that names the legacy alias, and the
-exit-code summary. This scenario is tested by `Program_Run_WithHelpFlag_ListsLintOptions`.
+**Program_Run_WithHelpFlag_ListsLintOptions**: `Program.Run` is called with a context from `["--help"]`; the output has
+the banner, the `[options] [paths...]` usage line, every lint option (`--config`, `--config-data`, `--format`,
+`--strict`, `--no-warnings`, `--list-files`, `--fix`, `--unsafe-fixes`, `--dry-run`), the `--results, --result <file>`
+line that names the legacy alias, and the exit-code summary. This scenario is tested by
+`Program_Run_WithHelpFlag_ListsLintOptions`.
 
 **Program_RequestCancellation_CancelRequested_CancelsTokenAndKeepsProcessAlive**: The Ctrl+C handler
 logic is called with a token source and a stand-in for `ConsoleCancelEventArgs.Cancel`; the stand-in

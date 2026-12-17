@@ -39,9 +39,12 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         canceled.
 ///     </para>
 ///     <para>
-///         The fix deletes the surplus blank lines of the run. When the run is part of a block scalar or of a
-///         scalar that spans lines, and deleting the lines would change its value, the fix writes the scalar as a
-///         double-quoted scalar with escaped line breaks instead.
+///         The fix deletes the surplus blank lines of the run. The blank lines of a block scalar or of a scalar that
+///         spans lines can be part of its value: inside a block scalar, before its first line, at its end when
+///         the <c>+</c> chomping indicator keeps them, and inside a multi-line plain or quoted scalar. Then the
+///         lines are not deleted, the scalar keeps its style, and the finding is refused with a reason. The blank
+///         lines at the end of a block scalar that is clipped or stripped, and all other blank lines, are deleted.
+///         The rule is therefore partly fixable.
 ///     </para>
 /// </remarks>
 internal sealed class EmptyLinesRule : IFixableRule
@@ -85,7 +88,7 @@ internal sealed class EmptyLinesRule : IFixableRule
         var maxStart = reader.ReadInteger("max-start", 0);
         var maxEnd = reader.ReadInteger("max-end", 0);
         return RuleCreation.FromReader(reader, () => new EmptyLinesRule(max, maxStart, maxEnd));
-    }, RuleFixability.Full);
+    }, RuleFixability.Partial);
 
     /// <inheritdoc/>
     public string Id => "empty-lines";
@@ -130,7 +133,7 @@ internal sealed class EmptyLinesRule : IFixableRule
     private IEnumerable<RuleFix> AnalyzeLines(SourceDocument document, FixContext? context)
     {
         // The scalars that span lines are only looked at when a run is inside one
-        var fixer = context is null ? null : new ScalarTextFixer(document, context);
+        var fixer = context is null ? null : new ScalarTextFixer(document);
         var text = document.Text;
         var offset = 0;
         foreach (var line in document.Lines)
@@ -218,10 +221,16 @@ internal sealed class EmptyLinesRule : IFixableRule
             deleteFrom -= deleteFrom >= 2 && text[deleteFrom - 2] == '\r' && text[deleteFrom - 1] == '\n' ? 2 : 1;
         }
 
-        // The blank lines of a scalar that spans lines can be part of its value; then the scalar is written another way
+        // The blank lines of a scalar that spans lines can be part of its value; then the scalar is left as it
+        // is, in the style it has, and the finding is refused with the reason
         var delete = TextEdit.Delete(deleteFrom, end);
         var scalar = fixer?.ScalarAt(deleteFrom);
-        return scalar is null ? RuleFix.Of(finding, delete) : new RuleFix(finding, fixer!.Fix(scalar, [delete]));
+        if (scalar is null || fixer!.KeepsValues([delete]))
+        {
+            return RuleFix.Of(finding, delete);
+        }
+
+        return RuleFix.Unfixable(finding, scalar.IsBlockScalar ? ScalarTextFixer.ReasonBlockBlankLines : ScalarTextFixer.ReasonScalarBlankLines);
     }
 
     /// <summary>

@@ -148,24 +148,29 @@ sections:
 
               - id: YamlLint-EmptyLinesRule-FixScalars
                 title: >-
-                  The EmptyLinesRule shall write a block scalar, or a plain or quoted scalar that spans lines, as a
-                  double-quoted scalar with the same value when the blank lines of a run inside it are part of the
-                  value, and shall delete the blank lines after a scalar whose value does not include them.
+                  The EmptyLinesRule shall leave a block scalar, or a plain or quoted scalar that spans lines, as it is,
+                  in the same style, with the finding reported as not fixable with a reason, when the blank lines of a
+                  run inside it are part of the value (inside a block scalar, before its first line, kept at its end by
+                  the keep chomping indicator, or inside a multi-line plain or quoted scalar), and shall delete the
+                  blank lines after a scalar whose value does not include them.
                 justification: |
-                  A fix must not change what the file loads to, and in many scalars every blank line counts, so the only
-                  way to shorten the run is to spell the lines as escapes.
+                  A fix must not change what the file loads to or how a value is written, and in many scalars every
+                  blank line counts. Spelling the lines as escapes in a quoted scalar would destroy the block form, so
+                  the run is refused and reported with the reason, for the user to resolve by hand.
                 tests:
-                  - EmptyLinesRule_Fix_BlankLinesInsideScalar_AreWrittenAsEscapes
+                  - EmptyLinesRule_Fix_BlankLinesInsideScalar_AreRefusedAndReported
+                  - EmptyLinesRule_Analyze_BlankLinesInsideABlockScalar_HaveNoFixAndAReason
+                  - EmptyLinesRule_Fix_BlankLinesAfterAClippedOrStrippedBlock_AreRemovedAndTheStyleIsKept
+                  - EmptyLinesRule_Fix_RunOutsideAndRunInsideABlock_AreFixedAndRefusedApart
                   - EmptyLinesRule_Fix_BlankLinesBetweenBlockScalarAndNextKey_AreRemoved
 
               - id: YamlLint-EmptyLinesRule-FixFixability
                 title: >-
-                  The EmptyLinesRule shall state its fixability as full.
+                  The EmptyLinesRule shall state its fixability as partial.
                 justification: |
-                  Every problem that the rule reports has a fix, and the help of the rule says so.
+                  The blank lines that are part of the value of a scalar have no fix, and the help of the rule says so.
                 tests:
                   - EmptyLinesRule_Analyze_Contract_PhaseRelaxationAndNullArguments
-
               - id: YamlLint-EmptyLinesRule-FixNullArguments
                 title: >-
                   The EmptyLinesRule shall throw an argument null exception when the document or the context given to

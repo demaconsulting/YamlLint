@@ -20,8 +20,9 @@ N/A - standard test environment.
   line of only spaces and a single line.
 - Columns count code points; a final lone carriage return is not a terminator.
 - An option is reported as unknown; a `null` document is rejected.
-- The fix appends the line terminator that the document uses to a text that lacks a final one, never changes the data,
-  and the rule states the fixability full.
+- The fix appends the line terminator that the document uses to a text that lacks a final one, never changes the data
+  or the style of a scalar, refuses a block scalar whose value the line break would change with a reason, and the rule
+  states the fixability partial.
 
 #### Test Scenarios
 
@@ -60,13 +61,15 @@ written, and a text with a final terminator has no fix. This scenario is tested 
 `NewLineAtEndOfFileRule_Analyze_FinalTerminatorPresent_ReturnsNoFixes`, and
 `NewLineAtEndOfFileRule_Fix_MissingFinalTerminator_IsAppended`.
 
-**NewLineAtEndOfFileRule_Fix_BlockScalarAtEndOfText_IsWrittenAsQuotedScalar**: A text that ends in a block scalar whose
-value the final line break would change is fixed by writing the scalar as a double-quoted scalar, and one whose value
-does not change keeps its form. This scenario is tested by
-`NewLineAtEndOfFileRule_Fix_BlockScalarAtEndOfText_IsWrittenAsQuotedScalar`,
+**NewLineAtEndOfFileRule_Fix_BlockScalarAtEndOfText_IsRefusedAndReported**: A text that ends in a block scalar `|`, `>`,
+`|+`, or `>+` whose value the final line break would change is left as it is, in the same style, with the finding
+refused with the reason and remaining, and the rule gives no edits for it; one whose value does not change (`|-`,
+`>-`, a plain or quoted scalar) keeps its form and gets the line break. This scenario is tested by
+`NewLineAtEndOfFileRule_Fix_BlockScalarAtEndOfText_IsRefusedAndReported`,
+`NewLineAtEndOfFileRule_Analyze_BlockScalarAtEndOfText_HasNoFixAndAReason`,
 `NewLineAtEndOfFileRule_Fix_StrippedBlockScalarAtEndOfText_KeepsItsForm`, and
 `NewLineAtEndOfFileRule_Fix_MultiLineScalarAtEndOfText_KeepsItsForm`.
 
 **NewLineAtEndOfFileRule_Analyze_Contract_PhaseRelaxationAndNullArguments**: The fix is in the layout phase without a
-data relaxation, the descriptor states the fixability full, and a null document or context is rejected by the call. This
-scenario is tested by `NewLineAtEndOfFileRule_Analyze_Contract_PhaseRelaxationAndNullArguments`.
+data relaxation, the descriptor states the fixability partial, and a null document or context is rejected by the call.
+This scenario is tested by `NewLineAtEndOfFileRule_Analyze_Contract_PhaseRelaxationAndNullArguments`.

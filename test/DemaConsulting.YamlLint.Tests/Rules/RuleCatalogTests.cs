@@ -378,7 +378,7 @@ public class RuleCatalogTests
         ["comments-indentation"] = RuleFixability.Full,
         ["document-end"] = RuleFixability.Partial,
         ["document-start"] = RuleFixability.Partial,
-        ["empty-lines"] = RuleFixability.Full,
+        ["empty-lines"] = RuleFixability.Partial,
         ["empty-values"] = RuleFixability.Partial,
         ["float-values"] = RuleFixability.Partial,
         ["hyphens"] = RuleFixability.Full,
@@ -386,7 +386,7 @@ public class RuleCatalogTests
         ["key-duplicates"] = RuleFixability.None,
         ["key-ordering"] = RuleFixability.Partial,
         ["line-length"] = RuleFixability.Partial,
-        ["new-line-at-end-of-file"] = RuleFixability.Full,
+        ["new-line-at-end-of-file"] = RuleFixability.Partial,
         ["new-lines"] = RuleFixability.Full,
         ["octal-values"] = RuleFixability.Partial,
         ["quoted-strings"] = RuleFixability.Partial,
@@ -506,19 +506,19 @@ public class RuleCatalogTests
     }
 
     /// <summary>
-    ///     Validates the exact counts of the fixabilities of the 23 rules: 9 fixable fully, 13 partially, and 1
+    ///     Validates the exact counts of the fixabilities of the 23 rules: 7 fixable fully, 15 partially, and 1
     ///     (<c>key-duplicates</c>) report-only.
     /// </summary>
     [Fact]
-    public void RuleCatalog_GetFixability_ExactCounts_NineFullThirteenPartialOneNone()
+    public void RuleCatalog_GetFixability_ExactCounts_SevenFullFifteenPartialOneNone()
     {
         // Arrange: the fixability of every implemented rule
         var counts = RuleCatalog.ImplementedRuleIds.GroupBy(RuleCatalog.GetFixability).ToDictionary(g => g.Key, g => g.Count());
 
         // Act and assert: the counts that the documentation states
         Assert.Multiple(
-            () => Assert.Equal(9, counts[RuleFixability.Full]),
-            () => Assert.Equal(13, counts[RuleFixability.Partial]),
+            () => Assert.Equal(7, counts[RuleFixability.Full]),
+            () => Assert.Equal(15, counts[RuleFixability.Partial]),
             () => Assert.Equal(1, counts[RuleFixability.None]),
             () => Assert.Equal(["key-duplicates"], RuleCatalog.ImplementedRuleIds.Where(id => RuleCatalog.GetFixability(id) == RuleFixability.None)));
     }

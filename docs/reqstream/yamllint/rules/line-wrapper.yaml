@@ -5,9 +5,10 @@
 # limit is shortened without changing the data that the YAML loads to or how its values are written, and why a line
 # that it cannot shorten that way is left. It consists of the planner that looks at what the line is, the greedy breaker
 # that chooses the break points, the comment wrapper that re-wraps a comment, the folded scalar writer of the unsafe
-# fold, and the quoted scalar writer that the scalar text fixer and the quoted-strings rule use. Only lines over the
-# limit and the paragraphs of folded scalars that hold them change. Each requirement states one observable behavior;
-# the planner is tested through the rule that uses it.
+# fold, and the quoted scalar writer that the quoted-strings rule uses; the scalar text fixer, which the line-based
+# rules use to keep\n# the style of a scalar, is described with them. Only lines over the limit and the paragraphs of
+# folded scalars that hold them change. Each requirement states one observable behavior; the planner is tested through
+# the rule that uses it.
 
 sections:
   - title: YamlLint Requirements
@@ -417,37 +418,6 @@ sections:
                   - FoldedScalarWriter_Write_TooManyBlankLines_ReturnsReason
                   - FoldedScalarWriter_Write_WordLongerThanLimit_ReturnsReasonUnlessAccepted
                   - FoldedScalarWriter_Write_IndicatorOutOfRangeAndNullArguments_AreRefused
-              - id: YamlLint-LineWrapper-QuotedWriter
-                title: >-
-                  The LineWrapper shall write a value as a double-quoted scalar that loads to the same value: escape
-                  the characters that cannot stand for themselves, break after a space when one is near enough and
-                  anywhere otherwise, escape a space that would start a continuation line, and not split an escape
-                  or a surrogate pair across lines.
-                justification: |
-                  A rewrite of a value as a quoted scalar must never change the data, whatever characters the value
-                  holds.
-                tests:
-                  - QuotedScalarWriter_Write_ShortValue_IsOneQuotedLine
-                  - QuotedScalarWriter_Write_SpecialCharacter_IsEscaped
-                  - QuotedScalarWriter_Write_PrintableCharacter_IsWrittenAsIs
-                  - QuotedScalarWriter_Write_LoneSurrogate_IsEscaped
-                  - QuotedScalarWriter_Write_LongValueWithSpaces_BreaksAfterSpacesWithinTheLimit
-                  - QuotedScalarWriter_Write_LongValueWithoutSpaces_CutsWhereTheLineIsFull
-                  - QuotedScalarWriter_Write_SpaceAtStartOfContinuationLine_IsEscaped
-                  - QuotedScalarWriter_Write_ManyEscapes_AreNotSplitAcrossLines
-                  - QuotedScalarWriter_Write_ManySurrogatePairs_AreNotSplitAcrossLines
-                  - QuotedScalarWriter_Write_TrailingSpaces_AreKept
-                  - QuotedScalarWriter_Write_MixedValue_RoundTripsAtEveryWidth
-
-              - id: YamlLint-LineWrapper-QuotedWriterLines
-                title: >-
-                  The LineWrapper shall end a line of the quoted scalar after an escaped line feed, so that each line
-                  of a text is a line of the scalar, and still break a line of the text that is longer than the width.
-                justification: |
-                  A script or a text that is rewritten as a quoted scalar stays readable when its lines stay lines.
-                tests:
-                  - QuotedScalarWriter_Write_LineFeed_EndsTheLineOfTheText
-                  - QuotedScalarWriter_Write_LongLineOfAText_IsStillBrokenToTheLimit
               - id: YamlLint-LineWrapper-QuotedWriterOneLine
                 title: >-
                   The LineWrapper shall write a value on one line as a double-quoted scalar with every character that
@@ -456,28 +426,14 @@ sections:
                 justification: |
                   The fix of the quoting of a string must keep the value exactly, whatever characters it holds.
                 tests:
+                  - QuotedScalarWriter_WriteDouble_ShortValue_IsOneQuotedLine
+                  - QuotedScalarWriter_WriteDouble_SpecialCharacter_IsEscaped
+                  - QuotedScalarWriter_WriteDouble_PrintableCharacter_IsWrittenAsIs
+                  - QuotedScalarWriter_WriteDouble_LoneSurrogate_IsEscaped
                   - QuotedScalarWriter_WriteDouble_Value_IsEscapedAndRoundTrips
                   - QuotedScalarWriter_WriteSingle_Value_IsQuotedAndRoundTrips
                   - QuotedScalarWriter_WriteSingle_UnrepresentableValue_ReturnsNull
                   - QuotedScalarWriter_WriteOneLine_NullValue_ThrowsArgumentNullException
-
-              - id: YamlLint-LineWrapper-QuotedWriterWidth
-                title: >-
-                  The LineWrapper shall keep the lines of a quoted scalar within the width and the indent that it is
-                  given, with the line terminator it is given, and give no scalar when the width leaves no room for a
-                  character on a line.
-                justification: |
-                  A rewrite that cannot fit is no fix, and the caller has to know.
-                tests:
-                  - QuotedScalarWriter_Write_NewLine_SeparatesTheLines
-                  - QuotedScalarWriter_Write_FirstLineLengthAndIndent_AreRespected
-                  - QuotedScalarWriter_Write_FirstLineRoom_NeedsOneCharacterBesideTheQuoteAndBackslash
-                  - QuotedScalarWriter_Write_ContinuationRoom_NeedsTwoCharactersBesideIndentAndBackslash
-                  - QuotedScalarWriter_Write_NoRoomForContinuationLines_ReturnsNullEvenForShortValue
-                  - QuotedScalarWriter_Write_FirstLineBeyondLimit_ReturnsNull
-                  - QuotedScalarWriter_Write_ValueExactlyFillsTheFirstLine_IsOneLine
-                  - QuotedScalarWriter_Write_ValueOneCharacterTooWide_UsesTwoLines
-                  - QuotedScalarWriter_Write_NullArguments_ThrowArgumentNullException
 
               - id: YamlLint-LineWrapper-OnlyLongLines
                 title: >-
@@ -535,27 +491,23 @@ sections:
 
               - id: YamlLint-LineWrapper-ScalarFixKeepsValue
                 title: >-
-                  The LineWrapper shall give back the edits of a rule for a scalar that spans lines when applying them
-                  leaves the value of every scalar as it is.
+                  The LineWrapper shall tell whether the edits of a rule for a scalar that spans lines leave the value
+                  of every scalar as it is, and count a text that does not parse after the edits as a change.
                 justification: |
-                  The smallest change that fixes the problem is the one that keeps the form of the scalar.
+                  The line-based rules keep an edit only when it keeps the values, so that the style of the scalar never
+                  has to change; the values of the scalars are the check that is made on the actual text.
                 tests:
-                  - ScalarTextFixer_Fix_EditsThatKeepTheValue_AreReturned
+                  - ScalarTextFixer_KeepsValues_Edit_ComparesTheValues
+                  - ScalarTextFixer_KeepsValues_EditThatBreaksTheText_IsNotKept
 
-              - id: YamlLint-LineWrapper-ScalarFixRewrites
+              - id: YamlLint-LineWrapper-ScalarFixReasons
                 title: >-
-                  The LineWrapper shall replace the edits of a rule for a scalar that spans lines by the rewrite of the
-                  scalar as a double-quoted scalar when the edits would change its value, plan that rewrite once for
-                  each
-                  scalar, write the text that follows the scalar with the last edit, and keep the lines within the
-                  limit that the context gives.
+                  The LineWrapper shall give the reasons that the line-based rules report for the whitespace, the blank
+                  lines, and the final line break that are part of the value of a scalar and are left as they are, each
+                  stating why and what to do by hand, and shall reject a null document or edits.
                 justification: |
-                  The whitespace and the blank lines of a scalar can be its value, and a double-quoted scalar can hold
-                  every value without such lines.
+                  A fix never rewrites a scalar in another style, so what it cannot fix is left and explained, in the
+                  words of the other refused fixes.
                 tests:
-                  - ScalarTextFixer_Fix_EditsThatChangeTheValue_AreReplacedByARewrite
-                  - ScalarTextFixer_Fix_Appended_FollowsTheRewriteOnly
-                  - ScalarTextFixer_Fix_SameScalarTwice_GivesTheSameRewrite
-                  - ScalarTextFixer_Fix_LineLimitOfTheContext_LimitsTheRewrite
-                  - ScalarTextFixer_Fix_EditThatBreaksTheText_IsNotKept
+                  - ScalarTextFixer_Reasons_ExplainTheRefusalAndTheHandFix
                   - ScalarTextFixer_NullArguments_ThrowArgumentNullException

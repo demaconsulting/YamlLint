@@ -181,6 +181,7 @@ sections:
                   the run wrote.
                 tests:
                   - DocumentFixer_Fix_UnfixedReason_IsListedWithTheRefusedFixesAtTheFinalPosition
+                  - FixStability_BlockScalarsWithSpacesAndBlankLines_AreLeftAndStay
 
               - id: YamlLint-DocumentFixer-CycleStop
                 title: >-

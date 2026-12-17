@@ -68,32 +68,37 @@ sections:
 
               - id: YamlLint-NewLineAtEndOfFileRule-FixData
                 title: >-
-                  The NewLineAtEndOfFileRule shall write a block scalar that ends the text as a double-quoted scalar
-                  with the same value when the line break after its last line would change the value.
+                  The NewLineAtEndOfFileRule shall leave a block scalar that ends the text as it is, in the same style,
+                  with the finding reported as not fixable with a reason, when the line break after its last line would
+                  change the value.
                 justification: |
-                  The line break after the last line of a block scalar can be part of its value, so the scalar is
-                  spelled with escapes to keep the data.
+                  The final line break of a block scalar that ends the text is part of its value (a clipped or kept
+                  scalar has none when the text ends without one), so adding it would change the data. Spelling the
+                  scalar with escapes would change how it is written, so the finding is refused and reported with the
+                  reason, for the user to resolve by hand.
                 tests:
-                  - NewLineAtEndOfFileRule_Fix_BlockScalarAtEndOfText_IsWrittenAsQuotedScalar
+                  - NewLineAtEndOfFileRule_Fix_BlockScalarAtEndOfText_IsRefusedAndReported
+                  - NewLineAtEndOfFileRule_Analyze_BlockScalarAtEndOfText_HasNoFixAndAReason
 
               - id: YamlLint-NewLineAtEndOfFileRule-FixDataKeepsForm
                 title: >-
                   The NewLineAtEndOfFileRule shall keep the form of a block scalar or of a multi-line scalar that
                   ends the text when the line break after its last line does not change the value.
                 justification: |
-                  A scalar whose value stays the same needs no rewrite, and a minimal change is easier to review.
+                  A scalar whose value stays the same needs no change besides the line break, and a minimal change is
+                  easier to review.
                 tests:
                   - NewLineAtEndOfFileRule_Fix_StrippedBlockScalarAtEndOfText_KeepsItsForm
                   - NewLineAtEndOfFileRule_Fix_MultiLineScalarAtEndOfText_KeepsItsForm
 
               - id: YamlLint-NewLineAtEndOfFileRule-FixFixability
                 title: >-
-                  The NewLineAtEndOfFileRule shall state its fixability as full.
+                  The NewLineAtEndOfFileRule shall state its fixability as partial.
                 justification: |
-                  Every problem that the rule reports has a fix, and the help of the rule says so.
+                  The missing final line break of a block scalar whose value it would change has no fix, and the help of
+                  the rule says so.
                 tests:
                   - NewLineAtEndOfFileRule_Analyze_Contract_PhaseRelaxationAndNullArguments
-
               - id: YamlLint-NewLineAtEndOfFileRule-FixNullArguments
                 title: >-
                   The NewLineAtEndOfFileRule shall throw an argument null exception when the document or the context
