@@ -164,6 +164,21 @@ sections:
                   - RuleFix_Unfixable_WithReason_KeepsReasonAndHasNoEdits
                   - RuleFix_Safety_DefaultsToSafeAndCanBeSetPerFix
 
+              - id: YamlLint-FixableRule-FixKeepsStyle
+                title: >-
+                  The FixableRule shall be implemented by the line-based rules so that a fix never changes how a scalar
+                  is written: a literal or folded block scalar stays one and a plain or quoted scalar keeps its quotes,
+                  and what the rule cannot fix without changing the value is given as an unfixable finding with a
+                  reason, which the engine reports as a refused fix.
+                justification: |
+                  A block scalar written as an escaped quoted scalar keeps the data but destroys the form that makes a
+                  script or a text readable, so the fixers leave it and say why, in the same way as the fix of a long
+                  line.
+                tests:
+                  - FixInvariant_FixText_DocumentWithSettings_KeepsDataAndIsIdempotent
+                  - TrailingSpacesRule_Fix_LiteralAndFoldedBlocks_AreRefusedAndKeepTheirStyle
+                  - EmptyLinesRule_Fix_BlankLinesInsideScalar_AreRefusedAndReported
+                  - NewLineAtEndOfFileRule_Fix_BlockScalarAtEndOfText_IsRefusedAndReported
               - id: YamlLint-FixableRule-FixSafetyPerFix
                 title: >-
                   The FixableRule shall let a rule with safe fixes mark a single fix as unsafe, with safe as the

@@ -106,10 +106,14 @@ items:
 
 ## How to fix
 
-Fixable: yes. `yamllint --fix` deletes the surplus blank lines. Blank lines
-inside a multi-line scalar can be part of its value; then the scalar is
-written as a double-quoted scalar with the same value, with escapes in place
-of the blank lines (more in [[fixing]]).
+Fixable: partial. `yamllint --fix` deletes the surplus blank lines. The
+blank lines inside a block scalar (`|` or `>`), before its first line, kept at
+its end by the `+` chomping indicator, or inside a multi-line plain or quoted
+scalar are part of its value. The fix never changes how a scalar is written:
+it leaves them and the scalar as they are, and the problem stays reported with
+`not fixed (empty-lines): ...` and a reason. The blank lines after a block
+scalar that is clipped (the default) or stripped (`-`) are not part of its
+value and are deleted (more in [[fixing]]).
 
 By hand:
 
@@ -125,6 +129,10 @@ By hand:
    items:
      - one
    ```
+
+   Inside a block scalar, delete the blank lines by hand only when its value
+   may change, or write the text as lines of a folded or quoted scalar that
+   needs no blank lines.
 
 2. If blank lines are part of your style, raise the limit in
    `.yamllint.yaml`:

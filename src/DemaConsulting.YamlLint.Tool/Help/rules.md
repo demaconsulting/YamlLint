@@ -79,7 +79,7 @@ and whether --fix fixes it:
 - comments-indentation: default warning, relaxed disabled, fixable yes.
 - document-end: default disabled, relaxed disabled, fixable partial.
 - document-start: default warning, relaxed disabled, fixable partial.
-- empty-lines: default error, relaxed warning, fixable yes.
+- empty-lines: default error, relaxed warning, fixable partial.
 - empty-values: default disabled, relaxed disabled, fixable partial.
 - float-values: default disabled, relaxed disabled, fixable unsafe.
 - hyphens: default error, relaxed warning, fixable yes.
@@ -87,7 +87,7 @@ and whether --fix fixes it:
 - key-duplicates: default error, relaxed error, fixable no.
 - key-ordering: default disabled, relaxed disabled, fixable unsafe.
 - line-length: default error, relaxed warning, fixable partial.
-- new-line-at-end-of-file: default error, relaxed error, fixable yes.
+- new-line-at-end-of-file: default error, relaxed error, fixable partial.
 - new-lines: default error, relaxed error, fixable yes.
 - octal-values: default disabled, relaxed disabled, fixable unsafe.
 - quoted-strings: default disabled, relaxed disabled, fixable partial.

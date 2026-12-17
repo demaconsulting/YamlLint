@@ -32,12 +32,13 @@ namespace DemaConsulting.YamlLint.Rules;
 ///     reported. The carriage return of a carriage return and line feed terminator is not part of the line
 ///     and is never reported. The rule has no options. It is stateless, so the one instance is immutable and
 ///     safe for concurrent use; it is synchronous and cannot be canceled.
-///     The fix deletes the run of whitespace that ends the line. On a line of block scalar content the whitespace
-///     is part of the loaded data, so the fix deletes it only where that provably leaves the value as it is: on
-///     the header line of the scalar and on an empty line of the scalar (a line of spaces that is not longer than
-///     the indentation of the scalar). The whitespace of a line of text is never deleted and the block scalar is
-///     never written as a quoted scalar: the finding stays, without a fix, and the scalar is left as it is. The
-///     rule is therefore partly fixable.
+///     The fix deletes the run of whitespace that ends the line. Inside a scalar that spans lines the whitespace can
+///     be part of the loaded data, so the fix deletes it only where that provably leaves the value as it is: in a
+///     block scalar on the header line and on an empty line (a line of spaces that is not longer than the
+///     indentation of the scalar), and in a multi-line plain or quoted scalar where the loader drops it when it
+///     folds the lines. Other whitespace is never deleted and the scalar is never written in another style: the
+///     finding stays, refused with a reason, and the scalar is left as it is. The rule is therefore partly
+///     fixable.
 /// </remarks>
 internal sealed class TrailingSpacesRule : IFixableRule
 {
@@ -106,8 +107,7 @@ internal sealed class TrailingSpacesRule : IFixableRule
     {
         // The scalars that span lines are only looked at when a finding is inside one
         ScalarTextFixer? fixer = null;
-        var rewrites = new Dictionary<int, IReadOnlyList<TextEdit>?>();
-        var blockDeletes = new Dictionary<int, HashSet<int>>();
+        var safeDeletes = new Dictionary<int, HashSet<int>>();
         foreach (var line in document.Lines)
         {
             var start = TrailingStart(line.Text);
@@ -118,38 +118,29 @@ internal sealed class TrailingSpacesRule : IFixableRule
 
             var finding = new RuleFinding(line.Number, line.ColumnOf(start), "trailing spaces");
             var delete = TextEdit.Delete(line.StartIndex + start, line.StartIndex + line.Text.Length);
-            var scalar = context is null ? null : (fixer ??= new ScalarTextFixer(document, context)).ScalarAt(delete.Start);
+            var scalar = context is null ? null : (fixer ??= new ScalarTextFixer(document)).ScalarAt(delete.Start);
             if (scalar is null)
             {
                 yield return RuleFix.Of(finding, delete);
                 continue;
             }
 
-            // The whitespace of a block scalar can be part of its value. It is deleted only where that provably
-            // keeps the value; elsewhere the block scalar is left as it is and the finding has no fix
-            if (scalar.IsBlockScalar)
+            // The whitespace inside a scalar that spans lines can be part of its value. It is deleted only where
+            // that provably keeps the value; elsewhere the scalar is left as it is, in the style it has, and the
+            // finding is refused with the reason
+            if (!safeDeletes.TryGetValue(scalar.Start.Index, out var safe))
             {
-                if (!blockDeletes.TryGetValue(scalar.Start.Index, out var safe))
-                {
-                    safe = SafeBlockDeletes(document, scalar, fixer!);
-                    blockDeletes[scalar.Start.Index] = safe;
-                }
-
-                yield return safe.Contains(delete.Start) ? RuleFix.Of(finding, delete) : RuleFix.Unfixable(finding);
-                continue;
+                safe = SafeDeletes(document, scalar, fixer!);
+                safeDeletes[scalar.Start.Index] = safe;
             }
 
-            // Inside another scalar that spans lines the spaces can be part of its value: either all of them can
-            // go without changing the value, or the scalar is written another way
-            if (!rewrites.TryGetValue(scalar.Start.Index, out var rewrite))
+            string? reason = null;
+            if (!safe.Contains(delete.Start))
             {
-                var deletes = TrailingDeletes(document, scalar);
-                var fixedEdits = fixer!.Fix(scalar, deletes);
-                rewrite = ReferenceEquals(fixedEdits, deletes) ? null : fixedEdits;
-                rewrites[scalar.Start.Index] = rewrite;
+                reason = scalar.IsBlockScalar ? ScalarTextFixer.ReasonBlockSpaces : ScalarTextFixer.ReasonScalarWhitespace;
             }
 
-            yield return rewrite is null ? RuleFix.Of(finding, delete) : new RuleFix(finding, rewrite);
+            yield return reason is null ? RuleFix.Of(finding, delete) : RuleFix.Unfixable(finding, reason);
         }
     }
 
@@ -172,24 +163,25 @@ internal sealed class TrailingSpacesRule : IFixableRule
     }
 
     /// <summary>
-    ///     Finds the trailing whitespace of a block scalar that can be deleted without changing any value.
+    ///     Finds the trailing whitespace of a scalar that spans lines and can be deleted without changing any value.
     /// </summary>
     /// <param name="document">The document.</param>
-    /// <param name="scalar">The block scalar token.</param>
+    /// <param name="scalar">The scalar token.</param>
     /// <param name="fixer">Tells whether edits keep the values of the scalars of the document.</param>
     /// <returns>The offsets where the deletable runs of whitespace start.</returns>
-    private static HashSet<int> SafeBlockDeletes(SourceDocument document, SourceToken scalar, ScalarTextFixer fixer)
+    private static HashSet<int> SafeDeletes(SourceDocument document, SourceToken scalar, ScalarTextFixer fixer)
     {
-        // Only the header line and a line that holds nothing but whitespace can be deleted; the whitespace of a
-        // line of text is part of the value. The value check decides whether the deletion really is safe: a
-        // line of spaces that is longer than the indentation of the scalar is content, for example
+        // In a block scalar only the header line and a line that holds nothing but whitespace can be deleted;
+        // the whitespace of a line of text is part of the value. In another scalar every trailing run is a
+        // candidate. The value check decides whether the deletion really is safe: a line of spaces that is
+        // longer than the indentation of a block scalar is content, for example
         var candidates = new List<TextEdit>();
         for (var number = scalar.Start.Line; number <= scalar.End.Line && number <= document.Lines.Count; number++)
         {
             var line = document.Lines[number - 1];
             var start = TrailingStart(line.Text);
             if (start >= 0
-                && (number == scalar.Start.Line || start == 0)
+                && (!scalar.IsBlockScalar || number == scalar.Start.Line || start == 0)
                 && line.StartIndex + start > scalar.Start.Index
                 && line.StartIndex + start < scalar.End.Index)
             {
@@ -208,27 +200,5 @@ internal sealed class TrailingSpacesRule : IFixableRule
         }
 
         return [.. candidates.Select(candidate => candidate.Start)];
-    }
-
-    /// <summary>
-    ///     Gets the edits that delete the trailing spaces of every line that is inside a scalar.
-    /// </summary>
-    /// <param name="document">The document.</param>
-    /// <param name="scalar">The scalar token.</param>
-    /// <returns>One deletion for each line of the scalar that has trailing spaces inside the scalar.</returns>
-    private static List<TextEdit> TrailingDeletes(SourceDocument document, SourceToken scalar)
-    {
-        var deletes = new List<TextEdit>();
-        for (var number = scalar.Start.Line; number <= scalar.End.Line && number <= document.Lines.Count; number++)
-        {
-            var line = document.Lines[number - 1];
-            var start = TrailingStart(line.Text);
-            if (start >= 0 && line.StartIndex + start > scalar.Start.Index && line.StartIndex + start < scalar.End.Index)
-            {
-                deletes.Add(TextEdit.Delete(line.StartIndex + start, line.StartIndex + line.Text.Length));
-            }
-        }
-
-        return deletes;
     }
 }

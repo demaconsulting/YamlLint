@@ -79,10 +79,12 @@ namespace DemaConsulting.YamlLint.Rules;
 ///     <para>
 ///         <b>Fixability and safety.</b> <c>RuleCatalog.GetFixability</c> tells how much of what a rule reports the fixer
 ///         (see <c>DemaConsulting.YamlLint.Fixing</c>) can fix, as a <c>RuleFixability</c>: <c>Full</c> for
-///         <c>new-line-at-end-of-file</c>, <c>new-lines</c>, <c>empty-lines</c>,
-///         <c>colons</c>, <c>commas</c>, <c>hyphens</c>, <c>comments</c>, <c>comments-indentation</c>, and
-///         <c>truthy</c> (9 rules); <c>Partial</c> for 13 rules: <c>trailing-spaces</c> (not the spaces of a text
-///         line of a block scalar, which are data), <c>document-start</c> and <c>document-end</c> (not a
+///         <c>new-lines</c>, <c>colons</c>, <c>commas</c>, <c>hyphens</c>, <c>comments</c>,
+///         <c>comments-indentation</c>, and <c>truthy</c> (7 rules); <c>Partial</c> for 15 rules:
+///         <c>trailing-spaces</c> (not the spaces of a text line of a block scalar, which are data),
+///         <c>empty-lines</c> (not the blank lines that are part of a block scalar or of a multi-line scalar),
+///         <c>new-line-at-end-of-file</c> (not the final line break of a block scalar that ends the file and keeps or
+///         clips its line break), <c>document-start</c> and <c>document-end</c> (not a
 ///         marker that separates documents), <c>braces</c> and <c>brackets</c> (not a forbidden collection),
 ///         <c>indentation</c> (not the lines of a block scalar that differ in indentation), <c>line-length</c> (not an
 ///         alias, an anchor, a tag, or a directive), <c>octal-values</c>, <c>float-values</c>, <c>empty-values</c>,

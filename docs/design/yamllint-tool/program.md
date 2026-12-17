@@ -84,7 +84,7 @@ command name, and the copyright line to `context`.
 
 **PrintHelp**: Writes the usage synopsis (`yamllint [options] [paths...]` and
 `yamllint help [topic]`), the options table including the lint options (with `--results, --result <file>`
-naming the legacy alias) and the fix options `--fix` and `--dry-run`, the exit codes, and the install
+naming the legacy alias) and the fix options `--fix`, `--unsafe-fixes`, and `--dry-run`, the exit codes, and the install
 instructions (`HelpCommand.InstallHeading` and `HelpCommand.InstallLines`: the package id, the local-manifest and the
 global install, and the notes that the library and Python's `yamllint` are different programs) to
 `context`, and ends with `HelpCommand.Default.Footer`, the pointer to the help command.

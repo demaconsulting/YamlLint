@@ -210,7 +210,7 @@ public class ProgramTests
         // Assert: the usage names paths and every lint option, and the banner is printed
         Assert.Equal(0, exitCode);
         Assert.Contains("[options] [paths...]", sandbox.Output);
-        foreach (var option in new[] { "--config", "--config-data", "--format", "--strict", "--no-warnings", "--list-files", "--fix", "--dry-run" })
+        foreach (var option in new[] { "--config", "--config-data", "--format", "--strict", "--no-warnings", "--list-files", "--fix", "--unsafe-fixes", "--dry-run" })
         {
             Assert.Contains(option, sandbox.Output);
         }

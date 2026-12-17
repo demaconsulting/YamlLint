@@ -278,7 +278,7 @@ public class NewLineAtEndOfFileRuleTests
         // Act and assert: phase, relaxation, and the named null arguments
         Assert.Equal(FixPhase.Layout, rule.Phase);
         Assert.Equal(DataRelaxation.None, rule.Relaxation);
-        Assert.Equal(RuleFixability.Full, NewLineAtEndOfFileRule.Descriptor.Fixability);
+        Assert.Equal(RuleFixability.Partial, NewLineAtEndOfFileRule.Descriptor.Fixability);
         Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!, FixContext.Default)).ParamName);
         Assert.Equal("context", Assert.Throws<ArgumentNullException>(() => rule.Analyze(document, null!)).ParamName);
     }
@@ -310,42 +310,64 @@ public class NewLineAtEndOfFileRuleTests
 
     /// <summary>
     ///     Validates that a block scalar that ends the document and whose value would change with a final line
-    ///     terminator is written as a double-quoted scalar, and that the terminator is added after it.
+    ///     terminator is not changed: the finding is refused and reported with the reason, and the block keeps its style.
     /// </summary>
     [Theory]
-    [InlineData("a: |\n  x", "a: \"x\"\n")]
-    [InlineData("a: >\n  x", "a: \"x\"\n")]
-    [InlineData("a: |+\n  x", "a: \"x\"\n")]
-    [InlineData("a: |\n  x\n  y", "a: \"x\\n\\\n  y\"\n")]
-    [InlineData("a: |\r\n  x", "a: \"x\"\r\n")]
-    public void NewLineAtEndOfFileRule_Fix_BlockScalarAtEndOfText_IsWrittenAsQuotedScalar(string text, string expected)
+    [InlineData("a: |\n  x")]
+    [InlineData("a: >\n  x")]
+    [InlineData("a: |+\n  x")]
+    [InlineData("a: >+\n  x")]
+    [InlineData("a: |\n  x\n  y")]
+    [InlineData("a: |\r\n  x")]
+    public void NewLineAtEndOfFileRule_Fix_BlockScalarAtEndOfText_IsRefusedAndReported(string text)
     {
         // Arrange: a block scalar whose last line has no terminator, so that its value has no final line break
 
         // Act: fix with only this rule enabled; the shared checks verify that the loaded data is the same
         var fixedFile = FixSupport.FixOnly(text, "new-line-at-end-of-file");
 
-        // Assert: the terminator was added without changing the value, and nothing was refused
-        Assert.Equal(expected, fixedFile.FixedText);
-        Assert.Empty(fixedFile.RefusedFixes);
-        Assert.Empty(fixedFile.RemainingProblems);
+        // Assert: the text is as it was, and the finding is refused with the reason and remains
+        Assert.Equal(text, fixedFile.FixedText);
+        var refused = Assert.Single(fixedFile.RefusedFixes);
+        Assert.Equal(("new-line-at-end-of-file", ScalarTextFixer.ReasonFinalBreak), (refused.RuleId, refused.Reason));
+        Assert.Single(fixedFile.RemainingProblems);
+        Assert.Empty(fixedFile.AppliedFixes);
+    }
+
+    /// <summary>
+    ///     Validates the rule level result for a block scalar that ends the document: no edits and the reason.
+    /// </summary>
+    [Fact]
+    public void NewLineAtEndOfFileRule_Analyze_BlockScalarAtEndOfText_HasNoFixAndAReason()
+    {
+        // Arrange: a literal scalar that ends the document without a terminator
+        const string text = "a: |\n  x";
+
+        // Act: analyze
+        var fix = Assert.Single(RuleFixing.Analyze(NewLineAtEndOfFileRule.Descriptor, text));
+
+        // Assert: nothing to apply and the reason of the refusal
+        Assert.False(fix.IsFixable);
+        Assert.Equal(ScalarTextFixer.ReasonFinalBreak, fix.Reason);
     }
 
     /// <summary>
     ///     Validates that a block scalar whose value does not end with a line break keeps its form, because the
     ///     terminator does not change it.
     /// </summary>
-    [Fact]
-    public void NewLineAtEndOfFileRule_Fix_StrippedBlockScalarAtEndOfText_KeepsItsForm()
+    [Theory]
+    [InlineData("a: |-\n  x", "a: |-\n  x\n")]
+    [InlineData("a: >-\n  x", "a: >-\n  x\n")]
+    public void NewLineAtEndOfFileRule_Fix_StrippedBlockScalarAtEndOfText_KeepsItsForm(string text, string expected)
     {
-        // Arrange: a stripped literal scalar whose last line has no terminator
-        const string text = "a: |-\n  x";
+        // Arrange: a stripped scalar whose last line has no terminator
 
         // Act: fix with only this rule enabled
         var fixedFile = FixSupport.FixOnly(text, "new-line-at-end-of-file");
 
         // Assert: only the terminator is added
-        Assert.Equal("a: |-\n  x\n", fixedFile.FixedText);
+        Assert.Equal(expected, fixedFile.FixedText);
+        Assert.Empty(fixedFile.RefusedFixes);
     }
 
     /// <summary>

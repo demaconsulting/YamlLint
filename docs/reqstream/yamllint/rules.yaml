@@ -1165,6 +1165,7 @@ sections:
               next to its finding cannot disagree with what the linter reports.
             children:
               - YamlLint-FixableRule-FixIsFindingWithEdits
+              - YamlLint-FixableRule-FixKeepsStyle
               - YamlLint-FixableRule-FixKeepsOwnEdits
               - YamlLint-FixableRule-EditValues
               - YamlLint-FixableRule-EditConflicts
@@ -1460,16 +1461,13 @@ sections:
               - YamlLint-LineWrapper-FoldEncoding
               - YamlLint-LineWrapper-FoldPrintable
               - YamlLint-LineWrapper-FoldLimits
-              - YamlLint-LineWrapper-QuotedWriter
-              - YamlLint-LineWrapper-QuotedWriterLines
-              - YamlLint-LineWrapper-QuotedWriterWidth
               - YamlLint-LineWrapper-OnlyLongLines
               - YamlLint-LineWrapper-Unbreakable
               - YamlLint-LineWrapper-KeyReported
               - YamlLint-LineWrapper-BlockHeaderAndBracket
               - YamlLint-LineWrapper-ScalarAt
               - YamlLint-LineWrapper-ScalarFixKeepsValue
-              - YamlLint-LineWrapper-ScalarFixRewrites
+              - YamlLint-LineWrapper-ScalarFixReasons
             tests:
               - RulesSubsystem_FixableRules_FixRemovesTheFindingsAndKeepsTheData
               - RulesSubsystem_LineLengthFix_KeepsHowValuesAreWrittenAndExplainsTheRest

@@ -319,8 +319,8 @@ the keys, keeps both entries of the repeated key, and leaves only that problem, 
 
 **YamlLint_Fix_ValuesAndStructure_AreKeptAsTheyAre**: A document with `yes`, `010`, a quoted `'010'`, an anchor and its
 alias, and a block scalar with a trailing space is fixed; the spacing is fixed, the values, the anchor, and the alias
-are not changed, and the block scalar is rewritten as a double-quoted scalar that keeps its value, trailing space
-included, so no problem remains. This scenario is tested by
+are not changed, and the block scalar keeps its style and its text, trailing space included, so that its problem
+remains, not fixable. This scenario is tested by
 `YamlLint_Fix_ValuesAndStructure_AreKeptAsTheyAre`.
 
 **YamlLint_Fix_ChangeOfData_IsRefusedAndReported**: With settings that forbid the marker that separates two documents,

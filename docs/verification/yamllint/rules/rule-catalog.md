@@ -21,7 +21,7 @@ N/A - standard test environment.
 - Creating a rule with valid options returns a rule with the requested identifier; invalid options return all
   problems and no rule; a known rule that is not implemented returns neither; an unknown name throws.
 - The catalog reports the fixability of each implemented rule, none for any other name, and a fixability other than none
-  exactly for the rules that can fix; exactly 9 rules are fully fixable, 13 partially, and 1 (`key-duplicates`) is
+  exactly for the rules that can fix; exactly 7 rules are fully fixable, 15 partially, and 1 (`key-duplicates`) is
   report-only.
 - The catalog reports the fix safety of each implemented rule: unsafe for `truthy`, `octal-values`, `float-values`, and
   `key-ordering`, and safe for every other rule and name; a rule with safe fixes declares no data relaxation.
@@ -94,9 +94,9 @@ tested by `RuleCatalog_GetFixability_UnknownOrNull_ReturnsNone` and
 other than none means that the rule implements the fixable contract, and the catalog agrees. This scenario is tested by
 `RuleCatalog_Descriptors_FixabilityMatchesTheFixableContractOfTheRule`.
 
-**RuleCatalog_GetFixability_ExactCounts_NineFullThirteenPartialOneNone**: Nine rules are fully fixable, thirteen are
+**RuleCatalog_GetFixability_ExactCounts_SevenFullFifteenPartialOneNone**: Seven rules are fully fixable, fifteen are
 partially fixable, and only `key-duplicates` has no fix. This scenario is tested by
-`RuleCatalog_GetFixability_ExactCounts_NineFullThirteenPartialOneNone`.
+`RuleCatalog_GetFixability_ExactCounts_SevenFullFifteenPartialOneNone`.
 
 **RuleCatalog_GetFixSafety_UnsafeRules_AreTheValueAndOrderRules**: Exactly `float-values`, `key-ordering`,
 `octal-values`, and `truthy` are unsafe, each of them is fixable, and `key-duplicates`, an unknown name, and `null` are

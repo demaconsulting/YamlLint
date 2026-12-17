@@ -80,8 +80,13 @@ the end.
 
 ## How to fix
 
-Fixable: yes. `yamllint --fix` adds the final line break (more in
-[[fixing]]).
+Fixable: partial. `yamllint --fix` adds the final line break (more in
+[[fixing]]). A block scalar (`|`, `>`, `|+`, or `>+`) that ends the file
+without a line break has no final line break in its value, so adding one
+would change the value. The fix never changes how a scalar is written: it
+leaves the file as it is and the problem stays reported with
+`not fixed (new-line-at-end-of-file): ...` and a reason. A scalar with the
+`-` chomping indicator (`|-` or `>-`) is fixed.
 
 By hand:
 

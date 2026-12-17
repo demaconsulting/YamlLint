@@ -60,9 +60,10 @@ public class IntegrationTests
         // Act: run the tool with help flag
         var exitCode = Runner.Run(out var output, "dotnet", _dllPath, "--help");
 
-        // Assert: both options are in the usage text
+        // Assert: the options are in the usage text
         Assert.Equal(0, exitCode);
         Assert.Contains("--fix", output);
+        Assert.Contains("--unsafe-fixes", output);
         Assert.Contains("--dry-run", output);
     }
 
@@ -210,6 +211,48 @@ public class IntegrationTests
             Assert.Equal(1, exitCode);
             Assert.Equal(text, File.ReadAllText(file));
             Assert.Contains("duplication of key \"tools\" in mapping  (key-duplicates)", output);
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    /// <summary>
+    ///     Test that in a separate process a literal block scalar keeps its style when the fixers meet whitespace and
+    ///     blank lines that are part of its value: they are reported as not fixed, the whitespace that is not part of
+    ///     the value is fixed, a second run changes nothing, and the run exits with 1 because the problems remain.
+    /// </summary>
+    [Fact]
+    public void YamlLintTool_Fix_BlockScalar_IsKeptAndReported()
+    {
+        // Arrange: a temporary directory with a literal block with spaces on its header, on a line of text, and with
+        // blank lines inside it, followed by a key with a trailing space
+        var directory = Directory.CreateTempSubdirectory("yamllint-tool-block-").FullName;
+        try
+        {
+            File.WriteAllText(Path.Combine(directory, ".yamllint.yaml"), "extends: default\n");
+            var file = Path.Combine(directory, "a.yaml");
+            File.WriteAllText(file, "---\nscript: |  \n  one  \n\n\n\n  two\nafter: 1 \n");
+
+            // Act: fix, and fix again
+            var exitCode = Runner.RunInDirectory(out var output, directory, "dotnet", _dllPath, "--fix", "a.yaml");
+            var fixedText = File.ReadAllText(file);
+            var secondExitCode = Runner.RunInDirectory(out var secondOutput, directory, "dotnet", _dllPath, "--fix", "a.yaml");
+
+            // Assert: the refusals are reported with their reason, the block is a literal block with its lines, and the
+            // spaces that are not part of the value are gone
+            Assert.Equal(1, exitCode);
+            Assert.Contains("not fixed (trailing-spaces): ", output);
+            Assert.Contains("not fixed (empty-lines): ", output);
+            Assert.Equal("---\nscript: |\n  one  \n\n\n\n  two\nafter: 1\n", fixedText);
+            Assert.DoesNotContain("\\n", fixedText);
+            Assert.DoesNotContain("\"", fixedText);
+
+            // Assert: the second run changes nothing and reports the same problems
+            Assert.Equal(1, secondExitCode);
+            Assert.Equal(fixedText, File.ReadAllText(file));
+            Assert.Contains("not fixed (empty-lines): ", secondOutput);
         }
         finally
         {
@@ -451,6 +494,9 @@ public class IntegrationTests
     /// <param name="fixable">The word that the card uses.</param>
     [Theory]
     [InlineData("new-lines", "yes")]
+    [InlineData("empty-lines", "partial")]
+    [InlineData("new-line-at-end-of-file", "partial")]
+    [InlineData("trailing-spaces", "partial")]
     [InlineData("line-length", "partial")]
     [InlineData("truthy", "unsafe")]
     [InlineData("octal-values", "unsafe")]

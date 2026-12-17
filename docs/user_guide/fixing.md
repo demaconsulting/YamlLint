@@ -80,10 +80,10 @@ only reported:
 
 | Rule | Fixable | What the fix does |
 | --- | --- | --- |
-| `trailing-spaces` | partial | Removes the trailing whitespace; a block scalar line with spaces stays reported |
-| `new-line-at-end-of-file` | yes | Adds the line break that the file already uses |
+| `trailing-spaces` | partial | Removes the trailing whitespace; a block scalar line with spaces stays (see below) |
+| `new-line-at-end-of-file` | partial | Adds the file's line break; a block scalar may stay (see below) |
 | `new-lines` | yes | Gives every line the expected terminator |
-| `empty-lines` | yes | Removes surplus blank lines; a multi-line scalar is rewritten with the same value |
+| `empty-lines` | partial | Removes surplus blank lines; blank lines that are part of a scalar stay (see below) |
 | `document-start`, `document-end` | partial | Adds or removes the marker; a marker that separates two documents stays |
 | `colons`, `commas`, `hyphens` | yes | Sets the gaps to the allowed spaces; nested blocks and commas move along |
 | `braces`, `brackets` | partial | Sets the spaces inside; a forbidden collection is not rewritten |
@@ -101,6 +101,29 @@ only reported:
 | `anchors` | partial | Renames a repeated anchor and its aliases, removes an unused one; undeclared aliases stay |
 
 `yamllint help rules` shows which rules the installed version fixes, and `yamllint help fixing` explains the details.
+
+## Block Scalars
+
+The fixes never change how a scalar is written. A literal (`|`) or folded (`>`) block scalar stays one, and a plain or
+quoted scalar that spans lines keeps its quotes. Spaces and blank lines that are part of the value of a scalar are
+therefore not removed or rewritten; `--fix` prints a note on stderr for each and the problem stays reported:
+
+```text
+a.yaml:3:6: not fixed (trailing-spaces): the spaces at the end of a line of a block scalar are part of its value; remove them by hand if the value may change
+```
+
+What is fixed and what stays:
+
+- The spaces after the header of a block scalar (`|  `), and a line of spaces that is not longer than the indentation of
+  the block, are not part of the value: they are removed.
+- The spaces at the end of a line of text of a block scalar are part of the value: `not fixed (trailing-spaces)`.
+- Blank lines inside a block scalar, before its first line, or kept at its end by the `+` chomping indicator are part of
+  the value: `not fixed (empty-lines)`. Blank lines after a block scalar that is clipped (the default) or stripped (`-`)
+  are not part of the value: they are removed.
+- A block scalar with the `|`, `>`, `|+`, or `>+` indicator that ends the file without a line break has no final line
+  break in its value: `not fixed (new-line-at-end-of-file)`. With `|-` or `>-` the line break is added.
+- In a plain or quoted scalar that spans lines, trailing white space that a loader drops when it folds the lines is
+  removed; an escaped white space and blank lines (each is a line break of the value) stay with a note.
 
 ## Fixing Long Lines
 

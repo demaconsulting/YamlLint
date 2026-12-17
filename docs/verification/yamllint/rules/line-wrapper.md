@@ -5,10 +5,10 @@
 The pieces of the wrapping policy are verified at two levels. `GreedyBreaker`, `CommentWrapper`, `FoldedScalarWriter`,
 and `QuotedScalarWriter` are pure functions, verified with unit tests in `GreedyBreakerTests.cs`,
 `CommentWrapperTests.cs`, `FoldedScalarWriterTests.cs`, and `QuotedScalarWriterTests.cs`, and `ScalarTextFixer` is
-verified with unit tests in `ScalarTextFixerTests.cs` that build it for a text and apply the edits that it gives, which
-pass strings or documents and assert on the break points, the edit, or the written text; the tests of the quoted writer
-also check that the written scalar loads to the original value at every width, and the tests of the folded writer read
-the folded block back with YamlDotNet. The planner `LineWrapPlanner` has no tests of its own: it is internal to the
+verified with unit tests in `ScalarTextFixerTests.cs` that build it for a text and ask whether edits keep the values,
+which pass strings or documents and assert on the break points, the edit, or the answer; the tests of the quoted writer
+also check that the written scalar loads to the original value, and the tests of the folded writer read the folded
+block back with YamlDotNet. The planner `LineWrapPlanner` has no tests of its own: it is internal to the
 `line-length` rule
 and is verified through the rule in `LineLengthRuleTests.cs`, with documents built by the `Yaml` helper and the fix
 helpers `RuleFixing` and `FixSupport`, which run the real engine and check that the data is unchanged and that a second
@@ -42,8 +42,8 @@ N/A - standard test environment.
   comment lines below it that the block would take in, or would end the file with a blank line. Without them, the
   in-place wrap is the safe fix and a fold that is the only way is an unsafe fix. With them, the fold carries the
   in-place wrap as its fallback, so that a run with unsafe fixes never fixes fewer lines than a run without them.
-- The quoted writer writes a double-quoted scalar of the same value at every width, with escapes, escaped leading
-  spaces, no split escapes or pairs; it gives nothing when the width is too small.
+- The scalar text fixer tells whether the edits of a line-based rule keep the values of all scalars, so that no scalar
+  is rewritten in another style, and holds the reasons for what is left.
 - A list item in a comment that is one long word is split into the marker and the word.
 - Only lines over the limit, and the paragraph of a folded scalar that holds one, change; an alias, an anchor, a tag,
   and other unbreakable content have no fix.
@@ -217,46 +217,17 @@ does not accept, and an indicator above 9 are refused, and null arguments are re
 `FoldedScalarWriter_Write_WordLongerThanLimit_ReturnsReasonUnlessAccepted`, and
 `FoldedScalarWriter_Write_IndicatorOutOfRangeAndNullArguments_AreRefused`.
 
-**Quoted writer**: A short value is one line, special and lone surrogate characters are escaped, printable characters
-are not, breaks fall after spaces or where the line is full, a space that starts a continuation line is escaped, escapes
-and surrogate pairs are not split, trailing spaces are kept, and every width round-trips. Tested by
-`QuotedScalarWriter_Write_ShortValue_IsOneQuotedLine`, `QuotedScalarWriter_Write_SpecialCharacter_IsEscaped`,
-`QuotedScalarWriter_Write_PrintableCharacter_IsWrittenAsIs`, `QuotedScalarWriter_Write_LoneSurrogate_IsEscaped`,
-`QuotedScalarWriter_Write_LongValueWithSpaces_BreaksAfterSpacesWithinTheLimit`,
-`QuotedScalarWriter_Write_LongValueWithoutSpaces_CutsWhereTheLineIsFull`,
-`QuotedScalarWriter_Write_SpaceAtStartOfContinuationLine_IsEscaped`,
-`QuotedScalarWriter_Write_ManyEscapes_AreNotSplitAcrossLines`,
-`QuotedScalarWriter_Write_ManySurrogatePairs_AreNotSplitAcrossLines`, `QuotedScalarWriter_Write_TrailingSpaces_AreKept`,
-and `QuotedScalarWriter_Write_MixedValue_RoundTripsAtEveryWidth`.
-
-**Quoted writer lines**: A line feed in the value ends a line of the scalar, so that each line of a text is a line of
-the scalar, and a line of the text that is longer than the width is still broken. Tested by
-`QuotedScalarWriter_Write_LineFeed_EndsTheLineOfTheText` and
-`QuotedScalarWriter_Write_LongLineOfAText_IsStillBrokenToTheLimit`.
-
-**Scalars that span lines (ScalarTextFixer)**: The scalar at an offset is found only when it spans lines, the edits of a
-rule are kept when the values stay the same and replaced by the rewrite when they change, the text that follows the
-rewrite goes with its last edit, the rewrite is planned once for a scalar and keeps the limit of the context, an edit
-that breaks the text is never kept, and null arguments are rejected. Tested by
+**Scalars that span lines (ScalarTextFixer)**: The scalar at an offset is found only when it spans lines; the edits of a
+rule are checked against the values of all scalars: deleting the spaces of a header line, of an empty line, of a folded
+plain scalar line, or the blank lines after a clipped or stripped block keeps them, and deleting the spaces of a text
+line of a block scalar, a blank line inside or kept at the end of a block scalar, or adding the final line break to a
+clipped or kept block scalar does not; an edit that breaks the text is never kept; the reasons state why and what to
+do by hand; and null arguments are rejected. Tested by
 `ScalarTextFixer_ScalarAt_Offset_FindsOnlyScalarsThatSpanLines`,
-`ScalarTextFixer_Fix_EditsThatKeepTheValue_AreReturned`,
-`ScalarTextFixer_Fix_EditsThatChangeTheValue_AreReplacedByARewrite`,
-`ScalarTextFixer_Fix_Appended_FollowsTheRewriteOnly`, `ScalarTextFixer_Fix_SameScalarTwice_GivesTheSameRewrite`,
-`ScalarTextFixer_Fix_LineLimitOfTheContext_LimitsTheRewrite`, `ScalarTextFixer_Fix_EditThatBreaksTheText_IsNotKept`, and
+`ScalarTextFixer_KeepsValues_Edit_ComparesTheValues`,
+`ScalarTextFixer_KeepsValues_EditThatBreaksTheText_IsNotKept`,
+`ScalarTextFixer_Reasons_ExplainTheRefusalAndTheHandFix`, and
 `ScalarTextFixer_NullArguments_ThrowArgumentNullException`.
-
-**Quoted writer widths**: The line terminator separates the lines, the first line length and the indent are respected, a
-line needs room for a character beside the quote or the backslash, no room gives `null`, a value that exactly fills a
-line is one line, and a value one character too wide uses two. Tested by
-`QuotedScalarWriter_Write_NewLine_SeparatesTheLines`, `QuotedScalarWriter_Write_FirstLineLengthAndIndent_AreRespected`,
-`QuotedScalarWriter_Write_FirstLineRoom_NeedsOneCharacterBesideTheQuoteAndBackslash`,
-`QuotedScalarWriter_Write_ContinuationRoom_NeedsTwoCharactersBesideIndentAndBackslash`,
-`QuotedScalarWriter_Write_NoRoomForContinuationLines_ReturnsNullEvenForShortValue`,
-`QuotedScalarWriter_Write_FirstLineBeyondLimit_ReturnsNull`,
-`QuotedScalarWriter_Write_ValueExactlyFillsTheFirstLine_IsOneLine`,
-`QuotedScalarWriter_Write_ValueOneCharacterTooWide_UsesTwoLines`, and
-`QuotedScalarWriter_Write_NullArguments_ThrowArgumentNullException`.
-
 **Only long lines, and unbreakable lines**: Two long lines have one fix each, a document with nothing to do is
 unchanged, a mixed document is stable and leaves only its literal line, astral characters count once, documents are
 fixed independently, and an alias and a tag stay a problem without a reason. Tested by
@@ -273,10 +244,14 @@ when the closing bracket is beyond it. Tested by
 `LineLengthRule_Fix_BlockScalarHeaderBehindLongKey_MovesToItsOwnLine` and
 `LineLengthRule_Fix_ScalarBeforeTheClosingBracketBeyondTheLimit_IsWrapped`.
 
-**One-line writers**: A value is written on one line as a double-quoted scalar with the characters that cannot stand for
+**One-line writers**: A short value is one line, special and lone surrogate characters are escaped and printable
+characters are not; a value is written on one line as a double-quoted scalar with the characters that cannot stand for
 themselves escaped, or as a single-quoted scalar with the quotes doubled, and the parser reads the value back; a value
 that a single-quoted scalar cannot hold gives none, and a null value is rejected. Tested by
-`QuotedScalarWriter_WriteDouble_Value_IsEscapedAndRoundTrips`,
+`QuotedScalarWriter_WriteDouble_ShortValue_IsOneQuotedLine`,
+`QuotedScalarWriter_WriteDouble_SpecialCharacter_IsEscaped`,
+`QuotedScalarWriter_WriteDouble_PrintableCharacter_IsWrittenAsIs`,
+`QuotedScalarWriter_WriteDouble_LoneSurrogate_IsEscaped`, `QuotedScalarWriter_WriteDouble_Value_IsEscapedAndRoundTrips`,
 `QuotedScalarWriter_WriteSingle_Value_IsQuotedAndRoundTrips`,
 `QuotedScalarWriter_WriteSingle_UnrepresentableValue_ReturnsNull`, and
 `QuotedScalarWriter_WriteOneLine_NullValue_ThrowsArgumentNullException`.

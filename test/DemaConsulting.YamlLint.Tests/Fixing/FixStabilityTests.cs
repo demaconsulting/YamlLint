@@ -186,7 +186,7 @@ public class FixStabilityTests
     /// <summary>
     ///     Validates that a document of block scalars with trailing spaces and blank lines in their values is
     ///     fixed to a text that is stable, that the trailing spaces of text lines of a block scalar are left as
-    ///     they are and stay reported, and that the block scalars that need no other fix stay block scalars.
+    ///     they are and stay reported with a reason, and that the block scalars that need no other fix stay block scalars.
     /// </summary>
     [Fact]
     public void FixStability_BlockScalarsWithSpacesAndBlankLines_AreLeftAndStay()
@@ -207,11 +207,12 @@ public class FixStabilityTests
         // Act: fix twice
         var (first, second) = FixTwice(text);
 
-        // Assert: the block scalars are as they were, the trailing spaces are reported, nothing was refused, and the
-        // second fix changes nothing
+        // Assert: the block scalars are as they were, the trailing spaces are reported and refused with the reason,
+        // and the second fix changes nothing
         Assert.Equal(text, first.FixedText);
         Assert.Equal([3, 4, 8], first.RemainingProblems.Where(p => p.RuleId == "trailing-spaces").Select(p => p.Line));
-        Assert.Empty(first.RefusedFixes);
+        Assert.Equal([3, 4, 8], first.RefusedFixes.Where(r => r.RuleId == "trailing-spaces").Select(r => r.Line));
+        Assert.All(first.RefusedFixes, r => Assert.Equal(ScalarTextFixer.ReasonBlockSpaces, r.Reason));
         Assert.Equal(first.FixedText, second.FixedText);
         Assert.False(first.ReachedPassLimit);
     }

@@ -44,6 +44,12 @@ about what is wrong.
   `octal-values`, `float-values`, and `key-ordering` are unsafe. A rule without a fix is safe, which has no meaning for
   it. A safe rule may still mark a single fix as unsafe: the fold of a quoted value with line breaks into a folded block
   by `line-length`.
+- *Style contract*: a fix never changes how a scalar is written. A literal or folded block scalar stays one, and a plain
+  or quoted scalar keeps its quotes. The line-based rules (`trailing-spaces`, `empty-lines`, `new-line-at-end-of-file`)
+  delete or add only white space and line breaks, and only where a `ScalarTextFixer` shows that the values of all the
+  scalars stay the same; what they cannot fix that way is given as an unfixable finding with a reason
+  (`RuleFix.Unfixable(finding, reason)`), which the engine reports as a refused fix. A new fix never writes a scalar in
+  another style to get around a refusal.
 - `RuleFixability` (public enumeration): `None`, `Partial`, and `Full`, which the help card of a rule states as
   `Fixable: no`, `partial`, or `yes` (`unsafe` for a rule whose fixes are unsafe).
 - The `Fixability` and the `Safety` of the `RuleDescriptor` (see *RuleCatalog*): none and safe by default; a rule that

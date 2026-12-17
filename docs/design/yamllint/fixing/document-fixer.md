@@ -41,7 +41,9 @@ left, stop with no refused fixes. When `MaxPasses` passes were made, stop and re
 When the pass applied nothing, or its text is one that the loop has produced before, stop. Otherwise count the pass,
 take its text and its applied fixes, and analyze the new text. At the end, add a `RefusedFix` for each entry of
 `DocumentAnalysis.Unfixed` of the last analysis, with the reason of the rule, so the positions are those of the final
-text.
+text. The line-based rules `trailing-spaces`, `empty-lines`, and `new-line-at-end-of-file` use this to report the
+whitespace, blank lines, and final line break that are part of the value of a scalar and are left, so that a scalar is
+never rewritten in another style.
 
 **RunPass(current, candidates, problems, lint, passNumber)**: One pass.
 

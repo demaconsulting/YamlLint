@@ -583,12 +583,14 @@ sections:
           without changing the exit code by itself.
         tags: [system]
         justification: |
-          The tool promises never to change what a YAML file loads to. When a fix would break the promise it is
-          not applied, and the user learns why the problem is still there.
+          The tool promises never to change what a YAML file loads to or how a value is written. When a fix would
+          break the promise it is not applied, and the user learns why the problem is still there; a block scalar
+          keeps its style and the whitespace and blank lines that are part of its value are reported.
         children:
           - YamlLintTool-Cli-FixRefused
         tests:
           - YamlLintTool_Fix_RefusedFix_ReportsNoteAndKeepsExitCode
+          - YamlLintTool_Fix_BlockScalar_IsKeptAndReported
 
       - id: YamlLintTool-System-FixDryRun
         title: >-
@@ -729,7 +731,7 @@ sections:
           - YamlLintTool_ValidateFlag_Provided_RunsLintSelfTests
 
       - id: YamlLintTool-System-FixUsage
-        title: The tool shall list `--fix` and `--dry-run` in its usage text.
+        title: The tool shall list `--fix`, `--unsafe-fixes`, and `--dry-run` in its usage text.
         tags: [system]
         justification: |
           The usage text is the first thing that a person or an AI agent reads; the options that rewrite files

@@ -645,7 +645,7 @@ public class EmptyLinesRuleTests
         // Act and assert: phase, relaxation, and the named null arguments
         Assert.Equal(FixPhase.Layout, rule.Phase);
         Assert.Equal(DataRelaxation.None, rule.Relaxation);
-        Assert.Equal(RuleFixability.Full, EmptyLinesRule.Descriptor.Fixability);
+        Assert.Equal(RuleFixability.Partial, EmptyLinesRule.Descriptor.Fixability);
         Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => rule.Analyze(null!, FixContext.Default)).ParamName);
         Assert.Equal("context", Assert.Throws<ArgumentNullException>(() => rule.Analyze(document, null!)).ParamName);
     }
@@ -693,26 +693,95 @@ public class EmptyLinesRuleTests
     }
 
     /// <summary>
-    ///     Validates that blank lines that are part of the value of a scalar are fixed by writing the scalar as a
-    ///     double-quoted scalar that has the same value and no blank lines.
+    ///     Validates that blank lines that are part of the value of a scalar are refused and reported with the
+    ///     reason, and that the scalar keeps its style: literal and folded blocks (inside, leading, and kept at the
+    ///     end by <c>+</c>) and multi-line plain and quoted scalars.
     /// </summary>
     [Theory]
-    [InlineData("a: |\n  x\n\n\n\n  y\nb: 1\n", "a: \"x\\n\\\n  \\n\\\n  \\n\\\n  \\n\\\n  y\\n\"\nb: 1\n")]
-    [InlineData("a: >\n  x\n\n\n\n  y\nb: 1\n", "a: \"x\\n\\\n  \\n\\\n  \\n\\\n  y\\n\"\nb: 1\n")]
-    [InlineData("a: 'x\n\n\n\n  y'\n", "a: \"x\\n\\\n  \\n\\\n  \\n\\\n  y\"\n")]
-    [InlineData("a: x\n\n\n\n  y\n", "a: \"x\\n\\\n  \\n\\\n  \\n\\\n  y\"\n")]
-    [InlineData("a: |+\n  x\n\n\n\n", "a: \"x\\n\\\n  \\n\\\n  \\n\\\n  \\n\"\n")]
-    public void EmptyLinesRule_Fix_BlankLinesInsideScalar_AreWrittenAsEscapes(string text, string expected)
+    [InlineData("a: |\n  x\n\n\n\n  y\nb: 1\n", ScalarTextFixer.ReasonBlockBlankLines)]
+    [InlineData("a: >\n  x\n\n\n\n  y\nb: 1\n", ScalarTextFixer.ReasonBlockBlankLines)]
+    [InlineData("a: |\n\n\n\n  x\n", ScalarTextFixer.ReasonBlockBlankLines)]
+    [InlineData("a: |+\n  x\n\n\n\n", ScalarTextFixer.ReasonBlockBlankLines)]
+    [InlineData("a: |+\n  x\n\n\n\nb: 1\n", ScalarTextFixer.ReasonBlockBlankLines)]
+    [InlineData("a: >+\n  x\n\n\n\n", ScalarTextFixer.ReasonBlockBlankLines)]
+    [InlineData("a: |\r\n  x\r\n\r\n\r\n\r\n  y\r\n", ScalarTextFixer.ReasonBlockBlankLines)]
+    [InlineData("a: 'x\n\n\n\n  y'\n", ScalarTextFixer.ReasonScalarBlankLines)]
+    [InlineData("a: \"x\n\n\n\n  y\"\n", ScalarTextFixer.ReasonScalarBlankLines)]
+    [InlineData("a: x\n\n\n\n  y\n", ScalarTextFixer.ReasonScalarBlankLines)]
+    public void EmptyLinesRule_Fix_BlankLinesInsideScalar_AreRefusedAndReported(string text, string reason)
     {
         // Arrange: a run of three blank lines that is part of the value of a scalar
 
         // Act: fix with only this rule enabled (the shared checks verify that the data is unchanged)
         var fixedFile = FixSupport.FixOnly(text, "empty-lines");
 
-        // Assert: the scalar is written with escapes, nothing was refused, and nothing remains
+        // Assert: the text is as it was (so the style is kept), and the run is refused with the reason and remains
+        Assert.Equal(text, fixedFile.FixedText);
+        var refused = Assert.Single(fixedFile.RefusedFixes);
+        Assert.Equal("empty-lines", refused.RuleId);
+        Assert.Equal(reason, refused.Reason);
+        var remaining = Assert.Single(fixedFile.RemainingProblems);
+        Assert.Equal((refused.Line, refused.Column), (remaining.Line, remaining.Column));
+        Assert.Empty(fixedFile.AppliedFixes);
+    }
+
+    /// <summary>
+    ///     Validates the one place where blank lines of a block scalar can go: after a clipped or stripped block.
+    /// </summary>
+    [Theory]
+    [InlineData("a: |\n  x\n\n\n\nb: 1\n", "a: |\n  x\n\n\nb: 1\n")]
+    [InlineData("a: >\n  x\n\n\n\nb: 1\n", "a: >\n  x\n\n\nb: 1\n")]
+    [InlineData("a: |-\n  x\n\n\n\nb: 1\n", "a: |-\n  x\n\n\nb: 1\n")]
+    [InlineData("a: >-\n  x\n\n\n\n", "a: >-\n  x\n")]
+    [InlineData("a: |2\n  x\n\n\n\n", "a: |2\n  x\n")]
+    public void EmptyLinesRule_Fix_BlankLinesAfterAClippedOrStrippedBlock_AreRemovedAndTheStyleIsKept(string text, string expected)
+    {
+        // Arrange: a block whose chomping drops the blank lines that follow its text
+
+        // Act: fix
+        var fixedFile = FixSupport.FixOnly(text, "empty-lines");
+
+        // Assert: the surplus lines are removed, the block keeps its indicator, and nothing remains
         Assert.Equal(expected, fixedFile.FixedText);
         Assert.Empty(fixedFile.RefusedFixes);
         Assert.Empty(fixedFile.RemainingProblems);
+    }
+
+    /// <summary>
+    ///     Validates that a document with a run outside any scalar and a run inside a block scalar fixes the first
+    ///     and refuses the second.
+    /// </summary>
+    [Fact]
+    public void EmptyLinesRule_Fix_RunOutsideAndRunInsideABlock_AreFixedAndRefusedApart()
+    {
+        // Arrange: three blank lines between two keys, and three blank lines inside a literal block
+        const string text = "a: 1\n\n\n\nb: |\n  x\n\n\n\n  y\n";
+
+        // Act: fix
+        var fixedFile = FixSupport.FixOnly(text, "empty-lines");
+
+        // Assert: the first run is cut to two lines, the second is refused and the block is as it was
+        Assert.Equal("a: 1\n\n\nb: |\n  x\n\n\n\n  y\n", fixedFile.FixedText);
+        Assert.Equal(["empty-lines"], fixedFile.AppliedFixes.Select(f => f.RuleId));
+        var refused = Assert.Single(fixedFile.RefusedFixes);
+        Assert.Equal(ScalarTextFixer.ReasonBlockBlankLines, refused.Reason);
+    }
+
+    /// <summary>
+    ///     Validates the reason that is given for a refused run of blank lines at the rule level.
+    /// </summary>
+    [Fact]
+    public void EmptyLinesRule_Analyze_BlankLinesInsideABlockScalar_HaveNoFixAndAReason()
+    {
+        // Arrange: a literal block with three blank lines inside
+        const string text = "a: |\n  x\n\n\n\n  y\n";
+
+        // Act: analyze
+        var fix = Assert.Single(RuleFixing.Analyze(EmptyLinesRule.Descriptor, text));
+
+        // Assert: no edits and the reason
+        Assert.False(fix.IsFixable);
+        Assert.Equal(ScalarTextFixer.ReasonBlockBlankLines, fix.Reason);
     }
 
     /// <summary>

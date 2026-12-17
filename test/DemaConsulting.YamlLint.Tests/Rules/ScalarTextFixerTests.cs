@@ -27,9 +27,9 @@ namespace DemaConsulting.YamlLint.Tests.Rules;
 ///     Unit tests for <see cref="ScalarTextFixer"/>.
 /// </summary>
 /// <remarks>
-///     The fixer keeps the edits of a rule when they leave the values of the scalars as they are, and otherwise
-///     rewrites the scalar. The tests build the fixer for a text, ask it for the scalar at an offset, and apply the
-///     edits that it gives.
+///     The fixer tells whether the edits of a rule leave the values of the scalars as they are, so that a rule
+///     keeps the style of a scalar and refuses what would change its value. The tests build the fixer for a text,
+///     ask it for the scalar at an offset, and ask whether edits keep the values.
 /// </remarks>
 public class ScalarTextFixerTests
 {
@@ -37,12 +37,11 @@ public class ScalarTextFixerTests
     ///     Creates the fixer for a text.
     /// </summary>
     /// <param name="text">The text of the document.</param>
-    /// <param name="maxLineLength">The limit for the length of a line that the context gives.</param>
     /// <returns>The document and its fixer.</returns>
-    private static (SourceDocument Document, ScalarTextFixer Fixer) Create(string text, int maxLineLength = FixContext.Unlimited)
+    private static (SourceDocument Document, ScalarTextFixer Fixer) Create(string text)
     {
         var document = SourceDocument.Create(text);
-        return (document, new ScalarTextFixer(document, new FixContext("\n", maxLineLength)));
+        return (document, new ScalarTextFixer(document));
     }
 
     /// <summary>
@@ -70,128 +69,93 @@ public class ScalarTextFixerTests
     }
 
     /// <summary>
-    ///     Validates that edits that keep the value of every scalar are given back as they are.
+    ///     Validates which edits keep the value of every scalar: the whitespace of a header line, of a plain scalar that
+    ///     is folded, of an empty line, and of the end of a clipped or stripped block do, and the content of a block
+    ///     scalar and a final line break after a clipped or kept block do not.
     /// </summary>
-    [Fact]
-    public void ScalarTextFixer_Fix_EditsThatKeepTheValue_AreReturned()
+    [Theory]
+    [InlineData("a: |  \n  x\n", 4, 6, true)]
+    [InlineData("a: |2 # note\n  x\n", 4, 5, true)]
+    [InlineData("a: x  \n  y\n", 4, 6, true)]
+    [InlineData("a: |\n  x\n  \n  y\n", 9, 11, true)]
+    [InlineData("a: |\n  x\n\n\n\nb: 1\n", 9, 11, true)]
+    [InlineData("a: |-\n  x\n\n\n\nb: 1\n", 10, 12, true)]
+    [InlineData("a: |-\n  x", 9, 9, true)]
+    [InlineData("a: |\n  x  \nb: 1\n", 8, 10, false)]
+    [InlineData("a: >\n  x  \nb: 1\n", 8, 10, false)]
+    [InlineData("a: |\n  x\n\n  y\n", 9, 10, false)]
+    [InlineData("a: |+\n  x\n\n\nb: 1\n", 10, 12, false)]
+    [InlineData("a: |\n  x", 8, 8, false)]
+    [InlineData("a: >+\n  x", 9, 9, false)]
+    [InlineData("a: x\n\n\n  y\n", 5, 6, false)]
+    [InlineData("a: \"x\\\t\n  y\"\n", 7, 8, false)]
+    public void ScalarTextFixer_KeepsValues_Edit_ComparesTheValues(string text, int start, int end, bool expected)
     {
-        // Arrange: a plain scalar over two lines, and an edit that deletes spaces that are not part of its value
-        var (document, fixer) = Create("a: x  \n  y\n");
-        var scalar = fixer.ScalarAt(5)!;
-        IReadOnlyList<TextEdit> edits = [TextEdit.Delete(4, 6)];
+        // Arrange: a document and an edit that deletes a range (or, for an empty range, appends a line feed)
+        var (_, fixer) = Create(text);
+        var edit = start == end ? TextEdit.Insert(start, "\n") : TextEdit.Delete(start, end);
 
-        // Act: ask for the fix
-        var fix = fixer.Fix(scalar, edits);
+        // Act: ask whether the edit keeps the values
+        var keeps = fixer.KeepsValues([edit]);
 
-        // Assert: the edits of the rule are kept
-        Assert.Same(edits, fix);
-        Assert.Equal("a: x\n  y\n", TextEditor.Apply(document.Text, fix));
+        // Assert: only the edits that keep every value are accepted
+        Assert.Equal(expected, keeps);
     }
 
     /// <summary>
-    ///     Validates that edits that change the value are replaced by the rewrite of the scalar.
+    ///     Validates that an edit that makes the text invalid never keeps the values.
     /// </summary>
     [Fact]
-    public void ScalarTextFixer_Fix_EditsThatChangeTheValue_AreReplacedByARewrite()
-    {
-        // Arrange: a literal scalar and an edit that deletes spaces that are part of its value
-        var (document, fixer) = Create("a: |\n  x  \nb: 1\n");
-        var scalar = fixer.ScalarAt(8)!;
-
-        // Act: ask for the fix
-        var fix = fixer.Fix(scalar, [TextEdit.Delete(8, 10)]);
-
-        // Assert: the scalar is written with escapes, and the value is the same
-        Assert.Equal("a: \"x  \\n\"\nb: 1\n", TextEditor.Apply(document.Text, fix));
-    }
-
-    /// <summary>
-    ///     Validates that the text to append goes with the last edit of the rewrite, and not with an edit that is kept.
-    /// </summary>
-    [Fact]
-    public void ScalarTextFixer_Fix_Appended_FollowsTheRewriteOnly()
-    {
-        // Arrange: a literal scalar at the end of the text, and an edit that appends a line feed
-        var (document, fixer) = Create("a: |\n  x");
-        var scalar = fixer.ScalarAt(7)!;
-        IReadOnlyList<TextEdit> append = [TextEdit.Insert(8, "\n")];
-
-        // Act: ask for the fix
-        var fix = fixer.Fix(scalar, append, "\n");
-
-        // Assert: the rewrite ends with the line feed
-        Assert.Equal("a: \"x\"\n", TextEditor.Apply(document.Text, fix));
-    }
-
-    /// <summary>
-    ///     Validates that the rewrite is planned once per scalar: two calls give the same edits.
-    /// </summary>
-    [Fact]
-    public void ScalarTextFixer_Fix_SameScalarTwice_GivesTheSameRewrite()
-    {
-        // Arrange: a literal scalar and two edits that change its value
-        var (_, fixer) = Create("a: |\n  x  \n  y  \n");
-        var scalar = fixer.ScalarAt(8)!;
-
-        // Act: ask twice
-        var first = fixer.Fix(scalar, [TextEdit.Delete(8, 10)]);
-        var second = fixer.Fix(scalar, [TextEdit.Delete(14, 16)]);
-
-        // Assert: the same rewrite
-        Assert.Equal(first, second);
-    }
-
-    /// <summary>
-    ///     Validates that the lines of the rewrite stay within the limit of the context.
-    /// </summary>
-    [Fact]
-    public void ScalarTextFixer_Fix_LineLimitOfTheContext_LimitsTheRewrite()
-    {
-        // Arrange: a literal scalar with a long line, and a limit of 20
-        var (document, fixer) = Create("a: |\n  aaa bbb ccc ddd eee fff ggg  \n", 20);
-        var scalar = fixer.ScalarAt(8)!;
-
-        // Act: ask for the fix of the trailing spaces
-        var fix = fixer.Fix(scalar, [TextEdit.Delete(33, 35)]);
-
-        // Assert: no line is longer than the limit
-        Assert.All(TextEditor.Apply(document.Text, fix).Split('\n'), line => Assert.True(line.Length <= 20, line));
-    }
-
-    /// <summary>
-    ///     Validates that a text that does not parse never keeps the edits and gives no rewrite for a scalar it cannot read.
-    /// </summary>
-    [Fact]
-    public void ScalarTextFixer_Fix_EditThatBreaksTheText_IsNotKept()
+    public void ScalarTextFixer_KeepsValues_EditThatBreaksTheText_IsNotKept()
     {
         // Arrange: a plain scalar over two lines, and an edit that makes the text invalid
         var (_, fixer) = Create("a: x\n  y\n");
-        var scalar = fixer.ScalarAt(5)!;
-        IReadOnlyList<TextEdit> edits = [TextEdit.Insert(0, "[")];
 
-        // Act: ask for the fix
-        var fix = fixer.Fix(scalar, edits);
+        // Act: ask whether the edit keeps the values
+        var keeps = fixer.KeepsValues([TextEdit.Insert(0, "[")]);
 
-        // Assert: the edit is not what is given back
-        Assert.NotSame(edits, fix);
+        // Assert: a parse failure counts as a change
+        Assert.False(keeps);
     }
 
     /// <summary>
-    ///     Validates that null arguments are rejected.
+    ///     Validates that the reasons of the refused fixes are lowercase, have no period, and tell what to do by hand.
+    /// </summary>
+    [Fact]
+    public void ScalarTextFixer_Reasons_ExplainTheRefusalAndTheHandFix()
+    {
+        // Arrange: the reasons that the rules report
+        string[] reasons =
+        [
+            ScalarTextFixer.ReasonBlockSpaces,
+            ScalarTextFixer.ReasonScalarWhitespace,
+            ScalarTextFixer.ReasonBlockBlankLines,
+            ScalarTextFixer.ReasonScalarBlankLines,
+            ScalarTextFixer.ReasonFinalBreak
+        ];
+
+        // Act and assert: each says why and what to do by hand
+        Assert.All(reasons, reason =>
+        {
+            Assert.Contains("part of", reason, StringComparison.Ordinal);
+            Assert.Contains("by hand", reason, StringComparison.Ordinal);
+            Assert.False(reason.EndsWith('.'), reason);
+            Assert.True(char.IsLower(reason[0]), reason);
+        });
+    }
+
+    /// <summary>
+    ///     Validates that a null document is rejected.
     /// </summary>
     [Fact]
     public void ScalarTextFixer_NullArguments_ThrowArgumentNullException()
     {
-        // Arrange: a document, a context, a scalar, and edits
-        var document = SourceDocument.Create("a: x\n  y\n");
-        var scalar = new ScalarTextFixer(document, FixContext.Default).ScalarAt(5)!;
-        var fixer = new ScalarTextFixer(document, FixContext.Default);
+        // Arrange: a document and a fixer
+        var fixer = new ScalarTextFixer(SourceDocument.Create("a: x\n  y\n"));
 
         // Act and assert: each null argument is named
         Assert.Multiple(
-            () => Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => new ScalarTextFixer(null!, FixContext.Default)).ParamName),
-            () => Assert.Equal("context", Assert.Throws<ArgumentNullException>(() => new ScalarTextFixer(document, null!)).ParamName),
-            () => Assert.Equal("scalar", Assert.Throws<ArgumentNullException>(() => fixer.Fix(null!, [])).ParamName),
-            () => Assert.Equal("edits", Assert.Throws<ArgumentNullException>(() => fixer.Fix(scalar, null!)).ParamName));
+            () => Assert.Equal("document", Assert.Throws<ArgumentNullException>(() => new ScalarTextFixer(null!)).ParamName),
+            () => Assert.Equal("source", Assert.Throws<ArgumentNullException>(() => fixer.KeepsValues(null!)).ParamName));
     }
 }

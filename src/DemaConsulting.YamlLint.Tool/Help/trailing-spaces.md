@@ -81,11 +81,12 @@ items:
 
 Fixable: partial. `yamllint --fix` removes the spaces and tabs. In a block
 scalar (`|` or `>`) the spaces of a text line are part of the value, so the
-fix leaves that line as it is, keeps the block scalar a block scalar, and the
-problem stays reported. A line of spaces that is not longer than the
-indentation of the scalar is an empty line, and the spaces after the header of
-the scalar are not part of the value; the fix deletes both (more in
-[[fixing]]).
+fix never changes how the scalar is written: it leaves that line as it is,
+keeps the block scalar a block scalar, and the problem stays reported with
+`not fixed (trailing-spaces): ...` and a reason. A line of spaces that is not
+longer than the indentation of the scalar is an empty line, and the spaces
+after the header of the scalar are not part of the value; the fix deletes both
+(more in [[fixing]]).
 
 By hand:
 

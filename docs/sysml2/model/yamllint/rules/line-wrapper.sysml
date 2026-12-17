@@ -29,8 +29,7 @@ package YamlLint_LineWrapper {
     dependency LineWrapper to YamlLint_TokenStream::TokenStream;
     // The wrapping produces edits of the fixable rule contract
     dependency LineWrapper to YamlLint_FixableRule::FixableRule;
-    // A plain scalar is rewritten as a quoted one, for the scalar text fixer, only when it is text
-    dependency LineWrapper to YamlLint_ScalarResolver::ScalarResolver;
-    // The value of a scalar for its fold and its rewrite comes from the YamlDotNet parser events
+    // The value of a scalar for its fold, and the values that the scalar text fixer compares, come from the YamlDotNet
+    // parser events
     dependency LineWrapper to OtsDependencies::YamlDotNet;
 }

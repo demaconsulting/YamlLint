@@ -74,8 +74,9 @@ problems: [[#messy]]).
 - It fixes formatting and never changes a value: the loaded data must be
   identical after every pass under YAML 1.1 (`yes` is a boolean) and YAML 1.2
   (`yes` is text), or the fix is refused (`not fixed`).
-- It keeps how values are written and adds no problem; a line it leaves gets
-  a `not fixed (RULE): REASON` note (more in [[fixing/long-lines]]).
+- It keeps how values are written (a block scalar stays one) and adds no
+  problem; a line it leaves gets a `not fixed (RULE): REASON` note (more in
+  [[fixing/long-lines]]).
 - `truthy`, `octal-values`, `float-values`, and `key-ordering` change how a
   value is written or the key order, so they run only with --unsafe-fixes.
   `key-duplicates` is never fixed: every fix deletes data.

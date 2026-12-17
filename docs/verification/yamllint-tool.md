@@ -46,8 +46,9 @@ results on all supported platforms. Temporary files and directories are created 
   value or sort keys need `--unsafe-fixes`, and a repeated key is never fixed. The JSON report states `fixable` and
   `unsafeFixable` for each problem and has
   the `fix` object for a fix run. A canceled fix run exits with code 1.
-- The usage text lists the fix options, the `fixing` help topic explains them and `--unsafe-fixes`, and the card of each
-  rule states whether `--fix` fixes it, only `--fix --unsafe-fixes` does, or no fix exists.
+- The usage text lists the fix options (`--fix`, `--unsafe-fixes`, and `--dry-run`), the `fixing` help topic explains
+  them and `--unsafe-fixes`, and the card of each rule states whether `--fix` fixes it, only `--fix --unsafe-fixes`
+  does, or no fix exists.
 - On each supported platform and runtime, the six self-validation tests (version display, help
   display, lint detects problems, lint accepts a clean file, lint honors a configuration, fix repairs problems)
   pass; this is
@@ -284,7 +285,7 @@ least one command example exists. This scenario is tested by
 `YamlLintTool_HelpExamples_AllCommandExamples_GiveStatedResults`.
 
 **YamlLintTool_HelpFlag_Provided_ListsFixOptions**: The `--help` flag is passed as the sole argument; the usage
-text lists `--fix` and `--dry-run` and the tool exits with code 0. This scenario is tested by
+text lists `--fix`, `--unsafe-fixes`, and `--dry-run` and the tool exits with code 0. This scenario is tested by
 `YamlLintTool_HelpFlag_Provided_ListsFixOptions`.
 
 **YamlLintTool_Fix_FileWithProblems_FixesFileAndLintsCleanAfterwards**: In a temporary directory, `--fix` is run as a
@@ -327,6 +328,13 @@ problem; the failure is on stderr, the file is fixed, and the exit code is 1. Th
 cannot be removed without changing the data; stderr has the note with position and rule, the file is as it was, and
 the exit code of the remaining warning is 0. This scenario is tested by
 `YamlLintTool_Fix_RefusedFix_ReportsNoteAndKeepsExitCode`.
+
+**YamlLintTool_Fix_BlockScalar_IsKeptAndReported**: In a temporary directory, `--fix` is run as a process on a file with
+a literal block scalar whose header and one text line end with spaces and that has blank lines inside it, followed by a
+key with a trailing space; the block scalar keeps its `|` style and its lines (no quotes or escapes), the spaces of the
+header and of the key are gone, the notes `not fixed (trailing-spaces): ` and `not fixed (empty-lines): ` are on stderr,
+the exit code is 1 because the problems remain, and a second run changes nothing. This scenario is tested by
+`YamlLintTool_Fix_BlockScalar_IsKeptAndReported`.
 
 **YamlLintTool_DryRun_WithoutFix_ReportsErrorAndExitsOne** and
 **YamlLintTool_Fix_WithListFiles_ReportsErrorAndExitsOne**: `--dry-run` without `--fix`, and `--fix` with

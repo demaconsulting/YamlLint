@@ -245,6 +245,7 @@ internal static class Program
         context.WriteLine("  -s, --strict               Exit with code 2 when only warnings are found");
         context.WriteLine("  --no-warnings              Do not report warnings");
         context.WriteLine("  --fix                      Fix the problems that have a fix, and report the others");
+        context.WriteLine("  --unsafe-fixes             With --fix: also run the unsafe fixes (values, key order, folded quoted text)");
         context.WriteLine("  --dry-run                  With --fix: show the changes as a diff and write nothing; exit 1 if any");
         context.WriteLine("  --list-files               List the files that would be linted, and exit");
         context.WriteLine("  -v, --version              Display version information");
