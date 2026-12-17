@@ -6,7 +6,7 @@
 # that it cannot shorten that way is left. It consists of the planner that looks at what the line is, the greedy breaker
 # that chooses the break points, the comment wrapper that re-wraps a comment, the folded scalar writer of the unsafe
 # fold, and the quoted scalar writer that the quoted-strings rule uses; the scalar text fixer, which the line-based
-# rules use to keep\n# the style of a scalar, is described with them. Only lines over the limit and the paragraphs of
+# rules use to keep the style of a scalar, is described with them. Only lines over the limit and the paragraphs of
 # folded scalars that hold them change. Each requirement states one observable behavior; the planner is tested through
 # the rule that uses it.
 
