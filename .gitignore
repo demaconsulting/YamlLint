@@ -108,3 +108,8 @@ AGENT_REPORT_*.md
 
 # Verification corpus (fetched by tools/YamlLint.Verify/fetch-corpus.ps1; never committed)
 .corpus/
+
+# OS
+.DS_Store
+Thumbs.db
+*.slnx.user
