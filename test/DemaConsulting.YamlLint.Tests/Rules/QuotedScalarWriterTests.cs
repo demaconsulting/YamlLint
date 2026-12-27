@@ -19,8 +19,8 @@
 // SOFTWARE.
 
 using DemaConsulting.YamlLint.Rules;
-using YamlDotNet.Core;
-using YamlDotNet.Core.Events;
+using SharpYaml;
+using SharpYaml.Events;
 
 namespace DemaConsulting.YamlLint.Tests.Rules;
 
@@ -28,7 +28,7 @@ namespace DemaConsulting.YamlLint.Tests.Rules;
 ///     Unit tests for <see cref="QuotedScalarWriter"/>.
 /// </summary>
 /// <remarks>
-///     The decisive check of a produced scalar is the round trip: the text is parsed by YamlDotNet and the value of
+///     The decisive check of a produced scalar is the round trip: the text is parsed by SharpYaml and the value of
 ///     the scalar has to be the value that was written.
 /// </remarks>
 public class QuotedScalarWriterTests
@@ -41,7 +41,7 @@ public class QuotedScalarWriterTests
     private static string Parse(string scalar)
     {
         using var reader = new StringReader("key: " + scalar);
-        var parser = new Parser(reader);
+        var parser = Parser.CreateParser(reader);
         string? value = null;
         var scalars = 0;
         while (parser.MoveNext())

@@ -132,7 +132,7 @@ flowchart TD
     RuleCatalog --> QuotedStringsRule
     SourceDocument --> TokenStream
     TokenStream --> SourceDocument
-    TokenStream --> YamlDotNet
+    TokenStream --> SharpYaml
     TokenStream --> PyYamlStrictness
     PyYamlStrictness --> SourceDocument
     PyYamlStrictness --> TokenStream
@@ -196,7 +196,7 @@ flowchart TD
     LineWrapper --> FixableRule
     LineWrapper --> ScalarResolver
     LineWrapper --> TokenStream
-    LineWrapper --> YamlDotNet
+    LineWrapper --> SharpYaml
     PlainScalarScanner --> SourceDocument
     PlainScalarScanner --> TokenStream
     TruthyRule --> RuleOptions
@@ -231,7 +231,7 @@ flowchart TD
     QuotedStringsRule --> TokenStream
     QuotedStringsRule --> ScalarQuoting
     QuotedStringsRule --> LineWrapper
-    ScalarQuoting --> YamlDotNet
+    ScalarQuoting --> SharpYaml
 ```
 
 `RuleCatalog` is the only unit that other subsystems use to obtain rules. It depends on `RuleOptions` (the creation
@@ -267,7 +267,7 @@ anchor with its aliases or removes an unused one, and `QuotedStringsRule` decide
 needs quotes and writes the new spelling with the one-line writers of `LineWrapper`; both keep the data under YAML 1.1
 and YAML 1.2, so `QuotedStringsRule` keeps the quotes of a string whose plain spelling is another type under either
 schema (`'1e3'`). `ScalarQuoting` scans a candidate
-text with the YAML scanner, so it uses YamlDotNet too. `IndentationRule` re-indents lines with `IndentationLineMover`
+text with the YAML scanner, so it uses SharpYaml too. `IndentationRule` re-indents lines with `IndentationLineMover`
 and `IndentationShifts`, leaving the lines of block scalars to `BlockScalarLines`. Every rule states `Full` when every
 finding has a fix and `Partial` when some kinds of finding stay without one.
 
@@ -285,8 +285,9 @@ A rule is created once for a set of options and then checks many documents, so r
 units of the subsystem are stateless or immutable and safe for concurrent use. The rules are synchronous, CPU
 bound, and perform no I/O; they cannot be canceled, and the linting engine observes cancellation between files.
 
-The subsystem uses .NET base class library types, and YamlDotNet inside `TokenStream` and `ScalarQuoting` only; no type
-of YamlDotNet appears in another unit or in a public signature. Its public types are `RuleCatalog`, `OptionValue`,
+The subsystem uses .NET base class library types, and SharpYaml inside `TokenStream` and `ScalarQuoting` only (the
+events of the parser are read through `ParsedEvents`, which `TokenStream` owns); no type
+of SharpYaml appears in another unit or in a public signature. Its public types are `RuleCatalog`, `OptionValue`,
 `OptionKind`, `RuleFixability`, and `FixSafety`; everything else is internal to the library.
 
 #### Known Differences from yamllint
@@ -298,11 +299,11 @@ differences that are known, and accepted, are these, each with its cause.
 - **A file that does not parse.** A few findings near the error differ: yamllint can report a finding that this library
   does not, or the reverse. The library stops at the first failure of the YAML scanner and checks only the tokens that
   are followed by two more tokens, because the scanner can still hold back tokens that depend on later text. yamllint
-  holds back tokens in a similar way, but not at the same place, and the YAML scanner of YamlDotNet is stricter in a few
-  places (for example a comment that follows a plain scalar and is followed by more text, a comment glued to a
-  closing bracket, or the lines of a flow collection that start at the column of the block collection around it), so
+  holds back tokens in a similar way, but not at the same place, and the YAML scanner of SharpYaml is stricter in a few
+  places (for example a comment that follows a plain scalar and is followed by more text, or a comment glued to a
+  double-quoted scalar or a closing bracket that `LenientYaml` does not relax), so
   it stops earlier.
-- **Text that YamlDotNet accepts.** YamlDotNet follows YAML 1.2 where PyYAML follows YAML 1.1, so it accepts a bare
+- **Text that SharpYaml accepts.** SharpYaml follows YAML 1.2 where PyYAML follows YAML 1.1, so it accepts a bare
   document after the marker `...`, a tab after a value (`a:<tab>1`, `a: 1<tab># c`), and a line that starts with
   `: value`, where yamllint reports a syntax error. `PyYamlStrictness` reports these (and the other places that it
   matches, listed in its design) as the `syntax` problem with the position and the reason of PyYAML, and `TokenStream`
@@ -322,14 +323,14 @@ differences that are known, and accepted, are these, each with its cause.
 - **A blank line with a carriage return inside a scalar**, which `indentation` does not check as a continuation line
   with `check-multi-line-strings`; yamllint reports it in a file with carriage return line feed endings.
 - **A colon without a key** (`: value`), for which yamllint reports `cannot infer indentation: unexpected token`; the
-  scanner of YamlDotNet reads an empty key, so `indentation` has nothing to report.
+  scanner of SharpYaml reads an empty key, so `indentation` has nothing to report.
 - **Several findings at the position of the syntax problem.** The library drops the first in the sorted order, and
   yamllint the first it generated; the number of findings is the same.
 - **The words in `truthy: allowed-values`.** An unquoted `[true, false]` or `[on, off]` is a configuration error, as in
   yamllint, because the YAML 1.1 loader of yamllint reads the words as booleans and only the 18 words as text are
   valid. The message of this library names the item and asks for quotes. A word that is not one of the 18 is an error
   in both, with different wording of the message.
-- **`{key:}` and `[key:]`.** The YAML scanner of YamlDotNet reads the colon directly before the closing brace or bracket
+- **`{key:}` and `[key:]`.** The YAML scanner of SharpYaml reads the colon directly before the closing brace or bracket
   as the last character of a plain key, where PyYAML reads the value indicator. `PlainScalarScanner` gives such a key
   without the colon, so the rules for truthy, octal, and float values check the key itself, and `EmptyValuesRule` treats
   `{key:}` as a key with an empty value, as yamllint does; the other rules still see the plain scalar `key:`. The same
@@ -351,7 +352,7 @@ differences that are known, and accepted, are these, each with its cause.
   expressions, searched anywhere in the text, with a time limit of two seconds. A pattern with syntax that only Python
   knows, such as `(?P<name>...)`, is a configuration error, where yamllint accepts it; yamllint stops with an exception
   for an invalid pattern, where this library reports the option.
-- **Scanner differences that the anchor, key, and quoting rules see.** The YAML scanner of YamlDotNet accepts more
+- **Scanner differences that the anchor, key, and quoting rules see.** The YAML scanner of SharpYaml accepts more
   characters in the name of an anchor or alias than PyYAML (for example `:` and `.`), accepts a tab after the colon
   of a flow mapping, rejects a lone `!` tag and a stray `]` that PyYAML scans, and treats a raw U+0085 inside a quoted
   scalar as a character where PyYAML folds it as a line break. The rules for anchors, keys, and quoted strings read

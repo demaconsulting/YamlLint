@@ -76,7 +76,7 @@ internal sealed class VerifyOptions
                     reports (ours-only) and only yamllint reports (theirs-only). Files that either side calls
                     invalid YAML are bucketed separately. Crashes and timeouts are failures.
         fix-check   Fixes every file in memory (nothing is ever written to an input) and checks that the loaded
-                    data is unchanged (the YamlDotNet representation and Python PyYAML), that the comments are
+                    data is unchanged (the SharpYaml representation and Python PyYAML), that the comments are
                     preserved, that a second fix changes nothing and that the result lints clean. Invalid YAML is
                     only checked for crashes. The fixer is reached through YamlFixerAdapter.
 

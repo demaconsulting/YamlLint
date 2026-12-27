@@ -24,7 +24,7 @@ design-constraint guard that is not linked to a requirement:
 - **Functional tests of the public API**: further tests in `YamlLintTests.cs` use the library the way an embedding
   application does, through public types only: they load configuration files and text, build settings in code,
   select and lint files in a temporary folder, lint texts, and check the problems, failures, counts, and
-  exceptions that come back. They run the real subsystems and the real YamlDotNet; nothing is mocked. Each system
+  exceptions that come back. They run the real subsystems and the real SharpYaml; nothing is mocked. Each system
   requirement for functionality is linked to at least one such test; the details are verified by the subsystem and
   unit tests that the requirements trace to. The tests use only interfaces of the public API (read-only collections
   and records), so they do not depend on the concrete collection types that the library returns.

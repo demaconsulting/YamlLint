@@ -31,6 +31,6 @@ package YamlLint {
         part linting : LintingSubsystem;
         part rules : RulesSubsystem;
         part fixing : FixingSubsystem;
-        part yamlDotNet : YamlDotNet;
+        part sharpYaml : SharpYaml;
     }
 }

@@ -64,7 +64,7 @@
 
   <!-- Reviewed license conclusions of this package: each item names the major range (0.x: minor range) that was
        reviewed and the license that the package declared at review; SbomMark applies it only while the declaration is
-       unchanged. The conclusion for YamlDotNet, which the bundled library brings in, is shared in ..\Directory.Build.props. -->
+       unchanged. The conclusion for SharpYaml, which the bundled library brings in, is shared in ..\Directory.Build.props. -->
   <ItemGroup Label="Reviewed license conclusions (license register 2026-12-13)">
     <SbomMarkConclude Include="DemaConsulting.HelpCards" Version="[0.1.0, 0.2.0)" Declared="MIT"
                       License="MIT" Reason="nuspec MIT expression and upstream LICENSE (MIT text) reviewed 2026-12-13" />

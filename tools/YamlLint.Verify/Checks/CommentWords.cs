@@ -18,8 +18,8 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-using YamlDotNet.Core;
-using YamlDotNet.Core.Tokens;
+using SharpYaml;
+using SharpYaml.Syntax;
 
 namespace DemaConsulting.YamlLint.Verify.Checks;
 
@@ -28,13 +28,14 @@ namespace DemaConsulting.YamlLint.Verify.Checks;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         The comments are read with the YamlDotNet scanner. Each comment is split at white space and the
+///         The comments are read with the syntax tree of SharpYaml (its trivia), and the comment in the header of a
+///         block scalar from the first line of the scalar. Each comment is split at white space and the
 ///         leading number signs of each word are dropped, so re-wrapping a comment over more lines, adding the space
 ///         after <c>#</c> and moving a comment together with its key all keep the same words. The result is the
 ///         sorted list of all words, which is compared as a multiset.
 ///     </para>
 ///     <para>
-///         A text that the scanner cannot read has no comment words (<see langword="null"/>). Pure and thread-safe.
+///         A text that the reader cannot read has no comment words (<see langword="null"/>). Pure and thread-safe.
 ///     </para>
 /// </remarks>
 internal static class CommentWords
@@ -43,20 +44,23 @@ internal static class CommentWords
     ///     Reads the comment words of a text.
     /// </summary>
     /// <param name="text">The YAML text. Must not be null.</param>
-    /// <returns>The sorted words, or <see langword="null"/> when the scanner fails on the text.</returns>
+    /// <returns>The sorted words, or <see langword="null"/> when the reader fails on the text.</returns>
     public static IReadOnlyList<string>? Of(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
         var words = new List<string>();
         try
         {
-            using var reader = new StringReader(text);
-            var scanner = new Scanner(reader, skipComments: false);
-            while (scanner.MoveNext())
+            var tree = YamlSyntaxTree.Parse(text, new YamlSyntaxOptions { IncludeTrivia = true });
+            foreach (var token in tree.Tokens)
             {
-                if (scanner.Current is Comment comment)
+                if (token.Kind == YamlSyntaxKind.CommentTrivia)
                 {
-                    words.AddRange(Split(comment.Value));
+                    words.AddRange(Split(token.Text));
+                }
+                else if (token.Kind == YamlSyntaxKind.Scalar && token.Text.Length > 0 && token.Text[0] is '|' or '>')
+                {
+                    words.AddRange(Split(HeaderComment(token.Text)));
                 }
             }
         }
@@ -67,6 +71,26 @@ internal static class CommentWords
 
         words.Sort(StringComparer.Ordinal);
         return words;
+    }
+
+    /// <summary>
+    ///     Finds the comment in the header of a block scalar.
+    /// </summary>
+    /// <param name="scalar">The text of the scalar token, which starts with the indicator.</param>
+    /// <returns>The comment, or the empty text when the header has none.</returns>
+    private static string HeaderComment(string scalar)
+    {
+        var end = scalar.IndexOfAny(['\r', '\n']);
+        var header = end < 0 ? scalar : scalar[..end];
+        for (var i = 1; i < header.Length; i++)
+        {
+            if (header[i] == '#' && header[i - 1] is ' ' or '\t')
+            {
+                return header[i..];
+            }
+        }
+
+        return string.Empty;
     }
 
     /// <summary>

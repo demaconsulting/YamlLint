@@ -92,7 +92,7 @@ An alias, an anchor, a tag, and a line that is none of these have no fix and no 
 
 **FoldedScalarWriter.Write(value, indent, indicator, max, isAccepted, maxEmptyLines)**: Refuses a value with a
 character that is not `c-printable`, an unpaired surrogate, a carriage return, a next line, a line or paragraph
-separator, or a byte order mark (YamlDotNet accepts some of them in a block scalar, so the data check would not catch
+separator, or a byte order mark (SharpYaml accepts some of them in a block scalar, so the data check would not catch
 them, and YAML 1.1 reads some as line breaks), a line that ends in a space or tab, and a value of line feeds only. It
 splits the value at its line feeds after the trailing ones: leading empty lines are blank lines; between two lines of
 text, `g` empty lines are written as `g + 1` blank lines, or `g` when either line is more indented (starts with a space
@@ -125,7 +125,7 @@ become one space. The result is one edit that replaces the lines of the paragrap
 search over the scalars that span lines, or `null`.
 
 **ScalarTextFixer.KeepsValues(edits)**: Applies `edits` to a copy of the text and compares the values of all the
-scalars (YamlDotNet events) before and after: `true` when they are the same; a text that does not parse after the edits
+scalars (SharpYaml events) before and after: `true` when they are the same; a text that does not parse after the edits
 counts as a change. The line-based rules use it for a scalar that spans lines: the edits that keep the values are their
 fixes, and the other findings are given without edits and with a reason, so that no scalar is ever rewritten in another
 style. A `null` list of edits throws `ArgumentNullException`.
@@ -154,8 +154,8 @@ line too long. The units perform no I/O.
 - **SourceDocument**, **TokenStream**, **SourceToken**, **SourceComment**, **SourceLine** (rules subsystem) — the views
   of the document.
 - **FixableRule** — `TextEdit`.
-- **YamlDotNet** (OTS) — the parser events that give the value of a scalar for the fold and for the check of the fixes
-  of the line-based rules.
+- **SharpYaml** (OTS) — the parser events (through `ParsedEvents`) that give the value of a scalar for the fold and for
+  the check of the fixes of the line-based rules.
 
 #### Callers
 

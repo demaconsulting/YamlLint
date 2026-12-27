@@ -244,7 +244,7 @@ internal static class VerifyApplication
 
             return await checker.CheckAsync(file, text, config);
         });
-        return (run, $"fixer: {services.Fixer.Name}; data check: YamlDotNet events and {description}");
+        return (run, $"fixer: {services.Fixer.Name}; data check: SharpYaml events and {description}");
     }
 
     /// <summary>

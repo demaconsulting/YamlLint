@@ -24,7 +24,7 @@ what it says.
 - *Returns*: the snapshot, or `null` when the text is not well-formed YAML.
 - *Preconditions*: `text` is not `null`.
 
-Algorithm: read the events of the YamlDotNet parser and build the nodes. A plain scalar is stored as the canonical form
+Algorithm: read the events of the SharpYaml parser and build the nodes. A plain scalar is stored as the canonical form
 that `ScalarResolver` gives it under the rules of YAML 1.1 (`Canonical`) and, separately, under the core schema of
 YAML 1.2 (`CanonicalYaml12`), so that `yes`, `Yes`, and `true` are one value under YAML 1.1 and `010` and
 `8` are one value under YAML 1.1, while under YAML 1.2 `yes` is text and `010` is 10; every other scalar (quoted or
@@ -40,7 +40,7 @@ change of what an alias refers to visible (an alias whose anchor is not known ha
 a document refers to the node that was last defined before the alias, as a loader does, and anchors do not cross
 documents. The digests are computed once for each node that an alias refers to, so aliases of large nodes cost little.
 Comments, styles of collections, spacing, document markers, and the names of anchors are left out. Line breaks in a
-scalar are as YamlDotNet delivers them, so CRLF and LF inside scalars do not matter.
+scalar are as SharpYaml delivers them, so CRLF and LF inside scalars do not matter.
 
 **IsEquivalentTo(other, relaxation)**: Compares two snapshots.
 
@@ -63,7 +63,7 @@ parser are the only exceptions that are handled. Null arguments throw `ArgumentN
 
 - **ScalarResolver** (rules subsystem) — the YAML 1.1 and YAML 1.2 values of a plain scalar.
 - **DataRelaxation** (rules subsystem) — the differences that a rule may declare.
-- **YamlDotNet** (OTS) — the event parser.
+- **SharpYaml** (OTS) — the event parser, through `ParsedEvents` of the Rules subsystem.
 
 #### Callers
 

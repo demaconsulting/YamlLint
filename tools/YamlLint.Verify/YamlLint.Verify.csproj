@@ -34,8 +34,8 @@
     </PackageReference>
   </ItemGroup>
 
-  <!-- Project References: the verifier runs against the library's public API only. YamlDotNet comes
-       transitively and serves as the independent parser of the fix check. -->
+  <!-- Project References: the verifier runs against the library's public API only. SharpYaml comes
+       transitively and serves as the parser of the fix check. -->
   <ItemGroup>
     <ProjectReference Include="..\..\src\DemaConsulting.YamlLint\DemaConsulting.YamlLint.csproj" />
   </ItemGroup>

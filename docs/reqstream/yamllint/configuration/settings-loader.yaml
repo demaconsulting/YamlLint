@@ -1,8 +1,8 @@
 ---
 # Software Unit Requirements for the SettingsLoader Unit
 #
-# The SettingsLoader unit reads yamllint-format configuration with the YamlDotNet node model, maps it to
-# settings, and reports every error with its file, line, and column. YamlDotNet is a runtime OTS item, so its
+# The SettingsLoader unit reads yamllint-format configuration from the events of the SharpYaml parser, maps it to
+# settings, and reports every error with its file, line, and column. SharpYaml is a runtime OTS item, so its
 # requirements are children of the unit requirements that rely on them. Each requirement states one
 # observable behavior, so that every one is verified by tests of its own.
 
@@ -20,7 +20,7 @@ sections:
                 justification: |
                   These are the forms that yamllint accepts for a rule.
                 children:
-                  - YamlLint-OTS-YamlDotNet-NodeModel
+                  - YamlLint-OTS-SharpYaml-Parser-Lenient
                 tests:
                   - SettingsLoader_Parse_RuleValueForms_EnableDisableAndMapping
 
@@ -401,7 +401,7 @@ sections:
                   A position that an editor or a CI log parser understands turns an error into a link to the
                   place that needs fixing.
                 children:
-                  - YamlLint-OTS-YamlDotNet-Positions
+                  - YamlLint-OTS-SharpYaml-Positions
                 tests:
                   - SettingsLoader_LoadFileAsync_ErrorInExtendedFile_IsReportedWithItsFile
 
@@ -440,7 +440,7 @@ sections:
                   A configuration that cannot be parsed has no meaning, and the user must be told where the text
                   stopped making sense even when the YAML library cannot say.
                 children:
-                  - YamlLint-OTS-YamlDotNet-SyntaxErrors
+                  - YamlLint-OTS-SharpYaml-SyntaxErrors
                 tests:
                   - SettingsLoader_Parse_BadIndentation_ReportsSyntaxErrorPosition
                   - SettingsLoader_Parse_UnclosedFlowSequence_ReportsSomePosition
@@ -452,6 +452,19 @@ sections:
                   YAML takes only one of the values, so a duplicate key hides a setting that the user wrote.
                 tests:
                   - SettingsLoader_Parse_DuplicateKey_ReportsSecondKey
+                  - SettingsLoader_Parse_AliasAsKey_HitsDuplicateKeyCheck
+
+              - id: YamlLint-SettingsLoader-AliasesAndDepth
+                title: >-
+                  The SettingsLoader shall report an alias to an anchor that is not defined as an error at the alias,
+                  read an alias as the node of its anchor, and report a configuration that nests deeper than 100 levels
+                  as an error.
+                justification: |
+                  The SharpYaml parser checks neither, and a configuration that refers to nothing, or that is nested
+                  to exhaust the stack, must be refused with a position the user can follow.
+                tests:
+                  - SettingsLoader_Parse_Aliases_UndefinedIsErrorAndDefinedIsShared
+                  - SettingsLoader_Parse_NestingBeyondOneHundredLevels_IsError
 
               - id: YamlLint-SettingsLoader-MultipleDocuments
                 title: >-

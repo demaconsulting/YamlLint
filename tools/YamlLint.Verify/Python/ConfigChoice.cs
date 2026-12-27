@@ -20,8 +20,9 @@
 
 using DemaConsulting.YamlLint.Configuration;
 using DemaConsulting.YamlLint.Verify.Cli;
-using YamlDotNet.Core;
-using YamlDotNet.RepresentationModel;
+using SharpYaml;
+using SharpYaml.Model;
+using Path = System.IO.Path;
 
 namespace DemaConsulting.YamlLint.Verify.Python;
 
@@ -138,24 +139,24 @@ internal sealed record ConfigChoice(string Name, YamlLintSettings Settings, IRea
     {
         try
         {
-            var stream = new YamlStream();
+            YamlStream stream;
             using (var reader = new StreamReader(path))
             {
-                stream.Load(reader);
+                stream = YamlStream.Load(reader);
             }
 
-            if (stream.Documents.Count == 0 || stream.Documents[0].RootNode is not YamlMappingNode root)
+            if (stream.Count == 0 || stream[0].Contents is not YamlMapping root)
             {
                 return "{}";
             }
 
             foreach (var key in new[] { "ignore", "ignore-from-file" })
             {
-                root.Children.Remove(new YamlScalarNode(key));
+                root.Remove(key);
             }
 
             using var writer = new StringWriter();
-            new YamlStream(new YamlDocument(root)).Save(writer, assignAnchors: false);
+            root.WriteTo(writer);
             return writer.ToString();
         }
         catch (Exception ex) when (ex is YamlException or IOException or ArgumentException)

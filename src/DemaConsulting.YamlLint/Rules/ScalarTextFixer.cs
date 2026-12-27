@@ -18,8 +18,8 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-using YamlDotNet.Core;
-using YamlDotNet.Core.Events;
+using SharpYaml;
+using SharpYaml.Events;
 
 namespace DemaConsulting.YamlLint.Rules;
 
@@ -155,24 +155,7 @@ internal sealed class ScalarTextFixer
     /// <returns>The values; <see langword="null"/> when the text does not parse.</returns>
     private static List<string>? ValuesOf(string text)
     {
-        var values = new List<string>();
-        try
-        {
-            using var reader = new StringReader(text);
-            var parser = new Parser(reader);
-            while (parser.MoveNext())
-            {
-                if (parser.Current is Scalar scalar)
-                {
-                    values.Add(scalar.Value);
-                }
-            }
-        }
-        catch (Exception exception) when (TokenFailure.IsParserFailure(exception))
-        {
-            return null;
-        }
-
-        return values;
+        var parsed = ParsedEvents.Read(text);
+        return parsed.Failure is null ? [.. parsed.Events.OfType<Scalar>().Select(scalar => scalar.Value)] : null;
     }
 }

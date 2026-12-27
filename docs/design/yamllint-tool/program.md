@@ -43,7 +43,7 @@ stderr and re-throws so the runtime can record it.
 
 These failures come from what the user supplied or from the environment (for example a standard output that can no
 longer be written). The tool parses its own arguments and makes no network calls. YAML is parsed only by the library,
-which reports parse failures as problems and never throws a parser exception, so no YamlDotNet exception is listed: one
+which reports parse failures as problems and never throws a parser exception, so no SharpYaml exception is listed: one
 that reached `Main` would be a defect and stays on the unexpected-error path.
 
 **RequestCancellation**: Internal; the logic of the Ctrl+C handler, separate from the console event so

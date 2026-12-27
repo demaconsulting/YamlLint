@@ -240,7 +240,7 @@ sections:
                   Some failures of the scanner carry no position, and the end of the last token is where the text
                   stopped making sense.
                 tests:
-                  - TokenStream_Read_UnclosedFlowSequence_ReportsFailureAtEndOfLastToken
+                  - TokenStream_Read_FailureWithoutPosition_ReportsFailureAtEndOfLastToken
 
               - id: YamlLint-TokenStream-FailureOfAnyKind
                 title: >-
@@ -300,6 +300,44 @@ sections:
                   what the others see.
                 tests:
                   - TokenStream_Lists_CastToMutableCollection_CannotChangeStream
+
+              - id: YamlLint-TokenStream-LenientLayouts
+                title: >-
+                  The TokenStream shall read as well-formed YAML the layouts that PyYAML accepts and SharpYaml rejects:
+                  the content or closing indicator of a flow collection at the indentation of its block, a
+                  single-quoted scalar or a double-quoted scalar with tabs on continuation lines that are not
+                  indented, a comment glued to a closing brace or a single-quoted scalar, and an alias that is a key
+                  and is followed directly by its colon, and shall report every mark at its place in the text that was
+                  given.
+                justification: |
+                  A file that yamllint accepts must be checked, and a position that an editor shows must be the position
+                  in the user's file and not in a copy of it.
+                tests:
+                  - ParsedEvents_Read_FlowClosingBracketAtBlockIndent_IsAcceptedWithMarksMappedBack
+                  - ParsedEvents_Read_FlowContentAtBlockIndent_IsAccepted
+                  - ParsedEvents_Read_SingleQuotedContinuationNotIndented_IsAccepted
+                  - ParsedEvents_Read_DoubleQuotedContinuationIndentedWithTab_IsAccepted
+                  - ParsedEvents_Read_CommentGluedToToken_IsAcceptedOnlyAfterBraceAndSingleQuote
+                  - ParsedEvents_Read_AliasKeyWithColonAtOnce_IsAcceptedAsAliasAndColon
+                  - ParsedEvents_Read_WellFormedText_IsNotRelaxed
+                  - RelaxedText_None_MapsEveryOffsetToItself
+
+              - id: YamlLint-TokenStream-LenientLimits
+                title: >-
+                  The TokenStream shall keep as syntax errors the layouts that PyYAML rejects too (a plain scalar of a
+                  flow collection and a double-quoted continuation that are not indented, other glued comments) and
+                  text that no space cures, a global tag that is not a URI, and a document that nests deeper than 1,000
+                  levels.
+                justification: |
+                  The relaxation accepts only what the readers that yamllint is compared with accept, and no text may
+                  make the reader loop or exhaust the stack.
+                tests:
+                  - ParsedEvents_Read_FlowPlainScalarAtBlockIndent_StaysAnError
+                  - ParsedEvents_Read_DoubleQuotedContinuationNotIndented_StaysAnError
+                  - ParsedEvents_Read_ErrorThatNoSpaceCures_KeepsTheFailure
+                  - ParsedEvents_Read_Tags_RejectGlobalTagsThatAreNotUris
+                  - ParsedEvents_Read_NestingBeyondTheLimit_FailsWithAYamlException
+                  - RelaxedText_IsCurableError_TellsTheCurableReasonsFromTheOthers
 
               - id: YamlLint-TokenStream-Concurrent
                 title: >-

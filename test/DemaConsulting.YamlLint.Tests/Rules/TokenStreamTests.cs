@@ -494,10 +494,10 @@ public class TokenStreamTests
     ///     Validates that a failure without a position is reported at the end of the last token that was read.
     /// </summary>
     [Fact]
-    public void TokenStream_Read_UnclosedFlowSequence_ReportsFailureAtEndOfLastToken()
+    public void TokenStream_Read_FailureWithoutPosition_ReportsFailureAtEndOfLastToken()
     {
-        // Arrange: a flow sequence that is never closed, which the scanner reports without a position
-        var text = Yaml.Lines("a: [1, 2", "b: c");
+        // Arrange: a flow sequence with a verbatim tag that is not a URI, which the scanner rejects without a position
+        var text = Yaml.Lines("a: [1, !<$:?> 2", "b: c");
 
         // Act: read the token view
         var stream = Read(text);
@@ -595,8 +595,8 @@ public class TokenStreamTests
     [Fact]
     public void TokenStream_Read_Failure_LimitsCheckedTokensAndComments()
     {
-        // Arrange: comments before the failure and one between the last tokens that were read
-        var text = Yaml.Lines("# early", "a: [1, # late", "  2", "b: c");
+        // Arrange: comments before the failure and one after the last tokens that were read (the quote is never closed)
+        var text = Yaml.Lines("# early", "a: [1, 2, # late", "  'x");
 
         // Act: read the token view
         var stream = Read(text);

@@ -49,7 +49,7 @@
        src/DemaConsulting.YamlLint.Tool) -->
   <ItemGroup>
     <PackageReference Include="DemaConsulting.TestResults" Version="1.11.1" />
-    <PackageReference Include="YamlDotNet" Version="18.1.2" />
+    <PackageReference Include="SharpYaml" Version="[3.19.1]" />
   </ItemGroup>
 
   <!-- Code Analysis Dependencies -->

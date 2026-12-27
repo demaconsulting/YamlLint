@@ -4,11 +4,12 @@
 
 #### Purpose
 
-`SettingsLoader` reads a yamllint-format configuration with the YamlDotNet node model, maps it to
+`SettingsLoader` reads a yamllint-format configuration from the events of the SharpYaml parser, builds a small node
+tree from them, maps it to
 `YamlLintSettings`, and reports every error with its file, and with its line and column when the error has a
 position. It resolves `extends`, reads the
 ignore files, converts the options of every rule to `OptionValue` and has the implemented rules validate them.
-It is the only unit of the subsystem that uses YamlDotNet.
+It is the only unit of the subsystem that uses SharpYaml.
 
 #### Data Model
 
@@ -18,8 +19,14 @@ It is the only unit of the subsystem that uses YamlDotNet.
   when the problem has no position), and a `ToString` in the form `file(line,column): error: message`.
 - `LoadContext` (private record): the source name, the base directory for relative paths, and the chain of full
   paths of the files being loaded, for cycle detection.
-- `PositionTrackingParser` (internal sealed class): a YamlDotNet parser wrapper that remembers where the last
-  event ended.
+- `YamlNode`, `YamlScalarNode`, `YamlSequenceNode`, `YamlMappingNode` (internal classes), and `YamlNodeReader` (internal
+  static class): the node tree of one configuration document with the 1-based start and end position of each node, and
+  the reader that builds it from the events of `ParsedEvents`. SharpYaml has no node model that reports positions and
+  rejects duplicate keys, so the reader does it: a mapping key that appears twice is an error at the second key
+  (`Duplicate key`), an alias to an anchor that is not defined is an error at the alias, an alias shares the node of its
+  anchor and is never expanded, a document that nests deeper than 100 levels is an error, and a text with more than one
+  document or no content is reported as before. The marks are mapped back from the relaxed copy of the text, so that
+  every position is a position of the file.
 - `SettingsLoader` is a static partial class in three files: the entry points, the document mapping, and `extends`;
   the rules (`SettingsLoader.Rules.cs`); the ignored paths, file patterns, and locale (`SettingsLoader.Ignore.cs`).
 
@@ -92,7 +99,8 @@ are synchronous and not cancelable. I/O errors while reading a file (`IOExceptio
 
 #### Dependencies
 
-- **YamlDotNet** (OTS) — `Parser`, `YamlStream`, the node classes, `Mark`, and `YamlException`.
+- **SharpYaml** (OTS) — `Parser`, its events, `Mark`, and `YamlException`, through `ParsedEvents` of the Rules
+  subsystem.
 - **SettingsModel** — the presets, the overlay, and the model that is returned.
 - **RuleCatalog** (Rules subsystem) — rule names, rule creation, and option validation.
 - **OptionValue** (Rules subsystem) — the converted option values.

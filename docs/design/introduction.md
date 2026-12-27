@@ -41,9 +41,9 @@ OTS items:
 - **SysML2Tools**: integration and usage design.
 - **TestResults**: integration and usage design.
 - **TextLint**: integration and usage design.
+- **SharpYaml**: integration and usage design.
 - **VersionMark**: integration and usage design.
 - **xUnit**: integration and usage design.
-- **YamlDotNet**: integration and usage design.
 
 The following topics are out of scope:
 
@@ -69,7 +69,7 @@ documents, and its own tests run in the normal test pipeline.
 The software structure is modeled in SysML2 under `docs/sysml2/` and rendered to the diagram below by SysML2Tools as
 part of the build pipeline. AI agents should query the SysML2 model directly (see the `sysml2tools-query` skill) rather
 than parsing this diagram or the prose elsewhere in this document. The system captures the shipped runtime composition
-only: its subsystems, units, and the runtime OTS libraries, HelpCards, TestResults, and YamlDotNet
+only: its subsystems, units, and the runtime OTS libraries, HelpCards, SharpYaml, and TestResults
 (`docs/sysml2/model/ots.sysml`). The other OTS items listed in Scope above are OTS tools that never ship; they are parts
 of the `Toolchain` in `docs/sysml2/model/tools.sysml`, drawn in *OTS Software Integration Design*.
 
@@ -94,13 +94,13 @@ and output needed to invoke it.
 The diagram below complements the structure view by showing how data flows at run time. The
 `yamllint` entry point hands the paths and options to the thin `Cli` front-end, which calls the
 library; inside the library the `Fixing` engine repairs the problems that have a fix, using the problems and the fixes
-that the `Linting` engine finds, and `Linting` reads the YAML files, parses them with YamlDotNet,
+that the `Linting` engine finds, and `Linting` reads the YAML files, parses them with SharpYaml,
 and runs the rules, using the settings that `Configuration` loads from `.yamllint.yaml` and the
 files that `FileSelection` picks with `yaml-files` and the ignore patterns. The problems return to
 the tool, whose problem formatter writes them in the chosen format and sets the exit code.
 
 ![Run-time data flow: the yamllint entry point and Cli call the library, where Fixing repairs what Linting finds,
-and Linting uses Configuration, FileSelection, Rules, and YamlDotNet to turn YAML files and .yamllint.yaml settings
+and Linting uses Configuration, FileSelection, Rules, and SharpYaml to turn YAML files and .yamllint.yaml settings
 into problems that the tool reports and turns into an exit code](architecture.svg)
 
 ## Folder Layout

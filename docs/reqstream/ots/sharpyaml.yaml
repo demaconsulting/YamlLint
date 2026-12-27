@@ -1,0 +1,294 @@
+---
+# SharpYaml OTS Software Requirements
+#
+# Requirements for the SharpYaml YAML library functionality that the DemaConsulting.YamlLint library
+# relies on: the event parser (syntax errors with positions) and the scanner (tokens and, through the text between
+# them, directive comments).
+
+sections:
+  - title: OTS Software Requirements
+    sections:
+      - title: SharpYaml Requirements
+        requirements:
+          - id: YamlLint-OTS-SharpYaml-Version
+            title: >-
+              The SharpYaml assembly that the library and the tests load shall be the pinned version that this
+              design and these requirements were reviewed for.
+            justification: |
+              A different version may change the positions, the reasons, and the strictness that YamlLint relies
+              on. The test fails on another version, so that an upgrade re-runs the tests and revisits the design on
+              purpose.
+            tags: [ots]
+            tests:
+              - SharpYaml_Assembly_IsTheReviewedVersion
+
+          - id: YamlLint-OTS-SharpYaml-Positions
+            title: >-
+              SharpYaml shall report the 0-based line and column where each scalar event that its parser reads
+              starts and ends, in block and flow mappings.
+            justification: |
+              YamlLint reports every syntax problem at its exact position, and the position must match what
+              the user's editor shows. The tests pin the position convention of the parser events (YamlLint adds
+              one) so that a library update that changes it is noticed.
+            tags: [ots]
+            tests:
+              - SharpYaml_Parser_BlockMapping_ReportsKeysAndValuesWithZeroBasedPositions
+              - SharpYaml_Parser_FlowMapping_ReportsPositions
+
+          - id: YamlLint-OTS-SharpYaml-Positions-Tokens
+            title: >-
+              SharpYaml shall report the 0-based line, column, and UTF-16 offset where each scalar token and each
+              value indicator token that its scanner reads starts, and where each scalar token ends.
+            justification: |
+              YamlLint locates `# yamllint` directive comments and the lines around them through the tokens of
+              the scanner, so the token positions must use the same convention as the parser events.
+            tags: [ots]
+            tests:
+              - SharpYaml_Scanner_BlockMapping_ReportsTokenPositions
+
+          - id: YamlLint-OTS-SharpYaml-Positions-LineEndings
+            title: >-
+              SharpYaml shall number lines the same way for LF and CRLF line endings.
+            justification: |
+              The position of a problem must not depend on the line ending of the file, because users see the
+              same line number in their editor whatever the ending.
+            tags: [ots]
+            tests:
+              - SharpYaml_Parser_CrlfInput_ReportsSameLinesAsLf
+
+          - id: YamlLint-OTS-SharpYaml-SyntaxErrors
+            title: >-
+              SharpYaml shall fail on malformed input, including bad indentation, unclosed flow collections,
+              and tab indentation, instead of returning content.
+            justification: |
+              YamlLint turns every parsing failure into a positioned `syntax` problem, so malformed input
+              must never be mistaken for content. The scanner alone does not fail on an unclosed flow collection,
+              so the tests record which of the two components fails.
+            tags: [ots]
+            tests:
+              - SharpYaml_Parser_BadIndentation_ThrowsPositionedException
+              - SharpYaml_Parser_UnclosedFlowSequence_Throws
+              - SharpYaml_Parser_TabIndentation_ThrowsYamlException
+              - SharpYaml_Scanner_UnclosedFlowSequence_ReadsToTheEndOfTheStream
+
+          - id: YamlLint-OTS-SharpYaml-SyntaxErrors-Position
+            title: >-
+              SharpYaml shall give the 0-based line and column of a parsing failure that carries a position, and a
+              reason that does not repeat the position.
+            justification: |
+              YamlLint reports a syntax problem where the error is, so the position of the exception must be
+              the position that the user's editor shows, and the message that YamlLint builds names it once.
+            tags: [ots]
+            tests:
+              - SharpYaml_Parser_BadIndentation_ThrowsPositionedException
+              - SharpYaml_Parser_UnclosedFlowSequence_Throws
+
+          - id: YamlLint-OTS-SharpYaml-SyntaxErrors-Reasons
+            title: >-
+              SharpYaml shall give the reasons that YamlLint repeats to its users for an unterminated quoted scalar,
+              a character that cannot start a token, a mapping value where none is allowed, a missing key, a
+              malformed version directive, and an unknown escape.
+            justification: |
+              The reason of the library is part of the message of a syntax problem, so a change of wording is a
+              change of the output of YamlLint and must be noticed.
+            tags: [ots]
+            tests:
+              - SharpYaml_Parser_SyntaxErrors_HaveTheReasonsThatYamlLintRepeats
+
+          - id: YamlLint-OTS-SharpYaml-SyntaxErrors-MultipleDocuments
+            title: >-
+              SharpYaml shall parse valid input that holds several documents without failure.
+            justification: |
+              A valid multi-document stream must not be reported as a syntax problem.
+            tags: [ots]
+            tests:
+              - SharpYaml_Parser_MultipleDocuments_Parse
+
+          - id: YamlLint-OTS-SharpYaml-SyntaxErrors-Strictness
+            title: >-
+              SharpYaml shall reject, with a reason and the offset of the offending character, a flow collection
+              whose content or closing indicator is not indented more than its block, a quoted scalar whose
+              continuation line is not indented, and a comment that follows a token without white space.
+            justification: |
+              These layouts are accepted by the reader that yamllint uses, so YamlLint relaxes them before
+              parsing and maps the positions back. The tests pin the reasons and the offsets that the relaxation
+              depends on, so that a library update that changes them is noticed instead of silently changing which
+              documents are accepted.
+            tags: [ots]
+            tests:
+              - SharpYaml_Scanner_CommentGluedToToken_ThrowsYamlException
+              - SharpYaml_Scanner_FlowClosingIndicatorNotIndented_ThrowsYamlException
+              - SharpYaml_Scanner_QuotedScalarContinuationNotIndented_ThrowsYamlException
+              - SharpYaml_Scanner_FlowContentNotIndented_ThrowsYamlException
+
+          - id: YamlLint-OTS-SharpYaml-SyntaxErrors-Characters
+            title: >-
+              SharpYaml shall reject a control character, and shall read the next line, line separator, and
+              paragraph separator characters as text, and shall read a block scalar that ends in spaces without a
+              line break with a final line break.
+            justification: |
+              These are the places where SharpYaml follows YAML 1.2 where the reader that yamllint uses follows
+              YAML 1.1. They are accepted differences, and the design documents them; the tests pin them.
+            tags: [ots]
+            tests:
+              - SharpYaml_Parser_ControlCharactersAndLineSeparators_FollowYaml12
+              - SharpYaml_Parser_BlockScalarEndingInSpacesWithoutLineBreak_HasAFinalLineBreak
+
+          - id: YamlLint-OTS-SharpYaml-Comments
+            title: >-
+              SharpYaml shall leave each comment, with its number sign and its trailing spaces, in the text between
+              the two tokens that surround it, and shall end the comment before the carriage return of a carriage
+              return and line feed.
+            justification: |
+              The scanner of SharpYaml reports no comment tokens. YamlLint finds `# yamllint` directive comments
+              in the text between the tokens and applies each to the lines that it covers, so it needs the gap
+              between two tokens to hold exactly the comment and its line break.
+            tags: [ots]
+            tests:
+              - SharpYaml_Scanner_Comments_LieBetweenTokens
+              - SharpYaml_Scanner_CommentWithCrlf_GapKeepsTrailingSpaces
+
+          - id: YamlLint-OTS-SharpYaml-Comments-Scalars
+            title: >-
+              SharpYaml shall keep a hash character inside a quoted or block scalar within the extent of its token.
+            justification: |
+              A hash inside a scalar must never act as a directive, and a comment is only searched for outside the
+              extents of the tokens.
+            tags: [ots]
+            tests:
+              - SharpYaml_Scanner_HashInsideScalars_StaysInTokenExtent
+
+          - id: YamlLint-OTS-SharpYaml-Comments-Failure
+            title: >-
+              SharpYaml shall deliver the tokens that it read before a scanning failure, and shall throw an
+              exception with a reason and an offset for the invalid input.
+            justification: |
+              The directives that precede a scanner failure must still apply to the lines before it. The failure
+              of a multi-line plain scalar followed by a key is the one that YamlLint also checks with its own
+              strictness rules.
+            tags: [ots]
+            tests:
+              - SharpYaml_Scanner_FailureAfterComment_KeepsEarlierTokens
+              - SharpYaml_Scanner_MultilinePlainScalarFollowedByKey_FailsAtTheColon
+
+          - id: YamlLint-OTS-SharpYaml-Comments-BlockScalarHeader
+            title: >-
+              SharpYaml shall keep a comment in the header of a block scalar inside the extent of the scalar token.
+            justification: |
+              yamllint does not see such a comment, so YamlLint must recognize it by its place inside the scalar
+              and leave it out of the token view while keeping it for the directive reader.
+            tags: [ots]
+            tests:
+              - SharpYaml_Scanner_BlockScalarHeaderComment_LiesInsideTheScalarExtent
+
+          - id: YamlLint-OTS-SharpYaml-Tokens-Kinds
+            title: >-
+              SharpYaml shall report, with its scanner, the stream, directive, document, block and flow
+              collection, entry, key, value, alias, anchor, tag, and scalar tokens of a YAML text.
+            justification: |
+              The token-based rules check the characters between the tokens of the scanner, so each kind of token
+              that a rule uses must be reported. The test pins the set of kinds so that a library update that
+              adds, removes, or renames one is noticed.
+            tags: [ots]
+            tests:
+              - SharpYaml_Scanner_MixedDocument_ReportsEveryTokenKind
+
+          - id: YamlLint-OTS-SharpYaml-Tokens-Offsets
+            title: >-
+              SharpYaml shall give each token mark an offset into the text, counted in UTF-16 units, so that a
+              character outside the Basic Multilingual Plane counts twice.
+            justification: |
+              YamlLint recomputes the line and column of each token from its offset, with columns counted in
+              code points, and a later fix edits the text at that offset.
+            tags: [ots]
+            tests:
+              - SharpYaml_Scanner_AstralCharacter_OffsetsCountUtf16Units
+
+          - id: YamlLint-OTS-SharpYaml-Tokens-Extents
+            title: >-
+              SharpYaml shall give the indicator tokens of a key, value, block entry, flow entry, flow bracket, and
+              flow brace, and the document markers and directives, their extent.
+            justification: |
+              YamlLint counts the spaces between tokens. The test pins the extents so that a library update that
+              changes one is noticed.
+            tags: [ots]
+            tests:
+              - SharpYaml_Scanner_Indicators_ReportTheirExtents
+
+          - id: YamlLint-OTS-SharpYaml-Tokens-EndOfStream
+            title: >-
+              SharpYaml shall report the end of the stream of text without a final line break on the line after
+              the last line.
+            justification: |
+              YamlLint recomputes the position of the end of the stream, which the document rules report, from
+              the offset of the token.
+            tags: [ots]
+            tests:
+              - SharpYaml_Scanner_NoFinalLineBreak_StreamEndIsOnNextLine
+
+          - id: YamlLint-OTS-SharpYaml-Tokens-TabAfterValue
+            title: >-
+              SharpYaml shall accept a tab between a colon and its value.
+            justification: |
+              yamllint rejects such a tab, so YamlLint finds no syntax problem where yamllint finds one. The test
+              pins the difference, which the design documents.
+            tags: [ots]
+            tests:
+              - SharpYaml_Scanner_TabAfterValueIndicator_IsAccepted
+
+          - id: YamlLint-OTS-SharpYaml-Parser-Lenient
+            title: >-
+              SharpYaml shall not reject a duplicate mapping key, an undefined alias, or a tag that is not a URI,
+              and shall report an alias as an event that is not a node event.
+            justification: |
+              YamlLint rejects these in the configuration and the tag check itself. The tests pin that the library
+              does not, so that a library update that starts to check them is noticed and the duplicated check is
+              reviewed.
+            tags: [ots]
+            tests:
+              - SharpYaml_Parser_DuplicateKeys_AreNotRejected
+              - SharpYaml_Parser_UndefinedAlias_IsNotRejected
+              - SharpYaml_Parser_TagThatIsNotAUri_IsNotRejected
+
+          - id: YamlLint-OTS-SharpYaml-Parser-Tags
+            title: >-
+              SharpYaml shall give the tag of a node resolved for the core handles and for the handles that a
+              directive defines, and as written for a local tag.
+            justification: |
+              YamlLint validates the tags of a document and gives them to the rules by the same text that the node
+              carries.
+            tags: [ots]
+            tests:
+              - SharpYaml_Parser_Tags_AreResolved
+
+          - id: YamlLint-OTS-SharpYaml-Parser-NestingLimit
+            title: >-
+              SharpYaml shall refuse a document that nests deeper than the limit that is passed to the parser, with a
+              YAML exception, without exhausting the stack, and shall have a default limit of 64 levels.
+            justification: |
+              YamlLint reads untrusted text and passes its own limit, which is higher than the default so that
+              valid deep documents are still checked. The tests pin the default so that a change is noticed, and the
+              behavior at and beyond the limit so that deep input cannot crash the tool.
+            tags: [ots]
+            tests:
+              - SharpYaml_Parser_DeeplyNestedFlowInput_ParsesWithoutStackExhaustion
+              - SharpYaml_Parser_DefaultNestingLimit_IsSixtyFourLevels
+
+          - id: YamlLint-OTS-SharpYaml-Parser-ByteOrderMark
+            title: >-
+              SharpYaml shall parse a text that starts with the byte order mark character.
+            justification: |
+              A file saved with a byte order mark must not be reported as a syntax problem.
+            tags: [ots]
+            tests:
+              - SharpYaml_Parser_LeadingByteOrderMark_DoesNotFail
+
+          - id: YamlLint-OTS-SharpYaml-Parser-Parallel
+            title: >-
+              SharpYaml shall give identical results when independent parser instances read the same text on many
+              threads.
+            justification: |
+              The tool lints files in parallel, and no parser instance is shared.
+            tags: [ots]
+            tests:
+              - SharpYaml_Parser_IndependentParsers_ParallelParse_IdenticalResults

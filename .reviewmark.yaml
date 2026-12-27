@@ -148,7 +148,7 @@ reviews:
       - "src/**/Configuration/SettingsLoader.cs"
       - "src/**/Configuration/SettingsLoader.Rules.cs"
       - "src/**/Configuration/SettingsLoader.Ignore.cs"
-      - "src/**/Configuration/PositionTrackingParser.cs"
+      - "src/**/Configuration/YamlNodes.cs"
       - "src/**/Configuration/SettingsDiagnostic.cs"
       - "src/**/Configuration/SettingsLoadResult.cs"
       - "test/**/Configuration/SettingsLoaderTests.cs"
@@ -407,6 +407,7 @@ reviews:
       - "docs/design/yamllint/rules/token-stream.md"
       - "docs/verification/yamllint/rules/token-stream.md"
       - "src/**/Rules/TokenStream.cs"
+      - "src/**/Rules/LenientYaml.cs"
       - "src/**/Rules/SourceToken.cs"
       - "src/**/Rules/SourceComment.cs"
       - "src/**/Rules/SourcePosition.cs"
@@ -414,6 +415,7 @@ reviews:
       - "src/**/Rules/TokenKind.cs"
       - "src/**/Rules/TokenScalarStyle.cs"
       - "test/**/Rules/TokenStreamTests.cs"
+      - "test/**/Rules/LenientYamlTests.cs"
 
   - id: YamlLint-Rules-TrailingSpacesRule
     title: Review that YamlLint Rules TrailingSpacesRule Implementation is Correct
@@ -1364,10 +1366,10 @@ reviews:
       - "docs/design/ots/tools/xunit.md"
       - "docs/verification/ots/tools/xunit.md"
 
-  - id: OTS-YamlDotNet
-    title: Review that YamlDotNet Provides Required Functionality
+  - id: OTS-SharpYaml
+    title: Review that SharpYaml Provides Required Functionality
     paths:
-      - "docs/reqstream/ots/yamldotnet.yaml"
-      - "docs/design/ots/yamldotnet.md"
-      - "docs/verification/ots/yamldotnet.md"
-      - "test/OtsSoftwareTests/YamlDotNetTests.cs"
+      - "docs/reqstream/ots/sharpyaml.yaml"
+      - "docs/design/ots/sharpyaml.md"
+      - "docs/verification/ots/sharpyaml.md"
+      - "test/OtsSoftwareTests/SharpYamlTests.cs"

@@ -36,7 +36,7 @@ random SPDX document namespace and CycloneDX serial number under a namespace bas
 default identity, derived from the package name and version, would be shared by the packages of the three CI
 operating systems and by every rebuild of a version); and `SBM3046` and `SBM3049` are in `WarningsNotAsErrors`, so
 that a stale license review stays a visible warning and does not fail a dependency bump. The same file holds the
-reviewed license conclusion (`SbomMarkConclude`) of the YamlDotNet package that both packages ship, and the tool
+reviewed license conclusion (`SbomMarkConclude`) of the SharpYaml package that both packages ship, and the tool
 project lists the conclusions of the other third-party packages it ships, so that each of them carries a concluded
 license in the SBOM. The tool project also lists `DemaConsulting.YamlLint` in `SbomMarkPublishedProjects`: the
 library is bundled in the tool package through a project reference and is also published as its own package, so its

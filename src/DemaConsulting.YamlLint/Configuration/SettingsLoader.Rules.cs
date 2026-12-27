@@ -21,8 +21,7 @@
 using System.Globalization;
 using DemaConsulting.YamlLint.FileSelection;
 using DemaConsulting.YamlLint.Rules;
-using YamlDotNet.Core;
-using YamlDotNet.RepresentationModel;
+using SharpYaml;
 
 namespace DemaConsulting.YamlLint.Configuration;
 
@@ -235,7 +234,7 @@ public static partial class SettingsLoader
         {
             YamlScalarNode scalar when !IsNull(scalar) => ConvertScalar(scalar),
             YamlSequenceNode sequence when sequence.Children.All(item => item is YamlScalarNode scalarItem && !IsNull(scalarItem)) =>
-                OptionValue.List(sequence.Children.Cast<YamlScalarNode>().Select(item => item.Value!)),
+                OptionValue.List(sequence.Children.Cast<YamlScalarNode>().Select(item => item.Value)),
             _ => null
         };
 
@@ -245,7 +244,7 @@ public static partial class SettingsLoader
             return null;
         }
 
-        return converted.WithPosition(Math.Max((int)value.Start.Line, 1), Math.Max((int)value.Start.Column, 1));
+        return converted.WithPosition(Math.Max(value.Start.Line, 0) + 1, Math.Max(value.Start.Column, 0) + 1);
     }
 
     /// <summary>

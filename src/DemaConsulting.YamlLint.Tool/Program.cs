@@ -132,7 +132,7 @@ internal static class Program
     ///     <c>Error:</c> message and exit code 1 serve the user better than a stack trace and a runtime
     ///     crash code. The tool parses its own arguments (<see cref="ArgumentException"/>) and makes no
     ///     network calls. YAML is parsed only by the library, which reports parse failures as problems and
-    ///     never throws a parser exception, so no YamlDotNet exception is listed: one reaching
+    ///     never throws a parser exception, so no SharpYaml exception is listed: one reaching
     ///     <see cref="Main"/> would be a defect and stays on the unexpected-error path. Stateless and
     ///     thread-safe.
     /// </remarks>

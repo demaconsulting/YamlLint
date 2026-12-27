@@ -3,7 +3,7 @@
 #### Verification Approach
 
 `SyntaxChecker` is verified with unit tests in `SyntaxCheckerTests.cs` that give it small YAML texts, built with the
-`Yaml` test helper, and check the finding that it returns. The real YamlDotNet parser is used; nothing is mocked. The
+`Yaml` test helper, and check the finding that it returns. The real SharpYaml parser is used; nothing is mocked. The
 positions that the tests pin (line 3, column 2 for a bad indentation; line 2, column 1 for an unclosed flow
 sequence) are the positions that the OTS integration tests pin for the parser, so a change of the library fails both.
 The position of a tab-indentation error is coarse, so that test checks only that it is on one of the lines of the

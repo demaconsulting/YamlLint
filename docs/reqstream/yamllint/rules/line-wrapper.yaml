@@ -391,7 +391,7 @@ sections:
                   - FoldedScalarWriter_Write_FirstLineStartsWithWhiteSpace_AddsIndentationIndicator
                   - FoldedScalarWriter_Write_TrailingLineFeeds_ChooseChomping
                   - FoldedScalarWriter_Write_LeadingLineFeeds_AreBlankLines
-                  - FoldedScalarWriter_Write_Values_RoundTripThroughYamlDotNet
+                  - FoldedScalarWriter_Write_Values_RoundTripThroughSharpYaml
 
               - id: YamlLint-LineWrapper-FoldPrintable
                 title: >-

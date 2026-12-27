@@ -1,8 +1,9 @@
 ---
 # Software Unit Requirements for the DirectiveMap Unit
 #
-# The DirectiveMap unit finds the `# yamllint` directive comments of a document with the YamlDotNet scanner and
-# answers which rules are disabled on which lines and whether the whole file is disabled. YamlDotNet is a runtime
+# The DirectiveMap unit finds the `# yamllint` directive comments of a document in the text between the tokens of
+# the SharpYaml scanner and
+# answers which rules are disabled on which lines and whether the whole file is disabled. SharpYaml is a runtime
 # OTS item, so its requirements are children of the unit requirements that rely on them. The supported line
 # endings are a line feed and a carriage return followed by a line feed, as in SourceDocument. Each requirement
 # states one observable behavior.
@@ -127,8 +128,8 @@ sections:
                   A value such as a quoted string or a block of embedded text must not switch rules off by
                   accident.
                 children:
-                  - YamlLint-OTS-YamlDotNet-Comments
-                  - YamlLint-OTS-YamlDotNet-Positions
+                  - YamlLint-OTS-SharpYaml-Comments
+                  - YamlLint-OTS-SharpYaml-Positions
                 tests:
                   - DirectiveMap_Create_NoDirectives_DisablesNothing
                   - DirectiveMap_IsDisabled_HashInsideScalars_IsNotADirective

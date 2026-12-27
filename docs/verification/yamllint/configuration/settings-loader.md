@@ -7,8 +7,8 @@
 because several are deliberately invalid and bad YAML must not be stored in `.yaml` files of the repository, which
 the repository's own YAML linter checks. Tests that need files build them in a unique temporary folder (the
 `TempDirectory` test helper) and pass paths explicitly, so no test depends on the current directory. The unit
-uses YamlDotNet, the real rule catalog, and the real ignore pattern set without mocking, so the tests also prove the
-integration with them; the behavior of YamlDotNet that the loader relies on is verified by the OTS tests in
+uses SharpYaml, the real rule catalog, and the real ignore pattern set without mocking, so the tests also prove the
+integration with them; the behavior of SharpYaml that the loader relies on is verified by the OTS tests in
 `test/OtsSoftwareTests`. Positions are asserted exactly, because a position is part of the contract: the first
 line is line 1 and the first column is column 1.
 
@@ -85,15 +85,20 @@ base. `SettingsLoader_LoadFileAsync_ExtendsChain_ResolvesEachRelativeToItsFile` 
 report a missing file and invalid values. These scenarios are tested by the tests named in them.
 
 **Errors.** `SettingsLoader_Parse_BadIndentation_ReportsSyntaxErrorPosition` reports bad indentation on its line.
-`SettingsLoader_Parse_UnclosedFlowSequence_ReportsSomePosition` reports a failure that has no position from the
-parser at some position inside the text. `SettingsLoader_Parse_DuplicateKey_ReportsSecondKey` reports a repeated key
-at the second key. `SettingsLoader_Parse_MultipleDocuments_IsError` reports a second document.
-`SettingsLoader_Parse_SeveralErrors_AreCollectedAndSortedByPosition` collects five errors of different kinds and
-checks their order. `SettingsLoadResult_Outcome_SettingsOrDiagnosticsNeverBoth` checks the result invariant.
+`SettingsLoader_Parse_UnclosedFlowSequence_ReportsSomePosition` reports a failure that has no position from the parser
+at some position inside the text. `SettingsLoader_Parse_DuplicateKey_ReportsSecondKey` reports a repeated key at the
+second key. `SettingsLoader_Parse_AliasAsKey_HitsDuplicateKeyCheck` checks that an alias used as a key is a repeated key
+too, reported at the key of its anchor as before.
+`SettingsLoader_Parse_Aliases_UndefinedIsErrorAndDefinedIsShared` reports an alias to a missing anchor at
+the alias and reads a defined alias as the node of its anchor, and
+`SettingsLoader_Parse_NestingBeyondOneHundredLevels_IsError` reports a configuration nested more than 100 levels.
+`SettingsLoader_Parse_MultipleDocuments_IsError` reports a second document.
+`SettingsLoader_Parse_SeveralErrors_AreCollectedAndSortedByPosition` collects five errors of different kinds and checks
+their order. `SettingsLoadResult_Outcome_SettingsOrDiagnosticsNeverBoth` checks the result invariant.
 `SettingsDiagnostic_ToString_FormatsKnownLocationParts` checks the text form with and without a file and a position.
 `SettingsLoader_LoadFileAsync_ErrorInExtendedFile_IsReportedWithItsFile` checks that an error in an extended file
-carries that file's name and position and follows the errors of the extending file. These scenarios are tested by
-the tests named in them.
+carries that file's name and position and follows the errors of the extending file. These scenarios are tested by the
+tests named in them.
 
 **Files.** `SettingsLoader_LoadFileAsync_ValidFile_LoadsSettings` loads a file and names it in a diagnostic.
 `SettingsLoader_LoadFileAsync_MissingFile_ReturnsDiagnosticWithoutPosition` reports a missing file without a position.

@@ -21,8 +21,8 @@
 using System.Globalization;
 using System.Text;
 using DemaConsulting.YamlLint.Rules;
-using YamlDotNet.Core;
-using YamlDotNet.Core.Events;
+using SharpYaml;
+using SharpYaml.Events;
 
 namespace DemaConsulting.YamlLint.Fixing;
 
@@ -32,7 +32,7 @@ namespace DemaConsulting.YamlLint.Fixing;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         The snapshot is read from the events of YamlDotNet's parser and keeps what a loader sees: the
+///         The snapshot is read from the events of the parser of SharpYaml and keeps what a loader sees: the
 ///         documents, the kind of every node, its tag, the value of every scalar (a plain scalar as it resolves
 ///         under YAML 1.1 and, separately, under the core schema of YAML 1.2; any other scalar by its text), the
 ///         entries of a mapping in order, and the structure of
@@ -70,19 +70,16 @@ internal sealed class DataSnapshot
     {
         ArgumentNullException.ThrowIfNull(text);
 
-        var builder = new SnapshotBuilder();
-        try
-        {
-            using var reader = new StringReader(text);
-            var parser = new Parser(reader);
-            while (parser.MoveNext())
-            {
-                builder.Add(parser.Current!);
-            }
-        }
-        catch (Exception exception) when (TokenFailure.IsParserFailure(exception))
+        var parsed = ParsedEvents.Read(text);
+        if (parsed.Failure is not null)
         {
             return null;
+        }
+
+        var builder = new SnapshotBuilder();
+        foreach (var parsingEvent in parsed.Events)
+        {
+            builder.Add(parsingEvent);
         }
 
         return new DataSnapshot(builder.Documents);
@@ -387,7 +384,7 @@ internal sealed class DataSnapshot
                     // An alias is the node that it refers to, or nothing when its anchor is not known
                     var aliasNode = new DataNode('a', string.Empty, string.Empty)
                     {
-                        Target = _anchors.TryGetValue(alias.Value.Value, out var found) ? found : null
+                        Target = _anchors.TryGetValue(alias.Value, out var found) ? found : null
                     };
                     Attach(aliasNode, null);
                     break;
@@ -401,7 +398,7 @@ internal sealed class DataSnapshot
         /// </summary>
         /// <param name="node">The event.</param>
         /// <returns>The tag text, empty when the node has no tag.</returns>
-        private static string TagOf(NodeEvent node) => node.Tag.IsEmpty ? string.Empty : node.Tag.Value;
+        private static string TagOf(NodeEvent node) => string.IsNullOrEmpty(node.Tag) ? string.Empty : node.Tag;
 
         /// <summary>
         ///     Gets the tag and the canonical value of a scalar event.
@@ -417,13 +414,13 @@ internal sealed class DataSnapshot
         private static (string Tag, string Value) Resolve(Scalar scalar, Func<string, string> canonical)
         {
             var implicitValue = scalar.Style == ScalarStyle.Plain ? canonical(scalar.Value) : "str:" + scalar.Value;
-            if (scalar.Tag.IsEmpty)
+            if (string.IsNullOrEmpty(scalar.Tag))
             {
                 return (string.Empty, implicitValue);
             }
 
             // Any other tag decides the type of the scalar, which is kept as written
-            var tag = scalar.Tag.Value;
+            var tag = scalar.Tag;
             if (!tag.StartsWith(CoreTagPrefix, StringComparison.Ordinal))
             {
                 return (tag, scalar.Value);
@@ -450,9 +447,9 @@ internal sealed class DataSnapshot
         /// <returns>The node.</returns>
         private DataNode Attach(DataNode node, NodeEvent? source)
         {
-            if (source is not null && !source.Anchor.IsEmpty)
+            if (source is not null && !string.IsNullOrEmpty(source.Anchor))
             {
-                _anchors[source.Anchor.Value] = node;
+                _anchors[source.Anchor] = node;
             }
 
             if (_open.Count > 0)

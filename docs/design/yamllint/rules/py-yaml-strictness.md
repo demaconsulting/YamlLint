@@ -5,7 +5,7 @@
 #### Purpose
 
 `PyYamlStrictness` finds the text that the YAML reader of the library accepts and that PyYAML, and so Python yamllint,
-reports as a syntax error. YamlDotNet follows YAML 1.2, and PyYAML follows YAML 1.1; the two differ in a few places that
+reports as a syntax error. SharpYaml follows YAML 1.2, and PyYAML follows YAML 1.1; the two differ in a few places that
 real files reach: a tab after a value, a bare document after `...`, an empty implicit key, and some constructs of flow
 collections. The unit reads the tokens and the text that the reader produced and reports, for the places that it can
 match, the position and the reason that PyYAML gives for the same text. It never rejects text that PyYAML accepts, and

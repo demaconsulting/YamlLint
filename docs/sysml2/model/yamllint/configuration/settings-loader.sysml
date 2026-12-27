@@ -9,7 +9,7 @@ package YamlLint_SettingsLoader {
                 "src/DemaConsulting.YamlLint/Configuration/SettingsLoader.cs",
                 "src/DemaConsulting.YamlLint/Configuration/SettingsLoader.Rules.cs",
                 "src/DemaConsulting.YamlLint/Configuration/SettingsLoader.Ignore.cs",
-                "src/DemaConsulting.YamlLint/Configuration/PositionTrackingParser.cs",
+                "src/DemaConsulting.YamlLint/Configuration/YamlNodes.cs",
                 "src/DemaConsulting.YamlLint/Configuration/SettingsDiagnostic.cs",
                 "src/DemaConsulting.YamlLint/Configuration/SettingsLoadResult.cs"
             );
@@ -23,8 +23,8 @@ package YamlLint_SettingsLoader {
         }
     }
 
-    // The configuration is read through the YamlDotNet node model
-    dependency SettingsLoader to OtsDependencies::YamlDotNet;
+    // The configuration is read from the events of the SharpYaml parser
+    dependency SettingsLoader to OtsDependencies::SharpYaml;
     // Which exceptions of the YAML library are failures of the text is decided in one place
     dependency SettingsLoader to YamlLint_TokenStream::TokenStream;
     // The presets, the overlay, and the model that the loader returns

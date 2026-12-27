@@ -14,7 +14,7 @@ that decide which files in a directory are YAML files, and the locale.
 
 The subsystem contains four units: `SettingsModel` (the immutable model, the built-in `default` and `relaxed`
 configurations, and the overlay that applies a configuration on top of the one it extends), `SettingsLoader` (the
-reading of the configuration with YamlDotNet, its validation, and its error reporting), `SettingsLocator` (the search
+reading of the configuration with SharpYaml, its validation, and its error reporting), `SettingsLocator` (the search
 for the configuration file), and `SettingsResolver` (the choice of the configuration that applies to a run, with the
 directory that its ignore patterns are relative to). The subsystem knows nothing about linting a document: it does not
 run rules, it only checks that a configuration is valid by asking the rule catalog to validate the options of the rules.
@@ -96,15 +96,15 @@ subsystem, so a configuration that loads is a configuration whose rules can be c
 `IgnorePatternSet` values of the `FileSelection` subsystem. The Rules subsystem is the only place that knows which
 options a rule has; a rule that becomes implemented is validated here without a change to this subsystem.
 
-The loader reads a configuration through the YamlDotNet node model, which is why the subsystem depends on the
-YamlDotNet OTS item. The use is confined to the loader: no YamlDotNet type appears in a public signature.
+The loader reads a configuration from the events of the SharpYaml parser, which is why the subsystem depends on the
+SharpYaml OTS item. The use is confined to the loader: no SharpYaml type appears in a public signature.
 
 Settings are applied in layers. A file's own rules, ignore sets, file patterns, and locale are collected first
 without regard to what it extends; the settings that it extends are resolved (a built-in configuration or another
 file, loaded the same way), and the overlay applies the file's layer on top. A configuration that extends nothing
 starts from settings with no rule enabled, as in yamllint.
 
-The subsystem uses .NET base class library types and YamlDotNet. Its public types are `SettingsLoader`,
+The subsystem uses .NET base class library types and SharpYaml. Its public types are `SettingsLoader`,
 `SettingsLoadResult`, `SettingsDiagnostic`, `SettingsLocator`, `SettingsResolver`, `SettingsResolveResult`,
 `YamlLintSettings`, `RuleSettings`, and
 `RuleLevel`; everything else is internal.

@@ -21,8 +21,8 @@
 using DemaConsulting.YamlLint.Configuration;
 using DemaConsulting.YamlLint.Rules;
 using DemaConsulting.YamlLint.Tests.TestSupport;
-using YamlDotNet.Core;
-using YamlDotNet.Core.Events;
+using SharpYaml;
+using SharpYaml.Events;
 
 namespace DemaConsulting.YamlLint.Tests.Fixing;
 
@@ -169,7 +169,7 @@ public class FixInvariantTests
         try
         {
             using var reader = new StringReader(text);
-            var parser = new Parser(reader);
+            var parser = Parser.CreateParser(reader, TokenFailure.MaxNestingDepth);
             var styles = new List<ScalarStyle>();
             while (parser.MoveNext())
             {

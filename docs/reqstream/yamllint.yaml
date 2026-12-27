@@ -113,10 +113,9 @@ sections:
           - YamlLint-Configuration-KnownRules
           - YamlLint-Configuration-Discovery
           - YamlLint-Configuration-Resolution
-          - YamlLint-OTS-YamlDotNet-Positions-Nodes
-          - YamlLint-OTS-YamlDotNet-NodeModel-ScalarStyles
-          - YamlLint-OTS-YamlDotNet-NodeModel-DuplicateKeys
-          - YamlLint-OTS-YamlDotNet-NodeModel-EmptyInput
+          - YamlLint-OTS-SharpYaml-Positions
+          - YamlLint-OTS-SharpYaml-Parser-Lenient
+          - YamlLint-OTS-SharpYaml-Parser-NestingLimit
           - YamlLint-Configuration-LoadText
           - YamlLint-Configuration-LoadConfigData
           - YamlLint-Configuration-LoadRules
@@ -328,9 +327,14 @@ sections:
           must be told why and where. A file that begins with the yamllint disable-file directive is
           skipped entirely, as yamllint does, so its syntax is not checked either.
         children:
-          - YamlLint-OTS-YamlDotNet-Positions-LineEndings
-          - YamlLint-OTS-YamlDotNet-SyntaxErrors-Position
-          - YamlLint-OTS-YamlDotNet-SyntaxErrors-MultipleDocuments
+          - YamlLint-OTS-SharpYaml-Version
+          - YamlLint-OTS-SharpYaml-Positions-LineEndings
+          - YamlLint-OTS-SharpYaml-SyntaxErrors-Position
+          - YamlLint-OTS-SharpYaml-SyntaxErrors-MultipleDocuments
+          - YamlLint-OTS-SharpYaml-SyntaxErrors-Reasons
+          - YamlLint-OTS-SharpYaml-Parser-Tags
+          - YamlLint-OTS-SharpYaml-Parser-ByteOrderMark
+          - YamlLint-OTS-SharpYaml-Parser-Parallel
           - YamlLint-Linting-SyntaxProblems
         tests:
           - YamlLint_Lint_InvalidYaml_ReportsSyntaxProblem
@@ -344,11 +348,14 @@ sections:
         tags: [system]
         justification: |
           The library replaces yamllint, so a file that fails the check of yamllint must fail here, and a file that
-          passes there must pass here. YamlDotNet follows YAML 1.2 and PyYAML follows YAML 1.1, so the library adds the
-          rules of PyYAML where they differ.
+          passes there must pass here. SharpYaml follows YAML 1.2 and PyYAML follows YAML 1.1, and SharpYaml is stricter
+          than PyYAML about the indentation of flow collections and quoted scalars, so the library adds the rules of
+          PyYAML where they differ and relaxes the layouts that PyYAML accepts.
         children:
           - YamlLint-Linting-SyntaxProblems
           - YamlLint-Rules-PyYamlStrictness
+          - YamlLint-OTS-SharpYaml-SyntaxErrors-Strictness
+          - YamlLint-OTS-SharpYaml-SyntaxErrors-Characters
         tests:
           - YamlLint_Lint_TextThatYamllintRejects_ReportsSyntaxProblem
 
@@ -408,13 +415,12 @@ sections:
           - YamlLint-Rules-IndentSequences
           - YamlLint-Rules-MultiLineStringIndentation
           - YamlLint-Rules-ExpectedIndentation
-          - YamlLint-OTS-YamlDotNet-Tokens-Kinds
-          - YamlLint-OTS-YamlDotNet-Tokens-Offsets
-          - YamlLint-OTS-YamlDotNet-Tokens-Extents
-          - YamlLint-OTS-YamlDotNet-Tokens-EndOfStream
-          - YamlLint-OTS-YamlDotNet-Tokens-StartOffsets
-          - YamlLint-OTS-YamlDotNet-Comments-BlockScalarHeader
-          - YamlLint-OTS-YamlDotNet-Comments-Crlf
+          - YamlLint-OTS-SharpYaml-Tokens-Kinds
+          - YamlLint-OTS-SharpYaml-Tokens-Offsets
+          - YamlLint-OTS-SharpYaml-Tokens-Extents
+          - YamlLint-OTS-SharpYaml-Tokens-EndOfStream
+          - YamlLint-OTS-SharpYaml-Comments
+          - YamlLint-OTS-SharpYaml-Comments-BlockScalarHeader
         tests:
           - YamlLint_Lint_TokenRuleViolations_ReportsProblems
           - YamlLint_Lint_TokenRulePresets_FollowTheirDefinition
@@ -482,8 +488,7 @@ sections:
           - YamlLint-Rules-TokenFailure
           - YamlLint-Linting-TokenRulesDespiteSyntaxErrors
           - YamlLint-Linting-SyntaxPosition
-          - YamlLint-OTS-YamlDotNet-Tokens-TabAfterValue
-          - YamlLint-OTS-YamlDotNet-Failure-GluedComment
+          - YamlLint-OTS-SharpYaml-Tokens-TabAfterValue
         tests:
           - YamlLint_Lint_TokenRulesOnInvalidYaml_ReportsSyntaxAndEarlierProblems
 
@@ -496,9 +501,9 @@ sections:
           Existing yamllint users silence individual findings with comments in the YAML itself. Those
           comments must keep working so that a project can adopt the library without editing its files.
         children:
-          - YamlLint-OTS-YamlDotNet-Positions-Tokens
-          - YamlLint-OTS-YamlDotNet-Comments-Scalars
-          - YamlLint-OTS-YamlDotNet-Comments-Failure
+          - YamlLint-OTS-SharpYaml-Positions-Tokens
+          - YamlLint-OTS-SharpYaml-Comments-Scalars
+          - YamlLint-OTS-SharpYaml-Comments-Failure
           - YamlLint-Linting-Directives
           - YamlLint-Linting-DirectiveLine
           - YamlLint-Linting-DirectiveRuleLists

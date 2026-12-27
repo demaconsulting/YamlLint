@@ -7,6 +7,7 @@ package YamlLint_TokenStream {
         metadata info : SoftwareInfo {
             sourceFiles = (
                 "src/DemaConsulting.YamlLint/Rules/TokenStream.cs",
+                "src/DemaConsulting.YamlLint/Rules/LenientYaml.cs",
                 "src/DemaConsulting.YamlLint/Rules/SourceToken.cs",
                 "src/DemaConsulting.YamlLint/Rules/SourceComment.cs",
                 "src/DemaConsulting.YamlLint/Rules/SourcePosition.cs",
@@ -14,15 +15,19 @@ package YamlLint_TokenStream {
                 "src/DemaConsulting.YamlLint/Rules/TokenKind.cs",
                 "src/DemaConsulting.YamlLint/Rules/TokenScalarStyle.cs"
             );
-            testFiles = ("test/DemaConsulting.YamlLint.Tests/Rules/TokenStreamTests.cs");
+            testFiles = (
+                "test/DemaConsulting.YamlLint.Tests/Rules/TokenStreamTests.cs",
+                "test/DemaConsulting.YamlLint.Tests/Rules/LenientYamlTests.cs"
+            );
             designFiles = ("docs/design/yamllint/rules/token-stream.md");
             verificationFiles = ("docs/verification/yamllint/rules/token-stream.md");
             requirementFiles = ("docs/reqstream/yamllint/rules/token-stream.yaml");
         }
     }
 
-    // The tokens and comments are read with the YamlDotNet scanner; this is the only unit of the subsystem that uses it
-    dependency TokenStream to OtsDependencies::YamlDotNet;
+    // The tokens are read with the SharpYaml scanner, and the events of a document with its parser, both through the
+    // lenient layer of this unit; the unit is the only one of the subsystem that creates them
+    dependency TokenStream to OtsDependencies::SharpYaml;
     // The text, the line table, and the conversion of an offset into a position come from the document
     dependency TokenStream to YamlLint_SourceDocument::SourceDocument;
     // The tokens stop where the scanner of PyYAML would fail, which the strictness unit finds
