@@ -87,11 +87,11 @@ This document covers the verification design for the following software items:
 
 - **ApiMark** — API reference generation tool
 - **BuildMark** — build-notes documentation tool
-- **CanvasNet** — diagram rendering tool run as a Pandoc filter
+- **CanvasNet** — hero image rendering and comparison tool
 - **FileAssert** — document assertion tool
 - **HelpCards** — built-in help library
 - **LintMark** — Markdown lint and auto-fix tool
-- **Pandoc** — Markdown-to-HTML conversion tool
+- **PrintMark** — Markdown-to-PDF document compiler
 - **ReqStream** — requirements traceability tool
 - **ReviewMark** — file review enforcement tool
 - **SarifMark** — SARIF report conversion tool
@@ -102,7 +102,6 @@ This document covers the verification design for the following software items:
 - **TestResults** — test result model and TRX and JUnit serializers
 - **TextLint** — spell-checking tool
 - **VersionMark** — tool-version documentation tool
-- **WeasyPrint** — HTML-to-PDF conversion tool
 - **xUnit** — unit-testing framework
 - **YamlDotNet** — YAML parser and node model
 

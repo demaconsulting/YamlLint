@@ -1,40 +1,46 @@
-## CanvasNet Verification
+## CanvasNet Tool Verification
 
-This document provides the verification evidence for the `CanvasNet` OTS software item. Requirements for this OTS
-item are defined in the CanvasNet OTS Software Requirements document.
+This document provides the verification evidence for the `CanvasNet` OTS software item.
 
 ### Required Functionality
 
-CanvasNet draws the diagram blocks and pictures of every document through its Pandoc filter while Pandoc compiles
-the document.
+The CanvasNet tool renders the README hero image from its SVG source and compares images, which
+`docs/images/render-hero.ps1` uses to draw the hero image and to check that the committed image is current.
 
 ### Verification Approach
 
-CanvasNet is verified by its self-validation. The CI build-docs job runs
-`dotnet canvasnet --validate --results artifacts/canvasnet-self-validation.trx` before the first document is
-compiled, which exercises the built-in test suite and records the results for ReqStream. FileAssert then checks
-each compiled document.
+The CI build-docs job (Windows) runs `dotnet canvasnet --validate --results artifacts/canvasnet-self-validation.trx`
+before the first document is compiled, exercising the tool's built-in self-validation suite and recording the
+results for ReqStream. The job then runs `pwsh docs/images/render-hero.ps1 -Check`, which uses the render and
+compare features on the real hero image: it draws `docs/images/hero.svg` again and compares it with the committed
+`hero.png`, failing the build when they differ. A passing job is evidence that both features work against the
+repository's own drawing.
 
 ### Test Scenarios
 
-#### CanvasNetTool_PandocFilter
-
-**Scenario**: CanvasNet runs as a Pandoc filter over a document with a diagram block. **Expected**: the block is
-replaced by the drawn diagram.
-
-**Requirement coverage**: `YamlLint-OTS-CanvasNet-PandocFilter`.
-
-#### CanvasNetTool_RenderMermaid
-
-**Scenario**: CanvasNet renders a Mermaid diagram. **Expected**: a non-empty image is written.
-
-**Requirement coverage**: `YamlLint-OTS-CanvasNet-PandocFilter`.
-
 #### CanvasNetTool_RenderSvg
 
-**Scenario**: CanvasNet renders an SVG drawing. **Expected**: a non-empty image is written.
+**Scenario**: Self-validation renders a drawing to SVG.
 
-**Requirement coverage**: `YamlLint-OTS-CanvasNet-PandocFilter`.
+**Expected**: A well-formed SVG is written.
+
+**Requirement coverage**: `YamlLint-OTS-CanvasNet-Render`.
+
+#### CanvasNetTool_RenderPng
+
+**Scenario**: Self-validation renders a drawing to PNG.
+
+**Expected**: A PNG of the requested size is written.
+
+**Requirement coverage**: `YamlLint-OTS-CanvasNet-Render`.
+
+#### CanvasNetTool_Compare
+
+**Scenario**: Self-validation compares two images against thresholds.
+
+**Expected**: The comparison result honors the thresholds.
+
+**Requirement coverage**: `YamlLint-OTS-CanvasNet-Render`.
 
 ### Acceptance Criteria
 
