@@ -79,32 +79,20 @@ Where to start: `YamlLinter` (in [Linting](DemaConsulting.YamlLint.Linting.md)) 
     <ApiMarkEnforceDocsSeverity>Error</ApiMarkEnforceDocsSeverity>
 
     <!-- SBOM Configuration: SbomMark embeds a CycloneDX 1.6 and an SPDX 2.3 SBOM in the package on 'dotnet pack';
-         the package identity comes from the properties above and the supplier defaults to the authors.
-         Pack evaluates the NTIA 2021 profile, the same gate that CI applies with 'sbommark check'; CI reports the
-         BSI TR-03183-2 status separately, for information only. -->
-    <SbomMarkConformance>ntia-2021</SbomMarkConformance>
-
-    <!-- A stale license review (SBM3046, SBM3049) is a visible warning, not a failed build or dependency bump. -->
-    <WarningsNotAsErrors>$(WarningsNotAsErrors);SBM3046;SBM3049</WarningsNotAsErrors>
+         the settings that both packages share (NTIA 2021 conformance, random identity, warnings) and the shared license
+         conclusions are in ..\Directory.Build.props. -->
   </PropertyGroup>
 
   <!-- Runtime Dependencies (the YamlDotNet version must match test/OtsSoftwareTests) -->
   <ItemGroup>
-    <PackageReference Include="YamlDotNet" Version="18.1.0" />
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
   </ItemGroup>
 
   <!-- Build Tool Dependencies -->
   <ItemGroup>
-    <PackageReference Include="DemaConsulting.ApiMark.MSBuild" Version="0.5.12" PrivateAssets="All" />
-    <PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="0.1.4" PrivateAssets="all" />
+    <PackageReference Include="DemaConsulting.ApiMark.MSBuild" Version="0.8.0" PrivateAssets="All" />
+    <PackageReference Include="DemaConsulting.SbomMark.MSBuild" Version="0.2.0" PrivateAssets="all" />
     <PackageReference Include="Microsoft.SourceLink.GitHub" Version="10.0.403" PrivateAssets="All" />
-  </ItemGroup>
-
-  <!-- Reviewed license conclusions: each item names the major range that was reviewed and the license that the
-       package declared at review; SbomMark applies it only while the declaration is unchanged. -->
-  <ItemGroup Label="Reviewed license conclusions (license register 2026-12-13)">
-    <SbomMarkConclude Include="YamlDotNet" Version="[18.0.0, 19.0.0)" Declared="MIT"
-                      License="MIT" Reason="nuspec MIT expression; upstream LICENSE.txt and LICENSE-libyaml both MIT reviewed 2026-12-13" />
   </ItemGroup>
 
   <!-- Code Analysis Dependencies -->

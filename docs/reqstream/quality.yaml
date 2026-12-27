@@ -89,21 +89,14 @@ sections:
         children:
           - YamlLint-OTS-ReviewMark-Lint
 
-      - id: Quality-HtmlDocumentation
-        title: The repository shall generate its documentation as HTML.
-        tags: [quality]
-        justification: |
-          The design, verification, requirements, and user documents are written in Markdown and are read as HTML.
-        children:
-          - YamlLint-OTS-Pandoc
-
       - id: Quality-PdfDocumentation
         title: The repository shall generate its documentation as PDF.
         tags: [quality]
         justification: |
-          Compliance records are kept as PDF documents.
+          Compliance records are kept as PDF documents, and the design, verification, requirements, and user documents
+          are written in Markdown, so PrintMark compiles each documentation collection directly to a PDF document.
         children:
-          - YamlLint-OTS-WeasyPrint
+          - YamlLint-OTS-PrintMark
 
       - id: Quality-ApiReference
         title: >-
@@ -160,14 +153,14 @@ sections:
           with it.
         children:
           - YamlLint-OTS-SysML2Tools-Render
-      - id: Quality-DocumentDiagrams
-        title: The repository shall draw the diagrams written in its Markdown documents into the generated documents.
+      - id: Quality-ReadmeBanner
+        title: The repository shall keep the README banner current with its source drawing.
         tags: [quality]
         justification: |
-          The design documents explain structure and flow with diagrams written as text, and a document that lost its
-          diagrams would mislead reviewers.
+          The README shows a banner that is drawn from an SVG source, and a banner that no longer matches its source
+          would mislead readers.
         children:
-          - YamlLint-OTS-CanvasNet-PandocFilter
+          - YamlLint-OTS-CanvasNet-Render
 
       - id: Quality-SpellCheck
         title: The repository shall fail a build when a checked file contains a misspelled word.

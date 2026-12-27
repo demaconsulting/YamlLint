@@ -13,7 +13,7 @@ submission, not during normal development.
 # Workflow (MANDATORY)
 
 1. **Auto-fix pass**: Run `pwsh ./fix.ps1 -All` to silently apply all
-   automatic fixes (dotnet format, LintMark, and `yamllint --fix` from this repository's own tool).
+   automatic fixes (dotnet format, LintMark, YamlLint).
 
 2. **Fix loop** (maximum 5 iterations):
 
@@ -33,7 +33,7 @@ submission, not during normal development.
 
 - **TextLint spelling errors** (`dotnet textlint`, configured by `.textlint.yaml`):
   decide the cause first, then apply the matching fix. The `overrides` and
-  `enabled` settings used below need TextLint 0.1.0-beta.4 or later.
+  `enabled` settings used below need TextLint 0.1.0 or later.
 
   1. **Typo**: Fix it in the source. Never add a misspelled word to `words`.
   2. **Genuine project or technical term used across the repository**: Add it
@@ -55,7 +55,8 @@ submission, not during normal development.
   or code span, a heading, or a table row. Fix these by shortening the content, using reference-style links, or
   restructuring the table. **Pipe-tables that cannot be wrapped without breaking structure** are a special case -
   convert them to a bullet list if the data reads naturally that way, or rewrite as a
-  [grid table](https://pandoc.org/MANUAL.html#tables) if a tabular layout is essential. Do not get stuck trying to
+  [grid table](https://github.com/demaconsulting/PrintMark) (see `printmark help markdown tables`) if a tabular layout
+  is essential. Do not get stuck trying to
   squeeze a wide pipe-table into 120 characters.
 
 - **LintMark other rules** (`dotnet lintmark`): Formatting rules are fixed by `pwsh ./fix.ps1 -Check lintmark`. The
@@ -63,8 +64,8 @@ submission, not during normal development.
   link references, emphasis or link spacing, table too wide) need a manual fix: apply the specific fix indicated in the
   output (`file:line:col: rule-id message`).
 
-- **YamlLint errors** (this repository's own tool, built by `lint.ps1`): fix what `pwsh ./fix.ps1 -Check yamllint`
-  leaves, as indicated (`dotnet run --project src/DemaConsulting.YamlLint.Tool -f net10.0 -- help <rule>`).
+- **YamlLint errors** (`dotnet yamllint`): fix what `pwsh ./fix.ps1 -Check yamllint` leaves, as indicated
+  (`dotnet yamllint help <rule>`).
 
 - **reqstream / reviewmark / versionmark failures**: Fix the referenced
   requirements or review configuration per the standards in

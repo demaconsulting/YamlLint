@@ -31,7 +31,7 @@ OTS items:
 - **FileAssert**: integration and usage design.
 - **HelpCards**: integration and usage design.
 - **LintMark**: integration and usage design.
-- **Pandoc**: integration and usage design.
+- **PrintMark**: integration and usage design.
 - **ReqStream**: integration and usage design.
 - **ReviewMark**: integration and usage design.
 - **SarifMark**: integration and usage design.
@@ -42,7 +42,6 @@ OTS items:
 - **TestResults**: integration and usage design.
 - **TextLint**: integration and usage design.
 - **VersionMark**: integration and usage design.
-- **WeasyPrint**: integration and usage design.
 - **xUnit**: integration and usage design.
 - **YamlDotNet**: integration and usage design.
 
