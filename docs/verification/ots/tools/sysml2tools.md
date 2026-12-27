@@ -28,8 +28,8 @@ assertions on its actual pipeline output:
   successful build is direct evidence that it did.
 - **Render pipeline evidence**: The build-docs job runs `dotnet sysml2tools render` to produce one SVG file per declared
   view under `docs/design/generated/`, immediately before PrintMark compiles `docs/design/*.md` (which embed those SVG
-  files by filename) to PDF. A missing SVG does **not** fail the PrintMark build - the compiled PDF only shows an
-  "[Image: ...]" placeholder for the diagram - so a successful PrintMark build is not
+  files by filename) to PDF. A missing SVG does **not** fail the PrintMark build - the compiled PDF only shows a
+  placeholder for the diagram - so a successful PrintMark build is not
   sufficient evidence that render succeeded. Instead, `SysML2Tools_DesignDiagramsSvg` is a FileAssert test that runs
   immediately after the render step and directly asserts that each expected SVG file (one per view declared in
   `design-views.sysml`, from `SoftwareStructureView.svg` to `ToolchainView.svg`) exists in `docs/design/generated/`, has

@@ -47,8 +47,8 @@ It is used in two places in the pipeline:
   document. The rendered SVGs sit in the `generated` folder that the design project lists in its
   `resource-path`, so the design Markdown sources embed bare filenames (for example
   `![Software Structure](SoftwareStructureView.svg)`) that PrintMark resolves through that folder.
-  A missing SVG does not fail the PrintMark build - the compiled document only omits the diagram
-  (it shows an "[Image: ...]" placeholder) - so FileAssert asserts each expected SVG file exists and
+  A missing SVG does not fail the PrintMark build - the compiled document only shows a placeholder for the diagram
+  instead of the picture - so FileAssert asserts each expected SVG file exists and
   is well-formed XML immediately after the render step, providing the actual pipeline evidence that
   render succeeded (see `docs/design/ots/tools/fileassert.md`).
 
