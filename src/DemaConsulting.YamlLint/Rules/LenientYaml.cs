@@ -866,6 +866,20 @@ internal sealed class ParsedEvents
         }
 
         // The header ends at the line break; the first line with text after it gives the indentation
+        indentation = FirstTextIndentation(text, index, lastLineStart);
+        return true;
+    }
+
+    /// <summary>
+    ///     Finds the indentation of the first line with text of a block scalar.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="header">The offset in the header of the scalar.</param>
+    /// <param name="lastLineStart">The offset where the last line of the text starts.</param>
+    /// <returns>The number of spaces that start the first line with text, or -1 when no line has text, which needs no indentation for a scalar that keeps its line breaks and changes no value for the others.</returns>
+    private static int FirstTextIndentation(string text, int header, int lastLineStart)
+    {
+        var index = header;
         while (index < lastLineStart && text[index] is not ('\n' or '\r'))
         {
             index++;
@@ -887,8 +901,7 @@ internal sealed class ParsedEvents
 
             if (index < lastLineStart && text[index] is not ('\n' or '\r' or '\t'))
             {
-                indentation = spaces;
-                return true;
+                return spaces;
             }
 
             while (index < lastLineStart && text[index] is not ('\n' or '\r'))
@@ -897,9 +910,6 @@ internal sealed class ParsedEvents
             }
         }
 
-        // No line has text: the indentation is not needed for a scalar that keeps its line breaks, and no
-        // value changes for the others
-        indentation = -1;
-        return true;
+        return -1;
     }
 }

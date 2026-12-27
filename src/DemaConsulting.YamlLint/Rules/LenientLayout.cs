@@ -657,13 +657,31 @@ internal static class LenientLayout
 
             for (var i = suffix; i < q; i++)
             {
-                var c = _t[i];
-                if ((secondary && c == '!') || (!secondary && c is '[' or ']') || (c == ',' && i < q - 1))
+                if (IsReplaceableTagCharacter(i, q, secondary))
                 {
                     Replacements.Add(i);
                 }
             }
         }
+
+        /// <summary>
+        ///     Tells whether a character of the suffix of a tag is one that the reader before SharpYaml accepted.
+        /// </summary>
+        /// <param name="i">The offset of the character.</param>
+        /// <param name="q">The offset after the tag.</param>
+        /// <param name="secondary">Whether the tag has the secondary handle.</param>
+        /// <returns><see langword="true"/> for an exclamation mark after the secondary handle, a bracket in a tag without a handle, and a comma that is not the last character.</returns>
+        private bool IsReplaceableTagCharacter(int i, int q, bool secondary)
+        {
+            var c = _t[i];
+            if (c == ',')
+            {
+                return i < q - 1;
+            }
+
+            return secondary ? c == '!' : c is '[' or ']';
+        }
+
         /// <summary>
         ///     Reads an alias; when the name ends in the colon of a key, plans a space before the colon.
         /// </summary>
@@ -890,6 +908,28 @@ internal static class LenientLayout
         }
 
         /// <summary>
+        ///     Tells whether a plain scalar of a flow collection ends before a character.
+        /// </summary>
+        /// <param name="q">The offset of the character.</param>
+        /// <param name="e">The end of the line.</param>
+        /// <returns><see langword="true"/> for a flow indicator, a colon that ends a key, and white space before a comment.</returns>
+        private bool EndsFlowPlain(int q, int e)
+        {
+            var ch = _t[q];
+            if (IsFlowIndicator(ch))
+            {
+                return true;
+            }
+
+            if (ch == ':')
+            {
+                return BlankOrEnd(q + 1, e) || IsFlowIndicator(_t[q + 1]);
+            }
+
+            return ch is ' ' or '\t' && q + 1 < e && _t[q + 1] == '#';
+        }
+
+        /// <summary>
         ///     Reads a plain scalar inside a flow collection.
         /// </summary>
         /// <param name="p">The start of the scalar, or of the continuation line.</param>
@@ -901,10 +941,7 @@ internal static class LenientLayout
             var hitEnd = true;
             while (q < e)
             {
-                var ch = _t[q];
-                if (IsFlowIndicator(ch)
-                    || (ch == ':' && (BlankOrEnd(q + 1, e) || IsFlowIndicator(_t[q + 1])))
-                    || (ch is ' ' or '\t' && q + 1 < e && _t[q + 1] == '#'))
+                if (EndsFlowPlain(q, e))
                 {
                     hitEnd = false;
                     break;
