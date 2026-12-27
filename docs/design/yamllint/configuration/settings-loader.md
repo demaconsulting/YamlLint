@@ -23,9 +23,11 @@ It is the only unit of the subsystem that uses SharpYaml.
   static class): the node tree of one configuration document with the 1-based start and end position of each node, and
   the reader that builds it from the events of `ParsedEvents`. SharpYaml has no node model that reports positions and
   rejects duplicate keys, so the reader does it: a mapping key that appears twice is an error at the second key
-  (`Duplicate key`), an alias to an anchor that is not defined is an error at the alias, an alias shares the node of its
+  (`Duplicate key`), an alias to an anchor that is not defined is an error at the start of the text (as before), an
+  alias shares the node of its
   anchor and is never expanded, a document that nests deeper than 100 levels is an error, and a text with more than one
-  document or no content is reported as before. The marks are mapped back from the relaxed copy of the text, so that
+  document or no content is reported as before (the empty node of an empty document is placed where the next token ends,
+  as the reader before SharpYaml placed it). The marks are mapped back from the relaxed copy of the text, so that
   every position is a position of the file.
 - `SettingsLoader` is a static partial class in three files: the entry points, the document mapping, and `extends`;
   the rules (`SettingsLoader.Rules.cs`); the ignored paths, file patterns, and locale (`SettingsLoader.Ignore.cs`).

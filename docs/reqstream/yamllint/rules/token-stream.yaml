@@ -339,6 +339,63 @@ sections:
                   - ParsedEvents_Read_NestingBeyondTheLimit_FailsWithAYamlException
                   - RelaxedText_IsCurableError_TellsTheCurableReasonsFromTheOthers
 
+              - id: YamlLint-TokenStream-LenientBound
+                title: >-
+                  The TokenStream shall read a document with the work of a single pass over its text, so that no text,
+                  however many places a relaxation has to cure, makes the work grow faster than its length, and shall
+                  map every offset of the relaxed text back with a logarithmic search.
+                justification: |
+                  A crafted file of a megabyte must not keep a build or an editor busy for minutes, and a relaxation
+                  that re-reads the whole text for every place it cures does exactly that.
+                tests:
+                  - LenientLayout_Plan_OneFlowCollectionOfAMegabyteOfLines_IsLinearAndWithinTheBudget
+                  - ParsedEvents_Read_ManySeparatePlacesInAMegabyte_FinishesInAFewSeconds
+                  - ParsedEvents_Read_TenThousandOffendingFlowLines_FinishesInMilliseconds
+                  - LenientLayout_Plan_FlowCollectionStartingFarRight_IsCappedPerLine
+
+              - id: YamlLint-TokenStream-LenientPlan
+                title: >-
+                  The TokenStream shall plan the spaces of a relaxed copy line by line, for the flow collection lines,
+                  quoted continuations, glued comments, and alias keys that the reader before SharpYaml accepted, and
+                  nothing for the layouts that it rejected, and shall map the marks of text with CRLF line breaks,
+                  a byte order mark, and astral characters back to the text that was given.
+                justification: |
+                  Spaces at a place that the former reader rejected would accept a file that yamllint reports, and a
+                  mark that is off by the inserted spaces points the user at the wrong place.
+                tests:
+                  - LenientLayout_Plan_FlowCollectionLines_AreIndentedToTheColumnOfTheCollection
+                  - LenientLayout_Plan_QuotedContinuations_SingleToTheQuoteAndDoubleOnePerTab
+                  - LenientLayout_Plan_MidLinePlaces_AreCommentsAfterBraceAndSingleQuoteAndAliasKeyColons
+                  - LenientLayout_Plan_LookAlikes_PlansNothing
+                  - LenientLayout_Plan_FlowAfterBlockScalar_IsFound
+                  - LenientLayout_Plan_TagCharacters_AreReplacedWhereTheFormerReaderAcceptedThem
+                  - ParsedEvents_Read_ManySitesOfEveryKind_AreAllRelaxedAndMapBack
+                  - ParsedEvents_Read_CrlfText_MapsMarksToTheLinesOfTheText
+                  - ParsedEvents_Read_AstralCharactersAndByteOrderMark_KeepMarksOnTheirCharacters
+
+              - id: YamlLint-TokenStream-FormerReader
+                title: >-
+                  The TokenStream shall give the readers of the library the behavior of the reader before SharpYaml
+                  for the next line, line separator, and paragraph separator characters as line breaks, a block scalar
+                  that ends the text in spaces, a tag that touches a comma or a closing bracket in a flow collection,
+                  and a plain scalar of a flow collection that continues left of its block, and shall refuse the
+                  end-of-file fix where that reader refused it.
+                justification: |
+                  Users depend on the findings and fixes of a linter not changing when its parser is replaced.
+                tests:
+                  - YamlLinter_LintText_LineSeparatorCharacterInsideAScalar_IsASyntaxProblem
+                  - YamlLinter_LintText_LineSeparatorCharacterAsLineBreak_IsAccepted
+                  - YamlLinter_LintText_BlockScalarEndingInWhiteSpace_EndOfFileFixIsNotOffered
+                  - YamlLinter_LintText_BlockScalarWithoutDeepSpacesAtTheEnd_EndOfFileFixIsOffered
+                  - YamlLinter_LintText_PlainValueWithoutLineBreakAtTheEnd_EndOfFileFixIsOffered
+                  - YamlLinter_LintText_LayoutsThatWereSyntaxProblems_StayThat
+                  - YamlLinter_LintText_TagFollowedByPunctuationInFlow_IsASyntaxProblemAsBefore
+                  - YamlLinter_LintText_TagPunctuationInBlockContext_IsAcceptedAsBefore
+                  - TokenStream_Read_TagPunctuationInBlockContext_KeepsTheTextOfTheTag
+                  - YamlFixer_FixText_FixThatMakesATagTouchPunctuation_IsRefused
+                  - YamlLinter_LintText_PlainContinuationInFlowNotIndented_IsASyntaxProblem
+                  - YamlLinter_LintText_LayoutsOfRealFiles_AreAccepted
+
               - id: YamlLint-TokenStream-Concurrent
                 title: >-
                   The TokenStream shall give the same tokens when the same document is read from several threads at

@@ -48,22 +48,34 @@ in `test/OtsSoftwareTests` and linked to a requirement unless stated otherwise):
 - The library is stricter than the reader that yamllint uses in three places: a flow collection whose closing
   indicator or content starts at or left of the indentation of its block, a single-quoted scalar whose continuation
   line is not indented, and a comment glued to `}` or a closing quote. The `RelaxedText` class of the `Rules`
-  subsystem inserts spaces at exactly those places in a copy of the text and maps every offset and mark back to the
-  original, so that documents that yamllint accepts are still accepted and every position is the position in the
-  user's file. It is applied only after the library failed with a reason that the relaxation cures, and only as far
-  as the old reader accepted: plain scalars of a flow collection, double-quoted continuation lines, and a comment
+  subsystem inserts spaces at exactly those places in a copy of the text, which `LenientLayout` finds in one pass
+  over the text (the work is linear in its length, with no loop of parses), and maps every offset and mark back to the
+  original, so that documents that the former reader accepted are still accepted and every position is the position in
+  the user's file. It is applied only after the library failed with a reason that the relaxation cures, and only as far
+  as the former reader accepted: plain scalars of a flow collection, double-quoted continuation lines, and a comment
   glued to a closing bracket or a double quote stay errors.
 - The library accepts the layouts that PyYAML rejects (a tab after a colon, a bare document after `...`, an empty
   implicit key, reserved characters in a flow context); the `PyYamlStrictness` unit reports these as syntax
   errors, as yamllint does, on top of what the library reports.
 - The parser does not reject duplicate keys, undefined aliases, or a tag that is not a URI; the configuration reader
-  of the `Configuration` subsystem rejects the first two, with the position of the second key or of the alias, and
+  of the `Configuration` subsystem rejects the first two, with the position and the words of the former reader, and
   `ParsedEvents` rejects a global tag that is not a well-formed URI with the text that users know.
-- The library follows YAML 1.2 where PyYAML follows YAML 1.1, in ways that are accepted differences: a control
-  character is a syntax error, the next line, line separator, and paragraph separator characters are text and not
-  line breaks, `!! x` is an error, and a block scalar at the end of the text that ends in spaces without a line
-  break reads a final line break, so that the `new-line-at-end-of-file` fix applies to it where a reader that follows
-  YAML 1.1 refused it.
+- The library follows YAML 1.2 where the former reader followed YAML 1.1, and the unit compensates for it so that the
+  behavior is the former one: the next line, line separator, and paragraph separator characters are line breaks again
+  (`LineBreaks`), a block scalar at the end of the text that ends in spaces without a line break has the value that the
+  former reader gave (`ParsedEvents`), a tag that has no node and that a comma and white space, a closing bracket, or a
+  closing brace follows is a syntax problem as before, a plain scalar of a flow collection that continues on a line that
+  is not indented more than its block is one too, and the empty node of an empty document is where the former reader
+  put it.
+- The differences from the former reader that are kept, because they follow YAML 1.2 and PyYAML and the former reader
+  accepted text that yamllint rejects: a control character (the null character ended the text for the former reader, and
+  the vertical tab and form feed were white space) is a syntax error; a continuation line of a plain scalar that starts
+  with an alias and holds a colon (`key: 1` followed by `  *a: 2`) is a syntax error; and a plain scalar that starts
+  with a colon in a document after a document with a flow collection is read as a scalar, where the former reader read a
+  value indicator. The tags of a flow collection that hold an exclamation mark, a bracket, or a comma (`[!a[ x]`) are
+  syntax errors, where the former reader accepted them; the same characters in a tag of a block collection are accepted
+  as before (`LenientLayout` replaces them by a letter in the copy that is read, which moves nothing, and the token of
+  the tag has the text of the file).
 - The default nesting limit of the parser is 64 levels; YamlLint passes 1,000, a document that nests deeper is a
   positioned syntax problem, and a configuration file that nests deeper than 100 levels is a configuration error,
   as before.

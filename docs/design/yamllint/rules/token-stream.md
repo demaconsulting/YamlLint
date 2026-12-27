@@ -86,20 +86,46 @@ Algorithm:
    `...`, a colon without a key) does not stop the stream, because the rules of yamllint read the scanner tokens only;
    the syntax check asks `PyYamlStrictness.FindParserFailure` for it.
 
-**LenientYaml (RelaxedText and ParsedEvents)**: SharpYaml rejects a few layouts that the reader of PyYAML, and so the
-reader that this library used before, accepts: a flow collection whose closing indicator or content (a quoted scalar,
-an alias, an anchor, a tag, a comma, an explicit-key indicator, or a nested collection) starts at or left of the
-indentation of its block, a single-quoted scalar whose continuation line is not indented, a tab that indents a
-double-quoted continuation line, and a comment glued to `}` or to a single-quoted scalar. `RelaxedText` makes a copy of
-the text in which spaces are inserted at exactly those places, with an escalating number of attempts bounded at 10,000
-(each attempt cures one place; beyond the bound the failure of the reader is reported as it is), and maps
-every offset and mark of the copy back to the original text (including the column of a mid-line insertion), so that
-every position is a position in the user's file. `ParsedEvents.Read(text)` reads the events with a nesting limit of
-1,000 levels, retries on the relaxed copy only when the failure has a reason that the relaxation cures, validates that a
-global tag is a well-formed URI, and exposes the events, the failure, and the relaxed text. The relaxation covers
-only what the former reader accepted: a plain scalar of a flow collection at or left of the block indentation, a
-double-quoted continuation that is not indented, and a comment glued to a double-quoted scalar or a closing bracket
-stay errors.
+**LenientYaml (LineBreaks, RelaxedText, LenientLayout, and ParsedEvents)**: SharpYaml differs from the reader that this
+library used before (YamlDotNet, which is libyaml) in the places that follow, and the unit gives the other units the
+behavior of the former reader, so that every text that was accepted, rejected, fixed, or reported before is the same.
+
+- *Line breaks.* The next line, line separator, and paragraph separator characters are line breaks for the former reader
+  and text for SharpYaml. `LineBreaks.Normalize` gives the reader a text of the same length in which each of them is a
+  line feed, so every offset is the same and the lines are counted as before.
+- *Layouts that the former reader accepted.* SharpYaml rejects a flow collection whose closing indicator or content (a
+  quoted scalar, an alias, an anchor, a tag, a comma, an explicit-key indicator, or a nested collection) starts at or
+  left of the indentation of its block, a single-quoted scalar whose continuation line is not indented, a tab that
+  indents a double-quoted continuation line, a comment glued to `}` or to a single-quoted scalar, and an alias key that
+  is followed directly by its colon. When the text is rejected for one of these reasons, `LenientLayout.Plan` reads it
+  once, line by line, and plans the spaces that cure the places; `RelaxedText` makes the copy with those spaces and maps
+  every offset and mark of the copy back to the original text (including the column of a mid-line insertion), so that
+  every position is a position in the user's file. The layouts that the former reader rejected too (a plain scalar of a
+  flow collection at or left of the block indentation, a double-quoted continuation that is not indented, a comment
+  glued to anything else) are not planned and stay errors. A copy that fails before the original failed is not used. The
+  same pass notes the tags of block context that hold characters that SharpYaml rejects and the former reader accepted
+  (an exclamation mark after the secondary handle, a bracket in a tag without a handle, a comma that is not the last
+  character, and the tag of two exclamation marks); the copy has a letter in their place, which keeps every offset, and
+  the token of the tag takes the text of the file.
+- *Work.* The plan is made by a lexer that follows the text once and keeps a few numbers (the flow depth, the column
+  of the outermost flow collection, the owner of a block scalar, whether a quoted or plain scalar continues), so
+  `Plan` is O(n) in the length of the text, the copy is built in O(n + k) for k planned runs, and `ToOriginal` maps an
+  offset or a mark in O(log k). There is no loop of parses: a text is read at most twice (the text, and the copy), and
+  scanned at most twice by the token view. The spaces are bounded as well: at most 128 for a line, and at most 32 for
+  each character of the text (with a floor of 1,024 and a ceiling of 64 MiB); a place beyond a bound is not planned and
+  the reader reports its failure. The tests read texts of a megabyte whose every line is a place, in a few seconds.
+- *Events.* `ParsedEvents.Read(text)` reads the events with a nesting limit of 1,000 levels, reads the copy only when
+  the failure has a reason that the relaxation cures, validates that a global tag is a well-formed URI, and applies the
+  rules that follow, which are about what the former reader rejected or read differently: a plain scalar of a flow
+  collection that continues on a line that is not indented more than the block collection (SharpYaml checks only the
+  line that starts a token) is a failure; a tag that has no node and that a comma and white space, a closing brace, or a
+  closing bracket follows directly is a failure (the token view applies the same rules, and stops there); and a block
+  scalar that ends the text in a line of only spaces without a line break has the value that the former reader gave
+  (SharpYaml adds a line break), which is why the `new-line-at-end-of-file` fix is refused for it as before.
+- *Configuration.* The empty node of an empty document is placed where the next token ends, as the former reader placed
+  it, and an alias error of a configuration is reported at the start of the text with the former words.
+
+The differences that are kept on purpose are listed in the design of the OTS item.
 
 **SourceToken.IsExplicitKey / IsBlockScalar**: Derived from the kind, the extent, and the scalar style.
 

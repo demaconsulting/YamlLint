@@ -456,16 +456,31 @@ sections:
 
               - id: YamlLint-SettingsLoader-AliasesAndDepth
                 title: >-
-                  The SettingsLoader shall report an alias to an anchor that is not defined as an error at the alias,
-                  read an alias as the node of its anchor, and report a configuration that nests deeper than 100 levels
-                  as an error.
+                  The SettingsLoader shall report an alias to an anchor that is not defined as an error at the start of
+                  the text, as the reader before SharpYaml did, read an alias as the node of its anchor, and report a
+                  configuration that nests deeper than 100 levels as an error.
                 justification: |
                   The SharpYaml parser checks neither, and a configuration that refers to nothing, or that is nested
-                  to exhaust the stack, must be refused with a position the user can follow.
+                  to exhaust the stack, must be refused, with the diagnostic that users had before.
                 tests:
                   - SettingsLoader_Parse_Aliases_UndefinedIsErrorAndDefinedIsShared
                   - SettingsLoader_Parse_RecursiveAlias_IsReportedWithoutOverflow
                   - SettingsLoader_Parse_NestingBeyondOneHundredLevels_IsError
+                  - SettingsLoader_Parse_AliasErrors_AreReportedAtTheStartOfTheText
+
+              - id: YamlLint-SettingsLoader-FormerReader
+                title: >-
+                  The SettingsLoader shall report the position of an error in a second document, the position of a
+                  configuration that nests too deep, the wording of an unindented double-quoted continuation, and the
+                  lines of a text with line separator characters as the reader before SharpYaml did.
+                justification: |
+                  Users and tools match the diagnostics of a configuration by line and column, and a change of the
+                  parser must not move them.
+                tests:
+                  - SettingsLoader_Parse_SecondDocument_IsReportedWhereTheReaderBeforePutIt
+                  - SettingsLoader_Parse_DoubleQuotedContinuationNotIndented_UsesTheOldWords
+                  - SettingsLoader_Parse_LineSeparatorCharacter_CountsAsALine
+                  - SettingsLoader_Parse_NestingBeyondTheLimit_IsReportedWhereTheReaderBeforePutIt
 
               - id: YamlLint-SettingsLoader-MultipleDocuments
                 title: >-

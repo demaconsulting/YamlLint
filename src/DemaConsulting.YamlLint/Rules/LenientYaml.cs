@@ -20,9 +20,48 @@
 
 using SharpYaml;
 using SharpYaml.Events;
-using SharpYaml.Tokens;
 
 namespace DemaConsulting.YamlLint.Rules;
+
+/// <summary>
+///     Makes the text that the YAML reader reads agree with the line breaks of the reader that this library used
+///     before SharpYaml.
+/// </summary>
+/// <remarks>
+///     The next line (U+0085), line separator (U+2028), and paragraph separator (U+2029) characters are line breaks
+///     for the readers of YAML 1.1 (libyaml, PyYAML, and YamlDotNet), and ordinary text for SharpYaml, which follows
+///     YAML 1.2. A text that holds one is given to the reader with each of them replaced by a line feed, which is one
+///     character like the original, so that every offset stays the same, while the lines and the layout that the reader
+///     sees are the ones of the readers of YAML 1.1.
+/// </remarks>
+internal static class LineBreaks
+{
+    /// <summary>
+    ///     Replaces the line breaks of YAML 1.1 that YAML 1.2 does not know by line feeds.
+    /// </summary>
+    /// <param name="text">The text. Must not be <see langword="null"/>.</param>
+    /// <returns>The text itself when it holds none of them; otherwise a text of the same length.</returns>
+    /// <exception cref="ArgumentNullException">Thrown when <paramref name="text"/> is <see langword="null"/>.</exception>
+    public static string Normalize(string text)
+    {
+        ArgumentNullException.ThrowIfNull(text);
+        if (text.AsSpan().IndexOfAny('\u0085', '\u2028', '\u2029') < 0)
+        {
+            return text;
+        }
+
+        return string.Create(
+            text.Length,
+            text,
+            static (span, source) =>
+            {
+                for (var i = 0; i < span.Length; i++)
+                {
+                    span[i] = source[i] is '\u0085' or '\u2028' or '\u2029' ? '\n' : source[i];
+                }
+            });
+    }
+}
 
 /// <summary>
 ///     A copy of a text in which the continuation lines of flow collections and quoted scalars are indented far
@@ -48,11 +87,11 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         errors.
 ///     </para>
 ///     <para>
-///         The copy is made only when the reader rejects the text for one of these reasons, and only the places that the
-///         reader names are touched. Every offset and mark of the reader maps back to the
-///         text through <see cref="ToOriginal(int)"/> and <see cref="ToOriginal(Mark)"/>, so no consumer sees the
-///         copy. The number of attempts is bounded, so a text with an enormous number of such places is still reported
-///         with the error of the reader after that. Instances are immutable and safe for concurrent use.
+///         The copy is made only when the reader rejects the text for one of these reasons, and the places are found
+///         in one pass over the text by <see cref="LenientLayout"/>, so the work is proportional to the length of
+///         the text: there is no loop of attempts. Every offset and mark of the reader maps back to the text through
+///         <see cref="ToOriginal(int)"/> and <see cref="ToOriginal(Mark)"/>, each in a time that is logarithmic in
+///         the number of added runs, so no consumer sees the copy. Instances are immutable and safe for concurrent use.
 ///     </para>
 /// </remarks>
 internal sealed class RelaxedText
@@ -74,15 +113,19 @@ internal sealed class RelaxedText
     internal const string GluedCommentReason = "A comment must be separated from the preceding token by whitespace.";
 
     /// <summary>
-    ///     The most attempts that are made to make the reader accept a text; each attempt cures one place, so the bound
-    ///     is the number of places that a text may have, and beyond it the failure of the reader is reported as it is.
+    ///     Whether characters of tags were replaced, which moves nothing.
     /// </summary>
-    private const int MaxAttempts = 10_000;
+    private readonly bool _substituted;
 
     /// <summary>
-    ///     The most spaces that are added to one line.
+    ///     The reason of the reader when a tag holds a character that it does not accept.
     /// </summary>
-    private const int MaxSpacesPerLine = 512;
+    internal const string TagWhitespaceReason = "While scanning a tag, did not find expected whitespace or line break.";
+
+    /// <summary>
+    ///     The reason of the reader when a tag starts with an exclamation mark or a comma after its handle.
+    /// </summary>
+    internal const string TagUriReason = "While parsing a tag, did not find expected tag URI.";
 
     /// <summary>
     ///     The text that the reader reads.
@@ -128,8 +171,10 @@ internal sealed class RelaxedText
     /// <param name="originals">The offset in the text where each run was added.</param>
     /// <param name="lines">The line of each run.</param>
     /// <param name="columns">The column of each run.</param>
-    private RelaxedText(string text, int[] starts, int[] lengths, int[] originals, int[] lines, int[] columns)
+    /// <param name="substituted">Whether characters of tags were replaced.</param>
+    private RelaxedText(string text, int[] starts, int[] lengths, int[] originals, int[] lines, int[] columns, bool substituted)
     {
+        _substituted = substituted;
         _text = text;
         _starts = starts;
         _lengths = lengths;
@@ -151,27 +196,18 @@ internal sealed class RelaxedText
     /// <summary>
     ///     Gets a value that tells whether spaces were added.
     /// </summary>
-    public bool IsRelaxed => _starts.Length > 0;
+    public bool IsRelaxed => _starts.Length > 0 || _substituted;
 
     /// <summary>
     ///     Tells whether the reason of an error of the reader is one that a copy with more indentation, or with a space
     ///     before a comment, can cure.
     /// </summary>
     /// <param name="exception">The error of the reader.</param>
-    /// <returns><see langword="true"/> for the indentation reasons and the reason of a comment without white space before it.</returns>
+    /// <returns><see langword="true"/> for the indentation reasons, the reason of a comment without white space before it, and the reason of an alias key that the reader does not end before its colon.</returns>
     public static bool IsCurableError(YamlException exception) =>
-        exception.Reason is FlowIndentReason or QuotedIndentReason or GluedCommentReason
-        || IsMissingKeyValueReason(exception.Reason);
-
-    /// <summary>
-    ///     Tells whether the reason of an error of the reader is the one for a possible key that is not followed by a colon,
-    ///     which an alias that ends in its colon causes.
-    /// </summary>
-    /// <param name="reason">The reason of the error.</param>
-    /// <returns><see langword="true"/> for the reason of a simple key without its colon.</returns>
-    private static bool IsMissingKeyValueReason(string reason) =>
-        reason.StartsWith("While scanning a simple key", StringComparison.Ordinal)
-        && reason.Contains("could not find expected ':'", StringComparison.Ordinal);
+        exception.Reason is FlowIndentReason or QuotedIndentReason or GluedCommentReason or TagWhitespaceReason or TagUriReason
+        || (exception.Reason.StartsWith("While scanning a simple key", StringComparison.Ordinal)
+            && exception.Reason.Contains("could not find expected ':'", StringComparison.Ordinal));
 
     /// <summary>
     ///     Gets the copy of a text to which nothing was added.
@@ -181,43 +217,31 @@ internal sealed class RelaxedText
     public static RelaxedText None(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-        return new RelaxedText(text, [], [], [], [], []);
+        return new RelaxedText(text, [], [], [], [], [], false);
     }
 
     /// <summary>
-    ///     Makes the copy of a text that the reader accepts, as far as the indentation of the lines allows it.
+    ///     Makes the copy of a text that the reader accepts, as far as the layouts that are known allow it.
     /// </summary>
-    /// <param name="text">The text that the reader rejected for an indentation reason. Must not be <see langword="null"/>.</param>
-    /// <returns>The copy; it is not relaxed when nothing can be added where the reader names a place.</returns>
+    /// <param name="text">The text that the reader rejected for one of the curable reasons. Must not be <see langword="null"/>.</param>
+    /// <returns>The copy; it is not relaxed when no place was found.</returns>
     public static RelaxedText Create(string text)
     {
         ArgumentNullException.ThrowIfNull(text);
-
-        // The spaces to add, by the offset in the text where they go
-        var added = new SortedDictionary<int, int>();
-        var relaxed = Build(text, added);
-        var previousError = -1;
-        var repeats = 0;
-        for (var attempt = 0; attempt < MaxAttempts; attempt++)
+        var added = LenientLayout.Plan(text, out var replaced);
+        if (replaced.Count > 0)
         {
-            var failure = Probe(relaxed.Text, out var outerFlow);
-            if (failure is null || !IsCurableError(failure))
+            // A character of a tag is replaced by a letter of the same length, so that no offset or mark moves
+            var characters = text.ToCharArray();
+            foreach (var offset in replaced)
             {
-                return relaxed;
+                characters[offset] = 'x';
             }
 
-            var errorIndex = relaxed.ToOriginal(failure.Start.Index);
-            repeats = errorIndex == previousError ? repeats + 1 : 0;
-            previousError = errorIndex;
-            if (!AddSpaces(relaxed, failure, outerFlow, repeats, added))
-            {
-                return relaxed;
-            }
-
-            relaxed = Build(text, added);
+            text = new string(characters);
         }
 
-        return relaxed;
+        return Build(text, added, replaced.Count > 0);
     }
 
     /// <summary>
@@ -250,21 +274,17 @@ internal sealed class RelaxedText
 
         // Only the column of a mark on the line of added spaces, behind them, changes
         var column = mark.Column;
-        for (var i = 0; i < _starts.Length; i++)
+        var run = RunAt(mark.Index);
+        if (run >= 0 && _lines[run] == mark.Line)
         {
-            if (_lines[i] != mark.Line)
+            if (mark.Index < _starts[run] + _lengths[run])
             {
-                continue;
+                column = _columns[run];
             }
-
-            if (mark.Index >= _starts[i] + _lengths[i])
+            else
             {
-                column -= _lengths[i];
-            }
-            else if (mark.Index >= _starts[i])
-            {
-                column = _columns[i];
-                break;
+                var first = FirstRunOfLine(mark.Line);
+                column = mark.Column - (_before[run] - _before[first]) - _lengths[run];
             }
         }
 
@@ -272,46 +292,26 @@ internal sealed class RelaxedText
     }
 
     /// <summary>
-    ///     Finds the last run that starts at or before an offset in the copy.
-    /// </summary>
-    /// <param name="index">The offset.</param>
-    /// <returns>The index of the run, or -1 when no run starts at or before the offset.</returns>
-    private int RunAt(int index)
-    {
-        var low = 0;
-        var high = _starts.Length - 1;
-        var found = -1;
-        while (low <= high)
-        {
-            var middle = (low + high) / 2;
-            if (_starts[middle] <= index)
-            {
-                found = middle;
-                low = middle + 1;
-            }
-            else
-            {
-                high = middle - 1;
-            }
-        }
-
-        return found;
-    }
-
-    /// <summary>
     ///     Builds the copy of a text with spaces added.
     /// </summary>
     /// <param name="text">The text.</param>
-    /// <param name="added">The number of spaces to add, by the offset in the text where they go.</param>
+    /// <param name="added">The number of spaces to add, by the offset in the text where they go, in ascending order.</param>
+    /// <param name="substituted">Whether characters of tags were replaced in the text.</param>
     /// <returns>The copy.</returns>
-    private static RelaxedText Build(string text, SortedDictionary<int, int> added)
+    private static RelaxedText Build(string text, List<(int Offset, int Count)> added, bool substituted)
     {
         if (added.Count == 0)
         {
-            return new RelaxedText(text, [], [], [], [], []);
+            return new RelaxedText(text, [], [], [], [], [], substituted);
         }
 
-        var builder = new System.Text.StringBuilder(text.Length + added.Values.Sum());
+        long total = text.Length;
+        foreach (var (_, count) in added)
+        {
+            total += count;
+        }
+
+        var builder = new System.Text.StringBuilder((int)Math.Min(total, int.MaxValue));
         var starts = new int[added.Count];
         var lengths = new int[added.Count];
         var originals = new int[added.Count];
@@ -345,317 +345,59 @@ internal sealed class RelaxedText
         }
 
         builder.Append(text, position, text.Length - position);
-        return new RelaxedText(builder.ToString(), starts, lengths, originals, lines, columns);
+        return new RelaxedText(builder.ToString(), starts, lengths, originals, lines, columns, substituted);
     }
 
     /// <summary>
-    ///     Scans a text until the reader fails, and notes where the outermost flow collection at the failure started.
+    ///     Finds the last run that starts at or before an offset in the copy.
     /// </summary>
-    /// <param name="text">The text.</param>
-    /// <param name="outerFlow">Receives the line and the column of the start of the outermost open flow collection, or -1.</param>
-    /// <returns>The failure of the reader, or <see langword="null"/> when it reads the whole text.</returns>
-    private static YamlException? Probe(string text, out (int Line, int Column) outerFlow)
-    {
-        outerFlow = (-1, -1);
-        var depth = 0;
-        try
-        {
-            using var reader = new StringReader(text);
-            var scanner = new Scanner<LookAheadBuffer>(new LookAheadBuffer(reader, Scanner<LookAheadBuffer>.MaxBufferLength));
-            while (scanner.MoveNext())
-            {
-                switch (scanner.Current)
-                {
-                    case FlowSequenceStart or FlowMappingStart:
-                        if (depth++ == 0)
-                        {
-                            outerFlow = (scanner.Current.Start.Line, scanner.Current.Start.Column);
-                        }
-
-                        break;
-                    case FlowSequenceEnd or FlowMappingEnd:
-                        if (--depth <= 0)
-                        {
-                            depth = 0;
-                            outerFlow = (-1, -1);
-                        }
-
-                        break;
-                }
-            }
-        }
-        catch (YamlException exception)
-        {
-            return exception;
-        }
-        catch (Exception exception) when (TokenFailure.IsParserFailure(exception))
-        {
-            return null;
-        }
-
-        return null;
-    }
-
-    /// <summary>
-    ///     Adds the spaces that cure an indentation error of the reader.
-    /// </summary>
-    /// <param name="relaxed">The copy that the reader rejected.</param>
-    /// <param name="failure">The error.</param>
-    /// <param name="outerFlow">The line and the column of the start of the outermost open flow collection at the error, or -1.</param>
-    /// <param name="repeats">How many times the error has come at the same place in a row.</param>
-    /// <param name="added">The spaces to add, by the offset of the start of the line in the text; updated.</param>
-    /// <returns><see langword="true"/> when spaces were added; <see langword="false"/> when the error cannot be cured this way.</returns>
-    private static bool AddSpaces(
-        RelaxedText relaxed,
-        YamlException failure,
-        (int Line, int Column) outerFlow,
-        int repeats,
-        SortedDictionary<int, int> added)
-    {
-        var text = relaxed.Text;
-        var errorIndex = Math.Clamp(failure.Start.Index, 0, text.Length);
-        var extra = Math.Min(1 << Math.Min(repeats, 9), MaxSpacesPerLine);
-        if (IsMissingKeyValueReason(failure.Reason))
-        {
-            // An alias that is a key and is followed directly by its colon: the readers that were used before end the
-            // name of the alias before the colon, and so does PyYAML; a space does the same here
-            var colon = FindAliasColon(text, errorIndex);
-            return repeats == 0 && colon >= 0 && Add(relaxed, colon, 1, added);
-        }
-        if (failure.Reason == GluedCommentReason)
-        {
-            // Only after the closing brace of a flow mapping or a single-quoted scalar: the readers that were used
-            // before take such a comment, and reject it after any other token
-            return repeats == 0 && errorIndex > 0 && errorIndex < text.Length && text[errorIndex] == '#'
-                && text[errorIndex - 1] is '}' or '\'' && Add(relaxed, errorIndex, 1, added);
-        }
-
-        if (failure.Reason == QuotedIndentReason)
-        {
-            return AddToContinuationLines(relaxed, errorIndex, failure.Start.Column, repeats, added);
-        }
-
-        // A flow collection: the token that the reader names has to be the first on its line, in a collection that
-        // started on an earlier line. The readers of the ecosystem accept the closing indicator, a comma, a quoted
-        // scalar, an alias, an anchor, a tag, and a question mark at any indentation, and the start of a nested
-        // collection at the indentation of its block; they reject a plain scalar (and anything else) that is not
-        // indented more than the block
-        var lineStart = LineStart(text, errorIndex);
-        if (errorIndex >= text.Length || outerFlow.Column < 0 || outerFlow.Line >= failure.Start.Line
-            || !IsBlankBetween(text, lineStart, errorIndex))
-        {
-            return false;
-        }
-
-        var indent = errorIndex - lineStart;
-        switch (text[errorIndex])
-        {
-            case ']' or '}' or '"' or '\'' or ',' or '*' or '&' or '!' or '?':
-                var wanted = Math.Max(outerFlow.Column - indent, 0) + (repeats > 0 ? extra : 0);
-                return Add(relaxed, lineStart, Math.Max(wanted, 1), added);
-            case '[' or '{':
-                // One space makes the reader accept the collection exactly when it starts at the indentation of the block
-                return repeats == 0 && Add(relaxed, lineStart, 1, added);
-            default:
-                return false;
-        }
-    }
-
-    /// <summary>
-    ///     Adds spaces to the continuation lines of a quoted scalar that the reader rejects.
-    /// </summary>
-    /// <remarks>
-    ///     A single-quoted scalar is accepted by the readers of the ecosystem on any continuation line, so each line
-    ///     that is not indented as far as the scalar starts gets the missing spaces. A double-quoted scalar is accepted
-    ///     only when the continuation line is indented more than its block, counting each tab of the white space at
-    ///     the start of the line as one column, which the reader does not: a line gets one space for each tab, so that
-    ///     the reader accepts the line exactly when the other readers do.
-    /// </remarks>
-    /// <param name="relaxed">The copy that the reader rejected.</param>
-    /// <param name="start">The offset of the opening quote in the copy.</param>
-    /// <param name="column">The column of the opening quote in the copy.</param>
-    /// <param name="repeats">How many times the error has come at the same place in a row; more spaces are added each time.</param>
-    /// <param name="added">The spaces to add, by the offset of the start of the line in the text; updated.</param>
-    /// <returns><see langword="true"/> when spaces were added.</returns>
-    private static bool AddToContinuationLines(
-        RelaxedText relaxed,
-        int start,
-        int column,
-        int repeats,
-        SortedDictionary<int, int> added)
-    {
-        var text = relaxed.Text;
-        if (start >= text.Length || text[start] is not ('\'' or '"'))
-        {
-            return false;
-        }
-
-        var quote = text[start];
-        var changed = false;
-        var index = start + 1;
-        var target = column + (repeats > 0 ? Math.Min(1 << Math.Min(repeats, 9), MaxSpacesPerLine) : 0);
-        while (index < text.Length)
-        {
-            var current = text[index];
-            if (quote == '"' && current == '\\')
-            {
-                index += 2;
-                continue;
-            }
-
-            if (current == quote)
-            {
-                if (quote == '\'' && index + 1 < text.Length && text[index + 1] == '\'')
-                {
-                    index += 2;
-                    continue;
-                }
-
-                break;
-            }
-
-            if (current is '\n' or '\r')
-            {
-                if (current == '\r' && index + 1 < text.Length && text[index + 1] == '\n')
-                {
-                    index++;
-                }
-
-                index++;
-                var lineStart = index;
-                var spaces = 0;
-                while (index < text.Length && text[index] == ' ')
-                {
-                    index++;
-                    spaces++;
-                }
-
-                var blanks = spaces;
-                while (index < text.Length && text[index] is ' ' or '\t')
-                {
-                    index++;
-                    blanks++;
-                }
-
-                // A blank line is an empty line of the scalar; the line that ends the scalar is checked as well
-                if (index >= text.Length || text[index] is '\n' or '\r')
-                {
-                    continue;
-                }
-
-                // The spaces that this line got already are not part of its text
-                added.TryGetValue(relaxed.ToOriginal(lineStart), out var known);
-                var wanted = quote == '\'' ? target - spaces : blanks - known - spaces;
-                if (wanted > 0)
-                {
-                    changed |= Add(relaxed, lineStart, wanted, added, increase: true);
-                }
-
-                continue;
-            }
-
-            index++;
-        }
-
-        return changed;
-    }
-
-    /// <summary>
-    ///     Finds the colon that ends an alias that is a key, before the place where the reader gave up on the key.
-    /// </summary>
-    /// <remarks>
-    ///     The reader takes the colon after <c>*name</c> as part of the name, so it does not find the colon that the key
-    ///     needs; the key is on a line before the place of the error, and is searched for backwards over at most a few
-    ///     lines.
-    /// </remarks>
-    /// <param name="text">The text that the reader rejected.</param>
-    /// <param name="errorIndex">The offset where the reader reports the error.</param>
-    /// <returns>The offset of the colon, or -1 when no alias is directly followed by a colon before the error.</returns>
-    private static int FindAliasColon(string text, int errorIndex)
-    {
-        var lowest = Math.Max(0, errorIndex - 4096);
-        for (var i = Math.Min(errorIndex, text.Length) - 1; i > lowest; i--)
-        {
-            if (text[i] != ':' || (i + 1 < text.Length && text[i + 1] is not (' ' or '\t' or '\r' or '\n')))
-            {
-                continue;
-            }
-
-            // The name of the alias: no white space and no flow indicator between the asterisk and the colon
-            var start = i - 1;
-            while (start >= 0 && text[start] is not (' ' or '\t' or '\r' or '\n' or ',' or '[' or ']' or '{' or '}' or '*'))
-            {
-                start--;
-            }
-
-            if (start >= 0 && start < i - 1 && text[start] == '*'
-                && (start == 0 || text[start - 1] is ' ' or '\t' or '\r' or '\n' or ',' or '[' or '{'))
-            {
-                return i;
-            }
-        }
-
-        return -1;
-    }
-
-    /// <summary>
-    ///     Adds spaces at the start of a line.
-    /// </summary>
-    /// <param name="relaxed">The copy, to find the offset in the text.</param>
-    /// <param name="lineStart">The offset of the start of the line in the copy.</param>
-    /// <param name="spaces">The number of spaces to add.</param>
-    /// <param name="added">The spaces to add, by the offset of the start of the line in the text; updated.</param>
-    /// <param name="increase">Whether the spaces are added to those that the line has already (otherwise the line gets at least that many).</param>
-    /// <returns><see langword="true"/> when the line got more spaces than it had; <see langword="false"/> at the limit.</returns>
-    private static bool Add(RelaxedText relaxed, int lineStart, int spaces, SortedDictionary<int, int> added, bool increase = false)
-    {
-        var original = relaxed.ToOriginal(lineStart);
-        added.TryGetValue(original, out var known);
-        var total = increase || known == 0 ? known + spaces : known + Math.Max(spaces, 1);
-        if (total > MaxSpacesPerLine || total <= known)
-        {
-            return false;
-        }
-
-        added[original] = total;
-        return true;
-    }
-
-    /// <summary>
-    ///     Finds the start of the line that holds an offset.
-    /// </summary>
-    /// <param name="text">The text.</param>
     /// <param name="index">The offset.</param>
-    /// <returns>The offset after the last line break before <paramref name="index"/>, or 0.</returns>
-    private static int LineStart(string text, int index)
+    /// <returns>The index of the run, or -1 when no run starts at or before the offset.</returns>
+    private int RunAt(int index)
     {
-        var start = index;
-        while (start > 0 && text[start - 1] is not ('\n' or '\r'))
+        var low = 0;
+        var high = _starts.Length - 1;
+        var found = -1;
+        while (low <= high)
         {
-            start--;
-        }
-
-        return start;
-    }
-
-    /// <summary>
-    ///     Determines whether only spaces lie between two offsets.
-    /// </summary>
-    /// <param name="text">The text.</param>
-    /// <param name="from">The first offset.</param>
-    /// <param name="to">The offset after the last one.</param>
-    /// <returns><see langword="true"/> when every character is a space.</returns>
-    private static bool IsBlankBetween(string text, int from, int to)
-    {
-        for (var i = from; i < to; i++)
-        {
-            if (text[i] != ' ')
+            var middle = (low + high) / 2;
+            if (_starts[middle] <= index)
             {
-                return false;
+                found = middle;
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle - 1;
             }
         }
 
-        return true;
+        return found;
+    }
+
+    /// <summary>
+    ///     Finds the first run that was added on a line.
+    /// </summary>
+    /// <param name="line">The line, counting from 0, which has at least one run.</param>
+    /// <returns>The index of the first run of the line.</returns>
+    private int FirstRunOfLine(int line)
+    {
+        var low = 0;
+        var high = _lines.Length - 1;
+        while (low < high)
+        {
+            var middle = (low + high) / 2;
+            if (_lines[middle] < line)
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle;
+            }
+        }
+
+        return low;
     }
 }
 
@@ -665,10 +407,17 @@ internal sealed class RelaxedText
 /// </summary>
 /// <remarks>
 ///     The events carry the marks of the text that the parser read, which is the copy of <see cref="Relaxed"/>; map
-///     them with <see cref="RelaxedText.ToOriginal(Mark)"/>. Instances are immutable and safe for concurrent use.
+///     them with <see cref="RelaxedText.ToOriginal(Mark)"/>. The text is read with the line breaks of YAML 1.1 (see
+///     <see cref="LineBreaks"/>), and the value of a block scalar that ends the text in white space without a line break
+///     is the value that the readers of YAML 1.1 give. Instances are immutable and safe for concurrent use.
 /// </remarks>
 internal sealed class ParsedEvents
 {
+    /// <summary>
+    ///     The message of the failure for a global tag that is not a valid URI, in the words that the parser used before.
+    /// </summary>
+    internal const string InvalidTagMessage = "Global tags must be valid URIs. (Parameter 'value')";
+
     /// <summary>
     ///     Initializes a new instance of the <see cref="ParsedEvents"/> class.
     /// </summary>
@@ -708,19 +457,188 @@ internal sealed class ParsedEvents
     {
         ArgumentNullException.ThrowIfNull(text);
 
-        var first = Parse(text);
+        var source = LineBreaks.Normalize(text);
+        var first = Parse(source);
         if (first.Failure is YamlException exception && RelaxedText.IsCurableError(exception))
         {
-            var relaxed = RelaxedText.Create(text);
+            var relaxed = RelaxedText.Create(source);
             if (relaxed.IsRelaxed)
             {
                 var second = Parse(relaxed.Text);
-                return new ParsedEvents([.. second.Events], second.Failure, relaxed);
+
+                // The copy only removes the failures that the layouts cause: a failure of the copy before the first one
+                // would be one that the spaces caused, and the first failure is the one to report
+                if (second.Failure is not YamlException secondException
+                    || relaxed.ToOriginal(secondException.Start.Index) >= exception.Start.Index)
+                {
+                    return Finish(second.Events, second.Failure, relaxed, relaxed.Text);
+                }
             }
         }
 
-        return new ParsedEvents([.. first.Events], first.Failure, RelaxedText.None(text));
+        return Finish(first.Events, first.Failure, RelaxedText.None(source), source);
     }
+
+    /// <summary>
+    ///     Applies the rules that make the events agree with the readers before SharpYaml to what the parser read.
+    /// </summary>
+    /// <param name="events">The events that the parser read.</param>
+    /// <param name="failure">The failure of the parser, or <see langword="null"/>.</param>
+    /// <param name="relaxed">The text that the parser read.</param>
+    /// <param name="text">The text that the parser read.</param>
+    /// <returns>The events and the failure.</returns>
+    private static ParsedEvents Finish(List<ParsingEvent> events, Exception? failure, RelaxedText relaxed, string text)
+    {
+        if (failure is null && FindLowIndentContinuation(events, text) is { } found)
+        {
+            return new ParsedEvents(events.GetRange(0, found.Count), found.Failure, relaxed);
+        }
+
+        return new ParsedEvents(AdjustEndOfText(events, text), failure, relaxed);
+    }
+
+    /// <summary>
+    ///     Finds a plain scalar of a flow collection that continues on a line that is not indented more than the block
+    ///     collection that holds the flow collection.
+    /// </summary>
+    /// <remarks>
+    ///     The readers before SharpYaml rejected such a line, as they rejected a plain scalar that starts on it; SharpYaml
+    ///     rejects the line that starts a token and accepts the line that continues a scalar. A scalar with a continuation
+    ///     line has marks on different lines, so the events give the scalars to look at, and the block collections that
+    ///     are open give the indentation.
+    /// </remarks>
+    /// <param name="events">The events that the parser read.</param>
+    /// <param name="text">The text that the parser read.</param>
+    /// <returns>The number of events before the scalar and the failure at the line, or <see langword="null"/> when there is none.</returns>
+    private static (int Count, YamlException Failure)? FindLowIndentContinuation(List<ParsingEvent> events, string text)
+    {
+        var open = new List<(bool IsFlow, int Column)>();
+        var flowDepth = 0;
+        for (var i = 0; i < events.Count; i++)
+        {
+            switch (events[i])
+            {
+                case SequenceStart sequence:
+                    open.Add((sequence.Style == YamlStyle.Flow, sequence.Start.Column));
+                    flowDepth += sequence.Style == YamlStyle.Flow ? 1 : 0;
+                    break;
+                case MappingStart mapping:
+                    open.Add((mapping.Style == YamlStyle.Flow, mapping.Start.Column));
+                    flowDepth += mapping.Style == YamlStyle.Flow ? 1 : 0;
+                    break;
+                case SequenceEnd or MappingEnd when open.Count > 0:
+                    flowDepth -= open[^1].IsFlow ? 1 : 0;
+                    open.RemoveAt(open.Count - 1);
+                    break;
+                case Scalar { Style: ScalarStyle.Plain } scalar when flowDepth > 0 && scalar.Start.Line != scalar.End.Line:
+                    var blockIndent = -1;
+                    for (var j = open.Count - 1; j >= 0; j--)
+                    {
+                        if (!open[j].IsFlow)
+                        {
+                            blockIndent = open[j].Column;
+                            break;
+                        }
+                    }
+
+                    if (FindLowIndentLine(text, scalar, blockIndent) is { } mark)
+                    {
+                        return (i, new YamlException(mark, mark, RelaxedText.FlowIndentReason));
+                    }
+
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    ///     Finds the first continuation line of a plain scalar that is not indented more than a column.
+    /// </summary>
+    /// <param name="text">The text that the parser read.</param>
+    /// <param name="scalar">The plain scalar, which spans lines.</param>
+    /// <param name="blockIndent">The column of the block collection that holds the flow collection, or -1.</param>
+    /// <returns>The mark of the first character of the line, or <see langword="null"/> when every line is indented more.</returns>
+    private static Mark? FindLowIndentLine(string text, Scalar scalar, int blockIndent)
+    {
+        var index = Math.Clamp(scalar.Start.Index, 0, text.Length);
+        var end = Math.Clamp(scalar.End.Index, index, text.Length);
+        var line = scalar.Start.Line;
+        while (index < end)
+        {
+            var current = text[index++];
+            if (current is not ('\n' or '\r'))
+            {
+                continue;
+            }
+
+            if (current == '\r' && index < end && text[index] == '\n')
+            {
+                index++;
+            }
+
+            line++;
+            var spaces = 0;
+            while (index + spaces < end && text[index + spaces] == ' ')
+            {
+                spaces++;
+            }
+
+            var next = index + spaces;
+            if (next < end && text[next] is not ('\n' or '\r') && spaces <= blockIndent)
+            {
+                return new Mark(next, line, spaces);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    ///     Finds the failure that the readers before SharpYaml gave for a tag that has no node and that a comma and white
+    ///     space, or a closing bracket or brace, follows directly.
+    /// </summary>
+    /// <param name="text">The text that the parser read.</param>
+    /// <param name="scalar">The empty plain scalar that carries the tag.</param>
+    /// <returns>The failure, or <see langword="null"/> when the tag is a verbatim tag or white space follows it.</returns>
+    private static YamlException? FindTagPunctuation(string text, Scalar scalar)
+    {
+        var index = scalar.End.Index;
+        if (index <= 0 || index >= text.Length || text[index - 1] == '>')
+        {
+            return null;
+        }
+
+        switch (text[index])
+        {
+            case '}':
+                return new YamlException(scalar.Start, scalar.Start, "While scanning a tag, did not find expected whitespace, comma or line break.");
+            case ']':
+                return new YamlException(scalar.End, scalar.End, "While parsing a flow sequence, did not find expected ',' or ']'.");
+            case ',' when index + 1 < text.Length && text[index + 1] is ' ' or '\t' or '#':
+                var mark = new Mark(index + 1, scalar.End.Line, scalar.End.Column + 1);
+                return new YamlException(mark, mark, "Unexpected comma at end of tag.");
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>
+    ///     Determines whether a tag is a valid URI, which a global tag must be; a local tag, which starts with an
+    ///     exclamation mark, is whatever its text says.
+    /// </summary>
+    /// <remarks>
+    ///     The YAML parser that this library used before SharpYaml rejected a global tag that is not a valid URI, such
+    ///     as <c>!&lt;$:?&gt;</c> or <c>!&lt;a:b:c&gt;</c>, and the text is not well-formed YAML for the linter either.
+    ///     It accepted every local tag, such as <c>!Rain::Embed</c> of CloudFormation templates.
+    /// </remarks>
+    /// <param name="tag">The tag, with its handle resolved; may be empty.</param>
+    /// <returns><see langword="true"/> when the tag is empty, local, or a relative or absolute URI.</returns>
+    public static bool IsValidTag(string tag) =>
+        (tag.Length > 0 && tag[0] == '!') || Uri.IsWellFormedUriString(tag, UriKind.RelativeOrAbsolute);
 
     /// <summary>
     ///     Parses a text once.
@@ -744,6 +662,14 @@ internal sealed class ParsedEvents
                     throw new InvalidOperationException(InvalidTagMessage);
                 }
 
+                // The readers before SharpYaml did not accept a tag without a node that a comma and white space, or a
+                // closing brace, follows directly
+                if (current is Scalar { Value.Length: 0, Style: ScalarStyle.Plain, Tag.Length: > 0 } tagOnly
+                    && FindTagPunctuation(text, tagOnly) is { } tagFailure)
+                {
+                    throw tagFailure;
+                }
+
                 events.Add(current);
             }
         }
@@ -756,21 +682,224 @@ internal sealed class ParsedEvents
     }
 
     /// <summary>
-    ///     Determines whether a tag is a valid URI, which a global tag must be; a local tag, which starts with an
-    ///     exclamation mark, is whatever its text says.
+    ///     Gives the last block scalar the value that the readers of YAML 1.1 give when the text ends in a line that
+    ///     holds only spaces and has no line break.
     /// </summary>
     /// <remarks>
-    ///     The YAML parser that this library used before SharpYaml rejected a global tag that is not a valid URI, such
-    ///     as <c>!&lt;$:?&gt;</c> or <c>!&lt;a:b:c&gt;</c>, and the text is not well-formed YAML for the linter either.
-    ///     It accepted every local tag, such as <c>!Rain::Embed</c> of CloudFormation templates.
+    ///     SharpYaml ends such a line with a line break of its own, so the value of the scalar has one line break more
+    ///     than the value that libyaml, PyYAML, and YamlDotNet read: <c>"a\n \n"</c> for <c>key: |</c>, <c>  a</c>, and
+    ///     a line of three spaces, where the others read <c>"a\n "</c>. The line break is taken off when the scalar keeps
+    ///     its trailing line breaks (<c>|+</c>), whatever the number of spaces, and for the other scalars when the spaces
+    ///     go beyond the indentation of the scalar. The indentation is the one of an indentation indicator, or of the
+    ///     first line with text; a scalar that holds no line with text, and every other text, are left alone.
     /// </remarks>
-    /// <param name="tag">The tag, with its handle resolved; may be empty.</param>
-    /// <returns><see langword="true"/> when the tag is empty, local, or a relative or absolute URI.</returns>
-    public static bool IsValidTag(string tag) =>
-        (tag.Length > 0 && tag[0] == '!') || Uri.IsWellFormedUriString(tag, UriKind.RelativeOrAbsolute);
+    /// <param name="events">The events that were read.</param>
+    /// <param name="text">The text that was read.</param>
+    /// <returns>The events, with the last scalar replaced when its value changes.</returns>
+    private static List<ParsingEvent> AdjustEndOfText(List<ParsingEvent> events, string text)
+    {
+        if (!TryFindTrailingScalar(events, text, true, out var index, out var scalar, out var trailing, out var indentation, out var keep))
+        {
+            return events;
+        }
+
+        // The value differs from the one of the readers before SharpYaml for a scalar that keeps its line breaks, and for
+        // the others when the spaces go beyond the indentation of the scalar
+        if (!keep && (indentation < 0 || trailing <= indentation))
+        {
+            return events;
+        }
+
+        var adjusted = new Scalar(
+            scalar.Anchor,
+            scalar.Tag,
+            scalar.Value[..^1],
+            scalar.Style,
+            scalar.IsPlainImplicit,
+            scalar.IsQuotedImplicit,
+            scalar.Start,
+            scalar.End);
+        var result = new List<ParsingEvent>(events) { [index] = adjusted };
+        return result;
+    }
 
     /// <summary>
-    ///     The message of the failure for a global tag that is not a valid URI, in the words that the parser used before.
+    ///     Determines whether the text ends in a block scalar whose last line holds only spaces, without a line break, and
+    ///     the spaces go beyond the indentation of the scalar, which is when the readers before SharpYaml ended the
+    ///     scalar at the end of the text.
     /// </summary>
-    internal const string InvalidTagMessage = "Global tags must be valid URIs. (Parameter 'value')";
+    /// <param name="text">The text.</param>
+    /// <returns><see langword="true"/> when the last line belongs to the block scalar for those readers.</returns>
+    internal static bool EndsInDeepSpaces(string text)
+    {
+        var events = new List<ParsingEvent>(Read(text).Events);
+        return TryFindTrailingScalar(events, text, false, out _, out _, out var trailing, out var indentation, out _)
+            && indentation >= 0 && trailing > indentation;
+    }
+
+    /// <summary>
+    ///     Finds the last block scalar when the text ends in a line of only spaces without a line break.
+    /// </summary>
+    /// <param name="events">The events that were read.</param>
+    /// <param name="text">The text that was read.</param>
+    /// <param name="requireBreak">Whether the value of the scalar has to end in a line break.</param>
+    /// <param name="index">Receives the index of the scalar in the events.</param>
+    /// <param name="scalar">Receives the scalar.</param>
+    /// <param name="trailing">Receives the number of spaces of the last line.</param>
+    /// <param name="indentation">Receives the indentation of the scalar, or -1 when no line has text.</param>
+    /// <param name="keep">Receives whether the scalar keeps its trailing line breaks.</param>
+    /// <returns><see langword="true"/> when such a scalar was found.</returns>
+    private static bool TryFindTrailingScalar(
+        List<ParsingEvent> events,
+        string text,
+        bool requireBreak,
+        out int index,
+        out Scalar scalar,
+        out int trailing,
+        out int indentation,
+        out bool keep)
+    {
+        index = -1;
+        scalar = null!;
+        trailing = 0;
+        indentation = 0;
+        keep = false;
+        if (events.Count == 0 || text.Length == 0 || text[^1] is '\n' or '\r')
+        {
+            return false;
+        }
+
+        var lastLineStart = text.AsSpan().LastIndexOfAny('\n', '\r') + 1;
+        trailing = text.Length - lastLineStart;
+        if (trailing == 0 || text.AsSpan(lastLineStart).Trim(' ').Length != 0)
+        {
+            return false;
+        }
+
+        index = events.Count - 1;
+        while (index >= 0 && events[index] is not Scalar)
+        {
+            index--;
+        }
+
+        if (index < 0
+            || events[index] is not Scalar { Style: ScalarStyle.Literal or ScalarStyle.Folded } found
+            || found.End.Index < lastLineStart
+            || (requireBreak && !found.Value.EndsWith('\n')))
+        {
+            return false;
+        }
+
+        scalar = found;
+
+        // The column of the block collection that holds the scalar gives the indentation that an indicator adds to
+        var owner = -1;
+        var open = new List<(bool IsFlow, int Column)>();
+        for (var i = 0; i < index; i++)
+        {
+            switch (events[i])
+            {
+                case SequenceStart sequence:
+                    open.Add((sequence.Style == YamlStyle.Flow, sequence.Start.Column));
+                    break;
+                case MappingStart mapping:
+                    open.Add((mapping.Style == YamlStyle.Flow, mapping.Start.Column));
+                    break;
+                case SequenceEnd or MappingEnd when open.Count > 0:
+                    open.RemoveAt(open.Count - 1);
+                    break;
+                default:
+                    break;
+            }
+        }
+
+        if (open.Count > 0)
+        {
+            owner = open[^1].Column;
+        }
+
+        return TryReadBlockScalarLayout(text, scalar.Start.Index, lastLineStart, owner, out indentation, out keep);
+    }
+
+    /// <summary>
+    ///     Reads the header and the first line with text of a block scalar.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="start">The offset where the scalar starts, at its properties or its indicator.</param>
+    /// <param name="lastLineStart">The offset where the last line of the text starts.</param>
+    /// <param name="owner">The column of the block collection that holds the scalar, or -1.</param>
+    /// <param name="indentation">Receives the indentation of the lines of the scalar, or -1 when no line has text.</param>
+    /// <param name="keep">Receives whether the header keeps the trailing line breaks.</param>
+    /// <returns><see langword="true"/> when the header was found.</returns>
+    private static bool TryReadBlockScalarLayout(string text, int start, int lastLineStart, int owner, out int indentation, out bool keep)
+    {
+        indentation = 0;
+        keep = false;
+        var digit = 0;
+        var index = start;
+        while (index < lastLineStart && text[index] is not ('|' or '>' or '\n' or '\r'))
+        {
+            index++;
+        }
+
+        if (index >= lastLineStart || text[index] is '\n' or '\r')
+        {
+            return false;
+        }
+
+        index++;
+        while (index < text.Length && text[index] is not ('\n' or '\r' or ' ' or '\t' or '#'))
+        {
+            if (text[index] is >= '1' and <= '9')
+            {
+                digit = text[index] - '0';
+            }
+
+            keep |= text[index] == '+';
+            index++;
+        }
+
+        if (digit > 0)
+        {
+            indentation = owner >= 0 ? owner + digit : digit;
+            return true;
+        }
+
+        // The header ends at the line break; the first line with text after it gives the indentation
+        while (index < lastLineStart && text[index] is not ('\n' or '\r'))
+        {
+            index++;
+        }
+
+        while (index < lastLineStart)
+        {
+            while (index < lastLineStart && text[index] is '\n' or '\r')
+            {
+                index++;
+            }
+
+            var spaces = 0;
+            while (index < lastLineStart && text[index] == ' ')
+            {
+                index++;
+                spaces++;
+            }
+
+            if (index < lastLineStart && text[index] is not ('\n' or '\r' or '\t'))
+            {
+                indentation = spaces;
+                return true;
+            }
+
+            while (index < lastLineStart && text[index] is not ('\n' or '\r'))
+            {
+                index++;
+            }
+        }
+
+        // No line has text: the indentation is not needed for a scalar that keeps its line breaks, and no
+        // value changes for the others
+        indentation = -1;
+        return true;
+    }
 }

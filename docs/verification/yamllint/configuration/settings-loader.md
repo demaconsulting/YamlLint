@@ -90,10 +90,16 @@ at some position inside the text. `SettingsLoader_Parse_DuplicateKey_ReportsSeco
 second key. `SettingsLoader_Parse_AliasAsKey_HitsDuplicateKeyCheck` checks that an alias used as a key is a repeated key
 too, reported at the key of its anchor as before. `SettingsLoader_Parse_RecursiveAlias_IsReportedWithoutOverflow` checks
 that a mapping or a list that holds itself through an alias gives ordinary diagnostics.
-`SettingsLoader_Parse_Aliases_UndefinedIsErrorAndDefinedIsShared` reports an alias to a missing anchor at
-the alias and reads a defined alias as the node of its anchor, and
-`SettingsLoader_Parse_NestingBeyondOneHundredLevels_IsError` reports a configuration nested more than 100 levels.
-`SettingsLoader_Parse_MultipleDocuments_IsError` reports a second document.
+`SettingsLoader_Parse_Aliases_UndefinedIsErrorAndDefinedIsShared` reports an alias to a missing anchor and reads a
+defined alias as the node of its anchor, `SettingsLoader_Parse_AliasErrors_AreReportedAtTheStartOfTheText` checks that
+the position of that error, and of an alias that is the whole document, is the start of the text as before,
+`SettingsLoader_Parse_SecondDocument_IsReportedWhereTheReaderBeforePutIt`,
+`SettingsLoader_Parse_DoubleQuotedContinuationNotIndented_UsesTheOldWords`, and
+`SettingsLoader_Parse_LineSeparatorCharacter_CountsAsALine` check the position of an error of an empty or a second
+document, the wording of an unindented double-quoted continuation, and the lines of line separator characters,
+`SettingsLoader_Parse_NestingBeyondTheLimit_IsReportedWhereTheReaderBeforePutIt` checks the position of the nesting
+error, and `SettingsLoader_Parse_NestingBeyondOneHundredLevels_IsError` reports a configuration nested more than 100
+levels. `SettingsLoader_Parse_MultipleDocuments_IsError` reports a second document.
 `SettingsLoader_Parse_SeveralErrors_AreCollectedAndSortedByPosition` collects five errors of different kinds and checks
 their order. `SettingsLoadResult_Outcome_SettingsOrDiagnosticsNeverBoth` checks the result invariant.
 `SettingsDiagnostic_ToString_FormatsKnownLocationParts` checks the text form with and without a file and a position.

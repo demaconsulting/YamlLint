@@ -75,6 +75,11 @@ internal sealed class TokenStream
     private const string MappingValueReason = "Mapping values are not allowed in this context.";
 
     /// <summary>
+    ///     The reason that the reader of YAML before SharpYaml gave for a comma directly after a tag in a flow collection.
+    /// </summary>
+    private const string TagCommaReason = "unexpected comma at end of tag";
+
+    /// <summary>
     ///     Initializes a new instance of the <see cref="TokenStream"/> class.
     /// </summary>
     /// <param name="tokens">The tokens in stream order.</param>
@@ -284,14 +289,23 @@ internal sealed class TokenStream
     /// <returns>The tokens, the comments, and the failure of the scanner, if any.</returns>
     internal static ScanResult Scan(string text)
     {
-        var result = ScanText(text, RelaxedText.None(text), out var indentation);
+        // The line breaks of YAML 1.1 are the ones that the readers before SharpYaml had; every offset stays the same
+        var source = LineBreaks.Normalize(text);
+        var result = ScanText(source, RelaxedText.None(source), out var indentation);
         if (!indentation)
         {
             return result;
         }
 
-        var relaxed = RelaxedText.Create(text);
-        return relaxed.IsRelaxed ? ScanText(relaxed.Text, relaxed, out _) : result;
+        var relaxed = RelaxedText.Create(source);
+        if (!relaxed.IsRelaxed)
+        {
+            return result;
+        }
+
+        // A failure of the copy before the first failure would be one that the spaces caused
+        var second = ScanText(relaxed.Text, relaxed, out _);
+        return second.FailureMessage is not null && second.FailureIndex < result.FailureIndex ? result : second;
     }
 
     /// <summary>
@@ -312,6 +326,7 @@ internal sealed class TokenStream
 
         // The end of the text that the tokens read so far cover; the text after it, up to the next token, has no token
         var covered = 0;
+        var stopped = false;
         try
         {
             using var reader = new StringReader(text);
@@ -331,6 +346,20 @@ internal sealed class TokenStream
                     throw new InvalidOperationException(ParsedEvents.InvalidTagMessage);
                 }
 
+                // The reader of YAML that this library used before SharpYaml did not accept a comma and white space directly
+                // after a tag in a flow collection, a closing brace directly after it, and, as PyYAML does not either, a
+                // closing bracket; the tokens end before the tag, and the failure is after the comma or at the end
+                if (tokens.Count > 0 && tokens[^1] is Tag { Handle.Length: > 0 } before && before.End.Index == token.Start.Index
+                    && TagPunctuationFailure(text, before, token) is { } punctuation)
+                {
+                    tokens.RemoveAt(tokens.Count - 1);
+                    failureIndex = punctuation.Index;
+                    failureEnd = failureIndex;
+                    failureMessage = punctuation.Message;
+                    stopped = true;
+                    break;
+                }
+
                 tokens.Add(token);
                 if (token is Scalar { Style: ScalarStyle.Literal or ScalarStyle.Folded })
                 {
@@ -340,7 +369,10 @@ internal sealed class TokenStream
                 covered = Math.Max(covered, Math.Clamp(token.End.Index, start, text.Length));
             }
 
-            AddComments(text, covered, text.Length, comments);
+            if (!stopped)
+            {
+                AddComments(text, covered, text.Length, comments);
+            }
         }
         catch (YamlException exception)
         {
@@ -378,6 +410,29 @@ internal sealed class TokenStream
             relaxed.ToOriginal(Math.Max(failureEnd, failureIndex)),
             failureMessage,
             relaxed);
+    }
+
+    /// <summary>
+    ///     Finds the failure that a punctuation token gives when it follows a shorthand tag directly.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="tag">The tag.</param>
+    /// <param name="token">The token that follows it directly.</param>
+    /// <returns>The offset and the reason of the failure, or <see langword="null"/> when the token is allowed there.</returns>
+    private static (int Index, string Message)? TagPunctuationFailure(string text, Tag tag, Token token)
+    {
+        var at = Math.Clamp(token.Start.Index, 0, text.Length);
+        switch (token)
+        {
+            case FlowEntry when at + 1 < text.Length && text[at + 1] is ' ' or '\t' or '#':
+                return (at + 1, TagCommaReason);
+            case FlowSequenceEnd:
+                return (text.Length, "while parsing a flow sequence, did not find expected ',' or ']'");
+            case FlowMappingEnd:
+                return (Math.Clamp(tag.Start.Index, 0, text.Length), "while scanning a tag, did not find expected whitespace, comma or line break");
+            default:
+                return null;
+        }
     }
 
     /// <summary>
@@ -519,6 +574,13 @@ internal sealed class TokenStream
             case Tag tag:
                 kind = TokenKind.Tag;
                 value = tag.Handle + tag.Suffix;
+
+                // A character of the tag that was replaced for the reader is the character of the text again
+                if (end - start == value.Length && string.CompareOrdinal(document.Text, start, value, 0, value.Length) != 0)
+                {
+                    value = document.Text.Substring(start, value.Length);
+                }
+
                 break;
             case Scalar scalar:
                 kind = TokenKind.Scalar;

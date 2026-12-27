@@ -236,3 +236,80 @@ nested 1,001 levels fails. This scenario is tested by `ParsedEvents_Read_Nesting
 
 **RelaxedText_IsCurableError_TellsTheCurableReasonsFromTheOthers**: The reasons of the reader that a relaxation can cure
 are told from the others. This scenario is tested by `RelaxedText_IsCurableError_TellsTheCurableReasonsFromTheOthers`.
+
+`LenientLayoutTests.cs` verifies the planner `LenientLayout` and the bound on the work of the lenient layer, with the
+real SharpYaml parser.
+
+**LenientLayout_Plan_FlowCollectionLines_AreIndentedToTheColumnOfTheCollection**: The lines of a flow collection that
+start at or left of its block are padded to the column of the collection. This scenario is tested by
+`LenientLayout_Plan_FlowCollectionLines_AreIndentedToTheColumnOfTheCollection`.
+
+**LenientLayout_Plan_QuotedContinuations_SingleToTheQuoteAndDoubleOnePerTab**: A single-quoted continuation is padded
+to the column of its quote, and a double-quoted continuation gets one space per tab. This scenario is tested by
+`LenientLayout_Plan_QuotedContinuations_SingleToTheQuoteAndDoubleOnePerTab`.
+
+**LenientLayout_Plan_MidLinePlaces_AreCommentsAfterBraceAndSingleQuoteAndAliasKeyColons**: A space is planned inside a
+line for a comment glued to `}` or to a closing single quote, and before the colon of an alias key. This scenario is
+tested by `LenientLayout_Plan_MidLinePlaces_AreCommentsAfterBraceAndSingleQuoteAndAliasKeyColons`.
+
+**LenientLayout_Plan_LookAlikes_PlansNothing**: Layouts that the former reader rejected, and text that only looks like
+a place (a quote in a plain scalar, a hash in a word), plan nothing. This scenario is tested by
+`LenientLayout_Plan_LookAlikes_PlansNothing`.
+
+**LenientLayout_Plan_FlowAfterBlockScalar_IsFound**: A flow collection after a block scalar is planned. This scenario is
+tested by `LenientLayout_Plan_FlowAfterBlockScalar_IsFound`.
+
+**LenientLayout_Plan_TagCharacters_AreReplacedWhereTheFormerReaderAcceptedThem**: The characters of a tag that the
+former reader accepted are planned for replacement (an exclamation mark after the secondary handle, a bracket in a tag
+without a handle, a comma that is not the last character, and the tag of two exclamation marks), and nothing is planned
+in a tag of a named handle, for a comma that ends the tag, or in a scalar. This scenario is tested by
+`LenientLayout_Plan_TagCharacters_AreReplacedWhereTheFormerReaderAcceptedThem`.
+
+**ParsedEvents_Read_ManySitesOfEveryKind_AreAllRelaxedAndMapBack**: A text with many places of every kind is relaxed
+once and every mark maps back. This scenario is tested by
+`ParsedEvents_Read_ManySitesOfEveryKind_AreAllRelaxedAndMapBack`.
+
+**ParsedEvents_Read_CrlfText_MapsMarksToTheLinesOfTheText** and
+**ParsedEvents_Read_AstralCharactersAndByteOrderMark_KeepMarksOnTheirCharacters**: Marks of a text with CRLF line
+breaks, with a byte order mark, and with astral characters map back to the lines and columns of the text. These
+scenarios are tested by the tests of the same names.
+
+**LenientLayout_Plan_OneFlowCollectionOfAMegabyteOfLines_IsLinearAndWithinTheBudget**,
+**ParsedEvents_Read_ManySeparatePlacesInAMegabyte_FinishesInAFewSeconds**,
+**ParsedEvents_Read_TenThousandOffendingFlowLines_FinishesInMilliseconds**, and
+**LenientLayout_Plan_FlowCollectionStartingFarRight_IsCappedPerLine**: The planner and the reader finish texts of a
+megabyte whose every line is a place in a few seconds, a text of 10,000 offending lines in a fraction of a second, and
+the spaces of a line and of a text stay within their bounds. These scenarios are tested by the tests of the same names.
+
+`OldReaderCompatibilityTests.cs` verifies the behaviors that the unit takes over from the reader before SharpYaml,
+through the linter, the fixer, and the settings loader.
+
+**YamlLinter_LintText_LineSeparatorCharacterInsideAScalar_IsASyntaxProblem** and
+**YamlLinter_LintText_LineSeparatorCharacterAsLineBreak_IsAccepted**: The next line, line separator, and paragraph
+separator characters are line breaks as before. These scenarios are tested by the tests of the same names, and
+`SettingsLoader_Parse_LineSeparatorCharacter_CountsAsALine` counts them as lines of a configuration.
+
+**YamlLinter_LintText_BlockScalarEndingInWhiteSpace_EndOfFileFixIsNotOffered**,
+**YamlLinter_LintText_BlockScalarWithoutDeepSpacesAtTheEnd_EndOfFileFixIsOffered**, and
+**YamlLinter_LintText_PlainValueWithoutLineBreakAtTheEnd_EndOfFileFixIsOffered**: The end-of-file fix is refused where
+a block scalar ends the text in spaces that go beyond its indentation, and offered where they do not, where the scalar
+has no line with text, and for other scalars, as before. These scenarios are tested by
+the tests of the same names.
+
+**YamlLinter_LintText_LayoutsThatWereSyntaxProblems_StayThat**,
+**YamlLinter_LintText_TagFollowedByPunctuationInFlow_IsASyntaxProblemAsBefore**,
+**YamlLinter_LintText_TagPunctuationInBlockContext_IsAcceptedAsBefore**,
+**TokenStream_Read_TagPunctuationInBlockContext_KeepsTheTextOfTheTag**,
+**YamlFixer_FixText_FixThatMakesATagTouchPunctuation_IsRefused**, and
+**YamlLinter_LintText_PlainContinuationInFlowNotIndented_IsASyntaxProblem**: The layouts that were syntax problems stay
+syntax problems, and a fix that would make a tag touch punctuation is refused. These scenarios are tested by the tests
+of the same names.
+
+**YamlLinter_LintText_LayoutsOfRealFiles_AreAccepted**: Layouts found in real files are accepted. This scenario is
+tested by `YamlLinter_LintText_LayoutsOfRealFiles_AreAccepted`.
+
+**SettingsLoader_Parse_SecondDocument_IsReportedWhereTheReaderBeforePutIt**,
+**SettingsLoader_Parse_AliasErrors_AreReportedAtTheStartOfTheText**, and
+**SettingsLoader_Parse_DoubleQuotedContinuationNotIndented_UsesTheOldWords**: The positions and the words of the
+diagnostics of a configuration are those of the reader before SharpYaml. These scenarios are tested by the tests of the
+same names.

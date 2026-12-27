@@ -87,12 +87,9 @@ The rules report the message and position of Python's yamllint 1.38. The differe
   continuation lines further, or use a block scalar (`|` or `>`). The same text in a single-quoted scalar is not
   reported.
 - A single line without a final line break gets line 1 from `document-end`, where yamllint reports line 0.
-- The YAML parser follows YAML 1.2 for the characters of a line: the next line, line separator, and paragraph
-  separator characters (U+0085, U+2028, and U+2029) are part of the text and not line breaks, where PyYAML reads them as
-  line breaks, and a control character such as NUL is a `syntax` problem. A document that nests collections more than
-  1,000 levels deep is a `syntax` problem, and a configuration file that nests more than 100 levels is a configuration
-  error. A literal or folded block scalar at the very end of a file without a final line break, whose last line holds
-  only spaces beyond the indentation, reads a final line break, so `new-line-at-end-of-file` fixes such a file.
+- A control character such as the null character, the vertical tab, or the form feed is a `syntax` problem, as it is for
+  PyYAML. A document that nests collections more than 1,000 levels deep is a `syntax` problem, and a configuration file
+  that nests more than 100 levels is a configuration error.
 - A comment on the last line of a file that has no final line break is checked, where yamllint can miss it.
 - A carriage return that is not followed by a line feed, at the end of a file, is not a line break for the line rules,
   and the YAML parser reads it as one.

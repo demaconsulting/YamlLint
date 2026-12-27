@@ -8,6 +8,7 @@ package YamlLint_TokenStream {
             sourceFiles = (
                 "src/DemaConsulting.YamlLint/Rules/TokenStream.cs",
                 "src/DemaConsulting.YamlLint/Rules/LenientYaml.cs",
+                "src/DemaConsulting.YamlLint/Rules/LenientLayout.cs",
                 "src/DemaConsulting.YamlLint/Rules/SourceToken.cs",
                 "src/DemaConsulting.YamlLint/Rules/SourceComment.cs",
                 "src/DemaConsulting.YamlLint/Rules/SourcePosition.cs",
@@ -17,7 +18,9 @@ package YamlLint_TokenStream {
             );
             testFiles = (
                 "test/DemaConsulting.YamlLint.Tests/Rules/TokenStreamTests.cs",
-                "test/DemaConsulting.YamlLint.Tests/Rules/LenientYamlTests.cs"
+                "test/DemaConsulting.YamlLint.Tests/Rules/LenientYamlTests.cs",
+                "test/DemaConsulting.YamlLint.Tests/Rules/LenientLayoutTests.cs",
+                "test/DemaConsulting.YamlLint.Tests/Linting/OldReaderCompatibilityTests.cs"
             );
             designFiles = ("docs/design/yamllint/rules/token-stream.md");
             verificationFiles = ("docs/verification/yamllint/rules/token-stream.md");

@@ -107,6 +107,13 @@ internal sealed partial class TokenFailure
     public static string NormalizeWording(string reason)
     {
         ArgumentNullException.ThrowIfNull(reason);
+
+        // The words of the reader before SharpYaml for a quoted scalar whose continuation line is not indented
+        if (string.Equals(reason, RelaxedText.QuotedIndentReason, StringComparison.Ordinal))
+        {
+            return "While scanning a multi-line double-quoted scalar, found wrong indentation.";
+        }
+
         return reason
             .Replace(", find ", ", found ", StringComparison.Ordinal)
             .Replace("intendation", "indentation", StringComparison.Ordinal);

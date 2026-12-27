@@ -127,7 +127,34 @@ internal sealed class ScalarTextFixer
             }
         }
 
-        return null;
+        return TrailingBlockScalar(offset);
+    }
+
+    /// <summary>
+    ///     Finds the block scalar that a last line of only spaces, without a line break, belongs to.
+    /// </summary>
+    /// <remarks>
+    ///     SharpYaml ends the token of a block scalar before such a line when the spaces do not reach the indentation of
+    ///     the scalar, and the readers before it ended the token at the end of the text, so that a final line break that
+    ///     would change the value of the scalar was refused. The last character of the text is taken as inside the scalar.
+    /// </remarks>
+    /// <param name="offset">The offset in the text.</param>
+    /// <returns>The block scalar token, or <see langword="null"/> when the offset is not the last space of such a line.</returns>
+    private SourceToken? TrailingBlockScalar(int offset)
+    {
+        var text = _document.Text;
+        if (offset != text.Length - 1 || text[offset] != ' ' || _spanning is not { Count: > 0 })
+        {
+            return null;
+        }
+
+        var lineStart = text.AsSpan().LastIndexOfAny('\n', '\r') + 1;
+        var last = _spanning[^1];
+        return text.AsSpan(lineStart).Trim(' ').Length == 0 && last is { ScalarStyle: TokenScalarStyle.Literal or TokenScalarStyle.Folded }
+            && last.End.Index >= lineStart
+            && ParsedEvents.EndsInDeepSpaces(text)
+            ? last
+            : null;
     }
 
     /// <summary>

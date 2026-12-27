@@ -267,7 +267,7 @@ internal sealed class YamlNodeReader
             case Scalar scalar:
                 CheckDepth(scalar);
                 Attach(
-                    new YamlScalarNode(scalar.Value, scalar.Style, TagOf(scalar), _relaxed.ToOriginal(scalar.Start), _relaxed.ToOriginal(scalar.End)),
+                    new YamlScalarNode(scalar.Value, scalar.Style, TagOf(scalar), StartOf(scalar), _relaxed.ToOriginal(scalar.End)),
                     scalar);
                 break;
             case SequenceStart sequence:
@@ -285,13 +285,16 @@ internal sealed class YamlNodeReader
                 Attach(_open.Pop().Node, null);
                 break;
             case AnchorAlias alias:
-                // An alias is the node of its anchor; the anchor has to be defined earlier in the same document
+                // An alias is the node of its anchor; the anchor has to be defined earlier in the same document. The readers
+                // before SharpYaml gave neither of these errors a position, so they are reported at the start of the text
+                if (_open.Count == 0)
+                {
+                    throw new YamlException(default, default, "A document cannot contain only an alias");
+                }
+
                 if (!_anchors.TryGetValue(alias.Value, out var target))
                 {
-                    throw new YamlException(
-                        _relaxed.ToOriginal(alias.Start),
-                        _relaxed.ToOriginal(alias.End),
-                        $"The anchor '{Shorten(alias.Value)}' does not exists");
+                    throw new YamlException(default, default, $"The anchor '{Shorten(alias.Value)}' does not exists");
                 }
 
                 Attach(target, null);
@@ -309,6 +312,41 @@ internal sealed class YamlNodeReader
     private static string TagOf(NodeEvent node) => string.IsNullOrEmpty(node.Tag) ? string.Empty : node.Tag;
 
     /// <summary>
+    ///     Gets the position where a scalar starts, as the readers before SharpYaml gave it for the empty node of an empty
+    ///     document.
+    /// </summary>
+    /// <remarks>
+    ///     SharpYaml puts the empty node of an empty document where the next token starts; the readers before it put the
+    ///     node where that token ends, which is one column on for the end of the text and three columns on for a document
+    ///     marker. A configuration with a second document that is empty is reported there.
+    /// </remarks>
+    /// <param name="scalar">The scalar event.</param>
+    /// <returns>The mark of the start of the node in the text.</returns>
+    private Mark StartOf(Scalar scalar)
+    {
+        var start = _relaxed.ToOriginal(scalar.Start);
+        if (_open.Count > 0 || scalar.Value.Length != 0 || scalar.Style != ScalarStyle.Plain
+            || scalar.Start.Index != scalar.End.Index || !string.IsNullOrEmpty(scalar.Anchor) || !string.IsNullOrEmpty(scalar.Tag))
+        {
+            return start;
+        }
+
+        var text = _relaxed.Text;
+        var index = scalar.Start.Index;
+        var columns = 0;
+        if (index >= text.Length)
+        {
+            columns = 1;
+        }
+        else if (index + 3 <= text.Length && (string.CompareOrdinal(text, index, "---", 0, 3) == 0 || string.CompareOrdinal(text, index, "...", 0, 3) == 0))
+        {
+            columns = 3;
+        }
+
+        return new Mark(start.Index, start.Line, start.Column + columns);
+    }
+
+    /// <summary>
     ///     Refuses a node that would be nested deeper than <see cref="MaxDepth"/> levels, which a configuration is not.
     /// </summary>
     /// <param name="node">The event of the node that starts.</param>
@@ -318,8 +356,9 @@ internal sealed class YamlNodeReader
         // The root node is at level 1; the nodes of the collections that are open are above this one
         if (_open.Count + 1 > MaxDepth)
         {
-            throw new YamlException(
-                _relaxed.ToOriginal(node.Start), _relaxed.ToOriginal(node.End), "The maximum depth has been exceeded.");
+            // The reader before SharpYaml reported the end of a scalar, and the start of a collection
+            var at = node is Scalar ? _relaxed.ToOriginal(node.End) : _relaxed.ToOriginal(node.Start);
+            throw new YamlException(at, at, "The maximum depth has been exceeded.");
         }
     }
 

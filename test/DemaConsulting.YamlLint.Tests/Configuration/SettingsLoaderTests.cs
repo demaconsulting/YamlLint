@@ -815,8 +815,8 @@ public class SettingsLoaderTests
         var undefined = Assert.Single(Fail(Lines("rules:", "  braces: *missing")));
         var settings = Load(Lines("rules:", "  braces: &b", "    max-spaces-inside: 1", "  brackets: *b"));
 
-        // Assert: the error is at the alias, in the words of the anchor error, and both rules have the same option
-        Assert.Equal((2, 11), (undefined.Line, undefined.Column));
+        // Assert: the error is at the start of the text, in the words of the anchor error, and both rules have the same option
+        Assert.Equal((1, 1), (undefined.Line, undefined.Column));
         Assert.Contains("missing", undefined.Message, StringComparison.Ordinal);
         Assert.NotNull(settings);
     }
