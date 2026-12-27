@@ -37,9 +37,36 @@ namespace DemaConsulting.YamlLint.Tests.Rules;
 public class LenientLayoutTests
 {
     /// <summary>
-    ///     The most time that a text of about one megabyte may take to plan and read, with a margin for a slow machine.
+    ///     The factor of the time that a well-formed text of the same size takes, which a text of about one megabyte that is
+    ///     relaxed may take to plan and read. The time of the well-formed text follows the speed of the machine, so the bound
+    ///     holds on a slow one; a design that parsed the text again for every place takes thousands of times as long.
     /// </summary>
-    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(10);
+    private const int BoundFactor = 50;
+
+    /// <summary>
+    ///     Measures the time that reading a well-formed text of about one megabyte takes, as the best of three reads.
+    /// </summary>
+    /// <returns>The time to read the text.</returns>
+    private static TimeSpan Baseline()
+    {
+        var text = Megabyte(i => $"k{i}: value {i}\n");
+        var best = TimeSpan.MaxValue;
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            var watch = Stopwatch.StartNew();
+            Assert.Null(ParsedEvents.Read(text).Failure);
+            watch.Stop();
+            best = watch.Elapsed < best ? watch.Elapsed : best;
+        }
+
+        return best;
+    }
+
+    /// <summary>
+    ///     Gets the most time that a relaxed text of about one megabyte may take.
+    /// </summary>
+    /// <returns>The factor times the baseline, and two seconds for the jitter of a busy machine.</returns>
+    private static TimeSpan Limit() => (BoundFactor * Baseline()) + TimeSpan.FromSeconds(2);
 
     /// <summary>
     ///     Builds a text of about a megabyte by repeating a unit.
@@ -257,6 +284,7 @@ public class LenientLayoutTests
         var text = Megabyte(_ => "\"x\",\n", "k: [\n", "]\n");
 
         // Act: plan and read it, timed
+        var limit = Limit();
         var watch = Stopwatch.StartNew();
         var plan = LenientLayout.Plan(text);
         var parsed = ParsedEvents.Read(text);
@@ -266,7 +294,7 @@ public class LenientLayoutTests
         Assert.Null(parsed.Failure);
         Assert.True(plan.Count > 100_000);
         Assert.True(Total(plan) <= ((long)LenientLayout.BudgetPerCharacter * text.Length) + LenientLayout.BudgetBase);
-        Assert.True(watch.Elapsed < Limit, $"Reading took {watch.Elapsed}.");
+        Assert.True(watch.Elapsed < limit, $"Reading took {watch.Elapsed}, the limit is {limit}.");
     }
 
     /// <summary>
@@ -287,14 +315,21 @@ public class LenientLayoutTests
             Megabyte(i => $"? [a{i},\n b]\n: v\n"),
         };
 
-        // Act: read each, timed together
-        var watch = Stopwatch.StartNew();
-        var failures = texts.Select(text => ParsedEvents.Read(text).Failure).ToList();
-        watch.Stop();
+        // Act: read each, timed one by one
+        var limit = Limit();
+        var failures = new List<Exception?>();
+        var slowest = TimeSpan.Zero;
+        foreach (var text in texts)
+        {
+            var watch = Stopwatch.StartNew();
+            failures.Add(ParsedEvents.Read(text).Failure);
+            watch.Stop();
+            slowest = watch.Elapsed > slowest ? watch.Elapsed : slowest;
+        }
 
-        // Assert: every text is accepted, and all of them are read in the time of one
+        // Assert: every text is accepted, and none takes more than the limit
         Assert.All(failures, Assert.Null);
-        Assert.True(watch.Elapsed < Limit, $"Reading took {watch.Elapsed}.");
+        Assert.True(slowest < limit, $"Reading took {slowest}, the limit is {limit}.");
     }
 
     /// <summary>

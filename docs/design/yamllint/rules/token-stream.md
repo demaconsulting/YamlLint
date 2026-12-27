@@ -113,7 +113,9 @@ behavior of the former reader, so that every text that was accepted, rejected, f
   offset or a mark in O(log k). There is no loop of parses: a text is read at most twice (the text, and the copy), and
   scanned at most twice by the token view. The spaces are bounded as well: at most 128 for a line, and at most 32 for
   each character of the text (with a floor of 1,024 and a ceiling of 64 MiB); a place beyond a bound is not planned and
-  the reader reports its failure. The tests read texts of a megabyte whose every line is a place, in a few seconds.
+  the reader reports its failure. The tests read texts of a megabyte whose every line is a place (about as long as a
+  well-formed text of the same size takes, a fraction of a second on a development machine) and bound the time by a
+  factor of the time of the well-formed text.
 - *Events.* `ParsedEvents.Read(text)` reads the events with a nesting limit of 1,000 levels, reads the copy only when
   the failure has a reason that the relaxation cures, validates that a global tag is a well-formed URI, and applies the
   rules that follow, which are about what the former reader rejected or read differently: a plain scalar of a flow
