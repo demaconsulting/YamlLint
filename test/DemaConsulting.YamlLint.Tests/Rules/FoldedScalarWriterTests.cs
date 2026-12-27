@@ -57,7 +57,8 @@ public class FoldedScalarWriterTests
     private static string ReadBack(FoldedScalar folded)
     {
         var text = "key: " + folded.Header + "\n" + string.Concat(folded.Lines.Select(line => (line.Length == 0 ? string.Empty : "  " + line) + "\n"));
-        var parser = Parser.CreateParser(new StringReader(text));
+        using var reader = new StringReader(text);
+        var parser = Parser.CreateParser(reader);
         var values = new List<string>();
         while (parser.MoveNext())
         {

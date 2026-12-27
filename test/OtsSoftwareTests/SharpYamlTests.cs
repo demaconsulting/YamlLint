@@ -861,7 +861,8 @@ public class SharpYamlTests
         const string yaml = "extends: default\nignore: |\n  a\n  b\nrules:\n  comments: disable\n";
 
         // Act: load, remove the key, and write the mapping
-        var stream = YamlStream.Load(new StringReader(yaml));
+        using var reader = new StringReader(yaml);
+        var stream = YamlStream.Load(reader);
         var root = Assert.IsType<YamlMapping>(stream[0].Contents);
         root.Remove("ignore");
         using var writer = new StringWriter();

@@ -91,7 +91,8 @@ reader that this library used before, accepts: a flow collection whose closing i
 an alias, an anchor, a tag, a comma, an explicit-key indicator, or a nested collection) starts at or left of the
 indentation of its block, a single-quoted scalar whose continuation line is not indented, a tab that indents a
 double-quoted continuation line, and a comment glued to `}` or to a single-quoted scalar. `RelaxedText` makes a copy of
-the text in which spaces are inserted at exactly those places, with an escalating, bounded number of attempts, and maps
+the text in which spaces are inserted at exactly those places, with an escalating number of attempts bounded at 10,000
+(each attempt cures one place; beyond the bound the failure of the reader is reported as it is), and maps
 every offset and mark of the copy back to the original text (including the column of a mid-line insertion), so that
 every position is a position in the user's file. `ParsedEvents.Read(text)` reads the events with a nesting limit of
 1,000 levels, retries on the relaxed copy only when the failure has a reason that the relaxation cures, validates that a

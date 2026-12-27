@@ -464,6 +464,7 @@ sections:
                   to exhaust the stack, must be refused with a position the user can follow.
                 tests:
                   - SettingsLoader_Parse_Aliases_UndefinedIsErrorAndDefinedIsShared
+                  - SettingsLoader_Parse_RecursiveAlias_IsReportedWithoutOverflow
                   - SettingsLoader_Parse_NestingBeyondOneHundredLevels_IsError
 
               - id: YamlLint-SettingsLoader-MultipleDocuments

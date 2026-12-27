@@ -38,10 +38,11 @@ It is the only unit of the subsystem that uses SharpYaml.
 `<config-data>`. `LoadFileAsync` reads the file, with byte order marks honored, and uses the directory of the file
 for relative paths. A file that cannot be read is a diagnostic with the file name and no position.
 
-**Document mapping** (algorithm): (1) drop a leading byte order mark; (2) load the text through
-`YamlStream.Load` over a `PositionTrackingParser`; a `YamlException` (bad syntax or a duplicate key) is reported
-at the start that the exception carries, and an `InvalidOperationException` (a scanner failure without a
-position) at the end of the last event that was read, or at 1:1; (3) no document, or a null document, is an empty
+**Document mapping** (algorithm): (1) drop a leading byte order mark; (2) read the events through `ParsedEvents` and
+build the node tree with `YamlNodeReader`; a `YamlException` (bad syntax, a repeated key, an undefined alias, a
+nesting deeper than the limit) is reported at the start that the exception carries, mapped back to the text and made
+1-based, with the reason in the words of the former reader, and any other failure of the parser (a global tag that is
+not a URI) at the end of the last event that was read, or at 1:1; (3) no document, or a null document, is an empty
 configuration; more than one document, or a root that is not a mapping, is an error; (4) resolve `extends` first;
 (5) map the other keys in document order: `rules`, `ignore`, `ignore-from-file`, `yaml-files`, `locale`; any other
 key is an error that lists the valid keys; (6) apply the resulting layer on top of the extended settings with

@@ -74,9 +74,10 @@ internal sealed class RelaxedText
     internal const string GluedCommentReason = "A comment must be separated from the preceding token by whitespace.";
 
     /// <summary>
-    ///     The most attempts that are made to make the reader accept a text.
+    ///     The most attempts that are made to make the reader accept a text; each attempt cures one place, so the bound
+    ///     is the number of places that a text may have, and beyond it the failure of the reader is reported as it is.
     /// </summary>
-    private const int MaxAttempts = 2000;
+    private const int MaxAttempts = 10_000;
 
     /// <summary>
     ///     The most spaces that are added to one line.

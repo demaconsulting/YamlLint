@@ -855,6 +855,22 @@ public class SettingsLoaderTests
     }
 
     /// <summary>
+    ///     Validates that an alias to an anchor that has not ended yet, which makes a cycle, is read without exhausting the
+    ///     stack: the loader reports ordinary diagnostics for the values that it cannot use.
+    /// </summary>
+    [Fact]
+    public void SettingsLoader_Parse_RecursiveAlias_IsReportedWithoutOverflow()
+    {
+        // Arrange and act: a mapping that holds itself as an option value, and a list that holds itself
+        var mapping = Assert.Single(Fail(Lines("rules: &r", "  braces: *r")));
+        var list = Assert.Single(Fail(Lines("ignore: &i [*i]")));
+
+        // Assert: both are errors, the first for the option and the second at the line of the list
+        Assert.Contains("braces", mapping.Message, StringComparison.Ordinal);
+        Assert.Equal(1, list.Line);
+    }
+
+    /// <summary>
     ///     Validates that a text with several documents is an error.
     /// </summary>
     [Fact]

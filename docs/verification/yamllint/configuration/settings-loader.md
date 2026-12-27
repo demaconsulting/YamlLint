@@ -88,7 +88,8 @@ report a missing file and invalid values. These scenarios are tested by the test
 `SettingsLoader_Parse_UnclosedFlowSequence_ReportsSomePosition` reports a failure that has no position from the parser
 at some position inside the text. `SettingsLoader_Parse_DuplicateKey_ReportsSecondKey` reports a repeated key at the
 second key. `SettingsLoader_Parse_AliasAsKey_HitsDuplicateKeyCheck` checks that an alias used as a key is a repeated key
-too, reported at the key of its anchor as before.
+too, reported at the key of its anchor as before. `SettingsLoader_Parse_RecursiveAlias_IsReportedWithoutOverflow` checks
+that a mapping or a list that holds itself through an alias gives ordinary diagnostics.
 `SettingsLoader_Parse_Aliases_UndefinedIsErrorAndDefinedIsShared` reports an alias to a missing anchor at
 the alias and reads a defined alias as the node of its anchor, and
 `SettingsLoader_Parse_NestingBeyondOneHundredLevels_IsError` reports a configuration nested more than 100 levels.
