@@ -80,13 +80,45 @@ The rules report the message and position of Python's yamllint 1.38. The differe
   that PyYAML rejects are still accepted: a tag with a character that PyYAML cannot read (`!]!str`), an anchor name
   that PyYAML ends at a colon in other places than before a second key (`key: &a: x`), and a directive in the
   content of a top-level block scalar.
-- A multi-line double-quoted scalar whose continuation lines are not indented more than the key that owns it (`key:` /
-  `  child: "first line` / `  continued"`) is a `syntax` problem, although PyYAML accepts it. YAML 1.2 requires the
-  continuation lines to be indented more than the key (the yaml-test-suite case QB6E), so the error is kept. The message
-  names the continuation line: `continuation line of a quoted scalar must be indented more than its key`. Indent the
-  continuation lines further, or use a block scalar (`|` or `>`). The same text in a single-quoted scalar is not
-  reported.
 - A single line without a final line break gets line 1 from `document-end`, where yamllint reports line 0.
+- **Layouts of YAML 1.1 that YAML 1.2 does not allow.** The YAML parser follows YAML 1.2 and does not make exceptions.
+  The following layouts are a `syntax` problem, although PyYAML (and so yamllint) accepts them. Each entry names the
+  production of the YAML 1.2 specification that makes it invalid, and says how to write it. The previous version of the
+  tool, which used the parser YamlDotNet, accepted some of them (a single-quoted continuation, `}` or `'` followed by
+  a comment, content of a flow collection at the indentation of its block, an alias key, and tag characters in block
+  context).
+  - *Flow content or a closing indicator at or left of the indentation of its block*: `args: [` / `  "x"` / `]`, or
+    `args: [` / `"x",` / `  ]`. The lines of a flow collection must be indented more than the block that holds it
+    (`s-flow-line-prefix(n)`, in `s-l+flow-in-block(n)`). Indent the lines, or write the closing indicator after the
+    last item. A plain scalar that continues a flow collection on such a line was already a `syntax` problem. The
+    `indentation` fix refuses to move a closing bracket to the indentation of its key, because the result would not
+    parse.
+  - *A quoted scalar with an unindented continuation line*: `key: "first line` / `continued"`, and the same with single
+    quotes. The continuation lines must be indented (`s-flow-line-prefix(n)` in `s-double-next-line(n)` and
+    `s-single-next-line(n)`; the yaml-test-suite case QB6E). The message names the continuation line: `continuation
+    line of a quoted scalar must be indented more than its key`. Indent the lines further, or use a block scalar (`|`
+    or `>`). A tab does not indent a continuation line (the yaml-test-suite case DK95, number 01).
+  - *A comment that is glued to a token*: `{a: 1}# note`, `'a'# note`, `[a]# note`, `"a"# note`, `[a,#c`. A comment must
+    be separated from the token before it by white space (`s-b-comment` requires `s-separate-in-line`).
+  - *An alias key written `*a:`*. A colon is a valid character of the name of an alias (`ns-anchor-char`), so the alias
+    is `a:`. Write a space before the colon: `*a : value`.
+  - *Characters in a tag*: `!`, `,`, `[`, `]`, `{`, and `}` after the handle (`!!m,ap`, `!a[`, `!!map!`), and the tag
+    `!!` without a suffix. A shorthand tag is a handle and one or more `ns-tag-char`, and that production excludes the
+    exclamation mark and the flow indicators (`c-ns-shorthand-tag`). A tag that is directly followed by a comma
+    (`a: !a, x`) was already a `syntax` problem.
+  - *Control characters*: the null character, the vertical tab, and the form feed. They are not `c-printable`.
+  - *A `%YAML` or `%TAG` directive after the content of a document without `...` between them* (the yaml-test-suite
+    cases EB22, RHX7, 9HCY, and MUS6 are error cases; `l-directive-document`). Write `...` before the directive. This
+    was a `syntax` problem in the previous version too.
+  - These layouts are rare in real files: of the 7,234 YAML files of the repositories that were used to compare this
+    tool with the previous version, none of the 4,766 files of the DEMA repositories uses one, and 5 of 2,468 files of
+    other projects (Kubernetes manifests with a closing bracket in the column of its key) do.
+- The next line, line separator, and paragraph separator characters (U+0085, U+2028, U+2029) are line breaks, as they
+  are for PyYAML and were for the previous version, although YAML 1.2 reads them as ordinary characters. A text that
+  holds one inside a plain scalar, a key, a double-quoted scalar, a comment, a block scalar, or a flow collection is
+  a `syntax` problem, as before.
+- A document that nests collections more than 1,000 levels deep is a `syntax` problem, and a configuration file that
+  nests more than 100 levels is a configuration error.
 - A comment on the last line of a file that has no final line break is checked, where yamllint can miss it.
 - A carriage return that is not followed by a line feed, at the end of a file, is not a line break for the line rules,
   and the YAML parser reads it as one.

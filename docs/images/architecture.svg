@@ -83,7 +83,7 @@
 
     <!-- OTS dependency -->
     <rect x="690" y="412" width="150" height="56" rx="8" fill="#f1f5f9" stroke="#64748b" stroke-width="2"/>
-    <text x="765" y="437" font-size="15" font-weight="600" fill="#334155" text-anchor="middle">YamlDotNet</text>
+    <text x="765" y="437" font-size="15" font-weight="600" fill="#334155" text-anchor="middle">SharpYaml</text>
     <text x="765" y="457" font-size="12" fill="#475569" text-anchor="middle">YAML parser</text>
     <line x1="664" y1="440" x2="686" y2="440" stroke="#475569" stroke-width="2" marker-end="url(#a)"/>
 

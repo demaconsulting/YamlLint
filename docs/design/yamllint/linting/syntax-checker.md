@@ -22,16 +22,24 @@ view that the rules read).
 - *Postconditions*: the empty text and text of only comments are well-formed; duplicate keys and undefined aliases
   are not syntax errors.
 
-Algorithm: create a YamlDotNet `Parser` over the text and advance it event by event to the end of the stream,
+Algorithm: read the events of the document through `ParsedEvents` (a SharpYaml `Parser` over the text with a nesting
+limit of 1,000 levels, which reads the text once, as YAML 1.2; see `LenientYaml` in the design of `TokenStream`),
 remembering the end mark of the last event and which collections are open (a start event opens one, an end event closes
-the innermost; a collection is a flow collection when its style is flow). On a `YamlException` (the usual failure), the
+the innermost; a collection is a flow collection when its style is flow). Every mark is made
+1-based. On a `YamlException` (the usual failure), the
 finding is at the start mark of the exception, with the message `syntax error: ` followed by the reason of the
-exception: without the position prefix that YamlDotNet puts in front of it, without line breaks, without a final period,
-and with the first letter in lower case, as yamllint words its reasons (for example
-`syntax error: while parsing a block mapping, did not find expected key`). On an `InvalidOperationException` (the
-failure of some scanner states, which has neither a position nor a reason), an `ArgumentException` (the rejection of a
-tag whose handle is not a valid URI, such as `!!str]`), or any other exception that `TokenFailure.IsParserFailure`
-accepts, the finding is at the end of the last event that was read, or at line 1, column 1, and the message names the
+exception: without the position prefix that SharpYaml puts in front of it, without line breaks, without a final period,
+with the first letter in lower case, and with the words of PyYAML (`found` for `find`, `indentation` for
+`intendation`, and, in a flow context, `found character 'X' that cannot start any token`), as yamllint words its
+reasons (for example
+`syntax error: while parsing a block mapping, did not find expected key`). When the token view of the document stopped
+at a failure of PyYAML at or before that position, that failure is reported instead. A failure of the reader in a flow
+collection that expects a comma at a colon, because the scanner of PyYAML holds a multi-line plain scalar back until
+it knows whether it is a key, is reported where the text stopped making sense, with the message that names the
+open collection. On a document that nests deeper than the limit the reader's nesting failure is the finding. On any
+other exception (a global tag that is not a well-formed URI, such as `!!str]`, or any other exception that
+`TokenFailure.IsParserFailure` accepts), the finding is at the end of the last event that was read, or at line 1,
+column 1, and the message names the
 innermost flow collection that was still open
 (`syntax error: could not find the end of the flow collection that starts at line L, column C (a ']', '}' or ',' may be missing)`)
 or, when none was open, is `syntax error: the text is not valid YAML`. Marks are 1-based. The position of an error
@@ -61,7 +69,7 @@ A `null` text throws `ArgumentNullException`. Every YAML failure is returned as 
 
 #### Dependencies
 
-- **YamlDotNet** (OTS) — the `Parser`, `Mark`, and `YamlException`; see *ots/yamldotnet.md*.
+- **SharpYaml** (OTS) — the `Parser`, `Mark`, and `YamlException`, through `ParsedEvents`; see *ots/sharpyaml.md*.
 - **RuleFinding** (rules subsystem) — the result type.
 - **SourceDocument** (rules subsystem) — the document and its token view (with the failure of the scanner of PyYAML).
 - **TokenStream** (rules subsystem) — `TokenFailure.IsParserFailure`, the decision that an exception is a failure of the

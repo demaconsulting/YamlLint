@@ -22,8 +22,8 @@ using System.Globalization;
 using System.Numerics;
 using System.Text;
 using System.Text.RegularExpressions;
-using YamlDotNet.Core;
-using YamlDotNet.Core.Events;
+using SharpYaml;
+using SharpYaml.Events;
 
 namespace DemaConsulting.YamlLint.Verify.Checks;
 
@@ -36,12 +36,12 @@ namespace DemaConsulting.YamlLint.Verify.Checks;
 internal sealed record ModelLoad(bool Loaded, string? Canonical, string? Error);
 
 /// <summary>
-///     Builds a canonical form of the data that a YAML text loads to, from the YamlDotNet parser events.
+///     Builds a canonical form of the data that a YAML text loads to, from the SharpYaml parser events.
 /// </summary>
 /// <remarks>
 ///     <para>
 ///         This is the first, in-process half of the data check of fix-check. It does not use the scanner and
-///         token view that the library's rules and fixer are built on: it reads the events of the YamlDotNet
+///         token view that the library's rules and fixer are built on: it reads the events of the SharpYaml
 ///         parser and resolves plain scalars the way YAML 1.1 loaders (PyYAML, and so yamllint) do: booleans such
 ///         as <c>yes</c> and <c>on</c>, integers in binary, octal, hex and sexagesimal form, floats, null and
 ///         timestamps. Explicit tags are kept (a custom tag such as <c>!Ref</c> becomes part of the value).
@@ -59,6 +59,11 @@ internal static partial class YamlDataModel
     ///     The deepest nesting that is canonicalized.
     /// </summary>
     private const int MaxDepth = 1500;
+
+    /// <summary>
+    ///     The deepest nesting that the parser reads; deeper text is not loaded.
+    /// </summary>
+    private const int MaxParserDepth = MaxDepth;
 
     /// <summary>
     ///     The prefix of the tags that the YAML specification defines.
@@ -164,7 +169,7 @@ internal static partial class YamlDataModel
     private static IEnumerable<Node> ReadDocuments(string text, bool yaml12)
     {
         using var reader = new StringReader(text);
-        var parser = new Parser(reader);
+        var parser = Parser.CreateParser(reader, MaxParserDepth);
         var anchors = new Dictionary<string, Node>(StringComparer.Ordinal);
         var open = new Stack<Node>();
         Node? root = null;
@@ -194,12 +199,12 @@ internal static partial class YamlDataModel
                     Attach(new Node(NodeKind.Mapping, TagOf(mapping.Tag), null, ScalarStyle.Any), mapping.Anchor, anchors, open, ref root);
                     break;
                 case AnchorAlias alias:
-                    if (!anchors.TryGetValue(alias.Value.Value, out var target))
+                    if (!anchors.TryGetValue(alias.Value, out var target))
                     {
-                        throw new InvalidOperationException($"The alias '{alias.Value.Value}' has no anchor.");
+                        throw new InvalidOperationException($"The alias '{alias.Value}' has no anchor.");
                     }
 
-                    Attach(new Node(NodeKind.Alias, null, null, ScalarStyle.Any) { Target = target }, AnchorName.Empty, anchors, open, ref root);
+                    Attach(new Node(NodeKind.Alias, null, null, ScalarStyle.Any) { Target = target }, null, anchors, open, ref root);
                     break;
                 default:
                     break;
@@ -212,7 +217,7 @@ internal static partial class YamlDataModel
     /// </summary>
     /// <param name="tag">The tag of the event.</param>
     /// <returns>The tag, or <see langword="null"/> when there is none.</returns>
-    private static string? TagOf(TagName tag) => tag.IsEmpty ? null : tag.Value;
+    private static string? TagOf(string? tag) => string.IsNullOrEmpty(tag) ? null : tag;
 
     /// <summary>
     ///     Attaches a new node to the open container (or makes it the root), registers its anchor and opens it when it is a container.
@@ -222,7 +227,7 @@ internal static partial class YamlDataModel
     /// <param name="anchors">The anchors of the document.</param>
     /// <param name="open">The containers that are open.</param>
     /// <param name="root">The root of the document.</param>
-    private static void Attach(Node node, AnchorName anchor, Dictionary<string, Node> anchors, Stack<Node> open, ref Node? root)
+    private static void Attach(Node node, string? anchor, Dictionary<string, Node> anchors, Stack<Node> open, ref Node? root)
     {
         if (open.Count == 0)
         {
@@ -233,9 +238,9 @@ internal static partial class YamlDataModel
             open.Peek().Children.Add(node);
         }
 
-        if (!anchor.IsEmpty)
+        if (!string.IsNullOrEmpty(anchor))
         {
-            anchors[anchor.Value] = node;
+            anchors[anchor] = node;
         }
 
         if (node.Kind is NodeKind.Sequence or NodeKind.Mapping)

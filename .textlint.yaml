@@ -107,7 +107,8 @@ words:
   - venv
   - xdigit
   - yamlfix
-  - yamldotnet
+  - sharpyaml
+  - intendation
   - fixability
   # Python and corpus terms of tools/YamlLint.Verify
   - feff

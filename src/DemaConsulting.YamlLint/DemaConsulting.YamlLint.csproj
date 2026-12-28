@@ -83,9 +83,11 @@ Where to start: `YamlLinter` (in [Linting](DemaConsulting.YamlLint.Linting.md)) 
          conclusions are in ..\Directory.Build.props. -->
   </PropertyGroup>
 
-  <!-- Runtime Dependencies (the YamlDotNet version must match test/OtsSoftwareTests) -->
+  <!-- Runtime Dependencies (the SharpYaml version must match test/OtsSoftwareTests). SharpYaml is an exact pin: a new
+       version changes parsing behavior (limits, scanner and parser details that the rules rely on), so it is bumped
+       deliberately, in the same change as its OTS requirements, design, and verification evidence. -->
   <ItemGroup>
-    <PackageReference Include="YamlDotNet" Version="18.1.2" />
+    <PackageReference Include="SharpYaml" Version="[3.19.1]" />
   </ItemGroup>
 
   <!-- Build Tool Dependencies -->

@@ -75,7 +75,7 @@ internal enum FindingKind
     FixRefused,
 
     /// <summary>
-    ///     fix-check: the fix changed the data in the YamlDotNet representation.
+    ///     fix-check: the fix changed the data in the SharpYaml representation.
     /// </summary>
     DataChanged,
 

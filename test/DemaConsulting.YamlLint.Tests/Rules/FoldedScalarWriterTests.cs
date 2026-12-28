@@ -20,8 +20,8 @@
 
 
 using DemaConsulting.YamlLint.Rules;
-using YamlDotNet.Core;
-using YamlDotNet.Core.Events;
+using SharpYaml;
+using SharpYaml.Events;
 
 namespace DemaConsulting.YamlLint.Tests.Rules;
 
@@ -53,11 +53,12 @@ public class FoldedScalarWriterTests
     ///     Reads the value of the only scalar of a mapping entry whose value is a folded block.
     /// </summary>
     /// <param name="folded">The folded block.</param>
-    /// <returns>The value that YamlDotNet reads.</returns>
+    /// <returns>The value that SharpYaml reads.</returns>
     private static string ReadBack(FoldedScalar folded)
     {
         var text = "key: " + folded.Header + "\n" + string.Concat(folded.Lines.Select(line => (line.Length == 0 ? string.Empty : "  " + line) + "\n"));
-        var parser = new Parser(new StringReader(text));
+        using var reader = new StringReader(text);
+        var parser = Parser.CreateParser(reader);
         var values = new List<string>();
         while (parser.MoveNext())
         {
@@ -299,7 +300,7 @@ public class FoldedScalarWriterTests
     [InlineData("\tTabbed first line\nsecond")]
     [InlineData("text\n  more\n\n\n  again\nend")]
     [InlineData("the quick brown fox jumps over the lazy dog and keeps running past the end of the line limit of the linter and further\nsecond")]
-    public void FoldedScalarWriter_Write_Values_RoundTripThroughYamlDotNet(string value)
+    public void FoldedScalarWriter_Write_Values_RoundTripThroughSharpYaml(string value)
     {
         // Arrange: a value with line feeds
 

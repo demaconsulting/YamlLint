@@ -240,7 +240,7 @@ sections:
                   Some failures of the scanner carry no position, and the end of the last token is where the text
                   stopped making sense.
                 tests:
-                  - TokenStream_Read_UnclosedFlowSequence_ReportsFailureAtEndOfLastToken
+                  - TokenStream_Read_FailureWithoutPosition_ReportsFailureAtEndOfLastToken
 
               - id: YamlLint-TokenStream-FailureOfAnyKind
                 title: >-
@@ -301,6 +301,60 @@ sections:
                 tests:
                   - TokenStream_Lists_CastToMutableCollection_CannotChangeStream
 
+              - id: YamlLint-TokenStream-Yaml12Layouts
+                title: >-
+                  The TokenStream shall read the text once, as YAML 1.2, and shall report as a syntax failure, with the
+                  reason of the reader, the layouts of YAML 1.1 that YAML 1.2 does not allow: the content or closing
+                  indicator of a flow collection at or left of the indentation of its block, a quoted scalar with a
+                  continuation line that is not indented, a comment glued to a token, an alias key written `*a:`, the
+                  characters `!`, `,`, and brackets in a tag, the tag `!!`, and control characters, and shall
+                  accept the layouts of real files that YAML 1.2 allows.
+                justification: |
+                  A reader that retries on a changed copy of the text does work that grows with the number of layouts it
+                  cures and reports positions of the copy, so the text is read as YAML 1.2, in one pass, and the
+                  differences from yamllint are listed.
+                tests:
+                  - ParsedEvents_Read_WellFormedText_IsReadWithMarksOfTheText
+                  - ParsedEvents_Read_FlowContentAtBlockIndent_IsAFailure
+                  - ParsedEvents_Read_QuotedContinuationNotIndented_IsAFailure
+                  - ParsedEvents_Read_CommentGluedToToken_IsAFailure
+                  - ParsedEvents_Read_TagCharactersOfYaml11_AreFailures
+                  - YamlLinter_LintText_TagCharactersOfYaml11_AreSyntaxProblems
+                  - YamlLinter_LintText_LayoutsOfYaml11_AreSyntaxProblems
+                  - YamlLinter_LintText_LayoutsOfRealFiles_AreAccepted
+
+              - id: YamlLint-TokenStream-LenientLimits
+                title: >-
+                  The TokenStream shall keep the failure of the reader and the events before it for text that is not
+                  well-formed, report a global tag that is not a URI, and fail a document that nests deeper than 1,000
+                  levels.
+                justification: |
+                  No text may make the reader loop or exhaust the stack.
+                tests:
+                  - ParsedEvents_Read_ErrorInTheText_KeepsTheFailureAndTheEventsBefore
+                  - ParsedEvents_Read_Tags_RejectGlobalTagsThatAreNotUris
+                  - ParsedEvents_Read_NestingBeyondTheLimit_FailsWithAYamlException
+
+              - id: YamlLint-TokenStream-FormerReader
+                title: >-
+                  The TokenStream shall give the readers of the library the behavior of the reader before SharpYaml
+                  for the next line, line separator, and paragraph separator characters as line breaks, a block scalar
+                  that ends the text in spaces, a tag that touches a comma or a closing bracket in a flow collection,
+                  and a plain scalar of a flow collection that continues left of its block, and shall refuse the
+                  end-of-file fix where that reader refused it.
+                justification: |
+                  Users depend on the findings and fixes of a linter not changing when its parser is replaced, and
+                  each of these rules costs one pass over the line breaks or the events.
+                tests:
+                  - YamlLinter_LintText_LineSeparatorCharacterInsideAScalar_IsASyntaxProblem
+                  - YamlLinter_LintText_LineSeparatorCharacterAsLineBreak_IsAccepted
+                  - YamlLinter_LintText_BlockScalarEndingInWhiteSpace_EndOfFileFixIsNotOffered
+                  - YamlLinter_LintText_BlockScalarWithoutDeepSpacesAtTheEnd_EndOfFileFixIsOffered
+                  - YamlLinter_LintText_PlainValueWithoutLineBreakAtTheEnd_EndOfFileFixIsOffered
+                  - YamlLinter_LintText_LayoutsThatWereSyntaxProblems_StayThat
+                  - YamlLinter_LintText_TagFollowedByPunctuationInFlow_IsASyntaxProblemAsBefore
+                  - YamlFixer_FixText_FixThatMakesATagTouchPunctuation_IsRefused
+                  - YamlLinter_LintText_PlainContinuationInFlowNotIndented_IsASyntaxProblem
               - id: YamlLint-TokenStream-Concurrent
                 title: >-
                   The TokenStream shall give the same tokens when the same document is read from several threads at

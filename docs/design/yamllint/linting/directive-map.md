@@ -25,10 +25,14 @@ The map is built once and is immutable afterwards.
 
 Algorithm: (1) when the first line matches `#`, optional white space, `yamllint disable-file`, and optional trailing
 white space (the form that yamllint accepts), the file is disabled and nothing else is read. (2) Otherwise scan the text
-with a YamlDotNet `Scanner` created with comment reporting; the scanner reports comments only where a comment is
-written, so a `#` in a quoted, plain, or block scalar is never seen. The scan stops at the first exception or the first
-error token, keeping the comments read so far (on some invalid input the scanner reports error tokens forever instead of
-throwing). (3) For each comment, take the text of its line from the `#` on and match it against
+with a SharpYaml `Scanner` (through `TokenStream.Scan`); the scanner reports no comments, so a comment is the text
+between two tokens that starts with a `#` (and the comment in the header of a block scalar, which lies inside the
+extent of the scalar token). A `#` in a quoted, plain, or block scalar is inside the extent of its token and is
+never seen. The scan stops at the first failure, keeping the comments read before it (the tokens that the scanner
+delivered before it failed). Each comment ends before the line break, and its position is the line and column that
+the scanner gives, counted with the line breaks of YAML 1.1 (a line feed, a carriage return, a carriage return and
+line feed, next line, line separator, and paragraph separator) so that a comment behind a lone carriage return is
+placed as before. (3) For each comment, take the text of its line from the `#` on and match it against
 `# yamllint (disable-line|disable|enable)` followed by optional `rule:id` items and optional trailing white space, with
 the exact spacing of yamllint: one space after the number sign, one space before each word and item. A comment that does
 not match is ignored. (4) Apply the directive in order. `disable` adds the listed rules (all 23 rule names when none are
@@ -55,7 +59,7 @@ comments, and the syntax checker reports the problem.
 
 #### Dependencies
 
-- **YamlDotNet** (OTS) — the `Scanner`, the `Comment` and `Error` tokens, and the marks; see *ots/yamldotnet.md*.
+- **SharpYaml** (OTS) — the `Scanner`, its tokens, and the marks, through `TokenStream.Scan`; see *ots/sharpyaml.md*.
 - **SourceDocument** and **RuleCatalog** (rules subsystem) — the lines of the document and the rule names.
 
 #### Callers

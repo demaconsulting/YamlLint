@@ -284,6 +284,8 @@ sections:
             children:
               - YamlLint-SettingsLoader-SyntaxErrors
               - YamlLint-SettingsLoader-DuplicateKey
+              - YamlLint-SettingsLoader-AliasesAndDepth
+              - YamlLint-SettingsLoader-FormerReader
               - YamlLint-SettingsLoader-MultipleDocuments
             tests:
               - ConfigurationSubsystem_MalformedYaml_IsReportedWithPosition

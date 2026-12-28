@@ -31,7 +31,7 @@ namespace DemaConsulting.YamlLint.Verify.FixCheck;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         For a valid file the fix must (1) not change the loaded data, as the YamlDotNet event model
+///         For a valid file the fix must (1) not change the loaded data, as the SharpYaml event model
 ///         (<see cref="YamlDataModel"/>) sees it, (2) not change the data that PyYAML loads, (3) keep every word of
 ///         the comments (<see cref="CommentWords"/>), (4) be stable: fixing the fixed text changes nothing, and
 ///         (5) leave no lint problem. A fix that the fixer refuses is a finding too: the policy is that everything
@@ -94,7 +94,7 @@ internal sealed class FixChecker
         ArgumentNullException.ThrowIfNull(config);
         var findings = new List<Finding>();
 
-        // Is the file valid YAML at all? The library and the YamlDotNet parser must agree
+        // Is the file valid YAML at all? The library and the SharpYaml parser must agree
         var original = YamlDataModel.Load(text);
         var syntaxOnOriginal = YamlLinter.LintText(text, path, config.Settings).Problems.FirstOrDefault(static p => p.RuleId == LintDiffChecker.SyntaxRule);
         var invalid = !original.Loaded || syntaxOnOriginal is not null;
@@ -165,7 +165,7 @@ internal sealed class FixChecker
     }
 
     /// <summary>
-    ///     Checks that the YamlDotNet model of the data is unchanged.
+    ///     Checks that the SharpYaml model of the data is unchanged.
     /// </summary>
     /// <param name="path">The file.</param>
     /// <param name="config">The configuration name.</param>
@@ -186,7 +186,7 @@ internal sealed class FixChecker
     }
 
     /// <summary>
-    ///     Checks that the data of the YamlDotNet model under the core schema of YAML 1.2 is unchanged.
+    ///     Checks that the data of the SharpYaml model under the core schema of YAML 1.2 is unchanged.
     /// </summary>
     /// <param name="path">The file.</param>
     /// <param name="config">The configuration name.</param>

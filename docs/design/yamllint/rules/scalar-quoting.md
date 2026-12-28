@@ -48,7 +48,7 @@ text cannot be plain. The decision never depends on the culture of the current t
 
 #### Dependencies
 
-- **YamlDotNet** (OTS) — the `Scanner` and its tokens, to decide whether a text reads back as one plain scalar.
+- **SharpYaml** (OTS) — the `Scanner` and its tokens, to decide whether a text reads back as one plain scalar.
 - **.NET BCL** — `Regex` with a time limit, `Rune`, and LINQ.
 
 #### Callers

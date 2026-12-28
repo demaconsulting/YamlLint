@@ -18,8 +18,8 @@
 // OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 // SOFTWARE.
 
-using YamlDotNet.Core;
-using YamlDotNet.Core.Tokens;
+using SharpYaml;
+using SharpYaml.Tokens;
 
 namespace DemaConsulting.YamlLint.Rules;
 
@@ -29,10 +29,12 @@ namespace DemaConsulting.YamlLint.Rules;
 /// </summary>
 /// <remarks>
 ///     <para>
-///         The stream is read once with the YAML scanner, which reports comments. The scanner marks are not used
-///         as they are: some tokens have no extent (brackets, braces, the document end marker, directives), and
-///         the marks at the end of text without a final line break are one line too far. The reader therefore
-///         takes only the offset of each mark and computes the line and column with
+///         The stream is read once with the YAML scanner. The scanner does not report comments; the reader finds
+///         them in the text between two tokens, where a number sign that follows white space or starts a line
+///         begins a comment that ends before the line break, and in the header of a block scalar. The scanner marks
+///         are not used as they are: some tokens have no extent (brackets, braces, the document end marker,
+///         directives), and the marks at the end of text without a final line break are one line too far. The reader
+///         therefore takes only the offset of each mark and computes the line and column with
 ///         <see cref="SourceDocument.GetPosition"/>, and it normalizes the extent of those tokens, so that every
 ///         <see cref="SourceToken"/> says exactly which characters it covers. Comments are not tokens: they are
 ///         listed separately, in text order, each with the index of the tokens before and after it. A comment in
@@ -40,8 +42,8 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         out.
 ///     </para>
 ///     <para>
-///         The reader never throws for text that is not well-formed YAML. It stops at the first exception or
-///         error token of the scanner and keeps what was read, with the reason in <see cref="Failure"/>. It also
+///         The reader never throws for text that is not well-formed YAML. It stops at the first exception of the
+///         scanner and keeps what was read, with the reason in <see cref="Failure"/>. It also
 ///         stops, in the same way, at the first place where the scanner of PyYAML (and so Python yamllint) would
 ///         stop although the scanner of this library reads on, such as a tab between tokens; see
 ///         <see cref="PyYamlStrictness"/>.
@@ -68,19 +70,32 @@ internal sealed class TokenStream
     private const int DocumentEndLength = 3;
 
     /// <summary>
+    ///     The reason of the scanner for a colon where no mapping value may start.
+    /// </summary>
+    private const string MappingValueReason = "Mapping values are not allowed in this context.";
+
+    /// <summary>
+    ///     The reason that the reader of YAML before SharpYaml gave for a comma directly after a tag in a flow collection.
+    /// </summary>
+    private const string TagCommaReason = "unexpected comma at end of tag";
+
+    /// <summary>
     ///     Initializes a new instance of the <see cref="TokenStream"/> class.
     /// </summary>
     /// <param name="tokens">The tokens in stream order.</param>
     /// <param name="comments">The comments in text order.</param>
     /// <param name="failure">The failure of the scanner, or <see langword="null"/>.</param>
+    /// <param name="rejectedEnd">The offset where the text ends that the scanner rejected at its failure.</param>
     private TokenStream(
         IReadOnlyList<SourceToken> tokens,
         IReadOnlyList<SourceComment> comments,
-        TokenFailure? failure)
+        TokenFailure? failure,
+        int rejectedEnd)
     {
         Tokens = tokens;
         Comments = comments;
         Failure = failure;
+        RejectedEnd = rejectedEnd;
         CheckedCount = CountChecked(tokens.Count, failure is not null);
     }
 
@@ -101,6 +116,12 @@ internal sealed class TokenStream
     public TokenFailure? Failure { get; }
 
     /// <summary>
+    ///     Gets the offset where the text ends that the scanner rejected at its failure; a failure of PyYAML in that text
+    ///     replaces the reason of the scanner. Meaningful only with a <see cref="Failure"/>.
+    /// </summary>
+    public int RejectedEnd { get; }
+
+    /// <summary>
     ///     Gets the number of leading tokens that rules may check: all tokens when the scanner did not fail,
     ///     otherwise all but the last two.
     /// </summary>
@@ -117,46 +138,76 @@ internal sealed class TokenStream
         ArgumentNullException.ThrowIfNull(document);
 
         var text = document.Text;
-        var scanned = Scan(text, out var failureIndex, out var failureMessage);
+        var scan = Scan(text);
 
-        // Map the tokens, and set the comments aside
+        // Map the tokens
         var tokens = new List<SourceToken>();
-        var comments = new List<Comment>();
-        foreach (var token in scanned)
+        foreach (var token in scan.Tokens)
         {
-            if (token is Comment comment)
-            {
-                comments.Add(comment);
-            }
-            else if (Map(document, token) is { } mapped)
+            if (Map(document, token) is { } mapped)
             {
                 tokens.Add(mapped);
             }
         }
 
-        var failure = failureMessage is null
+        var comments = scan.Comments;
+        var failure = scan.FailureMessage is null
             ? null
-            : new TokenFailure(document.GetPosition(Math.Clamp(failureIndex, 0, text.Length)), failureMessage);
+            : new TokenFailure(document.GetPosition(Math.Clamp(scan.FailureIndex, 0, text.Length)), scan.FailureMessage);
 
         EnforceOrder(document, tokens);
 
         // The scanner of this library reads some text that the scanner of PyYAML, and so yamllint, stops at; the
-        // tokens end there too, so that the rules check the same tokens as yamllint does
-        if (failure is null)
+        // tokens end there too, so that the rules check the same tokens as yamllint does. When the scanner failed
+        // itself, PyYAML may have stopped earlier, or in the text that the scanner rejected (a tab, a malformed
+        // directive): its failure, which has the reason that yamllint reports, is the one that counts
+        var extents = comments
+            .Select(c => (Math.Clamp(c.Start, 0, text.Length), Math.Clamp(c.End, 0, text.Length)))
+            .ToList();
+        var pyYaml = PyYamlStrictness.FindScannerFailure(
+            document,
+            WithRejectedDirective(document, tokens, scan, failure, out var rejectedEnd),
+            extents);
+        if (pyYaml is not null && (failure is null || pyYaml.Position.Index <= rejectedEnd))
         {
-            var extents = comments
-                .Select(c => (Math.Clamp((int)c.Start.Index, 0, text.Length), Math.Clamp((int)c.End.Index, 0, text.Length)))
-                .ToList();
-            failure = PyYamlStrictness.FindScannerFailure(document, tokens, extents);
-            if (failure is not null)
-            {
-                tokens.RemoveAll(token => token.Start.Index >= failure.Position.Index);
-            }
+            failure = pyYaml;
+            tokens.RemoveAll(token => token.Start.Index >= pyYaml.Position.Index);
         }
 
         var checkedCount = CountChecked(tokens.Count, failure is not null);
         var readComments = ReadComments(document, tokens, comments, checkedCount);
-        return new TokenStream(tokens.AsReadOnly(), readComments.AsReadOnly(), failure);
+        return new TokenStream(tokens.AsReadOnly(), readComments.AsReadOnly(), failure, Math.Max(rejectedEnd, 0));
+    }
+
+    /// <summary>
+    ///     Adds the directive that the scanner rejected to the tokens that PyYAML is asked about, so that it can name
+    ///     what is wrong with it.
+    /// </summary>
+    /// <param name="document">The document that was scanned.</param>
+    /// <param name="tokens">The tokens that the scanner read.</param>
+    /// <param name="scan">What the scanner read.</param>
+    /// <param name="failure">The failure of the scanner, or <see langword="null"/>.</param>
+    /// <param name="rejectedEnd">Receives the offset up to which a failure of PyYAML counts as part of what the scanner rejected.</param>
+    private static IReadOnlyList<SourceToken> WithRejectedDirective(
+        SourceDocument document,
+        List<SourceToken> tokens,
+        ScanResult scan,
+        TokenFailure? failure,
+        out int rejectedEnd)
+    {
+        var text = document.Text;
+        var start = scan.FailureIndex;
+        rejectedEnd = scan.FailureEnd;
+        if (failure is null || start < 0 || start >= text.Length || text[start] != '%'
+            || (start > 0 && text[start - 1] is not ('\n' or '\r'))
+            || tokens.Any(token => token.Kind != TokenKind.StreamStart && token.Start.Index >= start))
+        {
+            return tokens;
+        }
+
+        var end = DirectiveEnd(text, start);
+        rejectedEnd = Math.Max(rejectedEnd, end);
+        return [.. tokens, new SourceToken(TokenKind.Directive, document.GetPosition(start), document.GetPosition(end), TokenScalarStyle.None, string.Empty)];
     }
 
     /// <summary>
@@ -205,50 +256,215 @@ internal sealed class TokenStream
     private static int CountChecked(int count, bool failed) => failed ? Math.Max(0, count - Lag) : count;
 
     /// <summary>
-    ///     Runs the scanner over a text and keeps the tokens that it read before it stopped.
+    ///     What the scanner read from a text: the tokens, the comments, and where and why it stopped.
+    /// </summary>
+    /// <param name="Tokens">The tokens in the order that the scanner gave them, without comments.</param>
+    /// <param name="Comments">The offsets of the start and the end of each comment, in text order.</param>
+    /// <param name="FailureIndex">The offset where the scanner stopped; meaningful only with a failure message.</param>
+    /// <param name="FailureEnd">The offset where the text that the scanner rejected ends; at least <paramref name="FailureIndex"/>.</param>
+    /// <param name="FailureMessage">The reason, or <see langword="null"/> when the scanner reached the end of the text.</param>
+    internal sealed record ScanResult(
+        IReadOnlyList<Token> Tokens,
+        IReadOnlyList<(int Start, int End)> Comments,
+        int FailureIndex,
+        int FailureEnd,
+        string? FailureMessage);
+
+    /// <summary>
+    ///     Runs the scanner over a text and keeps the tokens and the comments that it read before it stopped.
+    /// </summary>
+    /// <remarks>
+    ///     The scanner of SharpYaml reports no comments. A comment is found where the text of the scanner has no
+    ///     token: after the end of the last token that was read and before the start of the next one (where a number
+    ///     sign always starts a comment, because the scanner has checked that it follows white space or starts a
+    ///     line), and in the header of a block scalar, which the token of the scalar covers. A failure keeps the
+    ///     comments up to the offset where the scanner stopped. The text is scanned once, as YAML 1.2.
+    /// </remarks>
+    /// <param name="text">The text to scan.</param>
+    /// <returns>The tokens, the comments, and the failure of the scanner, if any.</returns>
+    internal static ScanResult Scan(string text)
+    {
+        // The line breaks of YAML 1.1 are the ones that the readers before SharpYaml had; every offset stays the same
+        return ScanText(LineBreaks.Normalize(text));
+    }
+
+    /// <summary>
+    ///     Scans one text.
     /// </summary>
     /// <param name="text">The text to scan.</param>
-    /// <param name="failureIndex">Receives the offset where the scanner stopped.</param>
-    /// <param name="failureMessage">Receives the reason, or <see langword="null"/> when the scanner reached the end of the text.</param>
-    /// <returns>The tokens, including comments, in the order that the scanner gave them.</returns>
-    private static List<Token> Scan(string text, out int failureIndex, out string? failureMessage)
+    /// <returns>The tokens, the comments, and the failure of the scanner, if any.</returns>
+    private static ScanResult ScanText(string text)
     {
-        var scanned = new List<Token>();
-        failureIndex = 0;
-        failureMessage = null;
-        using var reader = new StringReader(text);
-        var scanner = new Scanner(reader, skipComments: false);
+        var tokens = new List<Token>();
+        var comments = new List<(int Start, int End)>();
+        var failureIndex = 0;
+        var failureEnd = 0;
+        string? failureMessage = null;
+
+        // The end of the text that the tokens read so far cover; the text after it, up to the next token, has no token
+        var covered = 0;
+        var stopped = false;
         try
         {
+            using var reader = new StringReader(text);
+            var scanner = new Scanner<LookAheadBuffer>(new LookAheadBuffer(reader, Scanner<LookAheadBuffer>.MaxBufferLength));
             while (scanner.MoveNext())
             {
-                var token = scanner.Current!;
-
-                // An error token can repeat without the scanner advancing, so the first one ends the scan
-                if (token is Error error)
+                var token = scanner.Current;
+                var start = Math.Clamp(token.Start.Index, 0, text.Length);
+                if (start > covered)
                 {
-                    failureIndex = (int)error.Start.Index;
-                    failureMessage = error.Value;
+                    AddComments(text, covered, start, comments);
+                }
+
+                // A verbatim tag that is not a URI is not well-formed YAML, and the tokens end before it
+                if (token is Tag { Handle.Length: 0 } tag && !ParsedEvents.IsValidTag(tag.Suffix))
+                {
+                    throw new InvalidOperationException(ParsedEvents.InvalidTagMessage);
+                }
+
+                // The reader of YAML that this library used before SharpYaml did not accept a comma and white space directly
+                // after a tag in a flow collection, a closing brace directly after it, and, as PyYAML does not either, a
+                // closing bracket; the tokens end before the tag, and the failure is after the comma or at the end
+                if (tokens.Count > 0 && tokens[^1] is Tag { Handle.Length: > 0 } before && before.End.Index == token.Start.Index
+                    && TagPunctuationFailure(text, before, token) is { } punctuation)
+                {
+                    tokens.RemoveAt(tokens.Count - 1);
+                    failureIndex = punctuation.Index;
+                    failureEnd = failureIndex;
+                    failureMessage = punctuation.Message;
+                    stopped = true;
                     break;
                 }
 
-                scanned.Add(token);
+                tokens.Add(token);
+                if (token is Scalar { Style: ScalarStyle.Literal or ScalarStyle.Folded })
+                {
+                    AddHeaderComment(text, start, comments);
+                }
+
+                covered = Math.Max(covered, Math.Clamp(token.End.Index, start, text.Length));
+            }
+
+            if (!stopped)
+            {
+                AddComments(text, covered, text.Length, comments);
             }
         }
         catch (YamlException exception)
         {
-            failureIndex = (int)exception.Start.Index;
-            failureMessage = exception.Message;
+            failureIndex = exception.Start.Index;
+            failureEnd = exception.End.Index;
+            var reason = string.IsNullOrEmpty(exception.Reason) ? exception.Message : exception.Reason;
+            failureMessage = TokenFailure.DescribeReason(reason, text, failureIndex);
+
+            // A plain scalar that spans lines cannot be a key: the scanner of PyYAML holds the scalar back until the
+            // colon after it has made it one, and meets the failure first, so the scalar is not part of the tokens
+            if (exception.Reason == MappingValueReason
+                && tokens.Count > 0
+                && tokens[^1] is Scalar { Style: ScalarStyle.Plain } pending
+                && pending.Start.Line != pending.End.Line)
+            {
+                tokens.RemoveAt(tokens.Count - 1);
+            }
+
+            AddComments(text, covered, Math.Clamp(failureIndex, covered, text.Length), comments);
         }
         catch (Exception exception) when (TokenFailure.IsParserFailure(exception))
         {
-            // This failure carries no position (an InvalidOperationException, or an argument exception for a tag
-            // that is not a URI): the end of the last token that was read is where the text stopped making sense
-            failureIndex = scanned.Count == 0 ? 0 : (int)scanned[^1].End.Index;
+            // This failure carries no position: the end of the last token that was read is where the text stopped
+            // making sense
+            failureIndex = tokens.Count == 0 ? 0 : tokens[^1].End.Index;
+            failureEnd = failureIndex;
             failureMessage = exception.Message;
         }
 
-        return scanned;
+        return new ScanResult(
+            tokens,
+            comments,
+            failureIndex,
+            Math.Max(failureEnd, failureIndex),
+            failureMessage);
+    }
+
+    /// <summary>
+    ///     Finds the failure that a punctuation token gives when it follows a shorthand tag directly.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="tag">The tag.</param>
+    /// <param name="token">The token that follows it directly.</param>
+    /// <returns>The offset and the reason of the failure, or <see langword="null"/> when the token is allowed there.</returns>
+    private static (int Index, string Message)? TagPunctuationFailure(string text, Tag tag, Token token)
+    {
+        var at = Math.Clamp(token.Start.Index, 0, text.Length);
+        switch (token)
+        {
+            case FlowEntry when at + 1 < text.Length && text[at + 1] is ' ' or '\t' or '#':
+                return (at + 1, TagCommaReason);
+            case FlowSequenceEnd:
+                return (text.Length, "while parsing a flow sequence, did not find expected ',' or ']'");
+            case FlowMappingEnd:
+                return (Math.Clamp(tag.Start.Index, 0, text.Length), "while scanning a tag, did not find expected whitespace, comma or line break");
+            default:
+                return null;
+        }
+    }
+
+    /// <summary>
+    ///     Adds the comments of the text between two offsets that no token covers.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="from">The offset where the text without a token starts.</param>
+    /// <param name="to">The offset where it ends.</param>
+    /// <param name="comments">Receives the comments.</param>
+    private static void AddComments(string text, int from, int to, List<(int Start, int End)> comments)
+    {
+        var index = from;
+        while (index < to)
+        {
+            if (text[index] != '#')
+            {
+                index++;
+                continue;
+            }
+
+            var end = index;
+            while (end < to && text[end] is not ('\r' or '\n'))
+            {
+                end++;
+            }
+
+            comments.Add((index, end));
+            index = end;
+        }
+    }
+
+    /// <summary>
+    ///     Adds the comment in the header of a block scalar, if there is one.
+    /// </summary>
+    /// <remarks>
+    ///     The header is the line of the indicator (<c>|</c> or <c>&gt;</c>), with the chomping and indentation
+    ///     indicators; a comment follows white space, as in <c>key: | # comment</c>.
+    /// </remarks>
+    /// <param name="text">The text.</param>
+    /// <param name="start">The offset of the indicator.</param>
+    /// <param name="comments">Receives the comment.</param>
+    private static void AddHeaderComment(string text, int start, List<(int Start, int End)> comments)
+    {
+        var end = start;
+        while (end < text.Length && text[end] is not ('\r' or '\n'))
+        {
+            end++;
+        }
+
+        for (var index = start + 1; index < end; index++)
+        {
+            if (text[index] == '#' && text[index - 1] is ' ' or '\t')
+            {
+                comments.Add((index, end));
+                return;
+            }
+        }
     }
 
     /// <summary>
@@ -260,8 +476,8 @@ internal sealed class TokenStream
     private static SourceToken? Map(SourceDocument document, Token token)
     {
         var length = document.Text.Length;
-        var start = Math.Clamp((int)token.Start.Index, 0, length);
-        var end = Math.Clamp((int)token.End.Index, start, length);
+        var start = Math.Clamp(token.Start.Index, 0, length);
+        var end = Math.Clamp(token.End.Index, start, length);
         var style = TokenScalarStyle.None;
         var value = string.Empty;
         TokenKind kind;
@@ -323,17 +539,18 @@ internal sealed class TokenStream
                 break;
             case AnchorAlias alias:
                 kind = TokenKind.Alias;
-                value = alias.Value.Value;
+                value = alias.Value;
                 break;
             case Anchor anchor:
                 kind = TokenKind.Anchor;
-                value = anchor.Value.Value;
+                value = anchor.Value;
                 break;
             case Tag tag:
                 kind = TokenKind.Tag;
                 value = tag.Handle + tag.Suffix;
+
                 break;
-            case YamlDotNet.Core.Tokens.Scalar scalar:
+            case Scalar scalar:
                 kind = TokenKind.Scalar;
                 style = MapStyle(scalar.Style);
                 value = scalar.Value;
@@ -397,13 +614,13 @@ internal sealed class TokenStream
     /// </summary>
     /// <param name="document">The document that was scanned.</param>
     /// <param name="tokens">The tokens of the stream.</param>
-    /// <param name="scanned">The comment tokens in the order that the scanner gave them.</param>
+    /// <param name="scanned">The offsets of the start and the end of the comments that the scanner text holds.</param>
     /// <param name="checkedCount">The number of tokens that may be checked.</param>
     /// <returns>The comments in text order, without those in a block scalar header and those after the checked tokens.</returns>
     private static List<SourceComment> ReadComments(
         SourceDocument document,
         List<SourceToken> tokens,
-        List<Comment> scanned,
+        IReadOnlyList<(int Start, int End)> scanned,
         int checkedCount)
     {
         var result = new List<SourceComment>();
@@ -414,13 +631,13 @@ internal sealed class TokenStream
 
         var length = document.Text.Length;
         var previousBefore = -1;
-        foreach (var comment in scanned.OrderBy(c => c.Start.Index))
+        foreach (var comment in scanned.OrderBy(c => c.Start))
         {
-            var start = Math.Clamp((int)comment.Start.Index, 0, length);
+            var start = Math.Clamp(comment.Start, 0, length);
             var before = LastTokenStartingAtOrBefore(tokens, start);
 
-            // The scanner reports the comment in the header of a block scalar before the scalar, but it is
-            // inside the extent of the scalar and is not a comment of the document
+            // The comment in the header of a block scalar is inside the extent of the scalar and is not a comment of
+            // the document
             if (before < 0 || (tokens[before].Kind == TokenKind.Scalar && start < tokens[before].End.Index))
             {
                 continue;
@@ -431,7 +648,7 @@ internal sealed class TokenStream
                 continue;
             }
 
-            var end = Math.Clamp((int)comment.End.Index, start, length);
+            var end = Math.Clamp(comment.End, start, length);
             var startPosition = document.GetPosition(start);
             var line = document.Lines[startPosition.Line - 1];
             var inline = line.Text[..(start - line.StartIndex)].Any(c => !char.IsWhiteSpace(c));

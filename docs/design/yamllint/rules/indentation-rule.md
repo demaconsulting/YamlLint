@@ -123,7 +123,7 @@ An invalid option is data returned by `Create`. A `null` document or context thr
 `Check`, `Analyze`, or `GetExpectedIndentation` is called, not when the result is read. Text with a syntax error never
 throws: the rule checks the tokens that the scanner delivered before it stopped. A colon that does not follow a key (the
 scanner can read one so in text that is not valid YAML) opens no value, so the rule does not throw for it; yamllint
-reports `cannot infer indentation: unexpected token` for such a colon, which YamlDotNet never gives, because it makes an
+reports `cannot infer indentation: unexpected token` for such a colon, which SharpYaml never gives, because it makes an
 empty key for it.
 
 #### Dependencies
@@ -151,8 +151,8 @@ differences are these.
   it as a line that has no indentation and reports it when `check-multi-line-strings` is true.
 - A `spaces` of 0 or below is a configuration error. yamllint accepts it and then reports the lines.
 - yamllint reports `cannot infer indentation: unexpected token` for a colon without a key, such as the first colon of
-  `: value`. YamlDotNet reads an empty key there and accepts the text, so there is nothing to report.
-- Text near a syntax error: the YAML scanner of YamlDotNet is stricter than that of yamllint in a few places (for
+  `: value`. SharpYaml reads an empty key there and accepts the text, so there is nothing to report.
+- Text near a syntax error: the YAML scanner of SharpYaml is stricter than that of yamllint in a few places (for
   example a flow collection whose lines are not indented, which yamllint's scanner accepts), so a text that yamllint
   reads to its end can have a syntax problem here, and the lines after it are not checked. The last two tokens before a
   failure are not checked.

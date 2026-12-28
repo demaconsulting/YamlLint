@@ -21,8 +21,7 @@
 using System.Text.RegularExpressions;
 using DemaConsulting.YamlLint.FileSelection;
 using DemaConsulting.YamlLint.Rules;
-using YamlDotNet.Core;
-using YamlDotNet.RepresentationModel;
+using SharpYaml;
 
 namespace DemaConsulting.YamlLint.Configuration;
 
@@ -255,39 +254,40 @@ public static partial class SettingsLoader
     {
         // Drop a byte order mark that survived decoding
         var text = yaml.Length > 0 && yaml[0] == ByteOrderMark ? yaml[1..] : yaml;
-        var stream = new YamlStream();
-        using var reader = new StringReader(text);
-        var parser = new PositionTrackingParser(new Parser(reader));
+        var reader = new YamlNodeReader();
+        List<YamlNode> documents;
         try
         {
-            stream.Load(parser);
+            documents = reader.Read(text);
         }
         catch (YamlException exception)
         {
-            // The node model rejects duplicate keys and the parser rejects bad syntax, both with a position
-            own.Add(At($"invalid YAML: {exception.Message}", exception.Start, context.SourceName));
+            // The parser rejects bad syntax and too deep nesting, and the reader rejects an undefined alias and a
+            // repeated key, all with a position
+            var reason = TokenFailure.NormalizeWording(string.IsNullOrEmpty(exception.Reason) ? exception.Message : exception.Reason);
+            own.Add(At($"invalid YAML: {reason}", exception.Start, context.SourceName));
             return null;
         }
         catch (Exception exception) when (TokenFailure.IsParserFailure(exception))
         {
             // The scanner can fail without a position (or reject a tag with an argument exception); the end of the
             // last event read is the best guess
-            own.Add(At($"invalid YAML: {exception.Message}", parser.LastEnd ?? new Mark(0, 1, 1), context.SourceName));
+            own.Add(At($"invalid YAML: {exception.Message}", reader.HasLastEnd ? reader.LastEnd : default, context.SourceName));
             return null;
         }
 
-        if (stream.Documents.Count == 0)
+        if (documents.Count == 0)
         {
             return null;
         }
 
-        if (stream.Documents.Count > 1)
+        if (documents.Count > 1)
         {
-            own.Add(At("a configuration must be a single YAML document", stream.Documents[1].RootNode.Start, context.SourceName));
+            own.Add(At("a configuration must be a single YAML document", documents[1].Start, context.SourceName));
             return null;
         }
 
-        var node = stream.Documents[0].RootNode;
+        var node = documents[0];
         if (IsNull(node))
         {
             return null;
@@ -517,17 +517,15 @@ public static partial class SettingsLoader
     ///     Creates a diagnostic positioned at a YAML mark.
     /// </summary>
     /// <remarks>
-    ///     YamlDotNet marks are 1-based, as the diagnostic documents. A mark without a position (line 0)
-    ///     is reported at line 1, column 1.
+    ///     The marks of the YAML library count lines and columns from 0; the diagnostic reports them from 1, as it
+    ///     documents.
     /// </remarks>
     /// <param name="message">The message.</param>
     /// <param name="start">The position of the problem.</param>
     /// <param name="sourceName">The name to report, or <see langword="null"/>.</param>
     /// <returns>The diagnostic.</returns>
     private static SettingsDiagnostic At(string message, Mark start, string? sourceName) =>
-        start.Line < 1
-            ? new SettingsDiagnostic(message, sourceName, 1, 1)
-            : new SettingsDiagnostic(message, sourceName, (int)start.Line, (int)Math.Max(start.Column, 1));
+        new(message, sourceName, Math.Max(start.Line, 0) + 1, Math.Max(start.Column, 0) + 1);
 
     /// <summary>
     ///     Where a configuration text came from, for the loader's recursion.

@@ -40,16 +40,16 @@ namespace DemaConsulting.YamlLint.Rules;
 ///         (<c>key: !!null</c>) is not empty, and neither is an explicit null (<c>key: null</c>) or a nested
 ///         collection. The rule checks the tokens that the YAML scanner read before a failure, and only those
 ///         that are followed by two more tokens. The rule instance is immutable and safe for concurrent use; it
-///         is synchronous and cannot be canceled. The scanner of the YAML library reads the colon of
-///         <c>{key:}</c> as part of a plain key; the rule reads such a key as a key with an empty value, as
-///         yamllint does.
+///         is synchronous and cannot be canceled. Readers differ on the colon of <c>{key:}</c>: some read it as part of
+///         a plain key, and the others (the scanner of the YAML library among them) as the value indicator of an empty
+///         value; the rule reports such a key as a key with an empty value, as yamllint does.
 ///     </para>
 ///     <para>
 ///         <see cref="FindValues"/> also gives, for each finding, the edit that a fix makes: the insertion of
 ///         <c> null</c> (a space and the word) at the offset just after the colon or hyphen, which gives the
 ///         same value and leaves the rest of the line, including a comment, as it is. The fix is not made for the
-///         key of <c>{key:}</c>, which the scanner reads with its colon: a loader that reads the key without the
-///         colon reads other data than one that does not.
+///         key of <c>{key:}</c>, where the colon directly follows the key and the closing brace directly follows the
+///         colon: a loader that reads the key without the colon reads other data than one that does not.
 ///     </para>
 /// </remarks>
 internal sealed class EmptyValuesRule : IFixableRule
@@ -124,14 +124,30 @@ internal sealed class EmptyValuesRule : IFixableRule
         ArgumentNullException.ThrowIfNull(document);
         ArgumentNullException.ThrowIfNull(context);
 
-        // The scanner reads the colon of "{key:}" as a part of the key; a loader that reads the key without the
-        // colon reads other data than one that does not, so the null is not written there
-        var scalarEnds = document.Tokens.Tokens
+        // The scanner of the YAML library has split "{key:}" into the key and the value indicator, as YAML 1.2 does, and
+        // PyYAML does too; the readers that yamllint has been used with before did not, and read the colon as a part of
+        // the key. A loader that reads the key without the colon reads other data than one that does not, so the null
+        // is not written there
+        var tokens = document.Tokens.Tokens;
+        var scalarEnds = tokens
             .Where(token => token.Kind == TokenKind.Scalar)
             .Select(token => token.End.Index)
             .ToHashSet();
+        var adjacentColonEnds = new HashSet<int>();
+        for (var i = 1; i + 1 < tokens.Count; i++)
+        {
+            if (tokens[i].Kind == TokenKind.Value
+                && tokens[i + 1].Kind == TokenKind.FlowMappingEnd
+                && tokens[i + 1].Start.Index == tokens[i].End.Index
+                && tokens[i - 1] is { Kind: TokenKind.Scalar, ScalarStyle: TokenScalarStyle.Plain }
+                && tokens[i - 1].End.Index == tokens[i].Start.Index)
+            {
+                adjacentColonEnds.Add(tokens[i].End.Index);
+            }
+        }
+
         return FindValues(document).Select(finding =>
-            finding.Edit is { } edit && scalarEnds.Contains(edit.StartIndex)
+            finding.Edit is { } edit && (scalarEnds.Contains(edit.StartIndex) || adjacentColonEnds.Contains(edit.StartIndex))
                 ? new ValueFinding(finding.Finding, null).ToFix()
                 : finding.ToFix());
     }

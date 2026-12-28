@@ -29,7 +29,7 @@ package YamlLint_LineWrapper {
     dependency LineWrapper to YamlLint_TokenStream::TokenStream;
     // The wrapping produces edits of the fixable rule contract
     dependency LineWrapper to YamlLint_FixableRule::FixableRule;
-    // The value of a scalar for its fold, and the values that the scalar text fixer compares, come from the YamlDotNet
+    // The value of a scalar for its fold, and the values that the scalar text fixer compares, come from the SharpYaml
     // parser events
-    dependency LineWrapper to OtsDependencies::YamlDotNet;
+    dependency LineWrapper to OtsDependencies::SharpYaml;
 }

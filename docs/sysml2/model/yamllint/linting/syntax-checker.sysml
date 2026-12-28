@@ -13,8 +13,8 @@ package YamlLint_SyntaxChecker {
         }
     }
 
-    // The text is parsed with the YamlDotNet event parser
-    dependency SyntaxChecker to OtsDependencies::YamlDotNet;
+    // The text is parsed with the SharpYaml event parser
+    dependency SyntaxChecker to OtsDependencies::SharpYaml;
     // The failure of the PyYAML scanner that the token view stopped at is read from the document
     dependency SyntaxChecker to YamlLint_SourceDocument::SourceDocument;
     // The text that PyYAML rejects and the YAML library accepts is found by the strictness unit

@@ -4,11 +4,12 @@
 
 #### Purpose
 
-`SettingsLoader` reads a yamllint-format configuration with the YamlDotNet node model, maps it to
+`SettingsLoader` reads a yamllint-format configuration from the events of the SharpYaml parser, builds a small node
+tree from them, maps it to
 `YamlLintSettings`, and reports every error with its file, and with its line and column when the error has a
 position. It resolves `extends`, reads the
 ignore files, converts the options of every rule to `OptionValue` and has the implemented rules validate them.
-It is the only unit of the subsystem that uses YamlDotNet.
+It is the only unit of the subsystem that uses SharpYaml.
 
 #### Data Model
 
@@ -18,8 +19,16 @@ It is the only unit of the subsystem that uses YamlDotNet.
   when the problem has no position), and a `ToString` in the form `file(line,column): error: message`.
 - `LoadContext` (private record): the source name, the base directory for relative paths, and the chain of full
   paths of the files being loaded, for cycle detection.
-- `PositionTrackingParser` (internal sealed class): a YamlDotNet parser wrapper that remembers where the last
-  event ended.
+- `YamlNode`, `YamlScalarNode`, `YamlSequenceNode`, `YamlMappingNode` (internal classes), and `YamlNodeReader` (internal
+  static class): the node tree of one configuration document with the 1-based start and end position of each node, and
+  the reader that builds it from the events of `ParsedEvents`. SharpYaml has no node model that reports positions and
+  rejects duplicate keys, so the reader does it: a mapping key that appears twice is an error at the second key
+  (`Duplicate key`), an alias to an anchor that is not defined is an error at the start of the text (as before), an
+  alias shares the node of its
+  anchor and is never expanded, a document that nests deeper than 100 levels is an error, and a text with more than one
+  document or no content is reported as before (the empty node of an empty document is placed where the next token ends,
+  as the reader before SharpYaml placed it). The marks are the marks of the text, so that
+  every position is a position of the file.
 - `SettingsLoader` is a static partial class in three files: the entry points, the document mapping, and `extends`;
   the rules (`SettingsLoader.Rules.cs`); the ignored paths, file patterns, and locale (`SettingsLoader.Ignore.cs`).
 
@@ -31,10 +40,11 @@ It is the only unit of the subsystem that uses YamlDotNet.
 `<config-data>`. `LoadFileAsync` reads the file, with byte order marks honored, and uses the directory of the file
 for relative paths. A file that cannot be read is a diagnostic with the file name and no position.
 
-**Document mapping** (algorithm): (1) drop a leading byte order mark; (2) load the text through
-`YamlStream.Load` over a `PositionTrackingParser`; a `YamlException` (bad syntax or a duplicate key) is reported
-at the start that the exception carries, and an `InvalidOperationException` (a scanner failure without a
-position) at the end of the last event that was read, or at 1:1; (3) no document, or a null document, is an empty
+**Document mapping** (algorithm): (1) drop a leading byte order mark; (2) read the events through `ParsedEvents` and
+build the node tree with `YamlNodeReader`; a `YamlException` (bad syntax, a repeated key, an undefined alias, a
+nesting deeper than the limit) is reported at the start that the exception carries, mapped back to the text and made
+1-based, with the reason in the words of the former reader, and any other failure of the parser (a global tag that is
+not a URI) at the end of the last event that was read, or at 1:1; (3) no document, or a null document, is an empty
 configuration; more than one document, or a root that is not a mapping, is an error; (4) resolve `extends` first;
 (5) map the other keys in document order: `rules`, `ignore`, `ignore-from-file`, `yaml-files`, `locale`; any other
 key is an error that lists the valid keys; (6) apply the resulting layer on top of the extended settings with
@@ -92,7 +102,8 @@ are synchronous and not cancelable. I/O errors while reading a file (`IOExceptio
 
 #### Dependencies
 
-- **YamlDotNet** (OTS) — `Parser`, `YamlStream`, the node classes, `Mark`, and `YamlException`.
+- **SharpYaml** (OTS) — `Parser`, its events, `Mark`, and `YamlException`, through `ParsedEvents` of the Rules
+  subsystem.
 - **SettingsModel** — the presets, the overlay, and the model that is returned.
 - **RuleCatalog** (Rules subsystem) — rule names, rule creation, and option validation.
 - **OptionValue** (Rules subsystem) — the converted option values.

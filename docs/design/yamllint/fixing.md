@@ -100,7 +100,7 @@ those of the last check, so they are exactly what a lint of the fixed text repor
 their rule cannot fix and explains are added to the refused fixes with the reason of the rule, so that a user learns why
 each of them stays.
 
-`DataSnapshot` reads the events of the YamlDotNet parser and keeps what a loader sees: the documents, the kind and tag
+`DataSnapshot` reads the events of the SharpYaml parser and keeps what a loader sees: the documents, the kind and tag
 of each node, the value of each scalar under both YAML 1.1 (`ScalarResolver.Canonical`, which is what yamllint loads
 with) and the core schema of YAML 1.2 (`ScalarResolver.CanonicalYaml12`), so that a plain scalar resolves as `yes` and
 `true`, or `010` and `8`, are the same under YAML 1.1 and differ under YAML 1.2, and any other scalar is kept by its
@@ -124,7 +124,7 @@ Cancellation is checked before each file, while it is read, and between the pass
 which is CPU bound and short. All units are stateless or immutable and safe for concurrent use; the subsystem performs
 file input and output only in `YamlFixer`.
 
-YamlDotNet is used by `DataSnapshot` (the event parser) only. No YamlDotNet type appears in a public signature. The
+SharpYaml is used by `DataSnapshot` (the event parser) only. No SharpYaml type appears in a public signature. The
 subsystem uses the `Linting`, `Rules`, `Configuration`, and `FileSelection` subsystems and .NET base class library
 types. Its public types are `YamlFixer`, `FixedFile`, `FixResult`, `FixFilesRequest`, `FixOptions`, `AppliedFix`, and
 `RefusedFix`; everything else is internal.

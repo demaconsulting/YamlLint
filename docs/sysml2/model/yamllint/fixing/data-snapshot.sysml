@@ -13,8 +13,8 @@ package YamlLint_DataSnapshot {
         }
     }
 
-    // The data is read from the events of the YamlDotNet parser
-    dependency DataSnapshot to OtsDependencies::YamlDotNet;
+    // The data is read from the events of the SharpYaml parser
+    dependency DataSnapshot to OtsDependencies::SharpYaml;
     // Which exceptions of the YAML library are failures of the text is decided in one place
     dependency DataSnapshot to YamlLint_TokenStream::TokenStream;
     // A plain scalar is compared by the value that a YAML 1.1 loader gives it and by the value of the YAML 1.2 core schema

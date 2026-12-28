@@ -3,9 +3,9 @@
 #### Verification Approach
 
 `DirectiveMap` is verified with unit tests in `DirectiveMapTests.cs`. Each test builds a small document with the
-`Yaml` test helper, creates the map with the real YamlDotNet scanner, and asks which lines a rule is disabled on.
-Nothing is mocked. The behavior that the unit depends on in YamlDotNet (comment tokens only in real comments, tokens
-read before a failure kept, error tokens that never end) is pinned separately by the OTS tests.
+`Yaml` test helper, creates the map with the real SharpYaml scanner, and asks which lines a rule is disabled on.
+Nothing is mocked. The behavior that the unit depends on in SharpYaml (comments in the text between tokens, tokens
+read before a failure kept, the extent of the scalar tokens) is pinned separately by the OTS tests.
 
 #### Test Environment
 

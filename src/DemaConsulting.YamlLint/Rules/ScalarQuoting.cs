@@ -20,8 +20,8 @@
 
 using System.Text;
 using System.Text.RegularExpressions;
-using YamlDotNet.Core;
-using YamlDotNet.Core.Tokens;
+using SharpYaml;
+using SharpYaml.Tokens;
 
 namespace DemaConsulting.YamlLint.Rules;
 
@@ -165,30 +165,18 @@ internal static class ScalarQuoting
             return false;
         }
 
-        var tokens = new List<Token>();
-        try
-        {
-            using var reader = new StringReader("key: " + value);
-            var scanner = new Scanner(reader, skipComments: true);
-            while (scanner.MoveNext())
-            {
-                if (scanner.Current is Error)
-                {
-                    return false;
-                }
-
-                tokens.Add(scanner.Current!);
-            }
-        }
-        catch (Exception exception) when (TokenFailure.IsParserFailure(exception))
+        // The scanner reads the text as the value of a block mapping entry; a failure of the scanner rejects the text
+        var scan = TokenStream.Scan("key: " + value);
+        if (scan.FailureMessage is not null)
         {
             return false;
         }
 
         // The tokens are stream start, block mapping start, key, scalar, value, the scalar under test, block end,
         // and stream end
+        var tokens = scan.Tokens;
         return tokens.Count == ExpectedTokens
-            && tokens[ValueScalarIndex] is YamlDotNet.Core.Tokens.Scalar { Style: ScalarStyle.Plain } scalar
+            && tokens[ValueScalarIndex] is Scalar { Style: ScalarStyle.Plain } scalar
             && string.Equals(scalar.Value, value, StringComparison.Ordinal);
     }
 
@@ -213,7 +201,7 @@ internal static class ScalarQuoting
     /// <returns>
     ///     <see langword="true"/> when the text starts with a colon or a question mark, has a question mark, or ends
     ///     with a colon, or, for a key, has a colon: PyYAML reads the first two as errors or as a single pair, and
-    ///     the colon at the end as a key, while the YAML 1.2 scanner of YamlDotNet reads plain text. A string with
+    ///     the colon at the end as a key, while the YAML 1.2 scanner of SharpYaml reads plain text. A string with
     ///     such a text keeps its quotes, because removing them would change what a loader reads.
     /// </returns>
     /// <exception cref="ArgumentNullException">Thrown when <paramref name="value"/> is <see langword="null"/>.</exception>

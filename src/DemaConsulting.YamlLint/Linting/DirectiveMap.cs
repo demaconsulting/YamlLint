@@ -20,8 +20,6 @@
 
 using System.Text.RegularExpressions;
 using DemaConsulting.YamlLint.Rules;
-using YamlDotNet.Core;
-using YamlDotNet.Core.Tokens;
 
 namespace DemaConsulting.YamlLint.Linting;
 
@@ -37,10 +35,10 @@ namespace DemaConsulting.YamlLint.Linting;
 ///         and one space between the words and the items. The only exception is <c>disable-file</c>, which
 ///         yamllint accepts with any amount of white space after the number sign and before the end of the
 ///         line. Without a rule list the directive applies to all rules; ids that are not
-///         rule names are ignored. Directives are recognized only in real comments: the YamlDotNet scanner
-///         finds the comments, so a <c>#</c> inside a quoted or block scalar is never a directive. When the
-///         scanner fails (the text is not well-formed YAML), by an exception or by an error token, the
-///         comments that were read before the failure still count.
+///         rule names are ignored. Directives are recognized only in real comments: the scanner of the YAML
+///         library finds the comments, so a <c>#</c> inside a quoted or block scalar is never a directive. When the
+///         scanner fails (the text is not well-formed YAML), the comments that were read before the failure
+///         still count.
 ///     </para>
 ///     <para>
 ///         Lines end with a line feed or with a carriage return followed by a line feed, as in
@@ -180,36 +178,49 @@ internal sealed partial class DirectiveMap
     private static partial Regex DisableFilePattern();
 
     /// <summary>
-    ///     Reads the comments of a text with the YamlDotNet scanner, keeping those read before a failure.
+    ///     Reads the comments of a text with the YAML scanner, keeping those read before a failure.
     /// </summary>
+    /// <remarks>
+    ///     The position of a comment counts a line break as the scanner does: a line feed, a carriage return, a
+    ///     carriage return followed by a line feed (one break), and the next line, line separator, and paragraph
+    ///     separator characters. A lone carriage return therefore starts a line here, which the lines of
+    ///     <see cref="SourceDocument"/> do not, and a comment behind one is not found on a line of the document.
+    /// </remarks>
     /// <param name="text">The text to scan.</param>
     /// <returns>The comments with their 1-based line and column, in order.</returns>
     private static List<(int Line, int Column)> ReadComments(string text)
     {
+        // The text is not well-formed YAML when the scan failed; the syntax checker reports that, and the comments
+        // that were read before the failure are still valid directive candidates
+        var scan = TokenStream.Scan(text);
         var comments = new List<(int Line, int Column)>();
-        try
+        var line = 1;
+        var column = 1;
+        var index = 0;
+        foreach (var comment in scan.Comments)
         {
-            using var reader = new StringReader(text);
-            var scanner = new Scanner(reader, skipComments: false);
-            while (scanner.MoveNext())
+            // Advance the position to the start of the comment
+            while (index < comment.Start)
             {
-                // On some invalid input the scanner reports an error token and then keeps reporting error
-                // tokens without advancing, so the first error token ends the scan
-                if (scanner.Current is Error)
+                if (text[index] == '\r' && index + 1 < text.Length && text[index + 1] == '\n')
                 {
-                    break;
+                    index++;
                 }
 
-                if (scanner.Current is Comment comment)
+                if (text[index] is '\r' or '\n' or '\u0085' or '\u2028' or '\u2029')
                 {
-                    comments.Add(((int)comment.Start.Line, (int)comment.Start.Column));
+                    line++;
+                    column = 1;
                 }
+                else
+                {
+                    column++;
+                }
+
+                index++;
             }
-        }
-        catch (Exception exception) when (TokenFailure.IsParserFailure(exception))
-        {
-            // The text is not well-formed YAML; the syntax checker reports that, and the comments that
-            // were read before the failure are still valid directive candidates
+
+            comments.Add((line, column));
         }
 
         return comments;

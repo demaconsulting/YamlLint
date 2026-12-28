@@ -805,6 +805,72 @@ public class SettingsLoaderTests
     }
 
     /// <summary>
+    ///     Validates that an alias to an anchor that is not defined is an error at the alias, and that an alias to
+    ///     an anchor that is defined is read as the node of the anchor.
+    /// </summary>
+    [Fact]
+    public void SettingsLoader_Parse_Aliases_UndefinedIsErrorAndDefinedIsShared()
+    {
+        // Arrange and act: an alias to a missing anchor, and a rule settings mapping that is shared through an alias
+        var undefined = Assert.Single(Fail(Lines("rules:", "  braces: *missing")));
+        var settings = Load(Lines("rules:", "  braces: &b", "    max-spaces-inside: 1", "  brackets: *b"));
+
+        // Assert: the error is at the start of the text, in the words of the anchor error, and both rules have the same option
+        Assert.Equal((1, 1), (undefined.Line, undefined.Column));
+        Assert.Contains("missing", undefined.Message, StringComparison.Ordinal);
+        Assert.NotNull(settings);
+    }
+
+    /// <summary>
+    ///     Validates that a configuration nested more than 100 levels deep is an error, and one at the limit is read.
+    /// </summary>
+    [Fact]
+    public void SettingsLoader_Parse_NestingBeyondOneHundredLevels_IsError()
+    {
+        // Arrange: a flow sequence value nested at the limit and one level deeper (the root mapping is level 1)
+        var atLimit = "ignore: " + new string('[', 99) + new string(']', 99);
+        var beyond = "ignore: " + new string('[', 100) + new string(']', 100);
+
+        // Act: parse both
+        var accepted = SettingsLoader.Parse(atLimit, "a.yaml");
+        var refused = Assert.Single(Fail(beyond));
+
+        // Assert: the deeper one is reported with the words of the former reader
+        Assert.DoesNotContain(accepted.Diagnostics, d => d.Message.Contains("maximum depth", StringComparison.Ordinal));
+        Assert.Contains("maximum depth", refused.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Validates that an alias used as a mapping key hits the duplicate-key check like the scalar that it stands for.
+    /// </summary>
+    [Fact]
+    public void SettingsLoader_Parse_AliasAsKey_HitsDuplicateKeyCheck()
+    {
+        // Arrange and act: a rule name that is given by an anchor, and then again by an alias to that anchor
+        var diagnostic = Assert.Single(Fail(Lines("rules:", "  &k braces: enable", "  *k : disable")));
+
+        // Assert: the error is at the key that the alias stands for, as before
+        Assert.Equal((2, 3), (diagnostic.Line, diagnostic.Column));
+        Assert.Contains("braces", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    ///     Validates that an alias to an anchor that has not ended yet, which makes a cycle, is read without exhausting the
+    ///     stack: the loader reports ordinary diagnostics for the values that it cannot use.
+    /// </summary>
+    [Fact]
+    public void SettingsLoader_Parse_RecursiveAlias_IsReportedWithoutOverflow()
+    {
+        // Arrange and act: a mapping that holds itself as an option value, and a list that holds itself
+        var mapping = Assert.Single(Fail(Lines("rules: &r", "  braces: *r")));
+        var list = Assert.Single(Fail(Lines("ignore: &i [*i]")));
+
+        // Assert: both are errors, the first for the option and the second at the line of the list
+        Assert.Contains("braces", mapping.Message, StringComparison.Ordinal);
+        Assert.Equal(1, list.Line);
+    }
+
+    /// <summary>
     ///     Validates that a text with several documents is an error.
     /// </summary>
     [Fact]

@@ -18,7 +18,7 @@ Internal OTS design is out of scope; only integration and usage evidence is docu
 
 - HelpCards (*help-cards.md*) — built-in help library
 - TestResults (*test-results.md*) — test result model and TRX and JUnit serializers, verified by `test/OtsSoftwareTests`
-- YamlDotNet (*yamldotnet.md*) — YAML parser and node model, verified by `test/OtsSoftwareTests`
+- SharpYaml (*sharpyaml.md*) — YAML parser and scanner, verified by `test/OtsSoftwareTests`
 
 ## OTS Tools
 

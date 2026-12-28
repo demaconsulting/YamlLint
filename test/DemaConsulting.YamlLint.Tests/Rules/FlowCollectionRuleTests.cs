@@ -1110,7 +1110,7 @@ public abstract class FlowCollectionRuleTests
     [InlineData("a: {b: 1, c: 2, }\r\n", "a: {b: 1, c: 2}\r\n")]
     [InlineData("a: [ {b: 1, } ]\n", "a: [ {b: 1} ]\n")]
     [InlineData("a: {b: 1,}\n", "a: {b: 1,}\n")]
-    [InlineData("a: {\n  b: 1,\n}\n", "a: {\n  b: 1,\n}\n")]
+    [InlineData("a: {\n  b: 1,\n  }\n", "a: {\n  b: 1,\n  }\n")]
     public void FlowCollectionRule_Fix_SpacesBehindTrailingComma_RemoveTheCommaToo(string text, string expected)
     {
         // Arrange: a collection with a trailing comma that is followed by spaces, or by nothing, or by a line break

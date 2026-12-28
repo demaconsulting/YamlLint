@@ -87,9 +87,9 @@ file that its `ignore` patterns match, relative to the settings root; a file out
 Findings on a line where a directive disables the rule are dropped, and the problems are ordered by line, then
 column, then rule identifier with ordinal comparison.
 
-YamlDotNet is used by `SyntaxChecker` (the event parser, which finds the first syntax error with its position) and
-by `DirectiveMap` (the scanner with comment reporting, which finds the directive comments in real comments only).
-No YamlDotNet type appears in a public signature. Both units create their own parser or scanner for one document and
+SharpYaml is used by `SyntaxChecker` (the event parser, which finds the first syntax error with its position) and
+by `DirectiveMap` (the scanner, whose tokens leave the directive comments in the text between them).
+No SharpYaml type appears in a public signature. Both units create their own parser or scanner for one document and
 use it on one thread.
 
 Concurrency and cancellation: the units are stateless; settings, rules, requests, and results are immutable, so
@@ -97,6 +97,6 @@ the same settings can be used from many threads. Files are linted one after anot
 problems is deterministic. Cancellation is checked before each file and while a file is read, never in the middle
 of the checking of one document, which is CPU bound and short.
 
-The subsystem uses the `Rules`, `Configuration`, and `FileSelection` subsystems, YamlDotNet, and .NET base class
+The subsystem uses the `Rules`, `Configuration`, and `FileSelection` subsystems, SharpYaml, and .NET base class
 library types. Its public types are `YamlLinter`, `LintProblem`, `LintResult`, and `LintFilesRequest`; everything
 else is internal.

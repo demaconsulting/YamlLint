@@ -94,6 +94,20 @@ a block scalar (`|` or `>`). The error reads
 `continuation line of a quoted scalar must be indented more than its key`
 (more in [[syntax]]).
 
+The parser follows YAML 1.2 and makes no exceptions, so these layouts, which
+PyYAML accepts, are `syntax` errors too:
+
+- A flow collection (`[` or `{`) whose content or closing bracket is at or left
+  of the indentation of its key: `args: [` / `"x"` / `]`. Indent the lines
+  more than the key.
+- A single-quoted string whose continuation lines are not indented.
+- A comment glued to a token: `{a: 1}# note`. Write a space before the `#`.
+- An alias key written `*a:`. Write `*a :`.
+- The characters `!`, `,`, `[` and `]` in a tag, and the tag `!!` alone.
+- A control character such as NUL, the vertical tab, or the form feed.
+
+The user guide names the production of YAML 1.2 that makes each one invalid.
+
 ## Not supported
 
 Reading YAML from standard input (`-`), the `YAMLLINT_CONFIG_FILE` variable,

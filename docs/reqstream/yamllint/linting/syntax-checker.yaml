@@ -1,8 +1,8 @@
 ---
 # Software Unit Requirements for the SyntaxChecker Unit
 #
-# The SyntaxChecker unit checks that a text is well-formed YAML with the YamlDotNet parser and reports the first
-# syntax error with its position. YamlDotNet is a runtime OTS item, so its requirements are children of the unit
+# The SyntaxChecker unit checks that a text is well-formed YAML with the SharpYaml parser and reports the first
+# syntax error with its position. SharpYaml is a runtime OTS item, so its requirements are children of the unit
 # requirements that rely on them.
 
 sections:
@@ -76,8 +76,8 @@ sections:
                   the YAML library have neither position nor reason, and they must still be reported with
                   the best available hint.
                 children:
-                  - YamlLint-OTS-YamlDotNet-SyntaxErrors
-                  - YamlLint-OTS-YamlDotNet-Positions
+                  - YamlLint-OTS-SharpYaml-SyntaxErrors
+                  - YamlLint-OTS-SharpYaml-Positions
                 tests:
                   - SyntaxChecker_Check_BadIndentation_ReportsPositionAndMessage
                   - SyntaxChecker_Check_UnclosedQuote_ReportsParserReasonInLowerCaseWithoutPeriod

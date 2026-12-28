@@ -13,8 +13,8 @@ package YamlLint_DirectiveMap {
         }
     }
 
-    // The comments are found with the YamlDotNet scanner, so that only real comments count
-    dependency DirectiveMap to OtsDependencies::YamlDotNet;
+    // The comments are found in the text between the tokens of the SharpYaml scanner, so that only real comments count
+    dependency DirectiveMap to OtsDependencies::SharpYaml;
     // Which exceptions of the YAML library are failures of the text is decided in one place
     dependency DirectiveMap to YamlLint_TokenStream::TokenStream;
     // The lines of the document hold the text of each comment

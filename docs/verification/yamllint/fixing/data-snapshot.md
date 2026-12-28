@@ -2,7 +2,7 @@
 
 #### Verification Approach
 
-`DataSnapshot` is verified with unit tests in `DataSnapshotTests.cs`. The unit depends on YamlDotNet and on
+`DataSnapshot` is verified with unit tests in `DataSnapshotTests.cs`. The unit depends on SharpYaml and on
 `ScalarResolver`, both real. Each test reads two YAML texts with `TryRead` and asserts on `IsEquivalentTo` with a
 relaxation, or reads a text and asserts on the result. The pairs of texts are chosen so that each differs from the other
 in exactly one respect, which shows that this respect, and no other, decides the comparison.

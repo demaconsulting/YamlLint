@@ -3,13 +3,13 @@
 #### Verification Approach
 
 `TokenStream` is verified with unit tests in `TokenStreamTests.cs`, which also cover `SourceToken`, `SourceComment`, and
-`TokenFailure`. The unit reads text with the real YAML scanner and uses the real `SourceDocument` for positions, so no
-mocking is used. The tests build documents with the `Yaml` helper, which makes line endings and a missing final line
+`TokenFailure`. The unit reads text with the real SharpYaml scanner and uses the real `SourceDocument` for positions, so
+no mocking is used. The tests build documents with the `Yaml` helper, which makes line endings and a missing final line
 feed explicit, read the token view, and assert on the kinds, extents, comments, and failures. The facts about the
-scanner that the unit relies on (offsets in UTF-16 units, empty extents of some tokens, the position of the end of the
-stream, comments in block scalar headers, and error tokens) are pinned separately by the OTS tests of YamlDotNet.
-One test reads every YAML file of the repository and asserts that the start offsets never decrease, which is the
-property that the placement of comments relies on.
+scanner that the unit relies on (offsets in UTF-16 units, the extents of the tokens, the position of the end of the
+stream, comments between tokens and in block scalar headers, and the strictness that `LenientYaml` reports) are pinned
+separately by the OTS tests of SharpYaml. One test reads every YAML file of the repository and asserts that the start
+offsets never decrease, which is the property that the placement of comments relies on.
 
 #### Test Environment
 
@@ -32,8 +32,13 @@ N/A - standard test environment.
   flag, neighbors, previous comment of the same gap, and block scalar flag; a number sign in a scalar and a comment
   in a block scalar header are not comments.
 - A failure keeps the earlier tokens, is reported with a position and a reason without throwing, limits the checked
-  tokens and the comments to those followed by two more tokens, and ends at the first error token; text without a
-  failure is checked completely.
+  tokens and the comments to those followed by two more tokens, and ends at the first failure of the scanner; text
+  without a failure is checked completely.
+- A layout that PyYAML accepts and SharpYaml rejects (a flow collection at the indentation of its block, a
+  single-quoted continuation that is not indented, a comment glued to `}` or a single-quoted scalar, an alias key
+  directly followed by its colon) is read, with every mark at its place in the given text; a layout that PyYAML rejects
+  too, an error that no space cures, a global tag that is not a URI, and a document nested deeper than 1,000 levels stay
+  errors.
 - A tab between tokens, which the scanner reads but the scanner of PyYAML does not, is a failure at the tab: the
   tokens that start at or after it are left out and the limits of a failure apply; a tab inside a quoted scalar, a block
   scalar, or a comment is no failure.
@@ -117,9 +122,10 @@ and its offset counts UTF-16 units. This scenario is tested by
 quote, keeps the earlier tokens, and limits the checked tokens to all but the last two. This scenario is tested by
 `TokenStream_Read_UnterminatedQuote_ReportsFailureAndKeepsEarlierTokens`.
 
-**TokenStream_Read_UnclosedFlowSequence_ReportsFailureAtEndOfLastToken**: A failure without a position is reported at
+**TokenStream_Read_FailureWithoutPosition_ReportsFailureAtEndOfLastToken**: A failure without a position (a verbatim tag
+that is not a URI) is reported at
 the end of the last token that was read. This scenario is tested by
-`TokenStream_Read_UnclosedFlowSequence_ReportsFailureAtEndOfLastToken`.
+`TokenStream_Read_FailureWithoutPosition_ReportsFailureAtEndOfLastToken`.
 
 **TokenFailure_IsParserFailure_ExceptionType_DecidesWhetherItIsATextFailure**: Every exception type counts as a failure
 of the text except out of memory, an access violation, and a cancellation, and a missing exception is rejected. This
@@ -178,3 +184,71 @@ text. This scenario is tested by `SourceComment_Constructor_NullText_ThrowsArgum
 
 **TokenFailure_Constructor_NullMessage_ThrowsArgumentNullException**: A failure without a message is rejected, naming
 the message. This scenario is tested by `TokenFailure_Constructor_NullMessage_ThrowsArgumentNullException`.
+
+`LenientYamlTests.cs` verifies `LenientYaml` (`ParsedEvents`), which is part of this unit. It reads the text with the
+real SharpYaml parser, once, and asserts on the failure and on the marks of the text.
+
+**ParsedEvents_Read_WellFormedText_IsReadWithMarksOfTheText**: A flow sequence whose lines are indented more than their
+block is read, every scalar is at its place in the text, and a `null` text is rejected. This scenario is tested by
+`ParsedEvents_Read_WellFormedText_IsReadWithMarksOfTheText`.
+
+**ParsedEvents_Read_FlowContentAtBlockIndent_IsAFailure**: The content or the closing indicator of a flow collection at
+or left of the indentation of its block (a closing bracket or brace, a quoted scalar, a tag, and a plain scalar that
+starts or continues a line) is a failure with the reason of the reader. This scenario is tested by
+`ParsedEvents_Read_FlowContentAtBlockIndent_IsAFailure`.
+
+**ParsedEvents_Read_QuotedContinuationNotIndented_IsAFailure**: A single-quoted and a double-quoted scalar with an
+unindented continuation line are failures with the reason of the reader. This scenario is tested by
+`ParsedEvents_Read_QuotedContinuationNotIndented_IsAFailure`.
+
+**ParsedEvents_Read_CommentGluedToToken_IsAFailure**: A comment glued to `}`, `'`, `]`, or `"` is a failure. This
+scenario is tested by `ParsedEvents_Read_CommentGluedToToken_IsAFailure`.
+
+**ParsedEvents_Read_TagCharactersOfYaml11_AreFailures**: A tag with `!`, `,`, or `[` in it, and the tag `!!`, are
+failures, and `!!map` and `!local` are not. This scenario is tested by
+`ParsedEvents_Read_TagCharactersOfYaml11_AreFailures`.
+
+**ParsedEvents_Read_ErrorInTheText_KeepsTheFailureAndTheEventsBefore**: An error in the text keeps the failure and the
+events before it. This scenario is tested by `ParsedEvents_Read_ErrorInTheText_KeepsTheFailureAndTheEventsBefore`.
+
+**ParsedEvents_Read_Tags_RejectGlobalTagsThatAreNotUris**: A global tag that is not a URI is a failure without a
+position, and a local tag is read. This scenario is tested by `ParsedEvents_Read_Tags_RejectGlobalTagsThatAreNotUris`.
+
+**ParsedEvents_Read_NestingBeyondTheLimit_FailsWithAYamlException**: A document nested 1,000 levels is read, and one
+nested 1,001 levels fails. This scenario is tested by `ParsedEvents_Read_NestingBeyondTheLimit_FailsWithAYamlException`.
+
+`OldReaderCompatibilityTests.cs` verifies the behaviors that the unit keeps from the reader before SharpYaml and the
+layouts of YAML 1.1 that are syntax problems, through the linter, the fixer, and the settings loader.
+
+**YamlLinter_LintText_LineSeparatorCharacterInsideAScalar_IsASyntaxProblem** and
+**YamlLinter_LintText_LineSeparatorCharacterAsLineBreak_IsAccepted**: The next line, line separator, and paragraph
+separator characters are line breaks as before. These scenarios are tested by the tests of the same names, and
+`SettingsLoader_Parse_LineSeparatorCharacter_CountsAsALine` counts them as lines of a configuration.
+
+**YamlLinter_LintText_BlockScalarEndingInWhiteSpace_EndOfFileFixIsNotOffered**,
+**YamlLinter_LintText_BlockScalarWithoutDeepSpacesAtTheEnd_EndOfFileFixIsOffered**, and
+**YamlLinter_LintText_PlainValueWithoutLineBreakAtTheEnd_EndOfFileFixIsOffered**: The end-of-file fix is refused where
+a block scalar ends the text in spaces that go beyond its indentation, and offered where they do not, where the scalar
+has no line with text, and for other scalars, as before. These scenarios are tested by the tests of the same names.
+
+**YamlLinter_LintText_LayoutsThatWereSyntaxProblems_StayThat**,
+**YamlLinter_LintText_TagFollowedByPunctuationInFlow_IsASyntaxProblemAsBefore**,
+**YamlFixer_FixText_FixThatMakesATagTouchPunctuation_IsRefused**, and
+**YamlLinter_LintText_PlainContinuationInFlowNotIndented_IsASyntaxProblem**: The layouts that were syntax problems stay
+syntax problems, and a fix that would make a tag touch punctuation is refused. These scenarios are tested by the tests
+of the same names.
+
+**YamlLinter_LintText_TagCharactersOfYaml11_AreSyntaxProblems** and
+**YamlLinter_LintText_LayoutsOfYaml11_AreSyntaxProblems**: The layouts of YAML 1.1 that YAML 1.2 does not allow (tag
+characters, flow content and closers at the block indentation, unindented quoted continuations, glued comments, an alias
+key written `*a:`, and control characters) are syntax problems. These scenarios are tested by the tests of the same
+names.
+
+**YamlLinter_LintText_LayoutsOfRealFiles_AreAccepted**: Layouts found in real files that YAML 1.2 allows are accepted.
+This scenario is tested by `YamlLinter_LintText_LayoutsOfRealFiles_AreAccepted`.
+
+**SettingsLoader_Parse_SecondDocument_IsReportedWhereTheReaderBeforePutIt**,
+**SettingsLoader_Parse_AliasErrors_AreReportedAtTheStartOfTheText**, and
+**SettingsLoader_Parse_DoubleQuotedContinuationNotIndented_UsesTheOldWords**: The positions and the words of the
+diagnostics of a configuration are those of the reader before SharpYaml. These scenarios are tested by the tests of the
+same names.

@@ -19,7 +19,6 @@
 // SOFTWARE.
 
 using DemaConsulting.YamlLint.FileSelection;
-using YamlDotNet.RepresentationModel;
 
 namespace DemaConsulting.YamlLint.Configuration;
 
@@ -105,7 +104,7 @@ public static partial class SettingsLoader
     private static IgnorePatternSet? ReadIgnoreFiles(YamlNode value, LoadContext context, List<SettingsDiagnostic> own)
     {
         List<(string Text, YamlNode Node)>? paths = value is YamlScalarNode scalar && IsText(value)
-            ? [(scalar.Value!, scalar)]
+            ? [(scalar.Value, scalar)]
             : ReadTextNodes(value, context, own, $"\"{IgnoreFromFileKey}\" must be a file path or a list of file paths");
         if (paths is null)
         {

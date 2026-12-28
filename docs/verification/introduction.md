@@ -101,9 +101,9 @@ This document covers the verification design for the following software items:
 - **SysML2Tools** — architecture model validation and diagram rendering tool
 - **TestResults** — test result model and TRX and JUnit serializers
 - **TextLint** — spell-checking tool
+- **SharpYaml** — YAML parser and scanner
 - **VersionMark** — tool-version documentation tool
 - **xUnit** — unit-testing framework
-- **YamlDotNet** — YAML parser and node model
 
 The following topics are out of scope:
 
@@ -128,7 +128,7 @@ not part of the system, the package, or the review structure. It has two modes:
   parsers recover differently; a file that only one side calls invalid is a failure. Crashes and timeouts are
   failures. Known intended differences are listed with their reasons in `tools/YamlLint.Verify/suppressions.json`.
 - **fix-check** fixes every file in memory (nothing is ever written to an input) and checks that the loaded data is
-  unchanged, in the YamlDotNet event model with YAML 1.1 scalar resolution, in the same model with the YAML 1.2 core
+  unchanged, in the SharpYaml event model with YAML 1.1 scalar resolution, in the same model with the YAML 1.2 core
   schema, and by loading both texts with Python PyYAML; that the words of the comments are unchanged; that a second fix
   changes nothing; and that the fixed text lints clean. With `--unsafe-fixes` the unsafe fixes also run, and the data is
   compared under YAML 1.1 (and PyYAML) only, because those fixes change the YAML 1.2 reading on purpose. The problems

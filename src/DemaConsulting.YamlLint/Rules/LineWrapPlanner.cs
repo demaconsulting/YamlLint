@@ -19,8 +19,8 @@
 // SOFTWARE.
 
 using System.Text;
-using YamlDotNet.Core;
-using YamlDotNet.Core.Events;
+using SharpYaml;
+using SharpYaml.Events;
 
 namespace DemaConsulting.YamlLint.Rules;
 
@@ -1006,22 +1006,13 @@ internal sealed class LineWrapPlanner
     {
         if (_scalarValues is null)
         {
+            // A document that does not parse has no fixes, so the values that were read before a failure do not matter
             _scalarValues = [];
-            try
+            var parsed = ParsedEvents.Read(_document.Text);
+            foreach (var scalar in parsed.Events.OfType<Scalar>())
             {
-                using var reader = new StringReader(_document.Text);
-                var parser = new Parser(reader);
-                while (parser.MoveNext())
-                {
-                    if (parser.Current is Scalar scalar)
-                    {
-                        _scalarValues[(int)scalar.End.Index] = new ScalarValue(scalar.Value, scalar.Style == ScalarStyle.Plain, !scalar.Tag.IsEmpty);
-                    }
-                }
-            }
-            catch (Exception exception) when (TokenFailure.IsParserFailure(exception))
-            {
-                // A document that does not parse has no fixes, so no value is needed
+                _scalarValues[scalar.End.Index] =
+                    new ScalarValue(scalar.Value, scalar.Style == ScalarStyle.Plain, !string.IsNullOrEmpty(scalar.Tag));
             }
         }
 

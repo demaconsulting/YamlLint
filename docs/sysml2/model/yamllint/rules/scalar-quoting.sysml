@@ -13,8 +13,8 @@ package YamlLint_ScalarQuoting {
         }
     }
 
-    // The decision scans a candidate text with the YamlDotNet scanner to see whether it reads back as one plain scalar
-    dependency ScalarQuoting to OtsDependencies::YamlDotNet;
+    // The decision scans a candidate text with the SharpYaml scanner to see whether it reads back as one plain scalar
+    dependency ScalarQuoting to OtsDependencies::SharpYaml;
     // The regular expressions of the implicit types have a time limit that the pattern set defines
     dependency ScalarQuoting to YamlLint_RuleOptions::RuleOptions;
 }

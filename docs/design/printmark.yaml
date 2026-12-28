@@ -93,7 +93,7 @@ parts:
       - ots/tools/fileassert.md
       - ots/help-cards.md
       - ots/test-results.md
-      - ots/yamldotnet.md
+      - ots/sharpyaml.md
       - ots/tools/lintmark.md
       - ots/tools/printmark.md
       - ots/tools/reqstream.md

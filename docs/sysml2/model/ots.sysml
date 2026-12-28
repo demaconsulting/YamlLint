@@ -23,13 +23,13 @@ package OtsDependencies {
         }
     }
 
-    part def YamlDotNet {
-        doc /* OTS: YamlDotNet. */
+    part def SharpYaml {
+        doc /* OTS: SharpYaml. */
 
         metadata info : SoftwareInfo {
-            designFiles = ("docs/design/ots/yamldotnet.md");
-            verificationFiles = ("docs/verification/ots/yamldotnet.md");
-            requirementFiles = ("docs/reqstream/ots/yamldotnet.yaml");
+            designFiles = ("docs/design/ots/sharpyaml.md");
+            verificationFiles = ("docs/verification/ots/sharpyaml.md");
+            requirementFiles = ("docs/reqstream/ots/sharpyaml.yaml");
         }
     }
 }

@@ -8,7 +8,7 @@ and `QuotedScalarWriter` are pure functions, verified with unit tests in `Greedy
 verified with unit tests in `ScalarTextFixerTests.cs` that build it for a text and ask whether edits keep the values,
 which pass strings or documents and assert on the break points, the edit, or the answer; the tests of the quoted writer
 also check that the written scalar loads to the original value, and the tests of the folded writer read the folded
-block back with YamlDotNet. The planner `LineWrapPlanner` has no tests of its own: it is internal to the
+block back with SharpYaml. The planner `LineWrapPlanner` has no tests of its own: it is internal to the
 `line-length` rule
 and is verified through the rule in `LineLengthRuleTests.cs`, with documents built by the `Yaml` helper and the fix
 helpers `RuleFixing` and `FixSupport`, which run the real engine and check that the data is unchanged and that a second
@@ -202,7 +202,7 @@ Tested by `LineLengthRule_Analyze_UnsafeFold_HasTheInPlaceWrapAsFallback` and
 
 **Folded writer**: Paragraphs get one blank line per line feed, more-indented lines one fewer, a first line that starts
 with a space or a tab gets the indentation indicator, the trailing line feeds choose the chomping, leading line feeds
-are blank lines, and every kind of value reads back the same with YamlDotNet; a character that is not printable, an
+are blank lines, and every kind of value reads back the same with SharpYaml; a character that is not printable, an
 unpaired surrogate, a byte order mark, a carriage return, a next line, and the line and paragraph separators, a line
 that ends in white space, a value of line feeds only, too many blank lines, a word longer than the limit that the rule
 does not accept, and an indicator above 9 are refused, and null arguments are rejected. Tested by
@@ -210,7 +210,7 @@ does not accept, and an indicator above 9 are refused, and null arguments are re
 `FoldedScalarWriter_Write_MoreIndentedLines_UseOneBlankLineFewer`,
 `FoldedScalarWriter_Write_FirstLineStartsWithWhiteSpace_AddsIndentationIndicator`,
 `FoldedScalarWriter_Write_TrailingLineFeeds_ChooseChomping`, `FoldedScalarWriter_Write_LeadingLineFeeds_AreBlankLines`,
-`FoldedScalarWriter_Write_Values_RoundTripThroughYamlDotNet`,
+`FoldedScalarWriter_Write_Values_RoundTripThroughSharpYaml`,
 `FoldedScalarWriter_Write_CharacterThatAFoldedBlockCannotHold_ReturnsReason`,
 `FoldedScalarWriter_Write_LineEndingInWhiteSpace_ReturnsReason`, `FoldedScalarWriter_Write_OnlyLineFeeds_ReturnsReason`,
 `FoldedScalarWriter_Write_TooManyBlankLines_ReturnsReason`,
