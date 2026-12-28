@@ -301,8 +301,7 @@ differences that are known, and accepted, are these, each with its cause.
   are followed by two more tokens, because the scanner can still hold back tokens that depend on later text. yamllint
   holds back tokens in a similar way, but not at the same place, and the YAML scanner of SharpYaml is stricter in a few
   places (for example a comment that follows a plain scalar and is followed by more text, or a comment glued to a
-  double-quoted scalar or a closing bracket that `LenientYaml` does not relax), so
-  it stops earlier.
+  token, which YAML 1.2 does not allow), so it stops earlier.
 - **Text that SharpYaml accepts.** SharpYaml follows YAML 1.2 where PyYAML follows YAML 1.1, so it accepts a bare
   document after the marker `...`, a tab after a value (`a:<tab>1`, `a: 1<tab># c`), and a line that starts with
   `: value`, where yamllint reports a syntax error. `PyYamlStrictness` reports these (and the other places that it

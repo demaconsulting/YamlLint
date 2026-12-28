@@ -72,7 +72,7 @@ public class OldReaderCompatibilityTests
     ///     end of a line.
     /// </summary>
     [Theory]
-    [InlineData("a: 'b\u2028c'\n")]
+    [InlineData("a: 'b\u2028 c'\n")]
     [InlineData("a: b\u2028\nc: d\n")]
     public void YamlLinter_LintText_LineSeparatorCharacterAsLineBreak_IsAccepted(string text) =>
         Assert.False(HasSyntaxProblem(text));
@@ -267,42 +267,26 @@ public class OldReaderCompatibilityTests
         Assert.Equal(problem, HasSyntaxProblem(text));
 
     /// <summary>
-    ///     Validates that a tag with an exclamation mark, a bracket, or a comma in it, and a tag that is only two
-    ///     exclamation marks, are accepted in block context, as the reader before SharpYaml accepted them, and that a
-    ///     comma at the end of a tag is not.
+    ///     Validates that a tag with an exclamation mark, a bracket, or a comma in it, a comma at its end, and a tag that
+    ///     is only two exclamation marks are syntax problems, because YAML 1.2 does not allow these characters in a
+    ///     shorthand tag (the production ns-tag-char excludes the flow indicators and the exclamation mark), where the
+    ///     readers of YAML 1.1 accepted some of them.
     /// </summary>
     [Theory]
-    [InlineData("a: !!m,ap x\n", false)]
-    [InlineData("a: !a[ x\n", false)]
-    [InlineData("a: !a] x\n", false)]
-    [InlineData("a: !!m!ap x\n", false)]
-    [InlineData("a: !!map! x\n", false)]
-    [InlineData("a: !!!map x\n", false)]
-    [InlineData("a: !!,map x\n", false)]
-    [InlineData("a: !! x\n", false)]
-    [InlineData("--- &anchor !!m,ap\nkey: value\n", false)]
-    [InlineData("- !a,b x\n", false)]
-    [InlineData("a: !a, x\n", true)]
-    [InlineData("a: !!map, x\n", true)]
-    public void YamlLinter_LintText_TagPunctuationInBlockContext_IsAcceptedAsBefore(string text, bool problem) =>
-        Assert.Equal(problem, HasSyntaxProblem(text));
-
-    /// <summary>
-    ///     Validates that the text of a tag with a replaced character is the text of the file in its token.
-    /// </summary>
-    [Fact]
-    public void TokenStream_Read_TagPunctuationInBlockContext_KeepsTheTextOfTheTag()
-    {
-        // Arrange and act: read a document whose tag has a character that the reader does not accept
-        var stream = TokenStream.Read(SourceDocument.Create("a: !!m,ap x\n"));
-
-        // Assert: the token of the tag has its own text, at its own place
-        var tag = Assert.Single(stream.Tokens, t => t.Kind == TokenKind.Tag);
-        Assert.Equal("!!m,ap", tag.Value);
-        Assert.Equal(4, tag.Start.Column);
-        Assert.Equal(10, tag.End.Column);
-    }
-
+    [InlineData("a: !!m,ap x\n")]
+    [InlineData("a: !a[ x\n")]
+    [InlineData("a: !a] x\n")]
+    [InlineData("a: !!m!ap x\n")]
+    [InlineData("a: !!map! x\n")]
+    [InlineData("a: !!!map x\n")]
+    [InlineData("a: !!,map x\n")]
+    [InlineData("a: !! x\n")]
+    [InlineData("--- &anchor !!m,ap\nkey: value\n")]
+    [InlineData("- !a,b x\n")]
+    [InlineData("a: !a, x\n")]
+    [InlineData("a: !!map, x\n")]
+    public void YamlLinter_LintText_TagCharactersOfYaml11_AreSyntaxProblems(string text) =>
+        Assert.True(HasSyntaxProblem(text));
     /// <summary>
     ///     Validates that a fix that would put a tag against a comma, a bracket, or a brace is refused, because the
     ///     result would not read the same.
@@ -340,19 +324,38 @@ public class OldReaderCompatibilityTests
         Assert.Equal(problem, HasSyntaxProblem(text));
 
     /// <summary>
-    ///     Validates the layouts that real files have and that the reader of this library rejects: they are accepted, and
-    ///     report no syntax problem.
+    ///     Validates the layouts of real files that YAML 1.2 allows: they report no syntax problem.
     /// </summary>
     [Theory]
     [InlineData("name: ci\non:\n  push:\n    branches: [main]\njobs:\n  b:\n    steps:\n      - run: |\n          if [[ -f x ]]; then echo [a, b]; fi\n          x='y'\n      - name: \"q\"\n        with: {a: [1, 2], b: 'c'}\n")]
-    [InlineData("spec:\n  args: [\n    \"x\",\n  ]\n  other: {\n    a: 1,\n  }\n")]
-    [InlineData("a: 'it''s\n  fine'\nb: \"say \\\"hi\\\"\n  there\"\nc: [\n  'x',\n  \"y\"\n]\n")]
     [InlineData("a: [1, 2] # c [x\nb: 'q' # it's\nc: {d: 1} # }\n")]
-    [InlineData("a: |\n  x [\n  y\nb: [\n  1\n]\n")]
     [InlineData("k:\n- [a,\n b]\n- [c,\n  d]\n")]
     [InlineData("? [a,\n b]\n: v\n")]
-    [InlineData("a: [\n  1,\n]\nb: 'x\ny'\nc: {d: 1}# z\n")]
-    [InlineData("a: &x 1\nb: {*x : 2}\nc: [*x ,\n*x]\n")]
+    [InlineData("spec:\n  args: [\n    \"x\",\n    ]\n  other: {\n    a: 1,\n    }\n")]
     public void YamlLinter_LintText_LayoutsOfRealFiles_AreAccepted(string text) =>
         Assert.False(HasSyntaxProblem(text));
+
+    /// <summary>
+    ///     Validates the layouts that the readers of YAML 1.1 accept and that are syntax problems, because YAML 1.2 does not
+    ///     allow them: a flow collection with its content or its closing indicator at or left of the indentation of the
+    ///     block that holds it (the production s-flow-line-prefix requires the lines of a flow collection to be indented
+    ///     more than the parent block), a quoted scalar with a continuation line that is not indented (the same
+    ///     production), a comment that is not separated from the token before it (the production s-separate-in-line is
+    ///     required before a comment), an alias key written <c>*a:</c> (the colon belongs to the name of the alias), and a
+    ///     control character (the production c-printable excludes it).
+    /// </summary>
+    [Theory]
+    [InlineData("spec:\n  args: [\n    \"x\",\n  ]\n")]
+    [InlineData("a: [\n  1,\n]\n")]
+    [InlineData("a: |\n  x [\n  y\nb: [\n  1\n]\n")]
+    [InlineData("a: 'it''s\n  fine'\nb: \"say \\\"hi\\\"\n  there\"\nc: [\n  'x',\n  \"y\"\n]\n")]
+    [InlineData("a: 'x\ny'\n")]
+    [InlineData("a: \"x\n\ty\"\n")]
+    [InlineData("a: {b: 1}# c\n")]
+    [InlineData("a: 'b'# c\n")]
+    [InlineData("a: &x 1\nb: {*x : 2}\nc: [*x ,\n*x]\n")]
+    [InlineData("a: b\u0000c\n")]
+    [InlineData("a: b\u000bc\n")]
+    public void YamlLinter_LintText_LayoutsOfYaml11_AreSyntaxProblems(string text) =>
+        Assert.True(HasSyntaxProblem(text));
 }

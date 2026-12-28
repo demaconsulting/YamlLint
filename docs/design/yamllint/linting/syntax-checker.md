@@ -23,10 +23,9 @@ view that the rules read).
   are not syntax errors.
 
 Algorithm: read the events of the document through `ParsedEvents` (a SharpYaml `Parser` over the text with a nesting
-limit of 1,000 levels, which, when it fails with a reason that a relaxation cures, reads a copy of the text with spaces
-inserted at the places where the reader is stricter than PyYAML; see `LenientYaml` in the design of `TokenStream`),
+limit of 1,000 levels, which reads the text once, as YAML 1.2; see `LenientYaml` in the design of `TokenStream`),
 remembering the end mark of the last event and which collections are open (a start event opens one, an end event closes
-the innermost; a collection is a flow collection when its style is flow). Every mark is mapped back to the text and made
+the innermost; a collection is a flow collection when its style is flow). Every mark is made
 1-based. On a `YamlException` (the usual failure), the
 finding is at the start mark of the exception, with the message `syntax error: ` followed by the reason of the
 exception: without the position prefix that SharpYaml puts in front of it, without line breaks, without a final period,

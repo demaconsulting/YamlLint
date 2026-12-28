@@ -45,37 +45,44 @@ in `test/OtsSoftwareTests` and linked to a requirement unless stated otherwise):
 - The reasons of the library differ from those of PyYAML in wording ("find" for "found", "intendation"), and carry
   a position prefix in the message; `TokenFailure` normalizes the words, takes the reason without the prefix, and
   names the offending character of a flow context the way PyYAML does.
-- The library is stricter than the reader that yamllint uses in three places: a flow collection whose closing
-  indicator or content starts at or left of the indentation of its block, a single-quoted scalar whose continuation
-  line is not indented, and a comment glued to `}` or a closing quote. The `RelaxedText` class of the `Rules`
-  subsystem inserts spaces at exactly those places in a copy of the text, which `LenientLayout` finds in one pass
-  over the text (the work is linear in its length, with no loop of parses), and maps every offset and mark back to the
-  original, so that documents that the former reader accepted are still accepted and every position is the position in
-  the user's file. It is applied only after the library failed with a reason that the relaxation cures, and only as far
-  as the former reader accepted: plain scalars of a flow collection, double-quoted continuation lines, and a comment
-  glued to a closing bracket or a double quote stay errors.
+- The library follows YAML 1.2 and is stricter than the readers of YAML 1.1 (libyaml, PyYAML, and the reader that this
+  library used before, YamlDotNet), and YamlLint reports what YAML 1.2 does not allow as a `syntax` problem. There is no
+  relaxation of the text and no second attempt: the text is scanned once and parsed once. Each layout that the former
+  reader accepted and that is now a syntax problem, with the production of the YAML 1.2 specification that makes it
+  invalid:
+  - a flow collection whose content or closing indicator is at or left of the indentation of the block that holds it
+    (`s-flow-line-prefix(n)` and `s-l+flow-in-block(n)`, which indent the flow node by `n+1`);
+  - a quoted scalar whose continuation line is not indented (`s-flow-line-prefix(n)` in `s-double-next-line(n)` and
+    `s-single-next-line(n)`), and a plain scalar of a flow collection that continues on such a line (the same
+    production);
+  - a comment that is not separated from the token before it by white space (`s-b-comment` requires
+    `s-separate-in-line` before `c-nb-comment-text`), as in `{a: 1}# c`, `'a'# c`, `[a]# c`, and `[a,#c`;
+  - an alias key written `*a:` (`ns-anchor-char` excludes only the flow indicators, so the colon belongs to the name of
+    the alias; a key needs a space before its colon);
+  - the characters `!`, `,`, `[`, `]`, `{`, and `}` in a shorthand tag, and the tag `!!` without a suffix
+    (`c-ns-shorthand-tag` is a handle and `ns-tag-char+`, and `ns-tag-char` excludes `!` and `c-flow-indicator`), as in
+    `!!m,ap`, `!a[`, `!a,`, and `!! x`;
+  - a control character such as NUL, the vertical tab, and the form feed (`c-printable` excludes the C0 controls except
+    tab, line feed, and carriage return); the former reader ended the text at NUL and took the others as white space;
+  - a tab that indents the continuation line of a double-quoted scalar (`s-indent(n)` is spaces only; the
+    yaml-test-suite case DK95 number 01, `foo: "bar` followed by a tab and `baz"`, is an error case), which SharpYaml
+    rejects correctly.
+- Three rules of the former reader that cost one pass are kept, because they are not a relaxation: the next line, line
+  separator, and paragraph separator characters (U+0085, U+2028, U+2029) are line breaks (`LineBreaks.Normalize`
+  replaces each by a line feed of the same length), because the former reader rejected them in plain scalars, keys,
+  double-quoted scalars, comments, block scalars, and flow collections, and counted them as lines, and YAML 1.2 would
+  accept them as characters; a block scalar that ends the text in a line of only spaces without a line break has the
+  value that the former reader gave, which keeps the refusal of the `new-line-at-end-of-file` fix; and a plain scalar of
+  a flow collection that continues left of its block, and a tag that touches a comma, a closing bracket, or a closing
+  brace, are failures, as they were (SharpYaml accepts both).
+- The empty node of an empty document, an alias that is not defined, an alias that is the whole document, and a
+  configuration nested deeper than 100 levels are reported at the place and with the words that the former reader used.
 - The library accepts the layouts that PyYAML rejects (a tab after a colon, a bare document after `...`, an empty
   implicit key, reserved characters in a flow context); the `PyYamlStrictness` unit reports these as syntax
   errors, as yamllint does, on top of what the library reports.
 - The parser does not reject duplicate keys, undefined aliases, or a tag that is not a URI; the configuration reader
   of the `Configuration` subsystem rejects the first two, with the position and the words of the former reader, and
   `ParsedEvents` rejects a global tag that is not a well-formed URI with the text that users know.
-- The library follows YAML 1.2 where the former reader followed YAML 1.1, and the unit compensates for it so that the
-  behavior is the former one: the next line, line separator, and paragraph separator characters are line breaks again
-  (`LineBreaks`), a block scalar at the end of the text that ends in spaces without a line break has the value that the
-  former reader gave (`ParsedEvents`), a tag that has no node and that a comma and white space, a closing bracket, or a
-  closing brace follows is a syntax problem as before, a plain scalar of a flow collection that continues on a line that
-  is not indented more than its block is one too, and the empty node of an empty document is where the former reader
-  put it.
-- The differences from the former reader that are kept, because they follow YAML 1.2 and PyYAML and the former reader
-  accepted text that yamllint rejects: a control character (the null character ended the text for the former reader, and
-  the vertical tab and form feed were white space) is a syntax error; a continuation line of a plain scalar that starts
-  with an alias and holds a colon (`key: 1` followed by `  *a: 2`) is a syntax error; and a plain scalar that starts
-  with a colon in a document after a document with a flow collection is read as a scalar, where the former reader read a
-  value indicator. The tags of a flow collection that hold an exclamation mark, a bracket, or a comma (`[!a[ x]`) are
-  syntax errors, where the former reader accepted them; the same characters in a tag of a block collection are accepted
-  as before (`LenientLayout` replaces them by a letter in the copy that is read, which moves nothing, and the token of
-  the tag has the text of the file).
 - The default nesting limit of the parser is 64 levels; YamlLint passes 1,000, a document that nests deeper is a
   positioned syntax problem, and a configuration file that nests deeper than 100 levels is a configuration error,
   as before.

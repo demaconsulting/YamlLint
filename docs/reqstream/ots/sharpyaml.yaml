@@ -110,10 +110,10 @@ sections:
               whose content or closing indicator is not indented more than its block, a quoted scalar whose
               continuation line is not indented, and a comment that follows a token without white space.
             justification: |
-              These layouts are accepted by the reader that yamllint uses, so YamlLint relaxes them before
-              parsing and maps the positions back. The tests pin the reasons and the offsets that the relaxation
-              depends on, so that a library update that changes them is noticed instead of silently changing which
-              documents are accepted.
+              YAML 1.2 does not allow these layouts, although the reader that yamllint uses accepts them, so YamlLint
+              reports them as syntax problems. The tests pin the reasons and the offsets that the syntax check depends
+              on, so that a library update that changes them is noticed instead of silently changing which documents are
+              accepted.
             tags: [ots]
             tests:
               - SharpYaml_Scanner_CommentGluedToToken_ThrowsYamlException

@@ -8,7 +8,6 @@ package YamlLint_TokenStream {
             sourceFiles = (
                 "src/DemaConsulting.YamlLint/Rules/TokenStream.cs",
                 "src/DemaConsulting.YamlLint/Rules/LenientYaml.cs",
-                "src/DemaConsulting.YamlLint/Rules/LenientLayout.cs",
                 "src/DemaConsulting.YamlLint/Rules/SourceToken.cs",
                 "src/DemaConsulting.YamlLint/Rules/SourceComment.cs",
                 "src/DemaConsulting.YamlLint/Rules/SourcePosition.cs",
@@ -19,7 +18,6 @@ package YamlLint_TokenStream {
             testFiles = (
                 "test/DemaConsulting.YamlLint.Tests/Rules/TokenStreamTests.cs",
                 "test/DemaConsulting.YamlLint.Tests/Rules/LenientYamlTests.cs",
-                "test/DemaConsulting.YamlLint.Tests/Rules/LenientLayoutTests.cs",
                 "test/DemaConsulting.YamlLint.Tests/Linting/OldReaderCompatibilityTests.cs"
             );
             designFiles = ("docs/design/yamllint/rules/token-stream.md");
@@ -29,7 +27,7 @@ package YamlLint_TokenStream {
     }
 
     // The tokens are read with the SharpYaml scanner, and the events of a document with its parser, both through the
-    // lenient layer of this unit; the unit is the only one of the subsystem that creates them
+    // text-reading layer of this unit; the unit is the only one of the subsystem that creates them
     dependency TokenStream to OtsDependencies::SharpYaml;
     // The text, the line table, and the conversion of an offset into a position come from the document
     dependency TokenStream to YamlLint_SourceDocument::SourceDocument;

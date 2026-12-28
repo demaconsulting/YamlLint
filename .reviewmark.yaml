@@ -408,7 +408,6 @@ reviews:
       - "docs/verification/yamllint/rules/token-stream.md"
       - "src/**/Rules/TokenStream.cs"
       - "src/**/Rules/LenientYaml.cs"
-      - "src/**/Rules/LenientLayout.cs"
       - "src/**/Rules/SourceToken.cs"
       - "src/**/Rules/SourceComment.cs"
       - "src/**/Rules/SourcePosition.cs"
@@ -417,7 +416,6 @@ reviews:
       - "src/**/Rules/TokenScalarStyle.cs"
       - "test/**/Rules/TokenStreamTests.cs"
       - "test/**/Rules/LenientYamlTests.cs"
-      - "test/**/Rules/LenientLayoutTests.cs"
       - "test/**/Linting/OldReaderCompatibilityTests.cs"
 
   - id: YamlLint-Rules-TrailingSpacesRule

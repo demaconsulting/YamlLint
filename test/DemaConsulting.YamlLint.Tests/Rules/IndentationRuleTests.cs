@@ -246,7 +246,7 @@ public class IndentationRuleTests
     [InlineData("a: [\n  1\n  ]\nb: {\n  x: 1\n   }\n", "consistent", "true", false, "3:3 expected 0 but found 2|6:4 expected 0 but found 3")]
     [InlineData("a: [\"x\",\n  'y']\n", "consistent", "true", false, "2:3 expected 4 but found 2")]
     [InlineData("a: [\n    1,\n    2\n]\n", "4", "true", false, "")]
-    [InlineData("a: [\n  1,\n  2\n]\n", "4", "true", false, "2:3 expected 4 but found 2|3:3 expected 4 but found 2")]
+    [InlineData("a: [\n  1,\n  2]\n", "4", "true", false, "2:3 expected 4 but found 2|3:3 expected 4 but found 2")]
     [InlineData("  a: [\n    1\n  ]\n", "consistent", "true", false, "1:3 expected 0 but found 2")]
     [InlineData("a: [ # c\n  1, # c\n  # c\n  2\n]\n", "consistent", "true", false, "")]
     public void IndentationRule_Check_FlowCollections_ReportsWrongIndentation(string text, string spaces, string sequences, bool strings, string expected)
@@ -1018,7 +1018,7 @@ public class IndentationRuleTests
     [InlineData("a:\n    b: one\n       two\n    c: 1\n", "a:\n  b: one\n     two\n  c: 1\n")]
     [InlineData("a:\n    b: \"one\n       two\"\n    c: 1\n", "a:\n  b: \"one\n     two\"\n  c: 1\n")]
     [InlineData("a:\n    b: [1,\n       2]\n    c: 1\n", "a:\n  b: [1,\n      2]\n  c: 1\n")]
-    [InlineData("a:\n    b: {x: 1,\n         y: 2\n    }\n", "a:\n  b: {x: 1,\n      y: 2\n  }\n")]
+    [InlineData("a:\n    b: {x: 1,\n         y: 2}\n", "a:\n  b: {x: 1,\n      y: 2}\n")]
     public void IndentationRule_Fix_MultiLineScalarsAndFlows_MoveWithTheirParent(string text, string expected)
     {
         // Arrange: block scalars, multi-line scalars, and flow collections that span lines under a misindented key

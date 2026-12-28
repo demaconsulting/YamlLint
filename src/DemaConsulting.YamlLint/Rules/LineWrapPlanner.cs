@@ -1011,7 +1011,7 @@ internal sealed class LineWrapPlanner
             var parsed = ParsedEvents.Read(_document.Text);
             foreach (var scalar in parsed.Events.OfType<Scalar>())
             {
-                _scalarValues[parsed.Relaxed.ToOriginal(scalar.End.Index)] =
+                _scalarValues[scalar.End.Index] =
                     new ScalarValue(scalar.Value, scalar.Style == ScalarStyle.Plain, !string.IsNullOrEmpty(scalar.Tag));
             }
         }

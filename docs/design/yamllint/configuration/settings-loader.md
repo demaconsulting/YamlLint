@@ -27,7 +27,7 @@ It is the only unit of the subsystem that uses SharpYaml.
   alias shares the node of its
   anchor and is never expanded, a document that nests deeper than 100 levels is an error, and a text with more than one
   document or no content is reported as before (the empty node of an empty document is placed where the next token ends,
-  as the reader before SharpYaml placed it). The marks are mapped back from the relaxed copy of the text, so that
+  as the reader before SharpYaml placed it). The marks are the marks of the text, so that
   every position is a position of the file.
 - `SettingsLoader` is a static partial class in three files: the entry points, the document mapping, and `extends`;
   the rules (`SettingsLoader.Rules.cs`); the ignored paths, file patterns, and locale (`SettingsLoader.Ignore.cs`).

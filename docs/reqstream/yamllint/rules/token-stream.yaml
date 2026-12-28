@@ -301,77 +301,39 @@ sections:
                 tests:
                   - TokenStream_Lists_CastToMutableCollection_CannotChangeStream
 
-              - id: YamlLint-TokenStream-LenientLayouts
+              - id: YamlLint-TokenStream-Yaml12Layouts
                 title: >-
-                  The TokenStream shall read as well-formed YAML the layouts that PyYAML accepts and SharpYaml rejects:
-                  the content or closing indicator of a flow collection at the indentation of its block, a
-                  single-quoted scalar or a double-quoted scalar with tabs on continuation lines that are not
-                  indented, a comment glued to a closing brace or a single-quoted scalar, and an alias that is a key
-                  and is followed directly by its colon, and shall report every mark at its place in the text that was
-                  given.
+                  The TokenStream shall read the text once, as YAML 1.2, and shall report as a syntax failure, with the
+                  reason of the reader, the layouts of YAML 1.1 that YAML 1.2 does not allow: the content or closing
+                  indicator of a flow collection at or left of the indentation of its block, a quoted scalar with a
+                  continuation line that is not indented, a comment glued to a token, an alias key written `*a:`, the
+                  characters `!`, `,`, and brackets in a tag, the tag `!!`, and control characters, and shall
+                  accept the layouts of real files that YAML 1.2 allows.
                 justification: |
-                  A file that yamllint accepts must be checked, and a position that an editor shows must be the position
-                  in the user's file and not in a copy of it.
+                  A reader that retries on a changed copy of the text does work that grows with the number of layouts it
+                  cures and reports positions of the copy, so the text is read as YAML 1.2, in one pass, and the
+                  differences from yamllint are listed.
                 tests:
-                  - ParsedEvents_Read_FlowClosingBracketAtBlockIndent_IsAcceptedWithMarksMappedBack
-                  - ParsedEvents_Read_FlowContentAtBlockIndent_IsAccepted
-                  - ParsedEvents_Read_SingleQuotedContinuationNotIndented_IsAccepted
-                  - ParsedEvents_Read_DoubleQuotedContinuationIndentedWithTab_IsAccepted
-                  - ParsedEvents_Read_CommentGluedToToken_IsAcceptedOnlyAfterBraceAndSingleQuote
-                  - ParsedEvents_Read_AliasKeyWithColonAtOnce_IsAcceptedAsAliasAndColon
-                  - ParsedEvents_Read_WellFormedText_IsNotRelaxed
-                  - RelaxedText_None_MapsEveryOffsetToItself
+                  - ParsedEvents_Read_WellFormedText_IsReadWithMarksOfTheText
+                  - ParsedEvents_Read_FlowContentAtBlockIndent_IsAFailure
+                  - ParsedEvents_Read_QuotedContinuationNotIndented_IsAFailure
+                  - ParsedEvents_Read_CommentGluedToToken_IsAFailure
+                  - ParsedEvents_Read_TagCharactersOfYaml11_AreFailures
+                  - YamlLinter_LintText_TagCharactersOfYaml11_AreSyntaxProblems
+                  - YamlLinter_LintText_LayoutsOfYaml11_AreSyntaxProblems
+                  - YamlLinter_LintText_LayoutsOfRealFiles_AreAccepted
 
               - id: YamlLint-TokenStream-LenientLimits
                 title: >-
-                  The TokenStream shall keep as syntax errors the layouts that PyYAML rejects too (a plain scalar of a
-                  flow collection and a double-quoted continuation that are not indented, other glued comments) and
-                  text that no space cures, a global tag that is not a URI, and a document that nests deeper than 1,000
+                  The TokenStream shall keep the failure of the reader and the events before it for text that is not
+                  well-formed, report a global tag that is not a URI, and fail a document that nests deeper than 1,000
                   levels.
                 justification: |
-                  The relaxation accepts only what the readers that yamllint is compared with accept, and no text may
-                  make the reader loop or exhaust the stack.
+                  No text may make the reader loop or exhaust the stack.
                 tests:
-                  - ParsedEvents_Read_FlowPlainScalarAtBlockIndent_StaysAnError
-                  - ParsedEvents_Read_DoubleQuotedContinuationNotIndented_StaysAnError
-                  - ParsedEvents_Read_ErrorThatNoSpaceCures_KeepsTheFailure
+                  - ParsedEvents_Read_ErrorInTheText_KeepsTheFailureAndTheEventsBefore
                   - ParsedEvents_Read_Tags_RejectGlobalTagsThatAreNotUris
                   - ParsedEvents_Read_NestingBeyondTheLimit_FailsWithAYamlException
-                  - RelaxedText_IsCurableError_TellsTheCurableReasonsFromTheOthers
-
-              - id: YamlLint-TokenStream-LenientBound
-                title: >-
-                  The TokenStream shall read a document with the work of a single pass over its text, so that no text,
-                  however many places a relaxation has to cure, makes the work grow faster than its length, and shall
-                  map every offset of the relaxed text back with a logarithmic search.
-                justification: |
-                  A crafted file of a megabyte must not keep a build or an editor busy for minutes, and a relaxation
-                  that re-reads the whole text for every place it cures does exactly that.
-                tests:
-                  - LenientLayout_Plan_OneFlowCollectionOfAMegabyteOfLines_IsLinearAndWithinTheBudget
-                  - ParsedEvents_Read_ManySeparatePlacesInAMegabyte_FinishesInAFewSeconds
-                  - ParsedEvents_Read_TenThousandOffendingFlowLines_FinishesInMilliseconds
-                  - LenientLayout_Plan_FlowCollectionStartingFarRight_IsCappedPerLine
-
-              - id: YamlLint-TokenStream-LenientPlan
-                title: >-
-                  The TokenStream shall plan the spaces of a relaxed copy line by line, for the flow collection lines,
-                  quoted continuations, glued comments, and alias keys that the reader before SharpYaml accepted, and
-                  nothing for the layouts that it rejected, and shall map the marks of text with CRLF line breaks,
-                  a byte order mark, and astral characters back to the text that was given.
-                justification: |
-                  Spaces at a place that the former reader rejected would accept a file that yamllint reports, and a
-                  mark that is off by the inserted spaces points the user at the wrong place.
-                tests:
-                  - LenientLayout_Plan_FlowCollectionLines_AreIndentedToTheColumnOfTheCollection
-                  - LenientLayout_Plan_QuotedContinuations_SingleToTheQuoteAndDoubleOnePerTab
-                  - LenientLayout_Plan_MidLinePlaces_AreCommentsAfterBraceAndSingleQuoteAndAliasKeyColons
-                  - LenientLayout_Plan_LookAlikes_PlansNothing
-                  - LenientLayout_Plan_FlowAfterBlockScalar_IsFound
-                  - LenientLayout_Plan_TagCharacters_AreReplacedWhereTheFormerReaderAcceptedThem
-                  - ParsedEvents_Read_ManySitesOfEveryKind_AreAllRelaxedAndMapBack
-                  - ParsedEvents_Read_CrlfText_MapsMarksToTheLinesOfTheText
-                  - ParsedEvents_Read_AstralCharactersAndByteOrderMark_KeepMarksOnTheirCharacters
 
               - id: YamlLint-TokenStream-FormerReader
                 title: >-
@@ -381,7 +343,8 @@ sections:
                   and a plain scalar of a flow collection that continues left of its block, and shall refuse the
                   end-of-file fix where that reader refused it.
                 justification: |
-                  Users depend on the findings and fixes of a linter not changing when its parser is replaced.
+                  Users depend on the findings and fixes of a linter not changing when its parser is replaced, and
+                  each of these rules costs one pass over the line breaks or the events.
                 tests:
                   - YamlLinter_LintText_LineSeparatorCharacterInsideAScalar_IsASyntaxProblem
                   - YamlLinter_LintText_LineSeparatorCharacterAsLineBreak_IsAccepted
@@ -390,12 +353,8 @@ sections:
                   - YamlLinter_LintText_PlainValueWithoutLineBreakAtTheEnd_EndOfFileFixIsOffered
                   - YamlLinter_LintText_LayoutsThatWereSyntaxProblems_StayThat
                   - YamlLinter_LintText_TagFollowedByPunctuationInFlow_IsASyntaxProblemAsBefore
-                  - YamlLinter_LintText_TagPunctuationInBlockContext_IsAcceptedAsBefore
-                  - TokenStream_Read_TagPunctuationInBlockContext_KeepsTheTextOfTheTag
                   - YamlFixer_FixText_FixThatMakesATagTouchPunctuation_IsRefused
                   - YamlLinter_LintText_PlainContinuationInFlowNotIndented_IsASyntaxProblem
-                  - YamlLinter_LintText_LayoutsOfRealFiles_AreAccepted
-
               - id: YamlLint-TokenStream-Concurrent
                 title: >-
                   The TokenStream shall give the same tokens when the same document is read from several threads at

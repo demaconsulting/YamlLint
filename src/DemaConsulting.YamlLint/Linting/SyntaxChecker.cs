@@ -94,7 +94,6 @@ internal static class SyntaxChecker
         ArgumentNullException.ThrowIfNull(document);
 
         var parsed = ParsedEvents.Read(document.Text);
-        var relaxed = parsed.Relaxed;
         Mark lastEnd = default;
 
         // The collections that are open, each with whether it is a flow collection and where it started
@@ -103,8 +102,8 @@ internal static class SyntaxChecker
         // Advance to the end of the stream; the parser failed at the first error
         foreach (var current in parsed.Events)
         {
-            lastEnd = relaxed.ToOriginal(current.End);
-            Track(current, relaxed, open);
+            lastEnd = current.End;
+            Track(current, open);
         }
 
         switch (parsed.Failure)
@@ -113,7 +112,7 @@ internal static class SyntaxChecker
                 return PyYamlFailure(document);
             case YamlException exception:
                 var reason = string.IsNullOrEmpty(exception.Reason) ? exception.Message : exception.Reason;
-                var start = relaxed.ToOriginal(exception.Start);
+                var start = exception.Start;
                 if (IsQuotedScalarIndentation(reason))
                 {
                     return DescribeQuotedScalarIndentation(document, start, open);
@@ -135,7 +134,7 @@ internal static class SyntaxChecker
                     if (parsed.Events.Count > 0 && parsed.Events[^1] is Scalar)
                     {
                         // The last scalar is the start of an entry that the scanner has not resolved
-                        lastEnd = parsed.Events.Count > 1 ? relaxed.ToOriginal(parsed.Events[^2].End) : default;
+                        lastEnd = parsed.Events.Count > 1 ? parsed.Events[^2].End : default;
                     }
 
                     return At(lastEnd, DescribeUnknown(open));
@@ -179,17 +178,16 @@ internal static class SyntaxChecker
     ///     Records the opening or closing of a collection.
     /// </summary>
     /// <param name="parsingEvent">The event that was read.</param>
-    /// <param name="relaxed">The text that the parser read, to map the marks of the event to the text.</param>
     /// <param name="open">The open collections, innermost last.</param>
-    private static void Track(ParsingEvent parsingEvent, RelaxedText relaxed, List<(bool IsFlow, Mark Start)> open)
+    private static void Track(ParsingEvent parsingEvent, List<(bool IsFlow, Mark Start)> open)
     {
         switch (parsingEvent)
         {
             case SequenceStart sequence:
-                open.Add((sequence.Style == YamlStyle.Flow, relaxed.ToOriginal(sequence.Start)));
+                open.Add((sequence.Style == YamlStyle.Flow, sequence.Start));
                 break;
             case MappingStart mapping:
-                open.Add((mapping.Style == YamlStyle.Flow, relaxed.ToOriginal(mapping.Start)));
+                open.Add((mapping.Style == YamlStyle.Flow, mapping.Start));
                 break;
             case SequenceEnd or MappingEnd when open.Count > 0:
                 open.RemoveAt(open.Count - 1);
@@ -204,7 +202,7 @@ internal static class SyntaxChecker
     /// <param name="reason">The reason of the exception.</param>
     /// <returns><see langword="true"/> for the wrong-indentation failure of a multi-line quoted scalar.</returns>
     private static bool IsQuotedScalarIndentation(string reason) =>
-        string.Equals(reason, RelaxedText.QuotedIndentReason, StringComparison.Ordinal);
+        string.Equals(reason, ParsedEvents.QuotedIndentReason, StringComparison.Ordinal);
 
     /// <summary>
     ///     Tells whether the reason of a parser exception is the one for a flow collection that is not closed where the

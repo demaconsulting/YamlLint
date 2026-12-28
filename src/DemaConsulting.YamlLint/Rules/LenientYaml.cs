@@ -64,355 +64,30 @@ internal static class LineBreaks
 }
 
 /// <summary>
-///     A copy of a text in which the continuation lines of flow collections and quoted scalars are indented far
-///     enough for the YAML reader, and a comment after a flow mapping or a single-quoted scalar is separated from it,
-///     with the means to map offsets and marks of the copy back to the text.
+///     The events of a text that the YAML parser reads, with the failure of the parser, if any.
 /// </summary>
 /// <remarks>
-///     <para>
-///         The reader of YAML 1.2 that this library uses (SharpYaml) rejects a few layouts that the other readers of
-///         the yamllint ecosystem (libyaml, PyYAML, YamlDotNet, and the readers of Go and Java) accept, and that are
-///         common in real files: a flow collection whose content or closing indicator is on a line that is not
-///         indented more than the block that holds it (<c>args: [</c> followed by <c>]</c> in the column of
-///         <c>args</c>), a quoted scalar that continues on a line that is not indented more than its block
-///         (<c>key: 'text</c> followed by <c>more'</c> in the column of <c>key</c>), and a comment that follows
-///         the closing brace of a flow mapping or a single-quoted scalar without white space (<c>{a: 1}# note</c>).
-///         A linter that reported those files as having a syntax error would reject text that yamllint accepts, so
-///         the reader is given a copy in which the offending lines are indented by extra spaces, or a space is added
-///         before the comment. The spaces do not change what the text means: the white space at the start of a line
-///         inside a flow collection or a quoted scalar is not part of its value, and the white space before a
-///         comment is not part of the value before it. Only what the old reader of this library, which was the
-///         reader of libyaml, accepted is accepted: a plain scalar that is not indented, a double-quoted scalar
-///         continued without indentation (unless a tab indents it), and a comment glued to anything else are still
-///         errors.
-///     </para>
-///     <para>
-///         The copy is made only when the reader rejects the text for one of these reasons, and the places are found
-///         in one pass over the text by <see cref="LenientLayout"/>, so the work is proportional to the length of
-///         the text: there is no loop of attempts. Every offset and mark of the reader maps back to the text through
-///         <see cref="ToOriginal(int)"/> and <see cref="ToOriginal(Mark)"/>, each in a time that is logarithmic in
-///         the number of added runs, so no consumer sees the copy. Instances are immutable and safe for concurrent use.
-///     </para>
+///     The text is read once, as YAML 1.2 (SharpYaml): a layout that YAML 1.2 does not allow is a failure, even where the
+///     readers of YAML 1.1 (libyaml, PyYAML) accept it. The events carry the marks of the text. Three rules keep what
+///     the reader before SharpYaml did and cost one pass over the events: the next line, line separator, and paragraph
+///     separator characters are line breaks (see <see cref="LineBreaks"/>), a plain scalar of a flow collection that
+///     continues left of its block and a tag that touches punctuation are failures, and the value of a block scalar that
+///     ends the text in white space without a line break is the value that the readers of YAML 1.1 give. Instances are
+///     immutable and safe for concurrent use.
 /// </remarks>
-internal sealed class RelaxedText
+internal sealed class ParsedEvents
 {
     /// <summary>
-    ///     The reason of the reader when a flow collection is not indented more than its block.
+    ///     The reason of the parser when a flow collection is not indented more than its block.
     /// </summary>
     internal const string FlowIndentReason =
         "Flow collection content and closing indicators must be indented more than the containing block.";
 
     /// <summary>
-    ///     The reason of the reader when a quoted scalar continues on a line that is not indented more than its block.
+    ///     The reason of the parser when a quoted scalar continues on a line that is not indented more than its block.
     /// </summary>
     internal const string QuotedIndentReason = "A quoted scalar continuation must be indented.";
 
-    /// <summary>
-    ///     The reason of the reader when a comment follows a token without white space.
-    /// </summary>
-    internal const string GluedCommentReason = "A comment must be separated from the preceding token by whitespace.";
-
-    /// <summary>
-    ///     Whether characters of tags were replaced, which moves nothing.
-    /// </summary>
-    private readonly bool _substituted;
-
-    /// <summary>
-    ///     The reason of the reader when a tag holds a character that it does not accept.
-    /// </summary>
-    internal const string TagWhitespaceReason = "While scanning a tag, did not find expected whitespace or line break.";
-
-    /// <summary>
-    ///     The reason of the reader when a tag starts with an exclamation mark or a comma after its handle.
-    /// </summary>
-    internal const string TagUriReason = "While parsing a tag, did not find expected tag URI.";
-
-    /// <summary>
-    ///     The text that the reader reads.
-    /// </summary>
-    private readonly string _text;
-
-    /// <summary>
-    ///     The start of each run of added spaces in the copy, in order.
-    /// </summary>
-    private readonly int[] _starts;
-
-    /// <summary>
-    ///     The length of each run of added spaces.
-    /// </summary>
-    private readonly int[] _lengths;
-
-    /// <summary>
-    ///     The offset in the text where each run was added.
-    /// </summary>
-    private readonly int[] _originals;
-
-    /// <summary>
-    ///     The line, counting from 0, of each run.
-    /// </summary>
-    private readonly int[] _lines;
-
-    /// <summary>
-    ///     The column, counting from 0, where each run was added.
-    /// </summary>
-    private readonly int[] _columns;
-
-    /// <summary>
-    ///     The number of added spaces before each run.
-    /// </summary>
-    private readonly int[] _before;
-
-    /// <summary>
-    ///     Initializes a new instance of the <see cref="RelaxedText"/> class.
-    /// </summary>
-    /// <param name="text">The text that the reader reads.</param>
-    /// <param name="starts">The start of each run in the copy.</param>
-    /// <param name="lengths">The length of each run.</param>
-    /// <param name="originals">The offset in the text where each run was added.</param>
-    /// <param name="lines">The line of each run.</param>
-    /// <param name="columns">The column of each run.</param>
-    /// <param name="substituted">Whether characters of tags were replaced.</param>
-    private RelaxedText(string text, int[] starts, int[] lengths, int[] originals, int[] lines, int[] columns, bool substituted)
-    {
-        _substituted = substituted;
-        _text = text;
-        _starts = starts;
-        _lengths = lengths;
-        _originals = originals;
-        _lines = lines;
-        _columns = columns;
-        _before = new int[starts.Length];
-        for (var i = 1; i < starts.Length; i++)
-        {
-            _before[i] = _before[i - 1] + lengths[i - 1];
-        }
-    }
-
-    /// <summary>
-    ///     Gets the text that the reader reads: the text itself, or the copy with the added spaces.
-    /// </summary>
-    public string Text => _text;
-
-    /// <summary>
-    ///     Gets a value that tells whether spaces were added.
-    /// </summary>
-    public bool IsRelaxed => _starts.Length > 0 || _substituted;
-
-    /// <summary>
-    ///     Tells whether the reason of an error of the reader is one that a copy with more indentation, or with a space
-    ///     before a comment, can cure.
-    /// </summary>
-    /// <param name="exception">The error of the reader.</param>
-    /// <returns><see langword="true"/> for the indentation reasons, the reason of a comment without white space before it, and the reason of an alias key that the reader does not end before its colon.</returns>
-    public static bool IsCurableError(YamlException exception) =>
-        exception.Reason is FlowIndentReason or QuotedIndentReason or GluedCommentReason or TagWhitespaceReason or TagUriReason
-        || (exception.Reason.StartsWith("While scanning a simple key", StringComparison.Ordinal)
-            && exception.Reason.Contains("could not find expected ':'", StringComparison.Ordinal));
-
-    /// <summary>
-    ///     Gets the copy of a text to which nothing was added.
-    /// </summary>
-    /// <param name="text">The text. Must not be <see langword="null"/>.</param>
-    /// <returns>The instance that maps every offset and mark to itself.</returns>
-    public static RelaxedText None(string text)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-        return new RelaxedText(text, [], [], [], [], [], false);
-    }
-
-    /// <summary>
-    ///     Makes the copy of a text that the reader accepts, as far as the layouts that are known allow it.
-    /// </summary>
-    /// <param name="text">The text that the reader rejected for one of the curable reasons. Must not be <see langword="null"/>.</param>
-    /// <returns>The copy; it is not relaxed when no place was found.</returns>
-    public static RelaxedText Create(string text)
-    {
-        ArgumentNullException.ThrowIfNull(text);
-        var added = LenientLayout.Plan(text, out var replaced);
-        if (replaced.Count > 0)
-        {
-            // A character of a tag is replaced by a letter of the same length, so that no offset or mark moves
-            var characters = text.ToCharArray();
-            foreach (var offset in replaced)
-            {
-                characters[offset] = 'x';
-            }
-
-            text = new string(characters);
-        }
-
-        return Build(text, added, replaced.Count > 0);
-    }
-
-    /// <summary>
-    ///     Maps an offset in the copy to the offset in the text.
-    /// </summary>
-    /// <param name="index">The offset in the copy.</param>
-    /// <returns>The offset in the text; an offset in added spaces maps to the offset where they were added.</returns>
-    public int ToOriginal(int index)
-    {
-        var run = RunAt(index);
-        if (run < 0)
-        {
-            return index;
-        }
-
-        return index < _starts[run] + _lengths[run] ? _originals[run] : index - _before[run] - _lengths[run];
-    }
-
-    /// <summary>
-    ///     Maps a mark of the reader in the copy to the mark in the text.
-    /// </summary>
-    /// <param name="mark">The mark in the copy.</param>
-    /// <returns>The mark in the text, with its offset and column corrected for the spaces that were added.</returns>
-    public Mark ToOriginal(Mark mark)
-    {
-        if (!IsRelaxed)
-        {
-            return mark;
-        }
-
-        // Only the column of a mark on the line of added spaces, behind them, changes
-        var column = mark.Column;
-        var run = RunAt(mark.Index);
-        if (run >= 0 && _lines[run] == mark.Line)
-        {
-            if (mark.Index < _starts[run] + _lengths[run])
-            {
-                column = _columns[run];
-            }
-            else
-            {
-                var first = FirstRunOfLine(mark.Line);
-                column = mark.Column - (_before[run] - _before[first]) - _lengths[run];
-            }
-        }
-
-        return new Mark(ToOriginal(mark.Index), mark.Line, Math.Max(column, 0));
-    }
-
-    /// <summary>
-    ///     Builds the copy of a text with spaces added.
-    /// </summary>
-    /// <param name="text">The text.</param>
-    /// <param name="added">The number of spaces to add, by the offset in the text where they go, in ascending order.</param>
-    /// <param name="substituted">Whether characters of tags were replaced in the text.</param>
-    /// <returns>The copy.</returns>
-    private static RelaxedText Build(string text, List<(int Offset, int Count)> added, bool substituted)
-    {
-        if (added.Count == 0)
-        {
-            return new RelaxedText(text, [], [], [], [], [], substituted);
-        }
-
-        long total = text.Length;
-        foreach (var (_, count) in added)
-        {
-            total += count;
-        }
-
-        var builder = new System.Text.StringBuilder((int)Math.Min(total, int.MaxValue));
-        var starts = new int[added.Count];
-        var lengths = new int[added.Count];
-        var originals = new int[added.Count];
-        var lines = new int[added.Count];
-        var columns = new int[added.Count];
-        var position = 0;
-        var line = 0;
-        var lineStart = 0;
-        var run = 0;
-        foreach (var (original, length) in added)
-        {
-            // Count the line breaks up to the place where the spaces go
-            for (var i = position; i < original; i++)
-            {
-                if (text[i] == '\n' || (text[i] == '\r' && (i + 1 >= text.Length || text[i + 1] != '\n')))
-                {
-                    line++;
-                    lineStart = i + 1;
-                }
-            }
-
-            builder.Append(text, position, original - position);
-            starts[run] = builder.Length;
-            lengths[run] = length;
-            originals[run] = original;
-            lines[run] = line;
-            columns[run] = original - lineStart;
-            builder.Append(' ', length);
-            position = original;
-            run++;
-        }
-
-        builder.Append(text, position, text.Length - position);
-        return new RelaxedText(builder.ToString(), starts, lengths, originals, lines, columns, substituted);
-    }
-
-    /// <summary>
-    ///     Finds the last run that starts at or before an offset in the copy.
-    /// </summary>
-    /// <param name="index">The offset.</param>
-    /// <returns>The index of the run, or -1 when no run starts at or before the offset.</returns>
-    private int RunAt(int index)
-    {
-        var low = 0;
-        var high = _starts.Length - 1;
-        var found = -1;
-        while (low <= high)
-        {
-            var middle = (low + high) / 2;
-            if (_starts[middle] <= index)
-            {
-                found = middle;
-                low = middle + 1;
-            }
-            else
-            {
-                high = middle - 1;
-            }
-        }
-
-        return found;
-    }
-
-    /// <summary>
-    ///     Finds the first run that was added on a line.
-    /// </summary>
-    /// <param name="line">The line, counting from 0, which has at least one run.</param>
-    /// <returns>The index of the first run of the line.</returns>
-    private int FirstRunOfLine(int line)
-    {
-        var low = 0;
-        var high = _lines.Length - 1;
-        while (low < high)
-        {
-            var middle = (low + high) / 2;
-            if (_lines[middle] < line)
-            {
-                low = middle + 1;
-            }
-            else
-            {
-                high = middle;
-            }
-        }
-
-        return low;
-    }
-}
-
-/// <summary>
-///     The events of a text that the YAML parser reads, with the failure of the parser, if any, read through a
-///     <see cref="RelaxedText"/> when the parser rejects the indentation of a flow collection or a quoted scalar.
-/// </summary>
-/// <remarks>
-///     The events carry the marks of the text that the parser read, which is the copy of <see cref="Relaxed"/>; map
-///     them with <see cref="RelaxedText.ToOriginal(Mark)"/>. The text is read with the line breaks of YAML 1.1 (see
-///     <see cref="LineBreaks"/>), and the value of a block scalar that ends the text in white space without a line break
-///     is the value that the readers of YAML 1.1 give. Instances are immutable and safe for concurrent use.
-/// </remarks>
-internal sealed class ParsedEvents
-{
     /// <summary>
     ///     The message of the failure for a global tag that is not a valid URI, in the words that the parser used before.
     /// </summary>
@@ -423,12 +98,10 @@ internal sealed class ParsedEvents
     /// </summary>
     /// <param name="events">The events that were read, up to the failure.</param>
     /// <param name="failure">The failure of the parser, or <see langword="null"/>.</param>
-    /// <param name="relaxed">The text that the parser read.</param>
-    private ParsedEvents(List<ParsingEvent> events, Exception? failure, RelaxedText relaxed)
+    private ParsedEvents(List<ParsingEvent> events, Exception? failure)
     {
         Events = events;
         Failure = failure;
-        Relaxed = relaxed;
     }
 
     /// <summary>
@@ -443,11 +116,6 @@ internal sealed class ParsedEvents
     public Exception? Failure { get; }
 
     /// <summary>
-    ///     Gets the text that the parser read, and the means to map its marks back to the text.
-    /// </summary>
-    public RelaxedText Relaxed { get; }
-
-    /// <summary>
     ///     Reads all events of a text.
     /// </summary>
     /// <param name="text">The text. Must not be <see langword="null"/>.</param>
@@ -458,25 +126,8 @@ internal sealed class ParsedEvents
         ArgumentNullException.ThrowIfNull(text);
 
         var source = LineBreaks.Normalize(text);
-        var first = Parse(source);
-        if (first.Failure is YamlException exception && RelaxedText.IsCurableError(exception))
-        {
-            var relaxed = RelaxedText.Create(source);
-            if (relaxed.IsRelaxed)
-            {
-                var second = Parse(relaxed.Text);
-
-                // The copy only removes the failures that the layouts cause: a failure of the copy before the first one
-                // would be one that the spaces caused, and the first failure is the one to report
-                if (second.Failure is not YamlException secondException
-                    || relaxed.ToOriginal(secondException.Start.Index) >= exception.Start.Index)
-                {
-                    return Finish(second.Events, second.Failure, relaxed, relaxed.Text);
-                }
-            }
-        }
-
-        return Finish(first.Events, first.Failure, RelaxedText.None(source), source);
+        var (events, failure) = Parse(source);
+        return Finish(events, failure, source);
     }
 
     /// <summary>
@@ -484,17 +135,16 @@ internal sealed class ParsedEvents
     /// </summary>
     /// <param name="events">The events that the parser read.</param>
     /// <param name="failure">The failure of the parser, or <see langword="null"/>.</param>
-    /// <param name="relaxed">The text that the parser read.</param>
     /// <param name="text">The text that the parser read.</param>
     /// <returns>The events and the failure.</returns>
-    private static ParsedEvents Finish(List<ParsingEvent> events, Exception? failure, RelaxedText relaxed, string text)
+    private static ParsedEvents Finish(List<ParsingEvent> events, Exception? failure, string text)
     {
         if (failure is null && FindLowIndentContinuation(events, text) is { } found)
         {
-            return new ParsedEvents(events.GetRange(0, found.Count), found.Failure, relaxed);
+            return new ParsedEvents(events.GetRange(0, found.Count), found.Failure);
         }
 
-        return new ParsedEvents(AdjustEndOfText(events, text), failure, relaxed);
+        return new ParsedEvents(AdjustEndOfText(events, text), failure);
     }
 
     /// <summary>
@@ -543,7 +193,7 @@ internal sealed class ParsedEvents
 
                     if (FindLowIndentLine(text, scalar, blockIndent) is { } mark)
                     {
-                        return (i, new YamlException(mark, mark, RelaxedText.FlowIndentReason));
+                        return (i, new YamlException(mark, mark, FlowIndentReason));
                     }
 
                     break;

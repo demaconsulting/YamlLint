@@ -238,10 +238,8 @@ sections:
               - YamlLint-TokenStream-EndOfStream
               - YamlLint-TokenStream-StartOffsets
               - YamlLint-TokenStream-ReadOnly
-              - YamlLint-TokenStream-LenientLayouts
+              - YamlLint-TokenStream-Yaml12Layouts
               - YamlLint-TokenStream-LenientLimits
-              - YamlLint-TokenStream-LenientBound
-              - YamlLint-TokenStream-LenientPlan
               - YamlLint-TokenStream-FormerReader
               - YamlLint-TokenStream-Concurrent
               - YamlLint-TokenStream-NullDocument

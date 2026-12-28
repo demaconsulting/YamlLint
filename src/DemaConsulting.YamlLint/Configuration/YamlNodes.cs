@@ -199,9 +199,9 @@ internal sealed class YamlNodeReader
     private readonly List<YamlNode> _roots = [];
 
     /// <summary>
-    ///     The text that the parser read, to map the marks of its events to the text.
+    ///     The text that the parser read.
     /// </summary>
-    private RelaxedText _relaxed = RelaxedText.None(string.Empty);
+    private string _text = string.Empty;
 
     /// <summary>
     ///     Gets where the last event that was read ended.
@@ -228,10 +228,10 @@ internal sealed class YamlNodeReader
         ArgumentNullException.ThrowIfNull(text);
 
         var parsed = ParsedEvents.Read(text);
-        _relaxed = parsed.Relaxed;
+        _text = LineBreaks.Normalize(text);
         foreach (var current in parsed.Events)
         {
-            LastEnd = _relaxed.ToOriginal(current.End);
+            LastEnd = current.End;
             HasLastEnd = true;
             Add(current);
         }
@@ -241,10 +241,9 @@ internal sealed class YamlNodeReader
             case null:
                 return _roots;
             case YamlException exception:
-                // The marks of the failure are those of the text that the parser read
                 throw new YamlException(
-                    _relaxed.ToOriginal(exception.Start),
-                    _relaxed.ToOriginal(exception.End),
+                    exception.Start,
+                    exception.End,
                     string.IsNullOrEmpty(exception.Reason) ? exception.Message : exception.Reason);
             default:
                 ExceptionDispatchInfo.Capture(parsed.Failure).Throw();
@@ -267,18 +266,18 @@ internal sealed class YamlNodeReader
             case Scalar scalar:
                 CheckDepth(scalar);
                 Attach(
-                    new YamlScalarNode(scalar.Value, scalar.Style, TagOf(scalar), StartOf(scalar), _relaxed.ToOriginal(scalar.End)),
+                    new YamlScalarNode(scalar.Value, scalar.Style, TagOf(scalar), StartOf(scalar), scalar.End),
                     scalar);
                 break;
             case SequenceStart sequence:
                 CheckDepth(sequence);
                 _open.Push(new OpenCollection(Register(
-                    new YamlSequenceNode(TagOf(sequence), _relaxed.ToOriginal(sequence.Start), _relaxed.ToOriginal(sequence.End)), sequence)));
+                    new YamlSequenceNode(TagOf(sequence), sequence.Start, sequence.End), sequence)));
                 break;
             case MappingStart mapping:
                 CheckDepth(mapping);
                 _open.Push(new OpenCollection(Register(
-                    new YamlMappingNode(TagOf(mapping), _relaxed.ToOriginal(mapping.Start), _relaxed.ToOriginal(mapping.End)), mapping)));
+                    new YamlMappingNode(TagOf(mapping), mapping.Start, mapping.End), mapping)));
                 break;
             case SequenceEnd or MappingEnd:
                 // A collection is complete: it goes into the collection that holds it, or is the root of a document
@@ -324,14 +323,14 @@ internal sealed class YamlNodeReader
     /// <returns>The mark of the start of the node in the text.</returns>
     private Mark StartOf(Scalar scalar)
     {
-        var start = _relaxed.ToOriginal(scalar.Start);
+        var start = scalar.Start;
         if (_open.Count > 0 || scalar.Value.Length != 0 || scalar.Style != ScalarStyle.Plain
             || scalar.Start.Index != scalar.End.Index || !string.IsNullOrEmpty(scalar.Anchor) || !string.IsNullOrEmpty(scalar.Tag))
         {
             return start;
         }
 
-        var text = _relaxed.Text;
+        var text = _text;
         var index = scalar.Start.Index;
         var columns = 0;
         if (index >= text.Length)
@@ -357,7 +356,7 @@ internal sealed class YamlNodeReader
         if (_open.Count + 1 > MaxDepth)
         {
             // The reader before SharpYaml reported the end of a scalar, and the start of a collection
-            var at = node is Scalar ? _relaxed.ToOriginal(node.End) : _relaxed.ToOriginal(node.Start);
+            var at = node is Scalar ? node.End : node.Start;
             throw new YamlException(at, at, "The maximum depth has been exceeded.");
         }
     }

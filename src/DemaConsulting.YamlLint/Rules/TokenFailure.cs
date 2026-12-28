@@ -109,7 +109,7 @@ internal sealed partial class TokenFailure
         ArgumentNullException.ThrowIfNull(reason);
 
         // The words of the reader before SharpYaml for a quoted scalar whose continuation line is not indented
-        if (string.Equals(reason, RelaxedText.QuotedIndentReason, StringComparison.Ordinal))
+        if (string.Equals(reason, ParsedEvents.QuotedIndentReason, StringComparison.Ordinal))
         {
             return "While scanning a multi-line double-quoted scalar, found wrong indentation.";
         }

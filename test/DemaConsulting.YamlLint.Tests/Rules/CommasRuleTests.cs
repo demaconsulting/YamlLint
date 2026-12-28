@@ -856,7 +856,7 @@ public class CommasRuleTests
     [InlineData("a: [x, y,]\n", "a: [x, y]\n")]
     [InlineData("a: {x: 1, y: 2,}\n", "a: {x: 1, y: 2}\n")]
     [InlineData("a: [x ,y ,]\n", "a: [x, y]\n")]
-    [InlineData("a: [x, y,\n]\n", "a: [x, y,\n]\n")]
+    [InlineData("a: [x, y,\n  ]\n", "a: [x, y,\n  ]\n")]
     [InlineData("a: [x, y, ]\n", "a: [x, y, ]\n")]
     [InlineData("", "")]
     public void CommasRule_Fix_Spacing_IsRepaired(string text, string expected)

@@ -7,7 +7,7 @@
 no mocking is used. The tests build documents with the `Yaml` helper, which makes line endings and a missing final line
 feed explicit, read the token view, and assert on the kinds, extents, comments, and failures. The facts about the
 scanner that the unit relies on (offsets in UTF-16 units, the extents of the tokens, the position of the end of the
-stream, comments between tokens and in block scalar headers, and the strictness that `LenientYaml` relaxes) are pinned
+stream, comments between tokens and in block scalar headers, and the strictness that `LenientYaml` reports) are pinned
 separately by the OTS tests of SharpYaml. One test reads every YAML file of the repository and asserts that the start
 offsets never decrease, which is the property that the placement of comments relies on.
 
@@ -185,48 +185,31 @@ text. This scenario is tested by `SourceComment_Constructor_NullText_ThrowsArgum
 **TokenFailure_Constructor_NullMessage_ThrowsArgumentNullException**: A failure without a message is rejected, naming
 the message. This scenario is tested by `TokenFailure_Constructor_NullMessage_ThrowsArgumentNullException`.
 
-`LenientYamlTests.cs` verifies `LenientYaml` (`ParsedEvents` and `RelaxedText`), which is part of this unit. It reads
-the text with the real SharpYaml parser and asserts on the failure, on the relaxed copy, and on the marks that map back.
+`LenientYamlTests.cs` verifies `LenientYaml` (`ParsedEvents`), which is part of this unit. It reads the text with the
+real SharpYaml parser, once, and asserts on the failure and on the marks of the text.
 
-**ParsedEvents_Read_FlowClosingBracketAtBlockIndent_IsAcceptedWithMarksMappedBack**: A flow sequence whose closing
-bracket is at the indentation of its block is accepted through a relaxed copy, and every scalar is at its place in the
-text that was given. This scenario is tested by
-`ParsedEvents_Read_FlowClosingBracketAtBlockIndent_IsAcceptedWithMarksMappedBack`.
+**ParsedEvents_Read_WellFormedText_IsReadWithMarksOfTheText**: A flow sequence whose lines are indented more than their
+block is read, every scalar is at its place in the text, and a `null` text is rejected. This scenario is tested by
+`ParsedEvents_Read_WellFormedText_IsReadWithMarksOfTheText`.
 
-**ParsedEvents_Read_FlowContentAtBlockIndent_IsAccepted**: A quoted scalar, an alias, an anchor, a tag, a comma, and a
-closing brace at the indentation of the block of a flow collection are accepted. This scenario is tested by
-`ParsedEvents_Read_FlowContentAtBlockIndent_IsAccepted`.
+**ParsedEvents_Read_FlowContentAtBlockIndent_IsAFailure**: The content or the closing indicator of a flow collection at
+or left of the indentation of its block (a closing bracket or brace, a quoted scalar, a tag, and a plain scalar that
+starts or continues a line) is a failure with the reason of the reader. This scenario is tested by
+`ParsedEvents_Read_FlowContentAtBlockIndent_IsAFailure`.
 
-**ParsedEvents_Read_SingleQuotedContinuationNotIndented_IsAccepted**: A single-quoted scalar that continues at column 0
-is accepted with its folded value. This scenario is tested by
-`ParsedEvents_Read_SingleQuotedContinuationNotIndented_IsAccepted`.
+**ParsedEvents_Read_QuotedContinuationNotIndented_IsAFailure**: A single-quoted and a double-quoted scalar with an
+unindented continuation line are failures with the reason of the reader. This scenario is tested by
+`ParsedEvents_Read_QuotedContinuationNotIndented_IsAFailure`.
 
-**ParsedEvents_Read_DoubleQuotedContinuationIndentedWithTab_IsAccepted**: A double-quoted continuation line that starts
-with a tab is accepted. This scenario is tested by
-`ParsedEvents_Read_DoubleQuotedContinuationIndentedWithTab_IsAccepted`.
+**ParsedEvents_Read_CommentGluedToToken_IsAFailure**: A comment glued to `}`, `'`, `]`, or `"` is a failure. This
+scenario is tested by `ParsedEvents_Read_CommentGluedToToken_IsAFailure`.
 
-**ParsedEvents_Read_CommentGluedToToken_IsAcceptedOnlyAfterBraceAndSingleQuote**: A comment glued to `}` or to a
-single-quoted scalar is accepted; one glued to `]` or to a double-quoted scalar keeps the failure. This scenario is
-tested by `ParsedEvents_Read_CommentGluedToToken_IsAcceptedOnlyAfterBraceAndSingleQuote`.
+**ParsedEvents_Read_TagCharactersOfYaml11_AreFailures**: A tag with `!`, `,`, or `[` in it, and the tag `!!`, are
+failures, and `!!map` and `!local` are not. This scenario is tested by
+`ParsedEvents_Read_TagCharactersOfYaml11_AreFailures`.
 
-**ParsedEvents_Read_AliasKeyWithColonAtOnce_IsAcceptedAsAliasAndColon**: An alias that is a key and is followed directly
-by its colon is read as the alias and a colon. This scenario is tested by
-`ParsedEvents_Read_AliasKeyWithColonAtOnce_IsAcceptedAsAliasAndColon`.
-
-**ParsedEvents_Read_WellFormedText_IsNotRelaxed** and **RelaxedText_None_MapsEveryOffsetToItself**: Text that the reader
-accepts is not copied, offsets map to themselves, and a `null` argument is rejected. These scenarios are tested by
-`ParsedEvents_Read_WellFormedText_IsNotRelaxed` and `RelaxedText_None_MapsEveryOffsetToItself`.
-
-**ParsedEvents_Read_FlowPlainScalarAtBlockIndent_StaysAnError**: A plain scalar of a flow collection at the indentation
-of its block keeps the failure of the reader. This scenario is tested by
-`ParsedEvents_Read_FlowPlainScalarAtBlockIndent_StaysAnError`.
-
-**ParsedEvents_Read_DoubleQuotedContinuationNotIndented_StaysAnError**: A double-quoted continuation that is not
-indented keeps the failure, at the start of the scalar. This scenario is tested by
-`ParsedEvents_Read_DoubleQuotedContinuationNotIndented_StaysAnError`.
-
-**ParsedEvents_Read_ErrorThatNoSpaceCures_KeepsTheFailure**: An error that no space cures keeps the failure and is not
-relaxed. This scenario is tested by `ParsedEvents_Read_ErrorThatNoSpaceCures_KeepsTheFailure`.
+**ParsedEvents_Read_ErrorInTheText_KeepsTheFailureAndTheEventsBefore**: An error in the text keeps the failure and the
+events before it. This scenario is tested by `ParsedEvents_Read_ErrorInTheText_KeepsTheFailureAndTheEventsBefore`.
 
 **ParsedEvents_Read_Tags_RejectGlobalTagsThatAreNotUris**: A global tag that is not a URI is a failure without a
 position, and a local tag is read. This scenario is tested by `ParsedEvents_Read_Tags_RejectGlobalTagsThatAreNotUris`.
@@ -234,55 +217,8 @@ position, and a local tag is read. This scenario is tested by `ParsedEvents_Read
 **ParsedEvents_Read_NestingBeyondTheLimit_FailsWithAYamlException**: A document nested 1,000 levels is read, and one
 nested 1,001 levels fails. This scenario is tested by `ParsedEvents_Read_NestingBeyondTheLimit_FailsWithAYamlException`.
 
-**RelaxedText_IsCurableError_TellsTheCurableReasonsFromTheOthers**: The reasons of the reader that a relaxation can cure
-are told from the others. This scenario is tested by `RelaxedText_IsCurableError_TellsTheCurableReasonsFromTheOthers`.
-
-`LenientLayoutTests.cs` verifies the planner `LenientLayout` and the bound on the work of the lenient layer, with the
-real SharpYaml parser.
-
-**LenientLayout_Plan_FlowCollectionLines_AreIndentedToTheColumnOfTheCollection**: The lines of a flow collection that
-start at or left of its block are padded to the column of the collection. This scenario is tested by
-`LenientLayout_Plan_FlowCollectionLines_AreIndentedToTheColumnOfTheCollection`.
-
-**LenientLayout_Plan_QuotedContinuations_SingleToTheQuoteAndDoubleOnePerTab**: A single-quoted continuation is padded
-to the column of its quote, and a double-quoted continuation gets one space per tab. This scenario is tested by
-`LenientLayout_Plan_QuotedContinuations_SingleToTheQuoteAndDoubleOnePerTab`.
-
-**LenientLayout_Plan_MidLinePlaces_AreCommentsAfterBraceAndSingleQuoteAndAliasKeyColons**: A space is planned inside a
-line for a comment glued to `}` or to a closing single quote, and before the colon of an alias key. This scenario is
-tested by `LenientLayout_Plan_MidLinePlaces_AreCommentsAfterBraceAndSingleQuoteAndAliasKeyColons`.
-
-**LenientLayout_Plan_LookAlikes_PlansNothing**: Layouts that the former reader rejected, and text that only looks like
-a place (a quote in a plain scalar, a hash in a word), plan nothing. This scenario is tested by
-`LenientLayout_Plan_LookAlikes_PlansNothing`.
-
-**LenientLayout_Plan_FlowAfterBlockScalar_IsFound**: A flow collection after a block scalar is planned. This scenario is
-tested by `LenientLayout_Plan_FlowAfterBlockScalar_IsFound`.
-
-**LenientLayout_Plan_TagCharacters_AreReplacedWhereTheFormerReaderAcceptedThem**: The characters of a tag that the
-former reader accepted are planned for replacement (an exclamation mark after the secondary handle, a bracket in a tag
-without a handle, a comma that is not the last character, and the tag of two exclamation marks), and nothing is planned
-in a tag of a named handle, for a comma that ends the tag, or in a scalar. This scenario is tested by
-`LenientLayout_Plan_TagCharacters_AreReplacedWhereTheFormerReaderAcceptedThem`.
-
-**ParsedEvents_Read_ManySitesOfEveryKind_AreAllRelaxedAndMapBack**: A text with many places of every kind is relaxed
-once and every mark maps back. This scenario is tested by
-`ParsedEvents_Read_ManySitesOfEveryKind_AreAllRelaxedAndMapBack`.
-
-**ParsedEvents_Read_CrlfText_MapsMarksToTheLinesOfTheText** and
-**ParsedEvents_Read_AstralCharactersAndByteOrderMark_KeepMarksOnTheirCharacters**: Marks of a text with CRLF line
-breaks, with a byte order mark, and with astral characters map back to the lines and columns of the text. These
-scenarios are tested by the tests of the same names.
-
-**LenientLayout_Plan_OneFlowCollectionOfAMegabyteOfLines_IsLinearAndWithinTheBudget**,
-**ParsedEvents_Read_ManySeparatePlacesInAMegabyte_FinishesInAFewSeconds**,
-**ParsedEvents_Read_TenThousandOffendingFlowLines_FinishesInMilliseconds**, and
-**LenientLayout_Plan_FlowCollectionStartingFarRight_IsCappedPerLine**: The planner and the reader finish texts of a
-megabyte whose every line is a place in a few seconds, a text of 10,000 offending lines in a fraction of a second, and
-the spaces of a line and of a text stay within their bounds. These scenarios are tested by the tests of the same names.
-
-`OldReaderCompatibilityTests.cs` verifies the behaviors that the unit takes over from the reader before SharpYaml,
-through the linter, the fixer, and the settings loader.
+`OldReaderCompatibilityTests.cs` verifies the behaviors that the unit keeps from the reader before SharpYaml and the
+layouts of YAML 1.1 that are syntax problems, through the linter, the fixer, and the settings loader.
 
 **YamlLinter_LintText_LineSeparatorCharacterInsideAScalar_IsASyntaxProblem** and
 **YamlLinter_LintText_LineSeparatorCharacterAsLineBreak_IsAccepted**: The next line, line separator, and paragraph
@@ -293,20 +229,23 @@ separator characters are line breaks as before. These scenarios are tested by th
 **YamlLinter_LintText_BlockScalarWithoutDeepSpacesAtTheEnd_EndOfFileFixIsOffered**, and
 **YamlLinter_LintText_PlainValueWithoutLineBreakAtTheEnd_EndOfFileFixIsOffered**: The end-of-file fix is refused where
 a block scalar ends the text in spaces that go beyond its indentation, and offered where they do not, where the scalar
-has no line with text, and for other scalars, as before. These scenarios are tested by
-the tests of the same names.
+has no line with text, and for other scalars, as before. These scenarios are tested by the tests of the same names.
 
 **YamlLinter_LintText_LayoutsThatWereSyntaxProblems_StayThat**,
 **YamlLinter_LintText_TagFollowedByPunctuationInFlow_IsASyntaxProblemAsBefore**,
-**YamlLinter_LintText_TagPunctuationInBlockContext_IsAcceptedAsBefore**,
-**TokenStream_Read_TagPunctuationInBlockContext_KeepsTheTextOfTheTag**,
 **YamlFixer_FixText_FixThatMakesATagTouchPunctuation_IsRefused**, and
 **YamlLinter_LintText_PlainContinuationInFlowNotIndented_IsASyntaxProblem**: The layouts that were syntax problems stay
 syntax problems, and a fix that would make a tag touch punctuation is refused. These scenarios are tested by the tests
 of the same names.
 
-**YamlLinter_LintText_LayoutsOfRealFiles_AreAccepted**: Layouts found in real files are accepted. This scenario is
-tested by `YamlLinter_LintText_LayoutsOfRealFiles_AreAccepted`.
+**YamlLinter_LintText_TagCharactersOfYaml11_AreSyntaxProblems** and
+**YamlLinter_LintText_LayoutsOfYaml11_AreSyntaxProblems**: The layouts of YAML 1.1 that YAML 1.2 does not allow (tag
+characters, flow content and closers at the block indentation, unindented quoted continuations, glued comments, an alias
+key written `*a:`, and control characters) are syntax problems. These scenarios are tested by the tests of the same
+names.
+
+**YamlLinter_LintText_LayoutsOfRealFiles_AreAccepted**: Layouts found in real files that YAML 1.2 allows are accepted.
+This scenario is tested by `YamlLinter_LintText_LayoutsOfRealFiles_AreAccepted`.
 
 **SettingsLoader_Parse_SecondDocument_IsReportedWhereTheReaderBeforePutIt**,
 **SettingsLoader_Parse_AliasErrors_AreReportedAtTheStartOfTheText**, and

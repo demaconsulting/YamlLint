@@ -344,13 +344,18 @@ sections:
         title: >-
           The library shall report as a syntax problem, with the position and the reason that Python yamllint gives, the
           YAML that yamllint rejects although a YAML 1.2 reader accepts it, including a tab after a flow sequence and a
-          bare document after a document end marker, and shall not report YAML that yamllint accepts.
+          bare document after a document end marker, and shall not report YAML that yamllint accepts, except for the
+          layouts of YAML 1.1 that YAML 1.2 does not allow, which are reported as syntax problems and listed in the user
+          guide (a flow collection at or left of the indentation of its block, an unindented quoted continuation, a
+          comment glued to a token, an alias key written `*a:`, the characters `!`, `,`, and brackets in a tag, the
+          tag `!!`, and control characters).
         tags: [system]
         justification: |
           The library replaces yamllint, so a file that fails the check of yamllint must fail here, and a file that
           passes there must pass here. SharpYaml follows YAML 1.2 and PyYAML follows YAML 1.1, and SharpYaml is stricter
-          than PyYAML about the indentation of flow collections and quoted scalars, so the library adds the rules of
-          PyYAML where they differ and relaxes the layouts that PyYAML accepts.
+          than PyYAML, so the library adds the rules of PyYAML where it is more lenient. The text is read once as YAML
+          1.2, with no relaxation of the layouts that YAML 1.2 forbids, so that the work stays linear in the size of the
+          text and no position is that of a changed copy; the layouts are listed as differences.
         children:
           - YamlLint-Linting-SyntaxProblems
           - YamlLint-Rules-PyYamlStrictness

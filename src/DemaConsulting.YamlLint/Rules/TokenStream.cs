@@ -144,7 +144,7 @@ internal sealed class TokenStream
         var tokens = new List<SourceToken>();
         foreach (var token in scan.Tokens)
         {
-            if (Map(document, token, scan.Relaxed) is { } mapped)
+            if (Map(document, token) is { } mapped)
             {
                 tokens.Add(mapped);
             }
@@ -263,14 +263,12 @@ internal sealed class TokenStream
     /// <param name="FailureIndex">The offset where the scanner stopped; meaningful only with a failure message.</param>
     /// <param name="FailureEnd">The offset where the text that the scanner rejected ends; at least <paramref name="FailureIndex"/>.</param>
     /// <param name="FailureMessage">The reason, or <see langword="null"/> when the scanner reached the end of the text.</param>
-    /// <param name="Relaxed">The text that the scanner read, and the means to map the marks of its tokens to the text.</param>
     internal sealed record ScanResult(
         IReadOnlyList<Token> Tokens,
         IReadOnlyList<(int Start, int End)> Comments,
         int FailureIndex,
         int FailureEnd,
-        string? FailureMessage,
-        RelaxedText Relaxed);
+        string? FailureMessage);
 
     /// <summary>
     ///     Runs the scanner over a text and keeps the tokens and the comments that it read before it stopped.
@@ -280,49 +278,28 @@ internal sealed class TokenStream
     ///     token: after the end of the last token that was read and before the start of the next one (where a number
     ///     sign always starts a comment, because the scanner has checked that it follows white space or starts a
     ///     line), and in the header of a block scalar, which the token of the scalar covers. A failure keeps the
-    ///     comments up to the offset where the scanner stopped. When the scanner rejects the indentation of a flow
-    ///     collection or of a quoted scalar, which other readers accept, the text is scanned again as the copy of
-    ///     <see cref="RelaxedText"/>; the offsets of the comments and of the failure are those of the text, and the
-    ///     marks of the tokens map back with <see cref="ScanResult.Relaxed"/>.
+    ///     comments up to the offset where the scanner stopped. The text is scanned once, as YAML 1.2.
     /// </remarks>
     /// <param name="text">The text to scan.</param>
     /// <returns>The tokens, the comments, and the failure of the scanner, if any.</returns>
     internal static ScanResult Scan(string text)
     {
         // The line breaks of YAML 1.1 are the ones that the readers before SharpYaml had; every offset stays the same
-        var source = LineBreaks.Normalize(text);
-        var result = ScanText(source, RelaxedText.None(source), out var indentation);
-        if (!indentation)
-        {
-            return result;
-        }
-
-        var relaxed = RelaxedText.Create(source);
-        if (!relaxed.IsRelaxed)
-        {
-            return result;
-        }
-
-        // A failure of the copy before the first failure would be one that the spaces caused
-        var second = ScanText(relaxed.Text, relaxed, out _);
-        return second.FailureMessage is not null && second.FailureIndex < result.FailureIndex ? result : second;
+        return ScanText(LineBreaks.Normalize(text));
     }
 
     /// <summary>
-    ///     Scans one text, which is the text or its relaxed copy.
+    ///     Scans one text.
     /// </summary>
     /// <param name="text">The text to scan.</param>
-    /// <param name="relaxed">The copy that <paramref name="text"/> is, to map the offsets back to the text.</param>
-    /// <param name="indentation">Receives whether the scanner failed for an indentation reason that a copy cures.</param>
     /// <returns>The tokens, the comments, and the failure of the scanner, if any.</returns>
-    private static ScanResult ScanText(string text, RelaxedText relaxed, out bool indentation)
+    private static ScanResult ScanText(string text)
     {
         var tokens = new List<Token>();
         var comments = new List<(int Start, int End)>();
         var failureIndex = 0;
         var failureEnd = 0;
         string? failureMessage = null;
-        indentation = false;
 
         // The end of the text that the tokens read so far cover; the text after it, up to the next token, has no token
         var covered = 0;
@@ -376,7 +353,6 @@ internal sealed class TokenStream
         }
         catch (YamlException exception)
         {
-            indentation = RelaxedText.IsCurableError(exception);
             failureIndex = exception.Start.Index;
             failureEnd = exception.End.Index;
             var reason = string.IsNullOrEmpty(exception.Reason) ? exception.Message : exception.Reason;
@@ -405,11 +381,10 @@ internal sealed class TokenStream
 
         return new ScanResult(
             tokens,
-            [.. comments.Select(comment => (relaxed.ToOriginal(comment.Start), relaxed.ToOriginal(comment.End)))],
-            relaxed.ToOriginal(failureIndex),
-            relaxed.ToOriginal(Math.Max(failureEnd, failureIndex)),
-            failureMessage,
-            relaxed);
+            comments,
+            failureIndex,
+            Math.Max(failureEnd, failureIndex),
+            failureMessage);
     }
 
     /// <summary>
@@ -497,13 +472,12 @@ internal sealed class TokenStream
     /// </summary>
     /// <param name="document">The document that was scanned.</param>
     /// <param name="token">The scanner token, not a comment.</param>
-    /// <param name="relaxed">The copy of the text that was scanned, to map the offsets of the token to the text.</param>
     /// <returns>The mapped token, or <see langword="null"/> for a scanner token that has no kind of its own.</returns>
-    private static SourceToken? Map(SourceDocument document, Token token, RelaxedText relaxed)
+    private static SourceToken? Map(SourceDocument document, Token token)
     {
         var length = document.Text.Length;
-        var start = Math.Clamp(relaxed.ToOriginal(token.Start.Index), 0, length);
-        var end = Math.Clamp(relaxed.ToOriginal(token.End.Index), start, length);
+        var start = Math.Clamp(token.Start.Index, 0, length);
+        var end = Math.Clamp(token.End.Index, start, length);
         var style = TokenScalarStyle.None;
         var value = string.Empty;
         TokenKind kind;
@@ -574,12 +548,6 @@ internal sealed class TokenStream
             case Tag tag:
                 kind = TokenKind.Tag;
                 value = tag.Handle + tag.Suffix;
-
-                // A character of the tag that was replaced for the reader is the character of the text again
-                if (end - start == value.Length && string.CompareOrdinal(document.Text, start, value, 0, value.Length) != 0)
-                {
-                    value = document.Text.Substring(start, value.Length);
-                }
 
                 break;
             case Scalar scalar:

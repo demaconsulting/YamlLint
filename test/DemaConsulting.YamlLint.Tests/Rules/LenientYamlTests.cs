@@ -25,12 +25,13 @@ using SharpYaml.Events;
 namespace DemaConsulting.YamlLint.Tests.Rules;
 
 /// <summary>
-///     Unit tests for <see cref="ParsedEvents"/> and <see cref="RelaxedText"/>, the layer that lets the strict reader of
-///     SharpYaml accept the layouts that PyYAML, and the reader that the library used before, accept.
+///     Unit tests for <see cref="ParsedEvents"/>, which reads the events of a text once, as YAML 1.2, and keeps the few
+///     rules of the reader that the library used before SharpYaml that cost a pass over the events.
 /// </summary>
 /// <remarks>
-///     Each test reads a small text and checks whether it is accepted, which layouts stay errors, and that every mark
-///     that the parser reports maps back to the position in the text that was given.
+///     Each test reads a small text and checks whether it is accepted. The layouts that YAML 1.2 does not allow, and
+///     that the readers of YAML 1.1 (libyaml, PyYAML) accept, are failures: there is no second attempt on a changed copy
+///     of the text.
 /// </remarks>
 public class LenientYamlTests
 {
@@ -42,200 +43,109 @@ public class LenientYamlTests
     private static List<Scalar> Scalars(ParsedEvents parsed) => [.. parsed.Events.OfType<Scalar>()];
 
     /// <summary>
-    ///     Validates that a closing bracket at the indentation of its block is accepted and that every mark maps back
-    ///     to the text that was given.
+    ///     Validates that a text that YAML 1.2 allows is read to its end, with every mark at its place in the text.
     /// </summary>
     [Fact]
-    public void ParsedEvents_Read_FlowClosingBracketAtBlockIndent_IsAcceptedWithMarksMappedBack()
+    public void ParsedEvents_Read_WellFormedText_IsReadWithMarksOfTheText()
     {
-        // Arrange: a flow sequence whose closing bracket is at column 0, which SharpYaml rejects
-        const string text = "key: [\n  1,\n  2\n]\nnext: x\n";
+        // Arrange: a flow sequence whose lines are indented more than their block
+        const string text = "key: [\n  1,\n  2\n  ]\nnext: x\n";
 
         // Act: parse it
         var parsed = ParsedEvents.Read(text);
         var scalars = Scalars(parsed);
 
-        // Assert: accepted through a relaxed copy, and every scalar is at its place in the original text
+        // Assert: no failure, and every scalar is at its place in the text
         Assert.Null(parsed.Failure);
-        Assert.True(parsed.Relaxed.IsRelaxed);
         Assert.Equal(["key", "1", "2", "next", "x"], scalars.Select(s => s.Value));
-        var starts = scalars.Select(s => parsed.Relaxed.ToOriginal(s.Start)).ToList();
-        Assert.Equal([(0, 0), (1, 2), (2, 2), (4, 0), (4, 6)], starts.Select(m => (m.Line, m.Column)));
-        Assert.All(starts, m => Assert.Equal(text.IndexOf(scalars[starts.IndexOf(m)].Value, m.Index, StringComparison.Ordinal), m.Index));
+        Assert.Equal([(0, 0), (1, 2), (2, 2), (4, 0), (4, 6)], scalars.Select(s => (s.Start.Line, s.Start.Column)));
+        Assert.All(scalars, s => Assert.Equal(text.IndexOf(s.Value, s.Start.Index, StringComparison.Ordinal), s.Start.Index));
+        Assert.Throws<ArgumentNullException>(() => ParsedEvents.Read(null!));
     }
 
     /// <summary>
-    ///     Validates that the content of a flow collection that starts with a quoted scalar, an alias, an anchor, a tag, or
-    ///     a comma at the indentation of its block is accepted.
+    ///     Validates that the content of a flow collection at the indentation of its block (a closing indicator, a quoted
+    ///     scalar, or a plain scalar that starts or continues a line) is a failure, with the reason of the reader, because
+    ///     YAML 1.2 requires the lines of a flow collection to be indented more than their block.
     /// </summary>
     [Theory]
+    [InlineData("key: [\n  1,\n  2\n]\nnext: x\n")]
     [InlineData("key: [ &x a,\n\"b\",\n  c\n  ]\n")]
     [InlineData("key: [ &x a,\n'b',\n  c\n  ]\n")]
-    [InlineData("key: [ &x a,\n*x,\n  c\n  ]\n")]
-    [InlineData("key: [ a,\n&y b,\n  c\n  ]\n")]
     [InlineData("key: [ a,\n!!str b,\n  c\n  ]\n")]
-    [InlineData("key: [ a\n, b\n  ]\n")]
     [InlineData("key: {\n  a: 1\n}\n")]
-    public void ParsedEvents_Read_FlowContentAtBlockIndent_IsAccepted(string text)
+    [InlineData("key: [ &x a,\nb\n  ]\n")]
+    [InlineData("key: [ a\nb ]\n")]
+    [InlineData("key: [ a b\nc d ]\n")]
+    public void ParsedEvents_Read_FlowContentAtBlockIndent_IsAFailure(string text)
     {
         // Act: parse it
         var parsed = ParsedEvents.Read(text);
 
-        // Assert: accepted, with the relaxed copy
-        Assert.Null(parsed.Failure);
-        Assert.True(parsed.Relaxed.IsRelaxed);
-    }
-
-    /// <summary>
-    ///     Validates that a plain scalar of a flow collection at the indentation of its block stays an error, because the
-    ///     readers that yamllint is compared with reject it too.
-    /// </summary>
-    [Fact]
-    public void ParsedEvents_Read_FlowPlainScalarAtBlockIndent_StaysAnError()
-    {
-        // Arrange: a plain scalar on a line that is not indented more than the block
-        const string text = "key: [ &x a,\nb\n  ]\n";
-
-        // Act: parse it
-        var parsed = ParsedEvents.Read(text);
-
-        // Assert: the failure of the reader is kept, with its reason
+        // Assert: the failure of the reader, with its reason
         var failure = Assert.IsAssignableFrom<YamlException>(parsed.Failure);
-        Assert.Equal(RelaxedText.FlowIndentReason, failure.Reason);
+        Assert.Equal(ParsedEvents.FlowIndentReason, failure.Reason);
     }
 
     /// <summary>
-    ///     Validates that a single-quoted scalar whose continuation line is not indented is accepted, and keeps its folded
-    ///     value.
-    /// </summary>
-    [Fact]
-    public void ParsedEvents_Read_SingleQuotedContinuationNotIndented_IsAccepted()
-    {
-        // Arrange: a single-quoted scalar that continues at column 0
-        const string text = "a: 'x\ny'\nb: 1\n";
-
-        // Act: parse it
-        var parsed = ParsedEvents.Read(text);
-
-        // Assert: accepted, with the folded value, and the next key where it is written
-        Assert.Null(parsed.Failure);
-        var scalars = Scalars(parsed);
-        Assert.Equal(["a", "x y", "b", "1"], scalars.Select(s => s.Value));
-        Assert.Equal((2, 0), (parsed.Relaxed.ToOriginal(scalars[2].Start).Line, parsed.Relaxed.ToOriginal(scalars[2].Start).Column));
-    }
-
-    /// <summary>
-    ///     Validates that a double-quoted scalar whose continuation line is not indented stays an error, which is the
-    ///     reason that the syntax check words in its own way.
-    /// </summary>
-    [Fact]
-    public void ParsedEvents_Read_DoubleQuotedContinuationNotIndented_StaysAnError()
-    {
-        // Arrange: a double-quoted scalar that continues at column 0
-        const string text = "a: \"x\ny\"\n";
-
-        // Act: parse it
-        var parsed = ParsedEvents.Read(text);
-
-        // Assert: the reason of the reader, at the start of the scalar
-        var failure = Assert.IsAssignableFrom<YamlException>(parsed.Failure);
-        Assert.Equal(RelaxedText.QuotedIndentReason, failure.Reason);
-        Assert.Equal(3, parsed.Relaxed.ToOriginal(failure.Start.Index));
-    }
-
-    /// <summary>
-    ///     Validates that a double-quoted continuation line that is indented with a tab is accepted, because a tab counts
-    ///     as a column for the readers that yamllint is compared with.
-    /// </summary>
-    [Fact]
-    public void ParsedEvents_Read_DoubleQuotedContinuationIndentedWithTab_IsAccepted()
-    {
-        // Arrange: a double-quoted scalar of a top-level key whose continuation line starts with a tab
-        const string text = "a: \"x\n\ty\"\n";
-
-        // Act: parse it
-        var parsed = ParsedEvents.Read(text);
-
-        // Assert: accepted with the folded value
-        Assert.Null(parsed.Failure);
-        Assert.Equal(["a", "x y"], Scalars(parsed).Select(s => s.Value));
-    }
-
-    /// <summary>
-    ///     Validates that a comment glued to the closing brace of a flow mapping or to a single-quoted scalar is accepted,
-    ///     and one glued to anything else stays an error.
+    ///     Validates that a quoted scalar whose continuation line is not indented is a failure, with the reason that the
+    ///     syntax check words in its own way, at the start of the continuation or of the scalar.
     /// </summary>
     [Theory]
-    [InlineData("a: {b: 1}# c\nd: 2\n", true)]
-    [InlineData("a: 'b'# c\nd: 2\n", true)]
-    [InlineData("a: [b]# c\nd: 2\n", false)]
-    [InlineData("a: \"b\"# c\nd: 2\n", false)]
-    public void ParsedEvents_Read_CommentGluedToToken_IsAcceptedOnlyAfterBraceAndSingleQuote(string text, bool accepted)
+    [InlineData("a: \"x\ny\"\n")]
+    [InlineData("a: 'x\ny'\nb: 1\n")]
+    public void ParsedEvents_Read_QuotedContinuationNotIndented_IsAFailure(string text)
     {
         // Act: parse it
         var parsed = ParsedEvents.Read(text);
 
-        // Assert: accepted, or the failure of the reader with the reason for the comment
-        if (accepted)
-        {
-            Assert.Null(parsed.Failure);
-        }
-        else
-        {
-            Assert.Equal(RelaxedText.GluedCommentReason, Assert.IsAssignableFrom<YamlException>(parsed.Failure).Reason);
-        }
+        // Assert: the reason of the reader
+        var failure = Assert.IsAssignableFrom<YamlException>(parsed.Failure);
+        Assert.Equal(ParsedEvents.QuotedIndentReason, failure.Reason);
     }
 
     /// <summary>
-    ///     Validates that an alias that is a key and is followed directly by its colon is read as the alias and a colon,
-    ///     as PyYAML does.
+    ///     Validates that a comment glued to a token is a failure, because YAML 1.2 requires white space before a
+    ///     comment.
     /// </summary>
     [Theory]
-    [InlineData("x: &a 1\n*a: 2\nz: 3\n")]
-    [InlineData("x: &a 1\n*a: {b: 1}\nz: 3\n")]
-    [InlineData("x: &a 1\n*a:\n  b: 1\n")]
-    public void ParsedEvents_Read_AliasKeyWithColonAtOnce_IsAcceptedAsAliasAndColon(string text)
-    {
-        // Act: parse it
-        var parsed = ParsedEvents.Read(text);
-
-        // Assert: accepted, and the alias is named without the colon
-        Assert.Null(parsed.Failure);
-        Assert.Equal("a", Assert.Single(parsed.Events.OfType<AnchorAlias>()).Value);
-    }
+    [InlineData("a: {b: 1}# c\nd: 2\n")]
+    [InlineData("a: 'b'# c\nd: 2\n")]
+    [InlineData("a: [b]# c\nd: 2\n")]
+    [InlineData("a: \"b\"# c\nd: 2\n")]
+    public void ParsedEvents_Read_CommentGluedToToken_IsAFailure(string text) =>
+        Assert.IsAssignableFrom<YamlException>(ParsedEvents.Read(text).Failure);
 
     /// <summary>
-    ///     Validates that text that no relaxation cures keeps the failure of the reader, and that the copy is then not
-    ///     relaxed.
+    ///     Validates that the characters of tags that YAML 1.2 does not allow are failures, and that a tag without them is
+    ///     not.
+    /// </summary>
+    [Theory]
+    [InlineData("a: !!m,ap x\n", true)]
+    [InlineData("a: !a[ x\n", true)]
+    [InlineData("a: !!!map x\n", true)]
+    [InlineData("a: !! x\n", true)]
+    [InlineData("a: !!map x\n", false)]
+    [InlineData("a: !local x\n", false)]
+    public void ParsedEvents_Read_TagCharactersOfYaml11_AreFailures(string text, bool failure) =>
+        Assert.Equal(failure, ParsedEvents.Read(text).Failure is not null);
+
+    /// <summary>
+    ///     Validates that text that has nothing to do with the layout keeps the failure of the reader and the events
+    ///     before it.
     /// </summary>
     [Fact]
-    public void ParsedEvents_Read_ErrorThatNoSpaceCures_KeepsTheFailure()
+    public void ParsedEvents_Read_ErrorInTheText_KeepsTheFailureAndTheEventsBefore()
     {
-        // Arrange: a key that is followed by a second colon where no alias is
+        // Arrange: a key that is followed by a second colon
         const string text = "a: b: c\n";
 
         // Act: parse it
         var parsed = ParsedEvents.Read(text);
 
-        // Assert: the failure, no relaxed copy, and the events before the failure
+        // Assert: the failure, and the events before it
         Assert.IsAssignableFrom<YamlException>(parsed.Failure);
-        Assert.False(parsed.Relaxed.IsRelaxed);
         Assert.NotEmpty(parsed.Events);
-    }
-
-    /// <summary>
-    ///     Validates that a text that the reader accepts is not copied.
-    /// </summary>
-    [Fact]
-    public void ParsedEvents_Read_WellFormedText_IsNotRelaxed()
-    {
-        // Act: parse a text without a problem
-        var parsed = ParsedEvents.Read("a: 1\nb: [x, y]\n");
-
-        // Assert: no failure and every mark maps to itself
-        Assert.Null(parsed.Failure);
-        Assert.False(parsed.Relaxed.IsRelaxed);
-        Assert.Equal(7, parsed.Relaxed.ToOriginal(7));
     }
 
     /// <summary>
@@ -276,39 +186,5 @@ public class LenientYamlTests
         // Assert: the first is read to its end, the second is a YAML exception
         Assert.Null(accepted.Failure);
         Assert.IsAssignableFrom<YamlException>(refused.Failure);
-    }
-
-    /// <summary>
-    ///     Validates that the errors that the relaxation can cure are told from the others by their reason.
-    /// </summary>
-    [Fact]
-    public void RelaxedText_IsCurableError_TellsTheCurableReasonsFromTheOthers()
-    {
-        // Arrange: the error for a double-quoted continuation that stays an error (its reason is a curable one), and
-        // an error that has nothing to do with the layout
-        var indentation = Assert.IsAssignableFrom<YamlException>(ParsedEvents.Read("a: \"x\ny\"\n").Failure);
-        var other = Assert.IsAssignableFrom<YamlException>(ParsedEvents.Read("a: b: c\n").Failure);
-
-        // Act and Assert: the first is curable by its reason, the second is not
-        Assert.True(RelaxedText.IsCurableError(indentation));
-        Assert.False(RelaxedText.IsCurableError(other));
-    }
-
-    /// <summary>
-    ///     Validates that the copy that is not relaxed maps every offset to itself, and that a null text is refused.
-    /// </summary>
-    [Fact]
-    public void RelaxedText_None_MapsEveryOffsetToItself()
-    {
-        // Act: make the copy of a text to which nothing was added
-        var none = RelaxedText.None("abc\ndef\n");
-
-        // Assert: nothing was added, and offsets and marks are the same
-        Assert.False(none.IsRelaxed);
-        Assert.Equal("abc\ndef\n", none.Text);
-        Assert.Equal(5, none.ToOriginal(5));
-        Assert.Throws<ArgumentNullException>(() => RelaxedText.None(null!));
-        Assert.Throws<ArgumentNullException>(() => RelaxedText.Create(null!));
-        Assert.Throws<ArgumentNullException>(() => ParsedEvents.Read(null!));
     }
 }
