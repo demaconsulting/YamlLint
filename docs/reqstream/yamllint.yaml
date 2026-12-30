@@ -327,7 +327,7 @@ sections:
           must be told why and where. A file that begins with the yamllint disable-file directive is
           skipped entirely, as yamllint does, so its syntax is not checked either.
         children:
-          - YamlLint-OTS-SharpYaml-Version
+          - YamlLint-OTS-SharpYaml-Package
           - YamlLint-OTS-SharpYaml-Positions-LineEndings
           - YamlLint-OTS-SharpYaml-SyntaxErrors-Position
           - YamlLint-OTS-SharpYaml-SyntaxErrors-MultipleDocuments

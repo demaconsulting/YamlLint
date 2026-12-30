@@ -10,17 +10,17 @@ sections:
     sections:
       - title: SharpYaml Requirements
         requirements:
-          - id: YamlLint-OTS-SharpYaml-Version
+          - id: YamlLint-OTS-SharpYaml-Package
             title: >-
-              The SharpYaml assembly that the library and the tests load shall be the pinned version that this
-              design and these requirements were reviewed for.
+              The SharpYaml assembly that the library and the tests load shall be the SharpYaml package.
             justification: |
-              A different version may change the positions, the reasons, and the strictness that YamlLint relies
-              on. The test fails on another version, so that an upgrade re-runs the tests and revisits the design on
-              purpose.
+              YamlLint relies on the positions, the reasons, and the strictness of this library. The test checks that
+              the assembly is the package that the other requirements describe and names no version, because a newer
+              release is accepted as long as the tests of those requirements pass; a release that changes the behavior
+              fails them.
             tags: [ots]
             tests:
-              - SharpYaml_Assembly_IsTheReviewedVersion
+              - SharpYaml_Assembly_IsTheExpectedPackage
 
           - id: YamlLint-OTS-SharpYaml-Positions
             title: >-

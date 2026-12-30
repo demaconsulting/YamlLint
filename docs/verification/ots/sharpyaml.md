@@ -9,7 +9,7 @@ SharpYaml is the YAML library used by the `DemaConsulting.YamlLint` library. Yam
 the exact line and column of every key, value, comment, and syntax error, to fail on malformed input, to find
 comments between the tokens, and to be used from many threads with independent instances. The token-based rules also
 depend on it to read every token of a text with its offset. The places where the library is stricter or more lenient
-than the reader that yamllint uses are pinned too, because the library compensates for them.
+than the reader that yamllint uses are recorded too, because the library compensates for them.
 
 ### Verification Approach
 
@@ -23,11 +23,12 @@ noticed.
 
 ### Test Scenarios
 
-#### The assembly is the reviewed version
+#### The assembly is the SharpYaml package
 
-**Scenario**: The informational version of the SharpYaml assembly is read.
+**Scenario**: The name and the informational version of the SharpYaml assembly are read.
 
-**Expected**: It starts with `3.19.1`.
+**Expected**: The name is `SharpYaml` and the version is present. No version is named, so a newer release is accepted
+while the scenarios below pass.
 
 #### Block mapping keys and values carry 0-based positions
 

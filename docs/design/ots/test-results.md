@@ -23,9 +23,9 @@ feature, and the tests of this item use it only to check the round trip of the o
 
 ### Integration Pattern
 
-`Validation` is the only unit that uses the package. It creates the model when the self-validation starts, adds a
-result as each self-test finishes, and, after the summary, serializes the model with the serializer that the extension
-of the results file selects. The serializers perform no file access: `Validation` writes the returned text itself and
-reports any failure through the `Context`. The package is a runtime dependency of the tool project only; the library
-does not use it. The version of the package is pinned in the tool project and in `test/OtsSoftwareTests`, which must
-match; upgrading it requires re-running the tests of this item.
+`Validation` is the only unit that uses the package. It creates the model when the self-validation starts, adds a result
+as each self-test finishes, and, after the summary, serializes the model with the serializer that the extension of the
+results file selects. The serializers perform no file access: `Validation` writes the returned text itself and reports
+any failure through the `Context`. The package is a runtime dependency of the tool project only; the library does not
+use it. The package has a plain (minimum) version in the tool project and in `test/OtsSoftwareTests`; a newer release is
+checked by the tests of this item.

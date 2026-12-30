@@ -102,6 +102,6 @@ configuration diagnostics or `syntax` problems.
 
 SharpYaml has no self-validation mode. The evidence for the behaviors that YamlLint depends on is the integration
 test project `test/OtsSoftwareTests`, which exercises the library directly and does not reference the YamlLint
-projects. The package version is pinned exactly in `src/DemaConsulting.YamlLint` and in the OTS test project, and the
-two must match; the verification tool receives it through the library. Upgrading requires re-running the OTS tests and
-a review of this design.
+projects. The package is referenced with a plain (minimum) version in `src/DemaConsulting.YamlLint` and in the OTS test
+project; the verification tool receives it through the library. A newer release is checked by the OTS tests, which fail
+when it changes a behavior that this design depends on.
