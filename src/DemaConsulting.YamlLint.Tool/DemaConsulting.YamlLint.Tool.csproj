@@ -62,15 +62,14 @@
     <PackageReference Include="Polyfill" Version="11.4.5" PrivateAssets="All" />
   </ItemGroup>
 
-  <!-- Reviewed license conclusions of this package: each item names the major range (0.x: minor range) that was
-       reviewed and the license that the package declared at review; SbomMark applies it only while the declaration is
-       unchanged. The conclusion for SharpYaml, which the bundled library brings in, is shared in ..\Directory.Build.props. -->
+  <!-- Reviewed license conclusions of this package: each item names the license that the package declared at review
+       and carries no version; SbomMark applies it only while the declaration is unchanged (otherwise SBM3049). The conclusion for SharpYaml, which the bundled library brings in, is shared in ..\Directory.Build.props. -->
   <ItemGroup Label="Reviewed license conclusions (license register 2026-12-13)">
-    <SbomMarkConclude Include="DemaConsulting.HelpCards" Version="[0.1.0, 0.2.0)" Declared="MIT"
+    <SbomMarkConclude Include="DemaConsulting.HelpCards" Declared="MIT"
                       License="MIT" Reason="nuspec MIT expression and upstream LICENSE (MIT text) reviewed 2026-12-13" />
-    <SbomMarkConclude Include="DemaConsulting.TestResults" Version="[1.0.0, 2.0.0)" Declared="MIT"
+    <SbomMarkConclude Include="DemaConsulting.TestResults" Declared="MIT"
                       License="MIT" Reason="nuspec MIT expression and upstream LICENSE (MIT text) reviewed 2026-12-13" />
-    <SbomMarkConclude Include="Polyfill" Version="[11.0.0, 12.0.0)" Declared="MIT"
+    <SbomMarkConclude Include="Polyfill" Declared="MIT"
                       License="MIT" Reason="nuspec MIT expression; upstream license.txt at 11.4.5 (MIT text); source-only reviewed 2026-12-13" />
   </ItemGroup>
 
